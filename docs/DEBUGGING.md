@@ -101,7 +101,11 @@ executable when it has no console; the previous run is `dod3.prev.log`.
   within SDR's range -- the frame dimmed, red as far as a pixel is
   brightened (full red at 4 stops), blue where something was drawn over the
   composite's picture (the HUD should be blue). Window captures of an HDR
-  window come out clipped; this view survives them.
+  window come out clipped; this view survives them. On a Mac,
+  `PS3RECOMP_METAL_WINDOW_GRAB` of an HDR window also writes the values to
+  `<prefix>.pfm` and the brightest pixel and the share above white to the
+  log; the log's `HDR: headroom` lines say when macOS takes the headroom
+  back (a covered window).
 - `PS3RECOMP_FRAME_HOST=1`: frame grabs at the internal resolution instead
   of 1280x720.
 - `RSX_FP_OVERRIDE_DIR=<dir>`: fragment programs drawn from `<dir>/<fp-struct>.hlsl`
@@ -112,6 +116,9 @@ executable when it has no console; the previous run is `dod3.prev.log`.
   (`PS3RECOMP_SHADER_DUMP`) of its translation, which
   `tools/make_postfx_override.py <translation.hlsl>` turns into the
   composite's override again.
+- `DOD3_CHEAT_LOG=1`: what each cheat's wrapped call was asked for and
+  what it came to (`src/patches/cheats.cpp`): every gauge change, the
+  player's marked, each item removal and the time limit's tick.
 - `PS3_TROPHY_PREVIEW=<id>[,<id>]`: those trophies' pop-ups at boot, nothing
   recorded (with `PS3_GAMEDATA_ROOT` at an empty folder, your own unlocks
   are not read either). `RSX_OVERLAY=0` turns the host overlay off.

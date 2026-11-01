@@ -242,7 +242,8 @@ The HUD, menus, movies and pop-ups stay at that white.
 - HDR Brightness: on Windows the default is 203 nits, where HDR games put
   white; As Windows takes Windows' SDR content brightness instead (on a Mac,
   Auto is the system's normal white). A lower white leaves the highlights
-  more room above it.
+  more room above it. On a Mac a value counts the system's white as 100
+  nits: Auto or 100 matches the rest of the screen, 200 is twice as bright.
 - HDR Peak Brightness (Windows): Auto is what the display reports; set it
   lower if the brightest parts lose detail, as on a display that reports
   more than it shows.
