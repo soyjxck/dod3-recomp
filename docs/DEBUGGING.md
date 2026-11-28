@@ -284,7 +284,9 @@ runtime's function from then on.
   done` or `failed`); `DOD3_SETUP_GRAB=<prefix>` saves its picture as
   `<prefix>_0.ppm`. `DOD3_LAUNCHER=0|1` overrides the setting.
 - The two windows' language: `DOD3_UI_LANGUAGE=<code>` (a translation in `lang/`, or in a `lang` folder beside
-  the executable; `en` is English). `python tools/lang.py pseudo <folder>/lang/qps.po` writes a made-up
+  the executable; `en` is English). Set in the environment, it also keeps the first start's language page away,
+  which otherwise opens before anything else while `dod3.ini` has no `DOD3_UI_LANGUAGE` (in the setup it counts
+  as a page for `DOD3_SETUP_AUTO`). `python tools/lang.py pseudo <folder>/lang/qps.po` writes a made-up
   translation of every string (accented, a third longer, Cyrillic at its end): with `DOD3_UI_LANGUAGE=qps`, what
   a page still shows in plain English was not marked for translation, and what is cut off does not fit;
   `DOD3_UI_LANGUAGE_LOG=1` prints each string the language in use has no line for (`[lang] no translation:`).

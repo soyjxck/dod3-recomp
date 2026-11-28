@@ -10,6 +10,21 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <utility>
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <shellapi.h>   /* ShellExecuteW */
+#else
+#include <spawn.h>
+extern char** environ;
+#endif
 
 namespace dod3setup {
 
@@ -217,6 +232,58 @@ ImTextureData* art_texture(const std::vector<uint8_t>& rgba, int w, int h)
     t->UseColors = true;
     ImGui::RegisterUserTexture(t);
     return t;
+}
+
+ImTextureData* outline_texture(const float* xy, const int* counts, int contours, int size)
+{
+    /* each row of samples (4 x 4 a pixel): where the outline crosses it and
+     * which way, then the spans the winding number is not zero in */
+    const int ss = 4, n = size * ss;
+    std::vector<uint8_t> hit((size_t)size * size);
+    std::vector<std::pair<float, int>> cross;
+    for (int row = 0; row < n; row++) {
+        const float y = ((float)row + 0.5f) / (float)n;
+        cross.clear();
+        const float* p = xy;
+        for (int c = 0; c < contours; p += 2 * counts[c], c++)
+            for (int i = 0; i < counts[c]; i++) {
+                const int j = (i + 1) % counts[c];
+                const float x0 = p[2 * i], y0 = p[2 * i + 1], x1 = p[2 * j], y1 = p[2 * j + 1];
+                if ((y0 <= y) != (y1 <= y))
+                    cross.push_back({ x0 + (y - y0) / (y1 - y0) * (x1 - x0), y1 > y0 ? 1 : -1 });
+            }
+        std::sort(cross.begin(), cross.end());
+        int wind = 0;
+        for (size_t k = 0; k + 1 < cross.size(); k++) {
+            wind += cross[k].second;
+            if (!wind) continue;
+            const int a = std::max(0, (int)std::ceil(cross[k].first * (float)n - 0.5f));
+            const int b = std::min(n - 1, (int)std::ceil(cross[k + 1].first * (float)n - 0.5f) - 1);
+            for (int col = a; col <= b; col++) hit[(size_t)(row / ss) * size + col / ss]++;
+        }
+    }
+    std::vector<uint8_t> rgba(hit.size() * 4, 255);
+    for (size_t i = 0; i < hit.size(); i++) rgba[i * 4 + 3] = (uint8_t)(hit[i] * 255 / (ss * ss));
+    return art_texture(rgba, size, size);
+}
+
+void open_url(const std::string& url)
+{
+    if (url.compare(0, 8, "https://") != 0) return;
+#ifdef _WIN32
+    const std::wstring w(url.begin(), url.end());   /* ASCII */
+    ShellExecuteW(nullptr, L"open", w.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+#else
+    /* the desktop's own opener, not waited for */
+#ifdef __APPLE__
+    const char* tool = "/usr/bin/open";
+#else
+    const char* tool = "xdg-open";
+#endif
+    char* const argv[] = { const_cast<char*>(tool), const_cast<char*>(url.c_str()), nullptr };
+    pid_t pid;
+    posix_spawnp(&pid, tool, nullptr, nullptr, argv, environ);
+#endif
 }
 
 ImTextureData* load_art(const fs::path& base)

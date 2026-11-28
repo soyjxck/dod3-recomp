@@ -5,6 +5,11 @@ the game can speak any language that is written with Latin, Cyrillic or Greek
 letters. A translation is one text file, and you can try it with a release
 you have downloaded: nothing has to be built.
 
+Russian, Spanish and French are in the repository (`lang/ru.po`, `lang/es.po`,
+`lang/fr.po`). They are first versions and have not been read by native
+speakers: a correction is as welcome as a new language, and is made the same
+way, by editing the file.
+
 What this covers: every sentence of those two windows, the messages of the
 install (what a file was recognised as, what went wrong) included. What it
 does not: the game itself (its text is in the game's own files, which
@@ -36,11 +41,11 @@ notes the Update page shows, and the log.
 
 Make a folder named `lang` beside `dod3.exe` (beside `dod3` on Linux; on a
 Mac, in `~/Library/Application Support/Drakengard 3 Recompiled`) and put your
-file in it. Start the game: the launcher opens in your language if it is the
-system's. Otherwise choose it in Settings > System > Launcher Language, or
-write `DOD3_UI_LANGUAGE = ru` in `dod3.ini`. The file is read again at each
-start. The setup uses the same language: `dod3.exe --setup` opens it on an
-installed game.
+file in it. Start the game: your language is in the list the first start
+shows, and in Settings > System > Launcher Language after that; or write
+`DOD3_UI_LANGUAGE = ru` in `dod3.ini`. The file is read again at each start.
+The setup uses the same language: `dod3.exe --setup` opens it on an installed
+game.
 
 A file in that folder is used instead of the one a release was built with,
 under the same name.

@@ -5,6 +5,8 @@
  * environment, for the tests. */
 #pragma once
 #include "install/install.h"
+#include "lang.h"
+#include "ui/look.h"
 
 #include <atomic>
 #include <chrono>
@@ -87,5 +89,25 @@ std::string mod_source_line(const ModInfo& about);
 
 /* The environment variable `var` split at `sep`, empty parts left out. */
 std::vector<std::string> env_list(const char* var, char sep);
+
+/* The first start's question: which language (lang.h). Asked once, by the
+ * window that opens first -- the setup on a new install, the launcher after
+ * an update -- while there is a translation to choose and nothing has chosen
+ * yet (no DOD3_UI_LANGUAGE in dod3.ini or the environment). The page speaks
+ * the language pointed at; the answer is written to dod3.ini, and the
+ * launcher's Settings change it later. */
+struct LanguagePage {
+    bool open = false;
+    void start(const fs::path& ini_path);   /* is it to be asked */
+    /* The page, in place of the window's own (after its backdrop and title).
+     * `press` answers with what is selected (tests). True once answered. */
+    bool draw(look::Kit& k, bool press = false);
+
+    fs::path ini;
+    std::vector<dod3::Language> list;   /* English, then the translations */
+    int sel = 0;
+    bool focus = true;                  /* the first frame: the selected row takes the focus */
+    double at = -1;                     /* when it opened: the panel comes in */
+};
 
 }  // namespace dod3setup

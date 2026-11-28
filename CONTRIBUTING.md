@@ -32,7 +32,7 @@ path (`#include "install/pkg.h"`).
 | `src/install/` | the installer's core: disc, package and zip reading, SELF decryption, the keys, installing, switching and removing mods; the launcher's updates from GitHub (`update.*`) |
 | `src/ui/` | the setup (`wizard.cpp`) and the launcher (`launcher.cpp`), Dear ImGui, on shared pieces (`look.*`, `setup_shared.*`) and the window each platform gives them (`ui_win.cpp`, `ui_mac.mm`); reading `dod3.ini` (`ini.*`); the in-game settings pages (`settings_menu.cpp`) |
 | `src/os/win32/`, `src/os/macos/` | the platform layers: first-run setup entry, the Windows profiler, AppKit glue |
-| `src/res/` | the Windows resources (icon and version block) and the button-prompt atlases (`prompts/`) |
+| `src/res/` | the Windows resources (icon and version block), the button-prompt atlases (`prompts/`) and the launcher's link icons (`icons/`, as SVG; `tools/make_link_icons.py` writes `src/ui/link_icons.h` from them) |
 | `shaders/` | the shader cache a Windows release ships (`dxbc/`: the bytecode and the pipeline list of a sweep of the whole game; [docs/TECHNICAL.md](docs/TECHNICAL.md)) |
 | `lang/` | the launcher's and the setup's translations: the list of their strings (`dod3.pot`, written by `tools/lang.py update`) and one `.po` per language ([docs/TRANSLATING.md](docs/TRANSLATING.md)) |
 | `third_party/` | Dear ImGui, the Inter typeface (`fonts/inter`) |
@@ -72,7 +72,7 @@ C and C++ follow `.clang-format` (4 spaces, braces on their own line for
 functions only, `char* p`, `/* */` comments). Run `clang-format -i` on the
 files you touch in `src/`; `third_party/` and the generated
 tables (`src/patches/menu_patch_data*.h`, `src/apu/mp3dec_tables.h`,
-`src/apu/mp3_standin.h`) are not formatted.
+`src/apu/mp3_standin.h`, `src/ui/link_icons.h`) are not formatted.
 
 Comments describe the code as it is and why it is that way. The history of
 how a bug was found belongs in the commit message, not the source.

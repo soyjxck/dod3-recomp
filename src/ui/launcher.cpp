@@ -21,6 +21,9 @@
  *             opened (install/update.h), offered by a line in the footer:
  *             its notes, and Install Update, which replaces the program's
  *             files and starts the new one
+ * The footer has the version, Game Files (the setup, for the disc or the
+ * update) and, at the right, links to the port's page on GitHub and to its
+ * author's on Ko-fi, each with its icon.
  *
  * The look -- Inter, the colours, the art, the widgets -- is the installer's
  * too (ui/look.h). Keyboard, mouse and controller all work (the backends feed
@@ -38,7 +41,8 @@
  * mod's id>:off|on) switches the translation, or that mod, at start, and
  * prints why not if it is refused; DOD3_LAUNCHER_KEYS='Down,Down,Space,...'
  * presses those keys, one every 12 frames (a key a player presses, as ImGui
- * gets it from the platform). */
+ * gets it from the platform). The first start's language page (ui/setup_shared.h)
+ * is not shown with DOD3_UI_LANGUAGE in the environment. */
 #include "ui/ui.h"
 #include "ui/ini.h"
 #include "ui/look.h"           /* the type, the colours, the art, the widgets */
@@ -50,6 +54,7 @@
 #include "lang.h"              /* tr: the text in the player's language */
 #include "util.h"
 #include "app_version.h"       /* generated: the port's version label */
+#include "ui/link_icons.h"     /* generated: the footer links' icons, as outlines */
 
 #include "imgui_internal.h"    /* SetKeyOwner */
 
@@ -58,6 +63,7 @@
 #endif
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -353,6 +359,9 @@ std::vector<NoteLine> note_lines(const std::string& md)
 #endif
 
 const float kPanelSlide = 0.25f;   /* seconds a panel takes to come in */
+/* the footer's links: the port's page, and where its author can be thanked */
+const char kGithubUrl[] = "https://github.com/soyjxck/dod3-recomp";
+const char kKofiUrl[] = "https://ko-fi.com/soyjack";
 const char kOffNote[] = TR_NOOP("Switched off: the game starts without it. Its files are kept, to switch it on again.");
 std::vector<std::pair<std::string, std::string>> mod_filter()
 {
@@ -363,6 +372,7 @@ struct Launcher : Kit {
     fs::path base, ini;
     Status have;
     ImTextureData* art = nullptr;
+    ImTextureData *icon_github = nullptr, *icon_kofi = nullptr;   /* the footer links', made at the size first drawn */
 
     /* the panel open, and the keyboard's or a pad's way in and out of it */
     Panel panel = Panel::None;
@@ -388,6 +398,7 @@ struct Launcher : Kit {
     /* the settings */
     std::map<std::string, std::string> kv;   /* dod3.ini */
     TrophiesPanel trophies;
+    LanguagePage ask;   /* the first start: which language */
     std::vector<Dod3RowSpec> rows;
     int tab = kDisplay;
     int capture = -1, capture_frames = 0;   /* a key binding being set */
@@ -634,7 +645,8 @@ struct Launcher : Kit {
         dl->AddText(F.medium, px(22), ImVec2(tx, ty),
                     enabled ? mix(alpha(kText, 0.72f), kText, a) : alpha(kText, 0.3f), label);
         if (sub && *sub)
-            dl->AddText(F.regular, px(13), ImVec2(tx, ty + ls.y + px(1)), alpha(kDim, 0.65f + 0.35f * a), sub);
+            dl->AddText(F.regular, px(13), ImVec2(tx, ty + ls.y + px(1)), alpha(kDim, 0.65f + 0.35f * a),
+                        fit_line(F.regular, px(13), sub, px(400)).c_str());
         return pressed && enabled;
     }
 
@@ -682,6 +694,29 @@ struct Launcher : Kit {
         return result;
     }
 
+    /* a link of the footer, ending at `right`: its icon and its name, the page
+     * opened in the browser; its left edge comes back */
+    float link(const char* id, ImTextureData* icon, const char* name, const char* url, float right, float y)
+    {
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        const ImVec2 ts = text_size(F.semibold, 13, name);
+        const float is = icon ? (float)icon->Width : px(16), gap = px(7);
+        const ImVec2 p(std::floor(right - is - gap - ts.x), y);
+        ImGui::SetCursorScreenPos(ImVec2(p.x - px(6), p.y - px(4)));
+        const bool pressed = hit(id, ImVec2(is + gap + ts.x + px(12), ts.y + px(8)));
+        const bool hot = hot_item();
+        const ImU32 col = hot ? kText : alpha(kDim, 0.9f);
+        const float iy = std::floor(p.y + (ts.y - is) / 2);
+        if (icon)
+            dl->AddImage(icon->GetTexRef(), ImVec2(p.x, iy), ImVec2(p.x + is, iy + is), ImVec2(0, 0), ImVec2(1, 1),
+                         col);
+        const float tx = p.x + is + gap;
+        dl->AddText(F.semibold, px(13), ImVec2(tx, p.y), col, name);
+        if (hot) dl->AddLine(ImVec2(tx, p.y + ts.y + px(1)), ImVec2(tx + ts.x, p.y + ts.y + px(1)), kAccent, px(1.5f));
+        if (pressed && cooldown == 0) open_url(url);
+        return p.x;
+    }
+
     int footer()
     {
         ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -716,6 +751,14 @@ struct Launcher : Kit {
         ImGui::EndDisabled();
         dl->AddText(F.semibold, px(13), gp, busy ? alpha(kDim, 0.4f) : hot ? kText : alpha(kDim, 0.9f), gf);
         if (hot) dl->AddLine(ImVec2(gp.x, gp.y + gs.y + px(1)), ImVec2(gp.x + gs.x, gp.y + gs.y + px(1)), kAccent, px(1.5f));
+        /* at the right, the port's page on GitHub and its author's on Ko-fi */
+        if (!icon_github) {
+            const int size = std::clamp((int)std::lround(px(16)), 12, 128);
+            icon_github = outline_texture(kIconGithubXY, kIconGithubCounts, (int)std::size(kIconGithubCounts), size);
+            icon_kofi = outline_texture(kIconKofiXY, kIconKofiCounts, (int)std::size(kIconKofiCounts), size);
+        }
+        const float kofi_x = link("##kofi", icon_kofi, "Ko-fi", kKofiUrl, W - px(56), y);
+        link("##github", icon_github, "GitHub", kGithubUrl, kofi_x - px(26), y);
         return pressed && cooldown == 0 && !busy ? kGameFiles : kGoOn;
     }
 
@@ -1198,7 +1241,8 @@ struct Launcher : Kit {
         /* the value between two arrows */
         std::string other;
         const int cur = current(r, &other);
-        const std::string vt = cur >= 0 ? tr(r.choices[cur].second) : trf("Custom ({1})", other);
+        const std::string vt = fit_line(F.medium, px(15),
+                                        cur >= 0 ? tr(r.choices[cur].second) : trf("Custom ({1})", other), sw - px(64));
         const float cy = p.y + h / 2;
         const ImVec2 b0(sx, cy - px(17)), b1(sx + sw, cy + px(17));
         dl->AddRectFilled(b0, b1, IM_COL32(255, 255, 255, (int)(12 + 10 * a)), px(9));
@@ -1413,6 +1457,16 @@ struct Launcher : Kit {
         poll_update(&restart);
 #endif
 
+        if (ask.open) {   /* the first start: the language, before anything else */
+            backdrop(art, 1.0f, 1.0f);
+            begin_window("##launcher");
+            title();
+            if (ask.draw(*this)) kv = dod3::ini_read(ini);   /* the Settings page shows the choice */
+            ImGui::End();
+            toast_draw();
+            return test_step(restart);
+        }
+
         backdrop(art, 1.0f, panel_in());
         begin_window("##launcher");
         title();
@@ -1573,6 +1627,7 @@ int run_launcher(const fs::path& base)
     L.refresh();
     L.trophies.start(base);
     L.kv = dod3::ini_read(L.ini);
+    L.ask.start(L.ini);
     dod3_setting_rows(L.rows);
     extra_rows(L.rows);
     L.read_test_env();
@@ -1599,6 +1654,8 @@ int run_launcher(const fs::path& base)
     L.checks.wait();
     ui_shutdown();  /* the backend lets go of the picture's texture */
     delete L.art;
+    delete L.icon_github;
+    delete L.icon_kofi;
     return result;
 }
 

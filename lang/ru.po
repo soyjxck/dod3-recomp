@@ -1,0 +1,2279 @@
+# Drakengard 3 Recompiled: the launcher's and the setup's text in Russian.
+# docs/TRANSLATING.md says how the file works; corrections are welcome as a pull request.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: dod3-recomp\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#. This language's own name, as the launcher's Settings list shows it (a German translation has "Deutsch" here).
+msgctxt "language"
+msgid "English"
+msgstr "Русский"
+
+#: src/install/install.cpp
+msgid "could not move {1} into place: {2}"
+msgstr "не удалось переместить {1} на место: {2}"
+
+#: src/install/install.cpp
+msgid "could not read {1}: {2}"
+msgstr "не удалось прочитать {1}: {2}"
+
+#: src/install/install.cpp
+msgid "could not put the previous copy back from {1}: {2}"
+msgstr "не удалось вернуть прежнюю копию из {1}: {2}"
+
+#: src/install/install.cpp
+msgid "{1} is both in the new copy and in {2}"
+msgstr "{1} есть и в новой копии, и в {2}"
+
+#: src/install/install.cpp
+msgid "could not move {1} back from {2}: {3}"
+msgstr "не удалось вернуть {1} из {2}: {3}"
+
+#: src/install/install.cpp
+msgid "could not write the list of installed mods (game/mods/installed.txt)"
+msgstr "не удалось записать список установленных модов (game/mods/installed.txt)"
+
+#: src/install/install.cpp
+msgid "the PSN package's file list (PS3TOC.TXT) is not the one expected"
+msgstr "список файлов пакета PSN (PS3TOC.TXT) не совпадает с ожидаемым"
+
+#: src/install/install.cpp src/install/iso.cpp
+msgid "could not write {1}"
+msgstr "не удалось записать {1}"
+
+#: src/install/install.cpp
+msgid "the DLC chapters' Japanese voices need the Japanese Voice Pack: add its package too"
+msgstr "для японской озвучки глав DLC нужен «Набор японской озвучки»: добавьте и его пакет"
+
+#: src/install/install.cpp
+msgid "no DLC chapter files in {1}"
+msgstr "в {1} нет файлов глав DLC"
+
+#: src/install/install.cpp
+msgid "could not copy {1}: {2}"
+msgstr "не удалось скопировать {1}: {2}"
+
+#: src/install/install.cpp src/install/iso.cpp src/install/pkg.cpp src/install/zip.cpp
+msgid "cancelled"
+msgstr "отменено"
+
+#: src/install/install.cpp
+msgid "could not move the DLC chapters' Japanese voices into place: {1}"
+msgstr "не удалось переместить японскую озвучку глав DLC на место: {1}"
+
+#: src/install/install.cpp
+msgid "the DLC chapters' Japanese voices installed, but the voice pack's file lists could not be written"
+msgstr "японская озвучка глав DLC установлена, но не удалось записать списки файлов набора озвучки"
+
+#: src/install/install.cpp
+msgid "could not move {1} to {2}: {3}"
+msgstr "не удалось переместить {1} в {2}: {3}"
+
+#: src/install/install.cpp
+msgid "{1} and {2} both replace {3}, and two mods that replace the same file cannot be on together: switch {2} off first, on the launcher's Mods page"
+msgstr "{1} и {2} заменяют {3}, а два мода, заменяющих один и тот же файл, нельзя включить одновременно: сначала отключите {2} на странице «Моды» в лаунчере"
+
+#: src/install/install.cpp
+msgid "{1} and {2} both replace {3} and {4} other file, and two mods that replace the same file cannot be on together: switch {2} off first, on the launcher's Mods page"
+msgid_plural "{1} and {2} both replace {3} and {4} other files, and two mods that replace the same file cannot be on together: switch {2} off first, on the launcher's Mods page"
+msgstr[0] "{1} и {2} заменяют {3} и еще {4} файл, а два мода, заменяющих один и тот же файл, нельзя включить одновременно: сначала отключите {2} на странице «Моды» в лаунчере"
+msgstr[1] "{1} и {2} заменяют {3} и еще {4} файла, а два мода, заменяющих один и тот же файл, нельзя включить одновременно: сначала отключите {2} на странице «Моды» в лаунчере"
+msgstr[2] "{1} и {2} заменяют {3} и еще {4} файлов, а два мода, заменяющих один и тот же файл, нельзя включить одновременно: сначала отключите {2} на странице «Моды» в лаунчере"
+
+#: src/install/install.cpp src/install/iso.cpp
+msgid "could not read {1}"
+msgstr "не удалось прочитать {1}"
+
+#: src/install/install.cpp
+msgid "could not remove {1}: {2}"
+msgstr "не удалось удалить {1}: {2}"
+
+#: src/install/install.cpp
+msgid "could not write the voice pack's file lists again"
+msgstr "не удалось заново записать списки файлов набора озвучки"
+
+#: src/install/install.cpp
+msgid "the files of {1} were not listed when it was installed: add the update package and remove all the mods"
+msgstr "список файлов {1} не был записан при установке: добавьте пакет обновления и удалите все моды"
+
+#: src/install/install.cpp
+msgid "could not put back {1}: {2}"
+msgstr "не удалось вернуть на место {1}: {2}"
+
+#: src/install/install.cpp
+msgid "{1} goes into the 1.01 update's folder: add the update package too"
+msgstr "{1} устанавливается в папку обновления 1.01: добавьте и пакет обновления"
+
+#: src/install/install.cpp
+msgid "Its EBOOT.BIN is not used: the port is its own executable, so a mod that needs a changed one may not work as its author meant."
+msgstr "Его EBOOT.BIN не используется: у порта собственный исполняемый файл, поэтому мод, которому нужен измененный EBOOT.BIN, может работать не так, как задумал автор."
+
+#: src/install/install.cpp
+msgid "{1} file in it has no use here and is left out (system files, or a folder the game does not read)."
+msgid_plural "{1} files in it have no use here and are left out (system files, or a folder the game does not read)."
+msgstr[0] "{1} файл из него здесь не нужен и пропущен (системные файлы или папка, которую игра не читает)."
+msgstr[1] "{1} файла из него здесь не нужны и пропущены (системные файлы или папка, которую игра не читает)."
+msgstr[2] "{1} файлов из него здесь не нужны и пропущены (системные файлы или папка, которую игра не читает)."
+
+#: src/install/install.cpp
+msgid "It has a script package of its own (SQEX03GAME.XXX). If that is not the update's, the port's additions to the Settings menu are not there while the mod is on: the Graphics Settings, System Settings, Advanced Graphics and Picture Settings pages, Quit Game, and what works through them (the wider field of view, the Aspect Ratio setting's wider view, skipping the intro)."
+msgstr "В нем есть собственный пакет скриптов (SQEX03GAME.XXX). Если это не пакет из обновления, то, пока мод включен, в игровом меню настроек не будет дополнений порта: страниц «Graphics Settings», «System Settings», «Advanced Graphics» и «Picture Settings», пункта «Quit Game» и того, что работает через них (увеличенное поле зрения, более широкий обзор в настройке «Aspect Ratio», пропуск заставки)."
+
+#: src/install/install.cpp
+msgid "this mod was installed without a list of its files; install it again to switch it on and off"
+msgstr "этот мод был установлен без списка файлов; установите его заново, чтобы его можно было включать и отключать"
+
+#: src/install/install.cpp
+msgid "Japanese voices for the DLC chapters (DLC Undub)"
+msgstr "Японская озвучка глав DLC (DLC Undub)"
+
+#: src/install/install.cpp
+msgid "Spanish translation: the game"
+msgstr "Испанский перевод: игра"
+
+#: src/install/install.cpp
+msgid "Spanish translation: title screen and menus"
+msgstr "Испанский перевод: титульный экран и меню"
+
+#: src/install/install.cpp
+msgid "Spanish translation: movies"
+msgstr "Испанский перевод: видеоролики"
+
+#: src/install/install.cpp
+msgid "Spanish translation: the DLC"
+msgstr "Испанский перевод: DLC"
+
+#: src/install/install.cpp
+msgid "Spanish translation: the Japanese voices' movies"
+msgstr "Испанский перевод: видеоролики для японской озвучки"
+
+#: src/install/install.cpp
+msgid "Japanese Voice Pack"
+msgstr "Набор японской озвучки"
+
+#: src/install/install.cpp
+msgid "Zero's Prologue"
+msgstr "Пролог Зеро"
+
+#: src/install/install.cpp
+msgid "One's Prologue"
+msgstr "Пролог Ван"
+
+#: src/install/install.cpp
+msgid "Two's Prologue"
+msgstr "Пролог Ту"
+
+#: src/install/install.cpp
+msgid "Three's Prologue"
+msgstr "Пролог Три"
+
+#: src/install/install.cpp
+msgid "Four's Prologue"
+msgstr "Пролог Фо"
+
+#: src/install/install.cpp
+msgid "Five's Prologue"
+msgstr "Пролог Файв"
+
+#: src/install/install.cpp
+msgid "Drakengard BGM Remix Pack"
+msgstr "Набор ремиксов музыки Drakengard"
+
+#: src/install/install.cpp
+msgid "NieR BGM Remix Pack"
+msgstr "Набор ремиксов музыки NieR"
+
+#: src/install/install.cpp
+msgid "BGM Remix Pack"
+msgstr "Набор ремиксов музыки"
+
+#: src/install/install.cpp
+msgid "Zero's Garb (Variety Pack)"
+msgstr "Наряд Зеро (набор вариантов)"
+
+#: src/install/install.cpp
+msgid "Caim's Garb"
+msgstr "Наряд Каима"
+
+#: src/install/install.cpp
+msgid "Furiae's Garb"
+msgstr "Наряд Фуриэ"
+
+#: src/install/install.cpp
+msgid "Manah's Garb"
+msgstr "Наряд Маны"
+
+#: src/install/install.cpp
+msgid "Eris's Garb"
+msgstr "Наряд Эрис"
+
+#: src/install/install.cpp
+msgid "Nier's Garb"
+msgstr "Наряд Ниера"
+
+#: src/install/install.cpp
+msgid "Kainé's Garb"
+msgstr "Наряд Кайнэ"
+
+#: src/install/install.cpp
+msgid "Beautiful Child"
+msgstr "Прекрасное дитя"
+
+#: src/install/install.cpp
+msgid "Tokyo Tower"
+msgstr "Токийская башня"
+
+#: src/install/install.cpp
+msgid "Experimental Weapon 7"
+msgstr "Экспериментальное оружие 7"
+
+#: src/install/install.cpp
+msgid "this is a licence fix package, not the DLC itself. It is not needed: add the DLC packages"
+msgstr "это пакет с исправлением лицензии, а не само DLC. Он не нужен: добавьте пакеты DLC"
+
+#: src/install/install.cpp
+msgid "a homebrew package for another game ({1})"
+msgstr "неофициальный пакет для другой игры ({1})"
+
+#: src/install/install.cpp
+msgid "a package for another game ({1})"
+msgstr "пакет для другой игры ({1})"
+
+#: src/install/install.cpp
+msgid "a package with no file the game reads here ({1})"
+msgstr "пакет, в котором нет файлов, которые игра здесь читает ({1})"
+
+#: src/install/install.cpp
+msgid "a package that holds only an executable (EBOOT.BIN), which the port, being its own, cannot use"
+msgstr "пакет только с исполняемым файлом (EBOOT.BIN), который порту не подходит: у него собственный"
+
+#: src/install/install.cpp
+msgid "a package with nothing in it to install"
+msgstr "пакет, в котором нечего устанавливать"
+
+#: src/install/install.cpp
+msgid "mods are for the 1.01 build"
+msgstr "моды предназначены для сборки 1.01"
+
+#: src/install/install.cpp
+msgid "this is the PSN release's own update, which is not needed: both releases take the disc release's 1.01 update, UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg"
+msgstr "это собственное обновление издания из PSN, оно не нужно: оба издания используют обновление 1.01 дискового издания, UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg"
+
+#: src/install/install.cpp
+msgid "this is not the US PSN release's game package (version 1.00), or it is damaged"
+msgstr "это не пакет игры американского издания из PSN (версия 1.00), или он поврежден"
+
+#: src/install/install.cpp
+msgid "this build plays version 1.00, made from the disc's executable; the PSN package is for the 1.01 build"
+msgstr "эта сборка, сделанная из исполняемого файла с диска, запускает версию 1.00; пакет PSN предназначен для сборки 1.01"
+
+#: src/install/install.cpp
+msgid "Drakengard 3 PSN package (NPUB31251)"
+msgstr "Пакет Drakengard 3 из PSN (NPUB31251)"
+
+#: src/install/install.cpp
+msgid "this package is from the European PSN release (NPEB01407), a build of its own; only the US release is supported, as the disc (BLUS31197) or the PSN package (NPUB31251)"
+msgstr "этот пакет из европейского издания PSN (NPEB01407), а это отдельная сборка; поддерживается только американское издание: диск (BLUS31197) или пакет PSN (NPUB31251)"
+
+#: src/install/install.cpp
+msgid "this update package is not version 1.01, or it is damaged"
+msgstr "этот пакет обновления не версии 1.01, или он поврежден"
+
+#: src/install/install.cpp
+msgid "this build plays version 1.00, which takes no update"
+msgstr "эта сборка запускает версию 1.00, для которой обновление не нужно"
+
+#: src/install/install.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Update 1.01"
+msgstr "Обновление 1.01"
+
+#: src/install/install.cpp
+msgid "this is a licence fix package, not the DLC itself. It is not needed: add the {1} package"
+msgstr "это пакет с исправлением лицензии, а не само DLC. Он не нужен: добавьте пакет «{1}»"
+
+#: src/install/install.cpp
+msgid "an unreadable PS3 package"
+msgstr "нечитаемый пакет PS3"
+
+#: src/install/install.cpp
+msgid "a .zip that is not a mod's movies: unpack it and add what is inside"
+msgstr "архив .zip, но не с видеороликами мода: распакуйте его и добавьте содержимое"
+
+#: src/install/install.cpp
+msgid "this is the disc's executable (1.00); this build plays 1.01, and makes its executable from the update"
+msgstr "это исполняемый файл с диска (1.00); эта сборка запускает 1.01 и создает исполняемый файл из обновления"
+
+#: src/install/install.cpp
+msgid "this is the update's executable (1.01); this build plays 1.00"
+msgstr "это исполняемый файл из обновления (1.01); эта сборка запускает 1.00"
+
+#: src/install/install.cpp
+msgid "this EBOOT.ELF is not Drakengard 3's (BLUS31197) {1}"
+msgstr "этот EBOOT.ELF не от Drakengard 3 (BLUS31197) {1}"
+
+#: src/install/install.cpp
+msgid "the DLC chapters' Japanese voices are for the 1.01 build"
+msgstr "японская озвучка глав DLC предназначена для сборки 1.01"
+
+#: src/install/install.cpp
+msgid "Drakengard 3 disc (BLUS31197)"
+msgstr "Диск Drakengard 3 (BLUS31197)"
+
+#: src/install/install.cpp
+msgid "not a file or a folder"
+msgstr "не файл и не папка"
+
+#: src/install/install.cpp
+msgid "EBOOT.BIN is not needed: the setup takes the game's executable from the update package"
+msgstr "EBOOT.BIN не нужен: установщик берет исполняемый файл игры из пакета обновления"
+
+#: src/install/install.cpp
+msgid "EBOOT.BIN is not needed: the setup takes the game's executable from the disc"
+msgstr "EBOOT.BIN не нужен: установщик берет исполняемый файл игры с диска"
+
+#: src/install/install.cpp
+msgid "not a file the setup takes: it takes the disc (a decrypted .iso, or the folder holding PS3_GAME), packages (.pkg), a mod's movies (.zip) and a mod's folder"
+msgstr "установщик такие файлы не принимает: подходят диск (расшифрованный .iso или папка с PS3_GAME), пакеты (.pkg), видеоролики мода (.zip) и папка мода"
+
+#: src/install/install.cpp
+msgid "Drakengard 3 disc image (BLUS31197)"
+msgstr "Образ диска Drakengard 3 (BLUS31197)"
+
+#: src/install/install.cpp
+msgid "cannot read the disc's EBOOT.BIN"
+msgstr "не удается прочитать EBOOT.BIN с диска"
+
+#: src/install/install.cpp
+msgid "the update is not installed"
+msgstr "обновление не установлено"
+
+#: src/install/install.cpp
+msgid "the disc is not installed"
+msgstr "диск не установлен"
+
+#: src/install/install.cpp src/install/pkg.cpp src/install/update.cpp
+msgid "cannot read {1}"
+msgstr "не удается прочитать {1}"
+
+#: src/install/install.cpp
+msgid "the keys for the game's executable are missing"
+msgstr "нет ключей для исполняемого файла игры"
+
+#: src/install/install.cpp
+msgid "the executable made from EBOOT.BIN is not the expected one (SHA-256 {1})"
+msgstr "исполняемый файл, созданный из EBOOT.BIN, не совпадает с ожидаемым (SHA-256 {1})"
+
+#: src/install/install.cpp
+msgid "{1}. Also, {2}"
+msgstr "{1}. Кроме того, {2}"
+
+#: src/install/install.cpp
+msgid "Removing the mods"
+msgstr "Удаление модов"
+
+#: src/install/install.cpp
+msgid "Removing a mod"
+msgstr "Удаление мода"
+
+#: src/install/install.cpp
+msgid "Making the game's executable"
+msgstr "Создание исполняемого файла игры"
+
+#: src/install/install.cpp
+msgid "Copying the game"
+msgstr "Копирование игры"
+
+#: src/install/install.cpp
+msgid "could not replace the game's files: {1}"
+msgstr "не удалось заменить файлы игры: {1}"
+
+#: src/install/install.cpp
+msgid "could not move the game into place: {1}"
+msgstr "не удалось переместить игру на место: {1}"
+
+#: src/install/install.cpp
+msgid "Copying EBOOT.ELF"
+msgstr "Копирование EBOOT.ELF"
+
+#: src/install/install.cpp
+msgid "could not copy EBOOT.ELF: {1}"
+msgstr "не удалось скопировать EBOOT.ELF: {1}"
+
+#: src/install/install.cpp
+msgid "Installing update 1.01"
+msgstr "Установка обновления 1.01"
+
+#: src/install/install.cpp
+msgid "Writing the game's executable"
+msgstr "Запись исполняемого файла игры"
+
+#: src/install/install.cpp
+msgid "Installing {1}"
+msgstr "Установка: {1}"
+
+#: src/install/install.cpp
+msgid "the Japanese Voice Pack installed, but its file lists could not be written"
+msgstr "«Набор японской озвучки» установлен, но не удалось записать списки его файлов"
+
+#: src/install/install.cpp src/install/update.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Done"
+msgstr "Готово"
+
+#: src/install/iso.cpp
+msgid "the disc image's folders nest too deep (not an ISO 9660 image?)"
+msgstr "слишком глубокая вложенность папок в образе диска (это не образ ISO 9660?)"
+
+#: src/install/iso.cpp
+msgid "the disc image is truncated"
+msgstr "образ диска обрезан"
+
+#: src/install/iso.cpp
+msgid "the disc image has a file split over several extents, which is not supported"
+msgstr "в образе диска есть файл, разбитый на несколько экстентов; это не поддерживается"
+
+#: src/install/iso.cpp
+msgid "the disc image could not be opened"
+msgstr "не удалось открыть образ диска"
+
+#: src/install/iso.cpp
+msgid "this is not an ISO 9660 disc image"
+msgstr "это не образ диска ISO 9660"
+
+#: src/install/iso.cpp
+msgid "the folder could not be read: {1}"
+msgstr "не удалось прочитать папку: {1}"
+
+#: src/install/iso.cpp
+msgid "no PS3_GAME/PARAM.SFO in this disc image: it is not a PS3 game disc, or it is still disc-encrypted"
+msgstr "в этом образе диска нет PS3_GAME/PARAM.SFO: это не диск с игрой для PS3, или с образа еще не снято дисковое шифрование"
+
+#: src/install/iso.cpp
+msgid "no PS3_GAME/PARAM.SFO in this folder: choose the folder that contains PS3_GAME"
+msgstr "в этой папке нет PS3_GAME/PARAM.SFO: выберите папку, в которой находится PS3_GAME"
+
+#: src/install/iso.cpp
+msgid "this is {1}, not Drakengard 3 (US) {2}. Only the US disc is supported."
+msgstr "это {1}, а не Drakengard 3 (США) {2}. Поддерживается только американский диск."
+
+#: src/install/iso.cpp
+msgid "this disc is version {1}; only version {2} is supported."
+msgstr "версия этого диска — {1}; поддерживается только версия {2}."
+
+#: src/install/iso.cpp
+msgid "the disc has no PS3_GAME/USRDIR/EBOOT.BIN"
+msgstr "на диске нет PS3_GAME/USRDIR/EBOOT.BIN"
+
+#: src/install/iso.cpp
+msgid "this disc image's EBOOT.BIN does not match the supported release. If the image came straight from a disc drive it is still disc-encrypted: make a decrypted one (for example with PS3 Disc Dumper)."
+msgstr "EBOOT.BIN в этом образе диска не соответствует поддерживаемому изданию. Если образ снят прямо с дисковода, с него еще не снято дисковое шифрование: сделайте расшифрованный образ (например, с помощью PS3 Disc Dumper)."
+
+#: src/install/iso.cpp
+msgid "this folder's EBOOT.BIN does not match the supported release (BLUS31197 v01.00, no update)."
+msgstr "EBOOT.BIN в этой папке не соответствует поддерживаемому изданию (BLUS31197 v01.00, без обновления)."
+
+#: src/install/iso.cpp
+msgid "a read failed in {1} (the disc image is truncated?)"
+msgstr "ошибка чтения в {1} (образ диска обрезан?)"
+
+#: src/install/iso.cpp
+msgid "a write failed for {1} (disk full?)"
+msgstr "ошибка записи {1} (нет места на диске?)"
+
+#: src/install/keys.cpp
+msgid "NPDRM ERK (key revision 0x1C)"
+msgstr "NPDRM ERK (ревизия ключей 0x1C)"
+
+#: src/install/keys.cpp
+msgid "NPDRM RIV (key revision 0x1C)"
+msgstr "NPDRM RIV (ревизия ключей 0x1C)"
+
+#: src/install/keys.cpp
+msgid "NP klic free"
+msgstr "NP klic free"
+
+#: src/install/keys.cpp
+msgid "NP klic key"
+msgstr "NP klic key"
+
+#: src/install/keys.cpp
+msgid "APP ERK (key revision 0x1C)"
+msgstr "APP ERK (ревизия ключей 0x1C)"
+
+#: src/install/keys.cpp
+msgid "APP RIV (key revision 0x1C)"
+msgstr "APP RIV (ревизия ключей 0x1C)"
+
+#: src/install/keys.cpp
+msgid "not hex"
+msgstr "не шестнадцатеричное значение"
+
+#: src/install/keys.cpp
+msgid "{1} byte; this key is {2} ({3} hex digits)"
+msgid_plural "{1} bytes; this key is {2} ({3} hex digits)"
+msgstr[0] "{1} байт, а длина этого ключа — {2} (шестнадцатеричных цифр: {3})"
+msgstr[1] "{1} байта, а длина этого ключа — {2} (шестнадцатеричных цифр: {3})"
+msgstr[2] "{1} байт, а длина этого ключа — {2} (шестнадцатеричных цифр: {3})"
+
+#: src/install/keys.cpp
+msgid "line {1} is not name=hex"
+msgstr "строка {1} не имеет вида имя=hex"
+
+#: src/install/keys.cpp
+msgid "cannot read the key file"
+msgstr "не удается прочитать файл ключей"
+
+#: src/install/pkg.cpp src/install/self.cpp
+msgid "internal error: the cryptography self-test failed"
+msgstr "внутренняя ошибка: самопроверка криптографии не пройдена"
+
+#: src/install/pkg.cpp
+msgid "not a PS3 package"
+msgstr "не пакет PS3"
+
+#: src/install/pkg.cpp
+msgid "the package is cut short"
+msgstr "пакет обрезан"
+
+#: src/install/pkg.cpp
+msgid "cannot read the package"
+msgstr "не удается прочитать пакет"
+
+#: src/install/pkg.cpp
+msgid "the package's file table is damaged"
+msgstr "таблица файлов пакета повреждена"
+
+#: src/install/pkg.cpp
+msgid "the package names a file outside its folder"
+msgstr "в пакете указан файл за пределами его папки"
+
+#: src/install/pkg.cpp
+msgid "cannot open {1}"
+msgstr "не удается открыть {1}"
+
+#: src/install/pkg.cpp src/install/zip.cpp
+msgid "cannot write {1}"
+msgstr "не удается записать {1}"
+
+#: src/install/pkg.cpp src/install/zip.cpp
+msgid "disk full or not writable"
+msgstr "нет места на диске или запись недоступна"
+
+#: src/install/pkg.cpp
+msgid "the package is damaged (its checksum does not match): {1}"
+msgstr "пакет поврежден (контрольная сумма не совпадает): {1}"
+
+#: src/install/pkg.cpp
+msgid "the package has no {1}"
+msgstr "в пакете нет {1}"
+
+#: src/install/pkg.cpp
+msgid "{1} is too large to read whole"
+msgstr "{1} слишком велик, чтобы прочитать его целиком"
+
+#: src/install/pkg.cpp
+msgid "cannot read {1} from {2}"
+msgstr "не удается прочитать {1} из {2}"
+
+#: src/install/self.cpp
+msgid "not a SELF"
+msgstr "не файл SELF"
+
+#: src/install/self.cpp
+msgid "the SELF's header is damaged"
+msgstr "заголовок SELF поврежден"
+
+#: src/install/self.cpp
+msgid "not an application SELF (type {1})"
+msgstr "не SELF приложения (тип {1})"
+
+#: src/install/self.cpp
+msgid "this NPDRM SELF has a per-console licence (type {1}), which the setup cannot open"
+msgstr "у этого NPDRM SELF лицензия, привязанная к консоли (тип {1}); установщик не может его открыть"
+
+#: src/install/self.cpp
+msgid "the keys do not open this EBOOT.BIN"
+msgstr "ключи не подходят к этому EBOOT.BIN"
+
+#: src/install/self.cpp
+msgid "the SELF's metadata is damaged"
+msgstr "метаданные SELF повреждены"
+
+#: src/install/self.cpp
+msgid "the SELF does not hold a 64-bit big-endian ELF"
+msgstr "в SELF нет 64-битного ELF с порядком байтов big-endian"
+
+#: src/install/self.cpp
+msgid "the SELF's ELF headers are damaged"
+msgstr "заголовки ELF в SELF повреждены"
+
+#: src/install/self.cpp
+msgid "the SELF's segment table is damaged"
+msgstr "таблица сегментов SELF повреждена"
+
+#: src/install/self.cpp
+msgid "a segment of the SELF does not decompress (damaged, or the wrong keys)"
+msgstr "сегмент SELF не распаковывается (поврежден или неверные ключи)"
+
+#: src/install/update.cpp
+msgid "not an https address: {1}"
+msgstr "не https-адрес: {1}"
+
+#: src/install/update.cpp
+msgid "GitHub could not be reached (error {1})"
+msgstr "не удалось связаться с GitHub (ошибка {1})"
+
+#: src/install/update.cpp
+msgid "GitHub answered {1}"
+msgstr "GitHub ответил кодом {1}"
+
+#: src/install/update.cpp
+msgid "the download stopped (error {1})"
+msgstr "загрузка прервалась (ошибка {1})"
+
+#: src/install/update.cpp
+msgid "could not write the download"
+msgstr "не удалось записать загруженный файл"
+
+#: src/install/update.cpp
+msgid "Downloading"
+msgstr "Загрузка"
+
+#: src/install/update.cpp
+msgid "Checking the download"
+msgstr "Проверка загрузки"
+
+#: src/install/update.cpp
+msgid "Unpacking"
+msgstr "Распаковка"
+
+#: src/install/update.cpp src/ui/wizard.cpp
+msgid "Installing"
+msgstr "Установка"
+
+#: src/install/update.cpp
+msgid "Updates are installed this way on Windows only."
+msgstr "Таким способом обновления устанавливаются только в Windows."
+
+#: src/install/update.cpp
+msgid "Could not make the folder {1}."
+msgstr "Не удалось создать папку {1}."
+
+#: src/install/update.cpp
+msgid "Not enough space on the drive: the update needs about {1} MB while it is installed."
+msgstr "Недостаточно места на диске: на время установки обновлению нужно около {1} МБ."
+
+#: src/install/update.cpp
+msgid "Could not write {1}."
+msgstr "Не удалось записать {1}."
+
+#: src/install/update.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Cancelled"
+msgstr "Отменено"
+
+#: src/install/update.cpp
+msgid "The download failed: {1}."
+msgstr "Не удалось загрузить обновление: {1}."
+
+#: src/install/update.cpp
+msgid "The download is not the size GitHub lists for it. Nothing was installed."
+msgstr "Размер загруженного файла не совпадает с указанным на GitHub. Ничего не установлено."
+
+#: src/install/update.cpp
+msgid "The download does not match the SHA-256 GitHub lists for it. Nothing was installed."
+msgstr "SHA-256 загруженного файла не совпадает с указанным на GitHub. Ничего не установлено."
+
+#: src/install/update.cpp
+msgid "The download could not be unpacked: {1}."
+msgstr "Не удалось распаковать загруженный файл: {1}."
+
+#: src/install/update.cpp
+msgid "The download names a file outside its folder ({1}). Nothing was installed."
+msgstr "В загруженном архиве указан файл за пределами его папки ({1}). Ничего не установлено."
+
+#: src/install/update.cpp
+msgid "The download has no dod3.exe. Nothing was installed."
+msgstr "В загруженном архиве нет dod3.exe. Ничего не установлено."
+
+#: src/install/update.cpp
+msgid "The download could not be unpacked ({1}): {2}."
+msgstr "Не удалось распаковать загруженный файл ({1}): {2}."
+
+#: src/install/update.cpp
+msgid "{1} could not be replaced (is another program using it?). Every file was put back as it was."
+msgstr "Не удалось заменить {1} (файл занят другой программой?). Все файлы возвращены в прежнее состояние."
+
+#: src/install/update.cpp
+msgid "{1} could not be replaced (is another program using it?). Some files could not be put back: unzip the release over this folder to finish."
+msgstr "Не удалось заменить {1} (файл занят другой программой?). Некоторые файлы вернуть не удалось: чтобы завершить обновление, распакуйте архив релиза в эту папку с заменой файлов."
+
+#: src/install/zip.cpp
+msgid "cannot read the archive"
+msgstr "не удается прочитать архив"
+
+#: src/install/zip.cpp
+msgid "not a .zip archive"
+msgstr "не архив .zip"
+
+#: src/install/zip.cpp
+msgid "a ZIP64 archive, which the setup does not read: unpack it and add what is inside"
+msgstr "архив ZIP64, а такие установщик не читает: распакуйте его и добавьте содержимое"
+
+#: src/install/zip.cpp
+msgid "the archive is cut short"
+msgstr "архив обрезан"
+
+#: src/install/zip.cpp
+msgid "the archive's directory is damaged"
+msgstr "каталог архива поврежден"
+
+#: src/install/zip.cpp
+msgid "an encrypted archive"
+msgstr "зашифрованный архив"
+
+#: src/install/zip.cpp
+msgid "the archive uses a compression the setup does not read ({1})"
+msgstr "в архиве используется сжатие, которое установщик не читает ({1})"
+
+#: src/install/zip.cpp
+msgid "the archive names a file outside its folder"
+msgstr "в архиве указан файл за пределами его папки"
+
+#: src/install/zip.cpp
+msgid "cannot read {1} from the archive"
+msgstr "не удается прочитать {1} из архива"
+
+#: src/install/zip.cpp
+msgid "internal error: zlib"
+msgstr "внутренняя ошибка: zlib"
+
+#: src/install/zip.cpp
+msgid "{1} in the archive is damaged"
+msgstr "{1} в архиве поврежден"
+
+#: src/install/zip.cpp
+msgid "{1} in the archive is damaged (its checksum does not match)"
+msgstr "{1} в архиве поврежден (контрольная сумма не совпадает)"
+
+#: src/patches/sysset.cpp
+msgid "Shadow Quality"
+msgstr "Качество теней"
+
+#: src/patches/sysset.cpp
+msgid "Sharper, more defined shadows."
+msgstr "Более резкие и четкие тени."
+
+#: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "Original"
+msgstr "Как в оригинале"
+
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgid "High"
+msgstr "Высокое"
+
+#: src/patches/sysset.cpp
+msgid "Ultra"
+msgstr "Ультра"
+
+#: src/patches/sysset.cpp
+msgid "Motion Blur"
+msgstr "Размытие в движении"
+
+#: src/patches/sysset.cpp
+msgid "Blur on fast movement of the camera and characters."
+msgstr "Размытие при быстром движении камеры и персонажей."
+
+#: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "On"
+msgstr "Вкл."
+
+#: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "Off"
+msgstr "Выкл."
+
+#: src/patches/sysset.cpp
+msgid "Post-Processing"
+msgstr "Постобработка"
+
+#: src/patches/sysset.cpp
+msgid "Depth of field, bloom and the game's colour grading."
+msgstr "Глубина резкости, свечение и цветокоррекция игры."
+
+#: src/patches/sysset.cpp
+msgid "Depth of Field"
+msgstr "Глубина резкости"
+
+#: src/patches/sysset.cpp
+msgid "The blur of what is near and far. Off keeps the bloom."
+msgstr "Размытие ближнего и дальнего планов. При «Выкл.» свечение остается."
+
+#: src/patches/sysset.cpp
+msgid "Draw Distance"
+msgstr "Дальность прорисовки"
+
+#: src/patches/sysset.cpp
+msgid "How far away props, plants and other scenery are drawn."
+msgstr "На каком расстоянии отрисовываются предметы, растения и прочее окружение."
+
+#: src/patches/sysset.cpp
+msgid "Tree Detail"
+msgstr "Детализация деревьев"
+
+#: src/patches/sysset.cpp
+msgid "How far trees show and stay detailed. From the next area."
+msgstr "На каком расстоянии деревья видны и сохраняют детали. Действует со следующей локации."
+
+#: src/patches/sysset.cpp
+msgid "Blood on Screen"
+msgstr "Кровь на экране"
+
+#: src/patches/sysset.cpp
+msgid "Blood splashes and the low-health border over the screen."
+msgstr "Брызги крови и рамка на экране при низком здоровье."
+
+#: src/patches/sysset.cpp
+msgid "Border Only"
+msgstr "Только рамка"
+
+#: src/ui/launcher.cpp
+msgid "Display"
+msgstr "Экран"
+
+#: src/ui/launcher.cpp
+msgid "Graphics"
+msgstr "Графика"
+
+#: src/ui/launcher.cpp
+msgid "Controls"
+msgstr "Управление"
+
+#: src/ui/launcher.cpp
+msgid "System"
+msgstr "Система"
+
+#: src/ui/launcher.cpp
+msgid "Cheats"
+msgstr "Читы"
+
+#: src/ui/launcher.cpp
+msgid "Window Size"
+msgstr "Размер окна"
+
+#: src/ui/launcher.cpp
+msgid "The window's size when the display mode is Windowed."
+msgstr "Размер окна в режиме экрана «Оконный»."
+
+#: src/ui/launcher.cpp
+msgid "Mouse Camera"
+msgstr "Обзор мышью"
+
+#: src/ui/launcher.cpp
+msgid "The mouse turns the camera while the game is in front."
+msgstr "Мышь поворачивает камеру, пока окно игры активно."
+
+#: src/ui/launcher.cpp
+msgid "Camera Speed"
+msgstr "Скорость камеры"
+
+#: src/ui/launcher.cpp
+msgid "Console keeps the stick's speed at any frame rate."
+msgstr "«Как на консоли»: скорость стика одинакова при любой частоте кадров."
+
+#: src/ui/launcher.cpp
+msgid "Console"
+msgstr "Как на консоли"
+
+#: src/ui/launcher.cpp src/ui/setup_shared.cpp
+msgid "Language"
+msgstr "Язык"
+
+#: src/ui/launcher.cpp
+msgid "The game's text and subtitles. The disc has English and French."
+msgstr "Текст и субтитры игры. На диске есть английский и французский."
+
+#: src/ui/launcher.cpp
+msgid "Launcher Language"
+msgstr "Язык лаунчера"
+
+#: src/ui/launcher.cpp
+msgid "This launcher's and the setup's own text. Auto follows the system's language."
+msgstr "Текст самого лаунчера и установщика. «Авто» — язык системы."
+
+#: src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "Auto"
+msgstr "Авто"
+
+#: src/ui/launcher.cpp
+msgid "Trophy Pop-ups"
+msgstr "Уведомления о трофеях"
+
+#: src/ui/launcher.cpp
+msgid "Show a trophy at the top right of the game as you earn it."
+msgstr "Показывать трофей в правом верхнем углу игры, когда вы его получаете."
+
+#: src/ui/launcher.cpp
+msgid "Launcher at Start"
+msgstr "Лаунчер при запуске"
+
+#: src/ui/launcher.cpp
+msgid "Open this at start. Off, DOD3_LAUNCHER=1 in the environment opens it anyway."
+msgstr "Открывать лаунчер при запуске. Если выключено, его все равно откроет DOD3_LAUNCHER=1 в переменных окружения."
+
+#: src/ui/launcher.cpp
+msgid "Open this at start. Hold Shift (Option on a Mac) to open it anyway."
+msgstr "Открывать лаунчер при запуске. Чтобы открыть его в любом случае, удерживайте Shift (Option на Mac)."
+
+#: src/ui/launcher.cpp
+msgid "Infinite Health"
+msgstr "Бесконечное здоровье"
+
+#: src/ui/launcher.cpp
+msgid "Your health stays full, Zero's or the dragon's. Enemies are hurt as usual."
+msgstr "Здоровье Зеро и дракона всегда полное. Враги получают урон как обычно."
+
+#: src/ui/launcher.cpp
+msgid "Full Intoner Gauge"
+msgstr "Полная шкала Певчей"
+
+#: src/ui/launcher.cpp
+msgid "The Intoner gauge fills at the first blood and stays full, in Intoner mode too."
+msgstr "Шкала Певчей заполняется с первой пролитой кровью и остается полной, в том числе в режиме Певчей."
+
+#: src/ui/launcher.cpp
+msgid "Infinite Items"
+msgstr "Бесконечные предметы"
+
+#: src/ui/launcher.cpp
+msgid "Items are not used up."
+msgstr "Предметы не расходуются."
+
+#: src/ui/launcher.cpp
+msgid "Frozen Time Limits"
+msgstr "Заморозка таймера"
+
+#: src/ui/launcher.cpp
+msgid "A mission's time limit does not count down."
+msgstr "Отсчет времени в миссиях на время остановлен."
+
+#: src/ui/launcher.cpp
+msgid "Final Song Auto-Play"
+msgstr "Автоигра финальной песни"
+
+#: src/ui/launcher.cpp
+msgid "Branch D's final song presses every note for you, on its time."
+msgstr "В финальной песне ветки D все ноты нажимаются за вас, точно в такт."
+
+#: src/ui/launcher.cpp
+msgid "Check for Updates"
+msgstr "Проверка обновлений"
+
+#: src/ui/launcher.cpp
+msgid "Ask GitHub for a newer release when this opens; Update, at the bottom, installs it."
+msgstr "При открытии лаунчера проверять на GitHub, не вышел ли новый релиз; установить его можно через «Обновление» внизу."
+
+#: src/ui/launcher.cpp
+msgid "Move Forward"
+msgstr "Движение вперед"
+
+#: src/ui/launcher.cpp
+msgid "Move Back"
+msgstr "Движение назад"
+
+#: src/ui/launcher.cpp
+msgid "Move Left"
+msgstr "Движение влево"
+
+#: src/ui/launcher.cpp
+msgid "Move Right"
+msgstr "Движение вправо"
+
+#: src/ui/launcher.cpp
+msgid "Cross"
+msgstr "Крест"
+
+#: src/ui/launcher.cpp
+msgid "Circle"
+msgstr "Круг"
+
+#: src/ui/launcher.cpp
+msgid "Square"
+msgstr "Квадрат"
+
+#: src/ui/launcher.cpp
+msgid "Triangle"
+msgstr "Треугольник"
+
+#: src/ui/launcher.cpp
+msgid "Start"
+msgstr "Start"
+
+#: src/ui/launcher.cpp
+msgid "Select"
+msgstr "Select"
+
+#: src/ui/launcher.cpp
+msgid "D-Pad Up"
+msgstr "Крестовина вверх"
+
+#: src/ui/launcher.cpp
+msgid "D-Pad Down"
+msgstr "Крестовина вниз"
+
+#: src/ui/launcher.cpp
+msgid "D-Pad Left"
+msgstr "Крестовина влево"
+
+#: src/ui/launcher.cpp
+msgid "D-Pad Right"
+msgstr "Крестовина вправо"
+
+#: src/ui/launcher.cpp
+msgid "Camera Up"
+msgstr "Камера вверх"
+
+#: src/ui/launcher.cpp
+msgid "Camera Down"
+msgstr "Камера вниз"
+
+#: src/ui/launcher.cpp
+msgid "Camera Left"
+msgstr "Камера влево"
+
+#: src/ui/launcher.cpp
+msgid "Camera Right"
+msgstr "Камера вправо"
+
+#: src/ui/launcher.cpp
+msgid "Switched off: the game starts without it. Its files are kept, to switch it on again."
+msgstr "Отключено: игра запускается без этого мода. Его файлы сохранены, чтобы его можно было включить снова."
+
+#: src/ui/launcher.cpp
+msgid "Drakengard 3 packages and archives (.pkg, .zip)"
+msgstr "Пакеты и архивы Drakengard 3 (.pkg, .zip)"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "All files"
+msgstr "Все файлы"
+
+#: src/ui/launcher.cpp
+msgid "{1}: this is the game itself. To install it again, use Game Files."
+msgstr "{1}: это сама игра. Чтобы установить ее заново, откройте «Файлы игры»."
+
+#: src/ui/launcher.cpp
+msgid "{1} on"
+msgstr "{1}: включено"
+
+#: src/ui/launcher.cpp
+msgid "{1} off"
+msgstr "{1}: отключено"
+
+#: src/ui/launcher.cpp
+msgid "{1} was not switched on"
+msgstr "{1}: не удалось включить"
+
+#: src/ui/launcher.cpp
+msgid "{1} was not switched off"
+msgstr "{1}: не удалось отключить"
+
+#: src/ui/launcher.cpp
+msgid "Could not save dod3.ini"
+msgstr "Не удалось сохранить dod3.ini"
+
+#: src/ui/launcher.cpp
+msgid "Saved"
+msgstr "Сохранено"
+
+#: src/ui/launcher.cpp
+msgid "Spanish translation"
+msgstr "Испанский перевод"
+
+#: src/ui/launcher.cpp
+msgid "Spanish translation (off)"
+msgstr "Испанский перевод (откл.)"
+
+#: src/ui/launcher.cpp src/ui/setup_shared.cpp
+msgid "DLC Undub"
+msgstr "DLC Undub"
+
+#: src/ui/launcher.cpp
+msgid "{1} other"
+msgid_plural "{1} others"
+msgstr[0] "{1} другой мод"
+msgstr[1] "{1} других мода"
+msgstr[2] "{1} других модов"
+
+#: src/ui/launcher.cpp
+msgid "None installed"
+msgstr "Не установлены"
+
+#: src/ui/launcher.cpp
+msgid "{1} fps"
+msgstr "{1} к/с"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Play"
+msgstr "Играть"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Mods"
+msgstr "Моды"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "{1} of {2} installed"
+msgstr "Установлено {1} из {2}"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "DLC"
+msgstr "DLC"
+
+#: src/ui/launcher.cpp
+msgid "Settings"
+msgstr "Настройки"
+
+#: src/ui/launcher.cpp
+msgid "Trophies"
+msgstr "Трофеи"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Quit"
+msgstr "Выход"
+
+#: src/ui/launcher.cpp
+msgid "Version {1}"
+msgstr "Версия {1}"
+
+#: src/ui/launcher.cpp
+msgid "Update to {1}"
+msgstr "Обновление до {1}"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Game Files"
+msgstr "Файлы игры"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Installed"
+msgstr "Установлено"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Partly installed"
+msgstr "Установлено частично"
+
+#: src/ui/launcher.cpp
+msgid "Not installed"
+msgstr "Не установлено"
+
+#: src/ui/launcher.cpp
+msgid "Needs the Japanese Voice Pack: add its package on the DLC page first."
+msgstr "Нужен «Набор японской озвучки»: сначала добавьте его пакет на странице DLC."
+
+#: src/ui/launcher.cpp
+msgid "Remove"
+msgstr "Удалить"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Add Files..."
+msgstr "Добавить файлы..."
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Add DLC Packages..."
+msgstr "Добавить пакеты DLC..."
+
+#: src/ui/launcher.cpp
+msgid "Add mods"
+msgstr "Добавление модов"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Add DLC packages"
+msgstr "Добавление пакетов DLC"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Add Folder..."
+msgstr "Добавить папку..."
+
+#: src/ui/launcher.cpp
+msgid "A mod's folder (the DLC Undub's holds GAME and ISO)"
+msgstr "Папка мода (в папке DLC Undub находятся GAME и ISO)"
+
+#: src/ui/launcher.cpp
+msgid "Any mod package for the game (.pkg), a movie archive (.zip) or a mod's folder, as downloaded. Your own game files are never changed."
+msgstr "Любой пакет мода для игры (.pkg), архив с видеороликами (.zip) или папка мода — в том виде, в каком вы их скачали. Ваши собственные файлы игры не изменяются."
+
+#: src/ui/launcher.cpp
+msgid "The PSN packages you own (UP0082-NPUB31251_00-...). No licence files are needed."
+msgstr "Пакеты из PSN, которые у вас есть (UP0082-NPUB31251_00-...). Файлы лицензий не нужны."
+
+#: src/ui/launcher.cpp
+msgid "Story"
+msgstr "Сюжет"
+
+#: src/ui/launcher.cpp
+msgid "Voices"
+msgstr "Озвучка"
+
+#: src/ui/launcher.cpp
+msgid "Music"
+msgstr "Музыка"
+
+#: src/ui/launcher.cpp
+msgid "Outfits and Weapons"
+msgstr "Наряды и оружие"
+
+#: src/ui/launcher.cpp
+msgid "The Japanese Voice Pack brings Japanese voices to the main story (Change Outfits/Music > Voice), and with the DLC Undub to the DLC chapters too."
+msgstr "«Набор японской озвучки» добавляет японскую озвучку в основной сюжет (Change Outfits/Music > Voice), а вместе с DLC Undub — и в главы DLC."
+
+#: src/ui/launcher.cpp
+msgctxt "heading"
+msgid "Remove"
+msgstr "Удаление"
+
+#: src/ui/launcher.cpp
+msgid "Ready to Install"
+msgstr "Готово к установке"
+
+#: src/ui/launcher.cpp
+msgid "The DLC Undub needs the Japanese Voice Pack: add its package too (or install it first)."
+msgstr "Для DLC Undub нужен «Набор японской озвучки»: добавьте и его пакет (или сначала установите его)."
+
+#: src/ui/launcher.cpp
+msgid "An older version of the setup installed this mod, without a list of its files. Add the 1.01 update package (Add Files) to remove it: the update puts back the files the mod replaced, and all the mods are removed."
+msgstr "Этот мод установлен старой версией установщика, без списка файлов. Чтобы удалить его, добавьте пакет обновления 1.01 («Добавить файлы»): обновление вернет файлы, замененные модом, а все моды будут удалены."
+
+#: src/ui/launcher.cpp
+msgid "All the installed mods are removed, and the update installed again."
+msgstr "Все установленные моды будут удалены, а обновление установлено заново."
+
+#: src/ui/launcher.cpp
+msgid "Needs {1}; {2} free."
+msgstr "Нужно {1}; свободно {2}."
+
+#: src/ui/launcher.cpp
+msgid "Not enough space on the drive."
+msgstr "Недостаточно места на диске."
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Install"
+msgstr "Установить"
+
+#: src/ui/launcher.cpp
+msgid "Add files"
+msgstr "Добавление файлов"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Cancel"
+msgstr "Отмена"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Cancelling..."
+msgstr "Отмена..."
+
+#: src/ui/launcher.cpp
+msgid "Removed"
+msgstr "Удалено"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Failed"
+msgstr "Ошибка"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "The part that was being installed has been taken out again; the parts before it stay."
+msgstr "Часть, которая устанавливалась, убрана; то, что было установлено до нее, осталось."
+
+#: src/ui/launcher.cpp
+msgid "{1} is out: Update, at the bottom"
+msgstr "Вышла версия {1}: «Обновление» внизу"
+
+#: src/ui/launcher.cpp
+msgid "Close the launcher and start dod3.exe again to play {1}."
+msgstr "Закройте лаунчер и снова запустите dod3.exe, чтобы играть в версии {1}."
+
+#: src/ui/launcher.cpp
+msgid "{1} of {2} files"
+msgstr "Файлов: {1} из {2}"
+
+#: src/ui/launcher.cpp
+msgid "Its SHA-256 against the one GitHub lists"
+msgstr "Сверка SHA-256 с указанным на GitHub"
+
+#: src/ui/launcher.cpp src/ui/look.cpp src/ui/wizard.cpp
+msgid "{1} of {2}"
+msgstr "{1} из {2}"
+
+#: src/ui/launcher.cpp
+msgid "The launcher starts again when it is done."
+msgstr "По завершении лаунчер запустится снова."
+
+#: src/ui/launcher.cpp
+msgid "Install Update"
+msgstr "Установить обновление"
+
+#: src/ui/launcher.cpp
+msgid "Release Page"
+msgstr "Страница релиза"
+
+#: src/ui/launcher.cpp
+msgid "Your game, saves and settings stay as they are. The launcher starts again when it is done."
+msgstr "Игра, сохранения и настройки останутся как есть. По завершении лаунчер запустится снова."
+
+#: src/ui/launcher.cpp
+msgid "Released {1}"
+msgstr "Выпущено {1}"
+
+#: src/ui/launcher.cpp
+msgid "{1} download"
+msgstr "загрузка {1}"
+
+#: src/ui/launcher.cpp
+msgid "you have {1}"
+msgstr "у вас {1}"
+
+#: src/ui/launcher.cpp
+msgid "Unzip the release from its page into this folder to finish."
+msgstr "Чтобы завершить обновление, распакуйте архив релиза с его страницы в эту папку."
+
+#: src/ui/launcher.cpp
+msgid "Custom ({1})"
+msgstr "Другое ({1})"
+
+#: src/ui/launcher.cpp
+msgid "Press a key or a mouse button  ·  Esc cancels"
+msgstr "Нажмите клавишу или кнопку мыши  ·  Esc — отмена"
+
+#: src/ui/launcher.cpp
+msgid "Not set"
+msgstr "Не назначено"
+
+#: src/ui/launcher.cpp
+msgid "Reset"
+msgstr "Сброс"
+
+#: src/ui/launcher.cpp
+msgid "KEYBOARD"
+msgstr "КЛАВИАТУРА"
+
+#: src/ui/launcher.cpp
+msgid "Click a row, then press the key or mouse button for it. The game's Controller Settings page says what each button does."
+msgstr "Щелкните строку, затем нажмите клавишу или кнопку мыши для нее. Что делает каждая кнопка, указано в игре на странице «Controller Settings»."
+
+#: src/ui/launcher.cpp
+msgid "Restore Defaults"
+msgstr "Восстановить по умолчанию"
+
+#: src/ui/launcher.cpp
+msgid "Defaults restored"
+msgstr "Восстановлено по умолчанию"
+
+#: src/ui/launcher.cpp
+msgctxt "heading"
+msgid "Update"
+msgstr "Обновление"
+
+#: src/ui/launcher.cpp
+msgid "Fan-made additions, installed beside your own game files."
+msgstr "Фанатские дополнения; устанавливаются рядом с вашими файлами игры."
+
+#: src/ui/launcher.cpp
+msgid "The downloadable content you own."
+msgstr "Загружаемый контент, который у вас есть."
+
+#: src/ui/launcher.cpp
+msgid "Earned as you play; kept with your saves."
+msgstr "Выдаются по ходу игры; хранятся вместе с сохранениями."
+
+#: src/ui/launcher.cpp
+msgid "A newer release of the port, from its GitHub page."
+msgstr "Новый релиз порта с его страницы на GitHub."
+
+#: src/ui/launcher.cpp
+msgid "Saved to dod3.ini as you change them; used at the next start."
+msgstr "Сохраняются в dod3.ini сразу при изменении; действуют со следующего запуска."
+
+#: src/ui/launcher.cpp
+msgid "Updated from {1} to {2}"
+msgstr "Обновлено с {1} до {2}"
+
+#: src/ui/look.cpp
+msgid "{1} GB"
+msgstr "{1} ГБ"
+
+#: src/ui/look.cpp
+msgid "{1} MB"
+msgstr "{1} МБ"
+
+#: src/ui/look.cpp
+msgid "Starting..."
+msgstr "Запуск..."
+
+#: src/ui/look.cpp
+msgid "Checking {1} file"
+msgid_plural "Checking {1} files"
+msgstr[0] "Проверяется {1} файл"
+msgstr[1] "Проверяются {1} файла"
+msgstr[2] "Проверяется {1} файлов"
+
+#: src/ui/settings_menu.cpp
+msgid "Resolution"
+msgstr "Разрешение"
+
+#: src/ui/settings_menu.cpp
+msgid "The resolution the game is drawn at."
+msgstr "Разрешение, в котором отрисовывается игра."
+
+#: src/ui/settings_menu.cpp
+msgid "Display Mode"
+msgstr "Режим экрана"
+
+#: src/ui/settings_menu.cpp
+msgid "Window, borderless window or fullscreen."
+msgstr "В окне, в окне без рамки или на весь экран."
+
+#: src/ui/settings_menu.cpp
+msgid "Windowed"
+msgstr "Оконный"
+
+#: src/ui/settings_menu.cpp
+msgid "Borderless"
+msgstr "Без рамки"
+
+#: src/ui/settings_menu.cpp
+msgid "Fullscreen"
+msgstr "Полноэкранный"
+
+#: src/ui/settings_menu.cpp
+msgid "Frame Rate"
+msgstr "Частота кадров"
+
+#: src/ui/settings_menu.cpp
+msgid "The frame rate limit. 60 is recommended."
+msgstr "Ограничение частоты кадров. Рекомендуется 60."
+
+#: src/ui/settings_menu.cpp
+msgid "30 (Original)"
+msgstr "30 (оригинал)"
+
+#: src/ui/settings_menu.cpp
+msgid "Adaptive"
+msgstr "Адаптивная"
+
+#: src/ui/settings_menu.cpp
+msgid "Unlimited"
+msgstr "Без ограничений"
+
+#: src/ui/settings_menu.cpp
+msgid "V-Sync"
+msgstr "Верт. синхронизация"
+
+#: src/ui/settings_menu.cpp
+msgid "Wait for the display's refresh."
+msgstr "Ждать обновления экрана."
+
+#: src/ui/settings_menu.cpp
+msgid "Anti-Aliasing"
+msgstr "Сглаживание"
+
+#: src/ui/settings_menu.cpp
+msgid "Smooths jagged edges. FXAA softens the picture slightly."
+msgstr "Сглаживает зубчатые края. FXAA слегка смягчает картинку."
+
+#: src/ui/settings_menu.cpp
+msgid "Texture Filtering"
+msgstr "Фильтрация текстур"
+
+#: src/ui/settings_menu.cpp
+msgid "Sharper ground and walls when seen at an angle."
+msgstr "Земля и стены под углом выглядят четче."
+
+#: src/ui/settings_menu.cpp
+msgid "Trilinear"
+msgstr "Трилинейная"
+
+#: src/ui/settings_menu.cpp
+msgid "2x Anisotropic"
+msgstr "Анизотропная 2x"
+
+#: src/ui/settings_menu.cpp
+msgid "4x Anisotropic"
+msgstr "Анизотропная 4x"
+
+#: src/ui/settings_menu.cpp
+msgid "8x Anisotropic"
+msgstr "Анизотропная 8x"
+
+#: src/ui/settings_menu.cpp
+msgid "16x Anisotropic"
+msgstr "Анизотропная 16x"
+
+#: src/ui/settings_menu.cpp
+msgid "Field of View"
+msgstr "Поле зрения"
+
+#: src/ui/settings_menu.cpp
+msgid "Widens the gameplay camera. Cutscenes keep their framing."
+msgstr "Расширяет обзор игровой камеры. В кат-сценах кадрирование не меняется."
+
+#: src/ui/settings_menu.cpp
+msgid "Default"
+msgstr "По умолчанию"
+
+#: src/ui/settings_menu.cpp
+msgid "Aspect Ratio"
+msgstr "Соотношение сторон"
+
+#: src/ui/settings_menu.cpp
+msgid "Your screen's shape. Auto follows the window."
+msgstr "Пропорции вашего экрана. «Авто» подстраивается под окно."
+
+#: src/ui/settings_menu.cpp
+msgid "Skip Intro"
+msgstr "Пропуск заставки"
+
+#: src/ui/settings_menu.cpp
+msgid "Skip the logos and the opening movie."
+msgstr "Пропускать логотипы и вступительный ролик."
+
+#: src/ui/settings_menu.cpp
+msgid "When Unfocused"
+msgstr "В фоновом режиме"
+
+#: src/ui/settings_menu.cpp
+msgid "What the game does while its window is in the background."
+msgstr "Что делает игра, пока ее окно в фоне."
+
+#: src/ui/settings_menu.cpp
+msgid "Keep Running"
+msgstr "Продолжать работу"
+
+#: src/ui/settings_menu.cpp
+msgid "Mute"
+msgstr "Без звука"
+
+#: src/ui/settings_menu.cpp
+msgid "Pause"
+msgstr "Пауза"
+
+#: src/ui/settings_menu.cpp
+msgid "Button Prompts"
+msgstr "Значки кнопок"
+
+#: src/ui/settings_menu.cpp
+msgid "The buttons the game shows. Auto follows the pad you hold."
+msgstr "Кнопки, которые показывает игра. «Авто» — по геймпаду в ваших руках."
+
+#: src/ui/settings_menu.cpp
+msgid "Keyboard"
+msgstr "Клавиатура"
+
+#: src/ui/settings_menu.cpp
+msgid "Mouse Sensitivity"
+msgstr "Чувствительность мыши"
+
+#: src/ui/settings_menu.cpp
+msgid "How far the mouse turns the camera."
+msgstr "Насколько сильно мышь поворачивает камеру."
+
+#: src/ui/settings_menu.cpp
+msgid "Renderer"
+msgstr "Рендерер"
+
+#: src/ui/settings_menu.cpp
+msgid "The graphics API the game is drawn with."
+msgstr "Графический API, которым отрисовывается игра."
+
+#: src/ui/settings_menu.cpp
+msgid "HDR"
+msgstr "HDR"
+
+#: src/ui/settings_menu.cpp
+msgid "On a display with HDR (EDR) headroom, such as a MacBook Pro's."
+msgstr "На экране с запасом яркости HDR (EDR), например в MacBook Pro."
+
+#: src/ui/settings_menu.cpp
+msgid "On a display with HDR on in Windows. Direct3D 12."
+msgstr "На экране с включенным в Windows HDR. Direct3D 12."
+
+#: src/ui/settings_menu.cpp
+msgid "HDR Brightness"
+msgstr "Яркость HDR"
+
+#: src/ui/settings_menu.cpp
+msgid "How bright white is in HDR. Auto: as the system's SDR white."
+msgstr "Яркость белого в HDR. «Авто»: как белый SDR в системе."
+
+#: src/ui/settings_menu.cpp
+msgid "How bright white is in HDR. Default: 203 nits, as in HDR games."
+msgstr "Яркость белого в HDR. «По умолчанию»: 203 нита, как в играх с HDR."
+
+#: src/ui/settings_menu.cpp
+msgid "As Windows"
+msgstr "Как в Windows"
+
+#: src/ui/settings_menu.cpp
+msgid "100 nits"
+msgstr "100 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "150 nits"
+msgstr "150 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "200 nits"
+msgstr "200 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "250 nits"
+msgstr "250 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "300 nits"
+msgstr "300 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "400 nits"
+msgstr "400 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "HDR Peak Brightness"
+msgstr "Пиковая яркость HDR"
+
+#: src/ui/settings_menu.cpp
+msgid "The brightest the display shows. Auto: what the display reports."
+msgstr "Максимальная яркость экрана. «Авто»: та, что сообщает сам экран."
+
+#: src/ui/settings_menu.cpp
+msgid "600 nits"
+msgstr "600 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "800 nits"
+msgstr "800 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "1000 nits"
+msgstr "1000 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "1500 nits"
+msgstr "1500 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "2000 nits"
+msgstr "2000 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "4000 nits"
+msgstr "4000 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "HDR Highlight Colour"
+msgstr "Цвет ярких участков HDR"
+
+#: src/ui/settings_menu.cpp
+msgid "How much colour the brightest light, such as fire, keeps."
+msgstr "Сколько цвета сохраняет самый яркий свет, например огонь."
+
+#: src/ui/settings_menu.cpp
+msgid "Balanced"
+msgstr "Сбалансированный"
+
+#: src/ui/settings_menu.cpp
+msgid "Full"
+msgstr "Полный"
+
+#: src/ui/settings_menu.cpp
+msgid "As SDR"
+msgstr "Как в SDR"
+
+#: src/ui/settings_menu.cpp
+msgid "Post-Processing Quality"
+msgstr "Качество постобработки"
+
+#: src/ui/settings_menu.cpp
+msgid "High: depth of field and bloom drawn smoothly above 720p."
+msgstr "«Высокое»: глубина резкости и свечение отрисовываются плавно при разрешении выше 720p."
+
+#: src/ui/setup_shared.cpp
+msgid "Spanish Translation"
+msgstr "Испанский перевод"
+
+#: src/ui/setup_shared.cpp
+msgid "The whole game in Spanish: text, menus, the title screen and subtitled movies. Add the US release's downloads as they are: the two .pkg files and MOVIES.zip, and the DLC and voice packages if you have those."
+msgstr "Вся игра на испанском: текст, меню, титульный экран и видеоролики с субтитрами. Добавьте файлы, скачанные для американского издания, как есть: два файла .pkg и MOVIES.zip, а также пакеты для DLC и озвучки, если они у вас есть."
+
+#: src/ui/setup_shared.cpp
+msgid "Story and mission text"
+msgstr "Текст сюжета и миссий"
+
+#: src/ui/setup_shared.cpp
+msgid "Title screen and menus"
+msgstr "Титульный экран и меню"
+
+#: src/ui/setup_shared.cpp
+msgid "Movies"
+msgstr "Видеоролики"
+
+#: src/ui/setup_shared.cpp
+msgid "DLC chapters"
+msgstr "Главы DLC"
+
+#: src/ui/setup_shared.cpp
+msgid "with the DLC"
+msgstr "с DLC"
+
+#: src/ui/setup_shared.cpp
+msgid "Japanese voices' movies"
+msgstr "Видеоролики для японской озвучки"
+
+#: src/ui/setup_shared.cpp
+msgid "with the Japanese Voice Pack"
+msgstr "с набором японской озвучки"
+
+#: src/ui/setup_shared.cpp
+msgid "Canzah and Slow · prototype 0.707"
+msgstr "Canzah и Slow · прототип 0.707"
+
+#: src/ui/setup_shared.cpp
+msgid "Japanese voices for the six DLC chapters, retimed to match. Follows the game's own Voice setting (Change Outfits/Music > Voice). Add its folder, the one holding GAME and ISO, with Add Folder."
+msgstr "Японская озвучка шести глав DLC с подогнанным таймингом. Язык озвучки выбирается игровой настройкой Voice (Change Outfits/Music > Voice). Добавьте папку мода — ту, в которой находятся GAME и ISO, — кнопкой «Добавить папку»."
+
+#: src/ui/setup_shared.cpp
+msgid "Japanese voices for the DLC chapters"
+msgstr "Японская озвучка глав DLC"
+
+#: src/ui/setup_shared.cpp
+msgid "Choose the launcher's language. You can change it later in Settings."
+msgstr "Выберите язык лаунчера. Изменить его можно позже в настройках."
+
+#: src/ui/setup_shared.cpp
+msgid "Continue"
+msgstr "Продолжить"
+
+#: src/ui/trophies.cpp
+msgid "Earned"
+msgstr "Получено"
+
+#: src/ui/trophies.cpp
+msgid "Jan"
+msgstr "янв."
+
+#: src/ui/trophies.cpp
+msgid "Feb"
+msgstr "февр."
+
+#: src/ui/trophies.cpp
+msgid "Mar"
+msgstr "мар."
+
+#: src/ui/trophies.cpp
+msgid "Apr"
+msgstr "апр."
+
+#: src/ui/trophies.cpp
+msgid "May"
+msgstr "мая"
+
+#: src/ui/trophies.cpp
+msgid "Jun"
+msgstr "июн."
+
+#: src/ui/trophies.cpp
+msgid "Jul"
+msgstr "июл."
+
+#: src/ui/trophies.cpp
+msgid "Aug"
+msgstr "авг."
+
+#: src/ui/trophies.cpp
+msgid "Sep"
+msgstr "сент."
+
+#: src/ui/trophies.cpp
+msgid "Oct"
+msgstr "окт."
+
+#: src/ui/trophies.cpp
+msgid "Nov"
+msgstr "нояб."
+
+#: src/ui/trophies.cpp
+msgid "Dec"
+msgstr "дек."
+
+#. a date: {1} the day, {2} the month's short name, {3} the year ("4 Oct 2026")
+#: src/ui/trophies.cpp
+msgid "{1} {2} {3}"
+msgstr "{1} {2} {3}"
+
+#: src/ui/trophies.cpp
+msgid "Platinum"
+msgstr "Платина"
+
+#: src/ui/trophies.cpp
+msgid "Gold"
+msgstr "Золото"
+
+#: src/ui/trophies.cpp
+msgid "Silver"
+msgstr "Серебро"
+
+#: src/ui/trophies.cpp
+msgid "Bronze"
+msgstr "Бронза"
+
+#: src/ui/trophies.cpp
+msgid "Trophy"
+msgstr "Трофей"
+
+#: src/ui/trophies.cpp
+msgid "No trophy list in this install"
+msgstr "В установке нет списка трофеев"
+
+#: src/ui/trophies.cpp
+msgid "{1} of {2} earned"
+msgstr "Получено {1} из {2}"
+
+#: src/ui/trophies.cpp
+msgid "Not earned"
+msgstr "Не получено"
+
+#: src/ui/trophies.cpp
+msgid "Hidden Trophy"
+msgstr "Скрытый трофей"
+
+#: src/ui/trophies.cpp
+msgid "Earn it to see what it is."
+msgstr "Получите его, чтобы узнать, что это."
+
+#: src/ui/trophies.cpp
+msgid "Reading the trophy list..."
+msgstr "Чтение списка трофеев..."
+
+#: src/ui/trophies.cpp
+msgid "No trophy list"
+msgstr "Нет списка трофеев"
+
+#: src/ui/trophies.cpp
+msgid "This install has no PS3_GAME/TROPDIR. Game Files, at the bottom, installs the disc again with it."
+msgstr "В этой установке нет PS3_GAME/TROPDIR. Через «Файлы игры» внизу можно заново установить диск вместе с этой папкой."
+
+#: src/ui/trophies.cpp
+msgid "{1} of {2} trophies earned"
+msgstr "Получено трофеев: {1} из {2}"
+
+#: src/ui/trophies.cpp
+msgctxt "filter"
+msgid "All"
+msgstr "Все"
+
+#: src/ui/trophies.cpp
+msgctxt "filter"
+msgid "Earned"
+msgstr "Полученные"
+
+#: src/ui/trophies.cpp
+msgctxt "filter"
+msgid "Not Earned"
+msgstr "Неполученные"
+
+#: src/ui/trophies.cpp
+msgid "Show Hidden"
+msgstr "Показывать скрытые"
+
+#: src/ui/wizard.cpp
+msgid "Add Drakengard 3 files"
+msgstr "Добавление файлов Drakengard 3"
+
+#: src/ui/wizard.cpp
+msgid "Drakengard 3 files (.iso, .pkg, .zip)"
+msgstr "Файлы Drakengard 3 (.iso, .pkg, .zip)"
+
+#: src/ui/wizard.cpp
+msgid "The folder that holds PS3_GAME, or a mod's folder"
+msgstr "Папка, в которой находится PS3_GAME, или папка мода"
+
+#: src/ui/wizard.cpp
+msgid "Adding {1}"
+msgstr "Будет добавлено: {1}"
+
+#: src/ui/wizard.cpp
+msgid "Added"
+msgstr "Добавлено"
+
+#: src/ui/wizard.cpp
+msgid "Required"
+msgstr "Обязательно"
+
+#: src/ui/wizard.cpp
+msgid "Optional"
+msgstr "Необязательно"
+
+#: src/ui/wizard.cpp
+msgid "The game"
+msgstr "Игра"
+
+#: src/ui/wizard.cpp
+msgid "The disc, as a decrypted .iso or the folder holding PS3_GAME; or the US PSN package (.pkg)."
+msgstr "Диск в виде расшифрованного .iso или папки с PS3_GAME либо пакет американского издания из PSN (.pkg)."
+
+#: src/ui/wizard.cpp
+msgid "The disc, as a decrypted .iso or the folder holding PS3_GAME."
+msgstr "Диск в виде расшифрованного .iso или папки с PS3_GAME."
+
+#: src/ui/wizard.cpp
+msgid "The update package, UP0082-BLUS31197_00-DOD3PATCH0000000 (.pkg)."
+msgstr "Пакет обновления UP0082-BLUS31197_00-DOD3PATCH0000000 (.pkg)."
+
+#: src/ui/wizard.cpp
+msgid "The DLC packages (.pkg) you own. No licence files are needed."
+msgstr "Пакеты DLC (.pkg), которые у вас есть. Файлы лицензий не нужны."
+
+#: src/ui/wizard.cpp
+msgid "Fan-made additions: the Spanish translation, the DLC Undub, any other mod package."
+msgstr "Фанатские дополнения: испанский перевод, DLC Undub, любой другой пакет мода."
+
+#: src/ui/wizard.cpp
+msgid "Keys"
+msgstr "Ключи"
+
+#: src/ui/wizard.cpp
+msgid "The keys that open the update's EBOOT.BIN, the game's executable."
+msgstr "Ключи, открывающие EBOOT.BIN из обновления — исполняемый файл игры."
+
+#: src/ui/wizard.cpp
+msgid "The keys that open the disc's EBOOT.BIN, the game's executable."
+msgstr "Ключи, открывающие EBOOT.BIN с диска — исполняемый файл игры."
+
+#: src/ui/wizard.cpp
+msgid "Add files on the next pages to replace any of the game's, or to add DLC."
+msgstr "На следующих страницах можно добавить файлы, чтобы заменить любые файлы игры или добавить DLC."
+
+#: src/ui/wizard.cpp
+msgid "Files can be added on any page; each one is recognised by itself. Nothing is changed in the files you add."
+msgstr "Файлы можно добавлять на любой странице: каждый распознается сам. Добавленные файлы не изменяются."
+
+#: src/ui/wizard.cpp
+msgid "Installed in "
+msgstr "Установлено в "
+
+#: src/ui/wizard.cpp
+msgid "Installing to "
+msgstr "Установка в "
+
+#: src/ui/wizard.cpp
+msgid "Needed"
+msgstr "Требуется"
+
+#: src/ui/wizard.cpp
+msgid "Installed. Add it again to replace it."
+msgstr "Установлено. Чтобы заменить, добавьте заново."
+
+#: src/ui/wizard.cpp
+msgid "Game"
+msgstr "Игра"
+
+#: src/ui/wizard.cpp
+msgid "The disc (BLUS31197) or the US PSN package (NPUB31251)"
+msgstr "Диск (BLUS31197) или пакет американского издания из PSN (NPUB31251)"
+
+#: src/ui/wizard.cpp
+msgid "The disc (BLUS31197)"
+msgstr "Диск (BLUS31197)"
+
+#: src/ui/wizard.cpp
+msgid "Add a decrypted .iso or the PSN package (UP0082-NPUB31251_00-DOD3MAINGAME0000) with Add Files, or the folder holding PS3_GAME with Add Folder."
+msgstr "Добавьте расшифрованный .iso или пакет PSN (UP0082-NPUB31251_00-DOD3MAINGAME0000) кнопкой «Добавить файлы» либо папку с PS3_GAME кнопкой «Добавить папку»."
+
+#: src/ui/wizard.cpp
+msgid "Add a decrypted .iso with Add Files, or the folder holding PS3_GAME with Add Folder."
+msgstr "Добавьте расшифрованный .iso кнопкой «Добавить файлы» либо папку с PS3_GAME кнопкой «Добавить папку»."
+
+#: src/ui/wizard.cpp
+msgid "PSN package"
+msgstr "Пакет PSN"
+
+#: src/ui/wizard.cpp
+msgid "Disc folder"
+msgstr "Папка диска"
+
+#: src/ui/wizard.cpp
+msgid "Disc image"
+msgstr "Образ диска"
+
+#: src/ui/wizard.cpp
+msgid "Add the update package (.pkg) with Add Files: the disc release's, which the PSN release takes too."
+msgstr "Добавьте пакет обновления (.pkg) кнопкой «Добавить файлы»: он от дискового издания, но подходит и для издания из PSN."
+
+#: src/ui/wizard.cpp
+msgid "Package"
+msgstr "Пакет"
+
+#: src/ui/wizard.cpp
+msgid "STORY"
+msgstr "СЮЖЕТ"
+
+#: src/ui/wizard.cpp
+msgid "VOICES"
+msgstr "ОЗВУЧКА"
+
+#: src/ui/wizard.cpp
+msgid "MUSIC"
+msgstr "МУЗЫКА"
+
+#: src/ui/wizard.cpp
+msgid "OUTFITS AND WEAPONS"
+msgstr "НАРЯДЫ И ОРУЖИЕ"
+
+#: src/ui/wizard.cpp
+msgid "Switched off"
+msgstr "Отключено"
+
+#: src/ui/wizard.cpp
+msgid "Not added"
+msgstr "Не добавлено"
+
+#: src/ui/wizard.cpp
+msgid "added"
+msgstr "добавлено"
+
+#: src/ui/wizard.cpp
+msgid "installed"
+msgstr "установлено"
+
+#: src/ui/wizard.cpp
+msgid "Needs the Japanese Voice Pack: add its package on the DLC page too."
+msgstr "Нужен «Набор японской озвучки»: добавьте и его пакет на странице DLC."
+
+#: src/ui/wizard.cpp
+msgid "Any other mod package for the game (.pkg) can be added too."
+msgstr "Можно добавить и любой другой пакет мода для игры (.pkg)."
+
+#: src/ui/wizard.cpp
+msgid "Installed mods are taken out with Remove, in the launcher's Mods page."
+msgstr "Установленные моды удаляются кнопкой «Удалить» на странице «Моды» в лаунчере."
+
+#: src/ui/wizard.cpp
+msgid "The game's executable is made from the update's EBOOT.BIN, which is encrypted. Enter the keys that open it, as hex. They are checked by decrypting it, and kept in this install for next time."
+msgstr "Исполняемый файл игры создается из EBOOT.BIN обновления, а он зашифрован. Введите ключи, которые его открывают, в шестнадцатеричном виде. Они проверяются расшифровкой файла и сохраняются в этой установке на будущее."
+
+#: src/ui/wizard.cpp
+msgid "The game's executable is made from the disc's EBOOT.BIN, which is encrypted. Enter the keys that open it, as hex. They are checked by decrypting it, and kept in this install for next time."
+msgstr "Исполняемый файл игры создается из EBOOT.BIN с диска, а он зашифрован. Введите ключи, которые его открывают, в шестнадцатеричном виде. Они проверяются расшифровкой файла и сохраняются в этой установке на будущее."
+
+#: src/ui/wizard.cpp
+msgid "{1} byte"
+msgid_plural "{1} bytes"
+msgstr[0] "{1} байт"
+msgstr[1] "{1} байта"
+msgstr[2] "{1} байт"
+
+#: src/ui/wizard.cpp
+msgid "Load Key File..."
+msgstr "Загрузить файл ключей..."
+
+#: src/ui/wizard.cpp
+msgid "A key file (name=hex lines)"
+msgstr "Файл ключей (строки вида имя=hex)"
+
+#: src/ui/wizard.cpp
+msgid "Key files (.txt)"
+msgstr "Файлы ключей (.txt)"
+
+#: src/ui/wizard.cpp
+msgid "{1} of {2} keys found in {3}"
+msgstr "В {3} найдено ключей: {1} из {2}"
+
+#: src/ui/wizard.cpp
+msgid "Add the update package on the Game Files page: the executable is made from it."
+msgstr "Добавьте пакет обновления на странице «Файлы игры»: из него создается исполняемый файл."
+
+#: src/ui/wizard.cpp
+msgid "Add the disc on the Game Files page: the executable is made from it."
+msgstr "Добавьте диск на странице «Файлы игры»: из него создается исполняемый файл."
+
+#: src/ui/wizard.cpp
+msgid "Checking the keys..."
+msgstr "Проверка ключей..."
+
+#: src/ui/wizard.cpp
+msgid "These keys open the game's executable."
+msgstr "Эти ключи открывают исполняемый файл игры."
+
+#: src/ui/wizard.cpp
+msgid "These keys do not open EBOOT.BIN. Check each one against your key set (key revision 0x1C)."
+msgstr "Эти ключи не открывают EBOOT.BIN. Сверьте каждый со своим набором ключей (ревизия ключей 0x1C)."
+
+#: src/ui/wizard.cpp
+msgid "Everything added is installed already."
+msgstr "Все добавленное уже установлено."
+
+#: src/ui/wizard.cpp
+msgid "Add the game's files first."
+msgstr "Сначала добавьте файлы игры."
+
+#: src/ui/wizard.cpp
+msgid "Game (PSN package)"
+msgstr "Игра (пакет PSN)"
+
+#: src/ui/wizard.cpp
+msgid "Game disc"
+msgstr "Диск с игрой"
+
+#: src/ui/wizard.cpp
+msgid "The game's executable, made with your keys"
+msgstr "Исполняемый файл игры, созданный с вашими ключами"
+
+#: src/ui/wizard.cpp
+msgid "The game's executable, made from the update"
+msgstr "Исполняемый файл игры, созданный из обновления"
+
+#: src/ui/wizard.cpp
+msgid "The game's executable, made from the disc"
+msgstr "Исполняемый файл игры, созданный из файла на диске"
+
+#: src/ui/wizard.cpp
+msgid "Needs {1}; {2} free on the drive."
+msgstr "Нужно {1}; на диске свободно {2}."
+
+#: src/ui/wizard.cpp
+msgid "To "
+msgstr "Куда: "
+
+#: src/ui/wizard.cpp
+msgid "Not enough space. Free {1}, or install fewer DLC packs."
+msgstr "Недостаточно места. Освободите {1} или установите меньше наборов DLC."
+
+#: src/ui/wizard.cpp
+msgid "  ·  {1} MB/s  ·  about {2} min {3} s left"
+msgstr "  ·  {1} МБ/с  ·  осталось около {2} мин {3} с"
+
+#: src/ui/wizard.cpp
+msgid "none"
+msgstr "нет"
+
+#: src/ui/wizard.cpp
+msgid "From now on the game opens on its launcher: Play, and the mods, the DLC and the settings."
+msgstr "Теперь игра открывается с лаунчера: «Играть», а также моды, DLC и настройки."
+
+#: src/ui/wizard.cpp
+msgid "The game is needed"
+msgstr "Нужна игра"
+
+#: src/ui/wizard.cpp
+msgid "The update is needed"
+msgstr "Нужно обновление"
+
+#: src/ui/wizard.cpp
+msgid "{1} added"
+msgid_plural "{1} added"
+msgstr[0] "Добавлено: {1}"
+msgstr[1] "Добавлено: {1}"
+msgstr[2] "Добавлено: {1}"
+
+#: src/ui/wizard.cpp
+msgid "{1} installed"
+msgid_plural "{1} installed"
+msgstr[0] "Установлено: {1}"
+msgstr[1] "Установлено: {1}"
+msgstr[2] "Установлено: {1}"
+
+#: src/ui/wizard.cpp
+msgid "Checked"
+msgstr "Проверены"
+
+#: src/ui/wizard.cpp
+msgid "Needed for the executable"
+msgstr "Нужны для исполняемого файла"
+
+#: src/ui/wizard.cpp
+msgid "Welcome"
+msgstr "Добро пожаловать"
+
+#: src/ui/wizard.cpp
+msgctxt "heading"
+msgid "Install"
+msgstr "Установка"
+
+#: src/ui/wizard.cpp
+msgid "Version {1}  ·  Setup"
+msgstr "Версия {1}  ·  Установка"
+
+#: src/ui/wizard.cpp
+msgid "Add More"
+msgstr "Добавить еще"
+
+#: src/ui/wizard.cpp
+msgid "Close"
+msgstr "Закрыть"
+
+#: src/ui/wizard.cpp
+msgid "Next"
+msgstr "Далее"
+
+#: src/ui/wizard.cpp
+msgid "Back"
+msgstr "Назад"
+
+#: src/ui/wizard.cpp
+msgid "Skip"
+msgstr "Пропустить"
+
+#: src/ui/wizard.cpp
+msgid "Drakengard 3 is installed. Add DLC here, or replace any of the game's files."
+msgstr "Drakengard 3 установлена. Здесь можно добавить DLC или заменить любые файлы игры."
+
+#: src/ui/wizard.cpp
+msgid "Drakengard 3 Recompiled installs the game from your own copy of it."
+msgstr "Drakengard 3 Recompiled устанавливает игру из вашей собственной копии."
+
+#: src/ui/wizard.cpp
+msgid "The game and its 1.01 update."
+msgstr "Игра и ее обновление 1.01."
+
+#: src/ui/wizard.cpp
+msgid "The game disc."
+msgstr "Диск с игрой."
+
+#: src/ui/wizard.cpp
+msgid "Optional: the packs you own. More can be added later, from the launcher."
+msgstr "Необязательно: наборы, которые у вас есть. Другие можно добавить позже из лаунчера."
+
+#: src/ui/wizard.cpp
+msgid "Optional: fan-made additions, installed beside your own game files."
+msgstr "Необязательно: фанатские дополнения; устанавливаются рядом с вашими файлами игры."
+
+#: src/ui/wizard.cpp
+msgid "The keys that open the game's executable, EBOOT.BIN."
+msgstr "Ключи, открывающие исполняемый файл игры — EBOOT.BIN."
+
+#: src/ui/wizard.cpp
+msgid "Ready to install."
+msgstr "Все готово к установке."
+
+#: src/ui/wizard.cpp
+msgid "Nothing new to install."
+msgstr "Нет ничего нового для установки."
+
+#: src/ui/wizard.cpp
+msgid "The game's files are copied beside the game; this takes a few minutes."
+msgstr "Файлы игры копируются в папку рядом с программой; это займет несколько минут."
+
+#: src/ui/wizard.cpp
+msgid "Drakengard 3 is ready to play."
+msgstr "Drakengard 3 готова к игре."
+
+#: src/ui/wizard.cpp
+msgid "Nothing more was installed."
+msgstr "Больше ничего не установлено."
+
+#: src/ui/wizard.cpp
+msgid "Installation Failed"
+msgstr "Установка не удалась"
+
+#: src/ui/wizard.cpp
+msgid "Something went wrong while installing."
+msgstr "Во время установки что-то пошло не так."

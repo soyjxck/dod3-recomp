@@ -25,6 +25,7 @@ bool png_rgba(const std::vector<uint8_t>& file, std::vector<uint8_t>* rgba, int*
 namespace fs = std::filesystem;
 using namespace look;
 using dod3::tr;
+using dod3::trc;
 using dod3::trf;
 
 namespace {
@@ -287,14 +288,15 @@ void TrophiesPanel::draw(Kit& k, ImVec2 body, ImVec2 size, bool focus)
     ImGui::Dummy(ImVec2(0, k.px(4)));
 
     /* All / Earned / Not Earned, and Show Hidden */
-    static const char* const kFilters[3] = { TR_NOOP("All"), TR_NOOP("Earned"), TR_NOOP("Not Earned") };
+    /* (the tabs name the trophies shown: "filter" tells them from one trophy's state) */
+    const char* const filters[3] = { trc("filter", "All"), trc("filter", "Earned"), trc("filter", "Not Earned") };
     if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1)) s.filter = (s.filter + 2) % 3;
     if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1)) s.filter = (s.filter + 1) % 3;
     const float x0 = ImGui::GetCursorScreenPos().x, right = x0 + ImGui::GetContentRegionAvail().x;
     float x = x0;
     const float y = ImGui::GetCursorScreenPos().y;
     for (int f = 0; f < 3; f++) {
-        const char* name = tr(kFilters[f]);
+        const char* name = filters[f];
         const ImVec2 ts = k.text_size(k.F.semibold, 14, name);
         const ImVec2 tp(x, y), tsz(ts.x + k.px(32), k.px(36));
         ImGui::SetCursorScreenPos(tp);

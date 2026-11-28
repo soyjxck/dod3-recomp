@@ -40,6 +40,7 @@ cp ps3recomp/LICENSE "$out/LICENSE-ps3recomp.txt"
 cp third_party/imgui/LICENSE.txt "$out/LICENSE-imgui.txt"
 cp third_party/gamecontrollerdb/LICENSE.txt "$out/LICENSE-gamecontrollerdb.txt"
 cp third_party/fonts/inter/LICENSE.txt "$out/LICENSE-inter.txt"
+cp src/res/icons/LICENSE-octicons.txt "$out/LICENSE-octicons.txt"
 
 # What the executable links: nothing outside this list may be needed, or the
 # release only runs where that library happens to be installed.

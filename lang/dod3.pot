@@ -885,7 +885,7 @@ msgstr ""
 msgid "Console"
 msgstr ""
 
-#: src/ui/launcher.cpp
+#: src/ui/launcher.cpp src/ui/setup_shared.cpp
 msgid "Language"
 msgstr ""
 
@@ -1739,6 +1739,14 @@ msgstr ""
 msgid "Japanese voices for the DLC chapters"
 msgstr ""
 
+#: src/ui/setup_shared.cpp
+msgid "Choose the launcher's language. You can change it later in Settings."
+msgstr ""
+
+#: src/ui/setup_shared.cpp
+msgid "Continue"
+msgstr ""
+
 #: src/ui/trophies.cpp
 msgid "Earned"
 msgstr ""
@@ -1853,10 +1861,17 @@ msgid "{1} of {2} trophies earned"
 msgstr ""
 
 #: src/ui/trophies.cpp
+msgctxt "filter"
 msgid "All"
 msgstr ""
 
 #: src/ui/trophies.cpp
+msgctxt "filter"
+msgid "Earned"
+msgstr ""
+
+#: src/ui/trophies.cpp
+msgctxt "filter"
 msgid "Not Earned"
 msgstr ""
 

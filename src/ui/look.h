@@ -65,6 +65,13 @@ void style();
  * cleaned of its logos (any thread); a texture of them (the UI's thread). */
 bool art_pixels(const std::vector<uint8_t>& png, std::vector<uint8_t>* rgba, int* w, int* h);
 ImTextureData* art_texture(const std::vector<uint8_t>& rgba, int w, int h);
+/* An outline filled, as a white texture `size` pixels square with its
+ * coverage in the alpha, for an icon drawn in any colour: `contours` closed
+ * polylines in a unit square, x and y in turn, `counts` points each
+ * (non-zero winding; src/ui/link_icons.h). Delete it after ui_shutdown. */
+ImTextureData* outline_texture(const float* xy, const int* counts, int contours, int size);
+/* An https page in the player's browser. */
+void open_url(const std::string& url);
 /* The install's own copy, if it has one. Delete it after ui_shutdown. */
 ImTextureData* load_art(const std::filesystem::path& base);
 

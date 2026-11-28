@@ -1,7 +1,10 @@
 /* What the launcher and the setup share besides their look (ui/setup_shared.h). */
 #include "ui/setup_shared.h"
 #include "lang.h"   /* TR_NOOP: shown through tr() */
+#include "ui/ini.h"
 #include "util.h"
+
+#include <algorithm>
 
 #include <cstdlib>
 #include <cstring>
@@ -140,6 +143,93 @@ std::string mod_source_line(const ModInfo& about)
 {
     if (about.file.empty() || about.content_id.empty()) return about.file + about.content_id;
     return about.file + " \xC2\xB7 " + about.content_id;
+}
+
+void LanguagePage::start(const fs::path& ini_path)
+{
+    ini = ini_path;
+    list.clear();
+    open = false;
+    const std::vector<dod3::Language> langs = dod3::languages();
+    if (langs.empty() || getenv("DOD3_UI_LANGUAGE")) return;
+    if (dod3::ini_read(ini).count("DOD3_UI_LANGUAGE")) return;
+    list.push_back({ "en", "English" });
+    list.insert(list.end(), langs.begin(), langs.end());
+    const std::string now = dod3::language();   /* the system's, where there is a translation for it */
+    sel = 0;
+    for (size_t i = 0; i < list.size(); i++)
+        if (list[i].code == now) sel = (int)i;
+    open = true;
+    focus = true;
+    at = -1;
+}
+
+bool LanguagePage::draw(look::Kit& k, bool press)
+{
+    using namespace look;
+    using dod3::tr;
+    if (at < 0) at = k.now;
+    ImVec2 body, size;
+    k.panel_frame(tr("Language"), tr("Choose the launcher's language. You can change it later in Settings."),
+                  ease_out((float)(k.now - at) / 0.3f), false, &body, &size);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImGuiIO& io = ImGui::GetIO();
+    bool done = press;
+    int pick = sel;
+    ImGui::SetCursorScreenPos(body);
+    ImGui::BeginChild("##languages", ImVec2(size.x, size.y - k.px(64)), ImGuiChildFlags_NavFlattened,
+                      ImGuiWindowFlags_NoBackground);
+    for (int i = 0; i < (int)list.size(); i++) {
+        const std::string& name = list[(size_t)i].name;   /* each under its own name */
+        const float w = ImGui::GetContentRegionAvail().x - k.px(4), h = k.px(54);
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        const bool on = i == sel;
+        ImGui::PushID(i);
+        if (focus && on && io.NavVisible) ImGui::SetKeyboardFocusHere();
+        Kit::hit("##language", ImVec2(w, h));
+        if (on) ImGui::SetItemDefaultFocus();   /* the keyboard or a pad starts from it */
+        const bool hot = Kit::hot_item();
+        if (k.cooldown == 0) {
+            /* pointed at with the mouse, or reached with the keyboard or a pad: selected */
+            if (ImGui::IsItemClicked() || (ImGui::IsItemFocused() && io.NavVisible)) pick = i;
+            if (ImGui::IsItemActivated() && !ImGui::IsMouseClicked(0)) done = true; /* Enter, Space, a pad's confirm */
+        }
+        float& a = k.anim_of(ImGui::GetItemID());
+        k.approach(a, hot || on ? 1.0f : 0.0f);
+        ImGui::PopID();
+        dl->AddRectFilled(p, p + ImVec2(w, h), IM_COL32(255, 255, 255, (int)(on ? 22 : 6 + 10 * a)), k.px(12));
+        if (on) dl->AddRect(p, p + ImVec2(w, h), alpha(kAccentHi, 0.9f), k.px(12), 0, k.px(1.5f));
+        const ImVec2 c(p.x + k.px(26), p.y + h / 2);
+        if (on)
+            k.dot(dl, c, kAccentHi);
+        else
+            k.ring(dl, c, kFaint);
+        const ImVec2 ts = k.text_size(k.F.medium, 17, name.c_str());
+        dl->AddText(k.F.medium, k.px(17), ImVec2(p.x + k.px(48), p.y + (h - ts.y) / 2),
+                    on ? kText : alpha(kText, 0.72f), name.c_str());
+        ImGui::Dummy(ImVec2(0, k.px(4)));
+    }
+    ImGui::EndChild();
+    focus = false;
+    if (pick != sel) {   /* the page in that language at once */
+        sel = pick;
+        dod3::set_language(list[(size_t)sel].code);
+    }
+    /* the foot: the way on */
+    const float y = body.y + size.y - k.px(44), right = body.x + size.x;
+    dl->AddLine(ImVec2(body.x, y - k.px(16)), ImVec2(right, y - k.px(16)), kLine);
+    const char* go = tr("Continue");
+    const float bw = std::max(k.px(136), k.button_width(go));
+    ImGui::SetCursorScreenPos(ImVec2(right - bw, y));
+    if (k.button(go, bw / k.s, ButtonKind::Main)) done = true;
+    if (!io.NavVisible && k.cooldown == 0 && Kit::confirm_pressed()) done = true;
+    if (!done) return false;
+    const std::string code = list[(size_t)sel].code;
+    dod3::set_language(code);
+    dod3::ini_write(ini, { { "DOD3_UI_LANGUAGE", code.c_str() } });
+    open = false;
+    k.cooldown = 6;   /* the key that answered does not also press what is shown next */
+    return true;
 }
 
 std::vector<std::string> env_list(const char* var, char sep)

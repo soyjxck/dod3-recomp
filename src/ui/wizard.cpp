@@ -18,7 +18,9 @@
  * DOD3_SETUP_AUTO=<n> presses the primary button of the next n pages; with
  * DOD3_SETUP_GRAB=<prefix>, every page is saved as <prefix>_<n>.ppm (the
  * platform's grab: <prefix>.req -> <prefix>.ppm), DOD3_SETUP_GRAB_AT=<n>
- * frames after it opens (40). */
+ * frames after it opens (40). The first start's language page
+ * (ui/setup_shared.h) counts as a page; it is not shown with
+ * DOD3_UI_LANGUAGE in the environment. */
 #include "ui/ui.h"
 #include "ui/look.h"
 #include "ui/setup_shared.h"   /* the files added and the install, on their own threads */
@@ -35,6 +37,8 @@
 #include <future>
 #include <map>
 #include <utility>
+
+const char* dod3_settings_path_now();   /* main.cpp: the dod3.ini the game will read */
 
 namespace dod3setup {
 
@@ -72,6 +76,7 @@ struct Wizard : Kit {
     FileChecks checks;
     std::vector<std::string> notes;   /* what the last files added came to */
     InstallJob job;
+    LanguagePage ask;   /* the first start: which language */
 
     /* the Keys page: a field per key; a check (decrypting the executable)
      * runs whenever all of them are well-formed and have changed since */
@@ -970,6 +975,16 @@ struct Wizard : Kit {
         backdrop(art, art ? ease_out((float)(now - art_at) / 1.2f) : 0.0f, 1.0f);
         begin_window("##setup");
         title();
+        if (ask.open) {   /* the first start: the language, before the first page */
+            const bool press = tests.auto_left > 0 && page_frames >= std::max(45, tests.grab_at + 5);
+            if (ask.draw(*this, press)) {
+                if (press) tests.auto_left--;
+                go(Page::Welcome);
+            }
+            ImGui::End();
+            toast_draw();
+            return kGoOn;
+        }
         steps();
 
         const auto [h, sub] = heading();
@@ -1017,6 +1032,7 @@ int run_installer(const fs::path& base)
     for (const std::string& f : env_list("DOD3_SETUP_ADD", '|')) paths.push_back(fs::u8path(f));
     w.add(paths);
     w.have = installed(base);
+    w.ask.start(fs::path(dod3_settings_path_now()));
     {   /* the keys this install was made with, if any */
         Keys k;
         std::string err;
