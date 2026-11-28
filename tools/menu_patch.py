@@ -85,7 +85,8 @@ MAX_ROWS = 7     # the layout's
 PAGES = 5        # our root entries: Graphics, System, Advanced Graphics, Picture, Quit Game
 CMD_BEGIN, CMD_CHANGE, CMD_ISDEF, CMD_RESET, CMD_APPLY, CMD_CHANGED, CMD_SKIPINTRO, CMD_OPEN, CMD_ROWS, CMD_FOV, \
     CMD_GRAPHICS_SHOWN, CMD_CAM_DT, CMD_CAM_ACTIVE, CMD_CAM_AXIS, CMD_CAM_VIEW, \
-    CMD_ASPECT, CMD_ASPECT_FOV, CMD_HUD, CMD_DLC_JPVOICE, CMD_QUIT = range(20)
+    CMD_ASPECT, CMD_ASPECT_FOV, CMD_HUD, CMD_DLC_JPVOICE, CMD_QUIT, \
+    CMD_FREECAM_POV, CMD_FREECAM_LOC, CMD_FREECAM_ROT, CMD_FREECAM_FOV = range(24)
 
 GAME = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'game', 'disc')
 ROOT = os.path.join(GAME, 'PS3_GAME', 'USRDIR', 'SQEX03GAME')
@@ -100,12 +101,18 @@ def main():
     out = args[0] if args else None
     show = '--show' in sys.argv
     header = None
+    game_dir = GAME
     for x in sys.argv[1:]:
         if x.startswith('--header='): header = x[9:]
+        elif x.startswith('--game='): game_dir = x[7:]
     global ROOT, SRC, ORIG_SHA1
     v101 = '--eboot=101' in sys.argv
     if v101:
-        ROOT, ORIG_SHA1 = ROOT_101, ORIG_SHA1_101
+        ROOT = os.path.join(game_dir, 'game', 'BLES00000', 'USRDIR', 'PATCH', 'SQEX03GAME')
+        ORIG_SHA1 = ORIG_SHA1_101
+        SRC = ROOT + '/COOKEDPS3/SQEX03GAME.XXX'
+    else:
+        ROOT = os.path.join(game_dir, 'PS3_GAME', 'USRDIR', 'SQEX03GAME')
         SRC = ROOT + '/COOKEDPS3/SQEX03GAME.XXX'
     disasm.load_natives([ROOT + '/COOKEDPS3/' + n for n in ('CORE.XXX', 'ENGINE.XXX', 'GAMEFRAMEWORK.XXX', 'SQEX03GAME.XXX')])
     u = upk.decompress(SRC)
@@ -117,9 +124,9 @@ def main():
     OPT, ROOTC, DISP = 'Sqex03GameHUDOption', 'Sqex03GameHUDOptionRoot', 'Sqex03GameHUDOptionDisplay'
     bridge = graphics_page(pk, new, show)
 
-    def bridge_via(gi, cmd, a=None, b=None):
+    def bridge_via(gi, cmd, a=None, b=None, *extra):
         # the bridge reached through `gi`: the function's own way to the GameInfo
-        c = bridge(cmd, a, b)
+        c = bridge(cmd, a, b, *extra)
         subst(c, lambda n: pk.text(n) == 'self.m_xGameInfo', lambda n: clone(gi))
         return c
 
@@ -288,6 +295,32 @@ def main():
     rot = st[pk.find(st, 'self.m_rMatineeInterpRotation = out OutVT.POV.Rotation')].parts[1][1]
     view = bridge_via(gi, CMD_CAM_VIEW, clone(rot), clone(third))
     st.insert(i + 2, view)
+    # ... and the free camera (src/input/freecam.cpp): hand it the view's POV
+    # and pawn; when active, write its Location, Rotation and FOV back into
+    # OutVT.POV before SetRotation/SetLocation and FillCameraCache.
+    pov = st[pk.find(st, 'out OutVT.POV = self.m_xBfrOutVT.POV')].parts[0][1]
+    loc_lhs = st[pk.find(st, 'out OutVT.POV.Location = self.m_vDebugCameraLocation')].parts[0][1]
+    rot_lhs = st[pk.find(st, 'out OutVT.POV.Rotation = self.m_rDebugCameraRotation')].parts[0][1]
+    def struct_imp(sname):
+        hits = [-idx for idx, imp in enumerate(pk.imps, 1) if imp[3] == sname and imp[1] == 'ScriptStruct']
+        assert len(hits) == 1, (sname, hits)
+        return hits[0]
+    def field_imp(sname, fname):
+        hits = [-idx for idx, imp in enumerate(pk.imps, 1) if imp[3] == fname and pk.oname(imp[2]) == sname]
+        assert len(hits) == 1, (sname, fname, hits)
+        return hits[0]
+    def member(base_lhs, sidx, fidx):
+        return Node(0x35, [('obj', fidx), ('obj', sidx), ('u8', 0), ('u8', 1), ('e', clone(base_lhs))])
+    vec_s, rot_s = struct_imp('Vector'), struct_imp('Rotator')
+    fc_call = bridge_via(gi, CMD_FREECAM_POV, clone(third), clone(pov), pk.local(f, 'xGamePawn'))
+    fc_skip = Node(0x07, [('jmp', st[i + 3].mem), ('e', pk.native('NotEqual_IntInt', fc_call, pk.int_(0)))])
+    fc_stmts = [fc_skip]
+    for axis, fn in enumerate(('X', 'Y', 'Z')):
+        fc_stmts.append(pk.let(member(loc_lhs, vec_s, field_imp('Vector', fn)), bridge_via(gi, CMD_FREECAM_LOC, pk.int_(axis))))
+    for axis, fn in enumerate(('Pitch', 'Yaw', 'Roll')):
+        fc_stmts.append(pk.let(member(rot_lhs, rot_s, field_imp('Rotator', fn)), bridge_via(gi, CMD_FREECAM_ROT, pk.int_(axis))))
+    fc_stmts.append(pk.let(clone(fov), bridge_via(gi, CMD_FREECAM_FOV)))
+    st[i + 3:i + 3] = fc_stmts
     new[f] = st
 
     # ---- the aspect ratio: through the port ----
@@ -686,10 +719,10 @@ def graphics_page(pk, new, show):
     i = pk.find(st, 'self.m_xGameInfo.self.m_xOption.UpdateDisplayParam()')
     call_tpl = st[i]
     ret = st[-2:]      # return nothing; <end>
-    def bridge(cmd, a=None, b=None):
+    def bridge(cmd, a=None, b=None, *extra):
         n = clone(call_tpl)
         c = inner_call(n)   # the innermost call node: its arguments go in
-        args = [pk.int_(cmd), a if a is not None else pk.int_(0), b if b is not None else pk.int_(0)]
+        args = [pk.int_(cmd), a if a is not None else pk.int_(0), b if b is not None else pk.int_(0)] + list(extra)
         c.parts = c.parts[:1] + [('e', x) for x in args] + [('u8', 0x16)]
         return n
 

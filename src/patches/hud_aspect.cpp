@@ -44,6 +44,7 @@
 #include "ppu_recomp.h"
 #include "cpu/eboot.h"   /* the EBOOT version's addresses */
 #include "cpu/ppu.h"
+#include "input/freecam.h"
 #include "patches/hud_aspect.h"
 
 extern "C" void rsx_present_set_content_aspect(float aspect);   /* rsx_draw_engine.h */
@@ -93,6 +94,8 @@ void wrf(uint32_t a, float f)
 
 struct Fit {
     bool on;                     /* between the HUD's begin and end, the top entry ours */
+    bool fitted;                 /* non-16:9 aspect fit active */
+    bool hidden;                 /* F7 HUD hide active (src/input/freecam.cpp) */
     bool full;                   /* a full-screen rectangle's transform */
     bool radar;                  /* the radar's: the 16:9 HUD's, marked */
     bool pause;                  /* the pause screen's: clipped at the HUD's sides */
@@ -136,13 +139,14 @@ bool is_moved_base(uint32_t d, int n, float* base, float* x, float* y)
 }
 
 /* The canvas's transform stack, found the first time by its top entry being
- * the move to the view's corner. */
-bool find_stack(uint32_t fc, uint32_t* stack, int* num, float* base, float* x, float* y)
+ * the move to the view's corner (or the base 2D projection at 16:9). */
+bool find_stack(uint32_t fc, bool allow_base, uint32_t* stack, int* num, float* base, float* x, float* y)
 {
     auto at = [&](uint32_t off) {
         const uint32_t d = vm_read32(fc + off);
         const int n = (int)vm_read32(fc + off + 4), mx = (int)vm_read32(fc + off + 8);
-        if (!d || (d & 3) || n < 2 || n > 32 || mx < n || mx > 4096) return false;
+        const int min_n = allow_base ? 1 : 2;
+        if (!d || (d & 3) || n < min_n || n > 32 || mx < n || mx > 4096) return false;
         if (!is_moved_base(d, n, base, x, y)) return false;
         *stack = fc + off;
         *num = n;
@@ -234,15 +238,35 @@ void set_radar()
 }
 void set_fill() { set_top(s.bw / 1280.0f, s.bh / 720.0f, s.bx, s.by, s.orig[kEntryCrc / 4] ^ 0x46554C4Cu, false); }
 
-void begin(uint32_t canvas)
+/* Collapse every 2D HUD quad off-screen (F7: src/input/freecam.cpp). */
+void set_hidden()
 {
-    s.on = s.full = s.radar = s.pause = false;
+    const uint32_t e = top();
+    if (!e) return;
+    float m[16] = {};
+    m[10] = 1.0f;
+    m[12] = -2.0f;
+    m[13] = -2.0f;
+    m[15] = 1.0f;
+    for (uint32_t i = 0; i < 16; i++) wrf(e + 4 * i, m[i]);
+    vm_write32(e + kEntryCrc, s.orig[kEntryCrc / 4] ^ 0x48494445u);
+}
+
+void restore_orig()
+{
+    if (const uint32_t e = top())
+        for (uint32_t i = 0; i < kEntrySize / 4; i++) vm_write32(e + 4 * i, s.orig[i]);
+}
+
+void begin(uint32_t canvas, bool want_aspect, bool hide_hud)
+{
+    s.on = s.fitted = s.hidden = s.full = s.radar = s.pause = false;
     const uint32_t fc = canvas ? vm_read32(canvas + kCanvasFCanvas) : 0;
-    int w, h;
-    const float ar = canvas_aspect(canvas, &w, &h), hd = 16.0f / 9.0f;
-    if (!fc || ar == 0.0f) return;   /* a 16:9 view: the HUD fits as it is */
-    float bx, by;
-    if (!find_stack(fc, &s.stack, &s.num, s.base, &bx, &by)) {
+    int w = 0, h = 0;
+    const float ar = want_aspect ? canvas_aspect(canvas, &w, &h) : 0.0f, hd = 16.0f / 9.0f;
+    if (!fc || (ar == 0.0f && !hide_hud)) return;
+    float bx = 0.0f, by = 0.0f;
+    if (!find_stack(fc, ar == 0.0f, &s.stack, &s.num, s.base, &bx, &by)) {
         static bool told;
         if (!told) fprintf(stderr, "[hud] a %dx%d view, but no move at the top of its canvas's transforms\n", w, h);
         told = true;
@@ -251,46 +275,55 @@ void begin(uint32_t canvas)
     s.canvas = canvas;
     const uint32_t e = top();
     for (uint32_t i = 0; i < kEntrySize / 4; i++) s.orig[i] = vm_read32(e + 4 * i);
-    s.bx = bx;
-    s.by = by;
-    s.bw = (float)w;
-    s.bh = (float)h;
-    if (ar > hd) {   /* wider: the HUD as tall as the view, in its middle */
-        s.k = s.bh / 720.0f;
-        s.ox = bx + (s.bw - 1280.0f * s.k) / 2;
-        s.oy = by;
-    } else {         /* narrower: as wide */
-        s.k = s.bw / 1280.0f;
-        s.ox = bx;
-        s.oy = by + (s.bh - 720.0f * s.k) / 2;
-    }
-    /* The HUD's own code (the native part of it) places some things by the
-     * canvas's size; it is told the 1280x720 it was made for. */
     for (uint32_t i = 0; i < 2; i++) {
         s.clip[i] = vm_read32(canvas + kCanvasClipX + 4 * i);
         s.size[i] = vm_read32(canvas + kCanvasSizeX + 4 * i);
     }
-    wrf(canvas + kCanvasClipX, 1280.0f);
-    wrf(canvas + kCanvasClipY, 720.0f);
-    vm_write32(canvas + kCanvasSizeX, 1280);
-    vm_write32(canvas + kCanvasSizeY, 720);
-    set_fit();
+    s.hidden = hide_hud;
+    if (ar != 0.0f) {
+        s.fitted = true;
+        s.bx = bx;
+        s.by = by;
+        s.bw = (float)w;
+        s.bh = (float)h;
+        if (ar > hd) {   /* wider: the HUD as tall as the view, in its middle */
+            s.k = s.bh / 720.0f;
+            s.ox = bx + (s.bw - 1280.0f * s.k) / 2;
+            s.oy = by;
+        } else {         /* narrower: as wide */
+            s.k = s.bw / 1280.0f;
+            s.ox = bx;
+            s.oy = by + (s.bh - 720.0f * s.k) / 2;
+        }
+        /* The HUD's own code (the native part of it) places some things by the
+         * canvas's size; it is told the 1280x720 it was made for. */
+        wrf(canvas + kCanvasClipX, 1280.0f);
+        wrf(canvas + kCanvasClipY, 720.0f);
+        vm_write32(canvas + kCanvasSizeX, 1280);
+        vm_write32(canvas + kCanvasSizeY, 720);
+        static float told_k;
+        if (told_k != s.k)
+            fprintf(stderr, "[hud] a %dx%d view at %g,%g: the HUD at %g,%g, x%.4f\n", w, h, bx, by, s.ox, s.oy, s.k);
+        told_k = s.k;
+    }
+    if (s.hidden)
+        set_hidden();
+    else
+        set_fit();
     s.on = true;
-    static float told_k;
-    if (told_k != s.k)
-        fprintf(stderr, "[hud] a %dx%d view at %g,%g: the HUD at %g,%g, x%.4f\n", w, h, bx, by, s.ox, s.oy, s.k);
-    told_k = s.k;
 }
 
 void end()
 {
     if (!s.on) return;
-    s.on = s.full = s.radar = s.pause = false;
-    if (const uint32_t e = top())
-        for (uint32_t i = 0; i < kEntrySize / 4; i++) vm_write32(e + 4 * i, s.orig[i]);
-    for (uint32_t i = 0; i < 2; i++) {
-        vm_write32(s.canvas + kCanvasClipX + 4 * i, s.clip[i]);
-        vm_write32(s.canvas + kCanvasSizeX + 4 * i, s.size[i]);
+    const bool was_fitted = s.fitted;
+    s.on = s.fitted = s.hidden = s.full = s.radar = s.pause = false;
+    restore_orig();
+    if (was_fitted) {
+        for (uint32_t i = 0; i < 2; i++) {
+            vm_write32(s.canvas + kCanvasClipX + 4 * i, s.clip[i]);
+            vm_write32(s.canvas + kCanvasSizeX + 4 * i, s.size[i]);
+        }
     }
 }
 
@@ -312,7 +345,7 @@ void hook_canvas_project(ppu_context* ctx)
     const uint32_t self = (uint32_t)ctx->gpr[3], result = (uint32_t)ctx->gpr[5];
     DOD3_FN_CANVAS_PROJECT(ctx);
     dod3_drain(ctx);
-    if (s.on && !s.full && !s.radar && self == s.canvas && result) map_back(result);
+    if (s.on && s.fitted && !s.full && !s.radar && self == s.canvas && result) map_back(result);
 }
 
 /* ASqex03GameHUD::CalcTransformPosition: the screen positions of the points
@@ -322,7 +355,7 @@ void hook_hud_calc_transform(ppu_context* ctx)
     const uint32_t hud = (uint32_t)ctx->gpr[3];
     DOD3_FN_HUD_CALC_TRANSFORM(ctx);
     dod3_drain(ctx);
-    if (!s.on || s.full || s.radar || vm_read32(hud + DOD3_O_HUD_CANVAS) != s.canvas) return;
+    if (!s.on || !s.fitted || s.full || s.radar || vm_read32(hud + DOD3_O_HUD_CANVAS) != s.canvas) return;
     const uint32_t d = vm_read32(hud + DOD3_O_HUD_SCREEN_POS);
     const int n = (int)vm_read32(hud + DOD3_O_HUD_SCREEN_POS + 4);
     for (int i = 0; d && i < n && i < 1024; i++) {
@@ -345,38 +378,48 @@ void dod3_hud_aspect(int phase, uint32_t canvas, bool on)
         static const bool log = getenv("DOD3_ASPECT_LOG") != nullptr;
         if (log && ar != told) fprintf(stderr, "[hud] the view: %.4f (%dx%d canvas)\n", ar, w, h);
         told = ar;
-        begin(ar != 0.0f ? canvas : 0);
+        begin(canvas, ar != 0.0f, dod3_freecam_hud_hidden());
         break;
     }
     case 0: end(); break;
     case 2:
         if (s.on && !s.full) {
-            set_fill();
+            if (!s.hidden || s.pause) {
+                if (s.fitted) set_fill();
+            }
             s.full = true;
         }
         break;
     case 3:
         if (s.on && s.full) {
-            set_fit();
+            if (s.hidden && !s.pause) set_hidden();
+            else if (s.fitted) set_fit();
             s.full = false;
         }
         break;
     case 4:
         if (s.on && !s.full && !s.radar) {
-            set_radar();
+            if (!s.hidden || s.pause) {
+                if (s.fitted) set_radar();
+            }
             s.radar = true;
         }
         break;
     case 5:
         if (s.on && s.radar) {
-            set_fit();
+            if (s.hidden && !s.pause) set_hidden();
+            else if (s.fitted) set_fit();
             s.radar = false;
         }
         break;
     case 7:
     case 8:
         s.pause = phase == 7;
-        if (s.on && !s.full && !s.radar) set_fit();
+        if (s.on && !s.full && !s.radar) {
+            if (s.hidden && !s.pause) set_hidden();
+            else if (s.fitted) set_fit();
+            else restore_orig();
+        }
         break;
     }
 }

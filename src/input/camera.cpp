@@ -33,6 +33,10 @@
  * mouse moves that cursor instead, and only what goes past the screen's
  * edge turns the view (src/patches/dragon_cursor.cpp).
  *
+ * While the free camera has the view (src/input/freecam.cpp) none of this
+ * reaches the game: the mouse's motion is the free camera's, its stick is
+ * zero, and the view is not reported as one the mouse is turning.
+ *
  *   DOD3_MOUSE=0            no mouse look (and the cursor is left alone)
  *   DOD3_MOUSE_SENS=<x>     1 is 0.05 degrees a count (default)
  *   DOD3_CAM_LOG=1          a line a frame: the view's rotation, the stick,
@@ -53,6 +57,7 @@
 #include <string.h>
 #include <atomic>
 #include "input/camera.h"
+#include "input/freecam.h"
 #include "rsx_host_mouse.h"
 #include "util.h"
 
@@ -163,6 +168,12 @@ void dod3_camera_frame(float delta, int dragon)
     s_dt = dt;
     /* Zero's camera is the one measured; the dragon's stick is left as the title has it. */
     s_scale = s_fps_fix && !dragon && dt < kReferenceFrame ? kReferenceFrame / dt : 1.0f;
+    if (dod3_freecam_active()) {   /* the free camera has the mouse and the view */
+        s_mouse_x = s_mouse_y = 0.0f;
+        s_test_x = s_test_y = 0.0f;
+        s_stick_x = s_stick_y = 0.0f;
+        return;   /* its motion since the last frame is the free camera's */
+    }
 
     int dx = 0, dy = 0;
     if (s_mouse && t - s_cursor_time < 100000) {   /* the dragon's cursor has the mouse: what went past the edge */
@@ -198,7 +209,7 @@ bool dod3_camera_cursor_motion(float* dx, float* dy)
 {
     init();
     *dx = *dy = 0.0f;
-    if (!s_mouse) return false;
+    if (!s_mouse || dod3_freecam_active()) return false;
     const uint64_t t = dod3_now_us();
     const bool fresh = t - s_cursor_time < 250000;   /* at the cursor's first frame, the motion before was the view's */
     s_cursor_time = t;
@@ -220,10 +231,15 @@ void dod3_camera_cursor_spill(float dx, float dy)
     s_spill_y += dy / (s_sens * kCursorPerCount * kScreenAspect);
 }
 
-int dod3_camera_active() { return s_mouse_x != 0.0f || s_mouse_y != 0.0f || s_test_x != 0.0f || s_test_y != 0.0f; }
+int dod3_camera_active()
+{
+    if (dod3_freecam_active()) return 0;   /* the free camera's mouse is not the game camera's */
+    return s_mouse_x != 0.0f || s_mouse_y != 0.0f || s_test_x != 0.0f || s_test_y != 0.0f;
+}
 
 float dod3_camera_axis(int axis, float stick)
 {
+    if (dod3_freecam_active()) return 0.0f;   /* the play camera is not the game's to turn */
     if (axis == 0) {
         s_stick_x = stick;
         return stick * s_scale + s_mouse_x + s_test_x;

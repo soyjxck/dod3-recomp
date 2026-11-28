@@ -3,6 +3,7 @@
 #define NOMINMAX   /* windows.h (through the renderer's headers) would make max() a macro */
 #endif
 #include "ui/overlay.h"
+#include "input/freecam.h"
 
 #include "trophy_host.h"   /* ps3recomp: the unlocks, as the game makes them */
 
@@ -252,14 +253,84 @@ void draw_toast(ImDrawList* dl, float W, float H, float in)
     if (!detail.empty()) dl->AddText(g_fonts.regular, px(13), ImVec2(tx, ty), alpha(kDim, a), detail.c_str(), nullptr, tx_w);
 }
 
+void draw_freecam_hud(ImDrawList* dl, float W, float H, const Dod3FreeCamStatus& fc)
+{
+    const float s = H / 720.0f;
+    auto px = [s](float v) { return v * s; };
+
+    char stats[160];
+    snprintf(stats, sizeof stats, "FOV %.1f\xC2\xB0  \xC2\xB7  Speed %.0f u/s  \xC2\xB7  Roll %+.1f\xC2\xB0",
+             (double)fc.fov, (double)fc.speed, (double)fc.roll);
+    const char* controls =
+        "WASD / QE Move  \xC2\xB7  Mouse Look  \xC2\xB7  Wheel Speed  \xC2\xB7  Z/X Roll  \xC2\xB7  -/+ FOV  \xC2\xB7  R Reset  \xC2\xB7  "
+        "F6 Freeze  \xC2\xB7  F7 Hide HUD  \xC2\xB7  F5 Exit";
+
+    const float pad_x = px(16), pad_y = px(10), gap = px(6), badge_px = px(8), badge_py = px(2.5f);
+    const float f_badge = px(11.5f), f_stat = px(13.5f), f_ctrl = px(11.5f);
+
+    const ImVec2 b_fc = g_fonts.semibold->CalcTextSizeA(f_badge, FLT_MAX, 0, "FREE CAM");
+    const ImVec2 b_frz = fc.frozen ? g_fonts.semibold->CalcTextSizeA(f_badge, FLT_MAX, 0, "FROZEN") : ImVec2(0, 0);
+    const ImVec2 b_cut = fc.cutscene ? g_fonts.semibold->CalcTextSizeA(f_badge, FLT_MAX, 0, "CUTSCENE") : ImVec2(0, 0);
+    const ImVec2 sz_stat = g_fonts.semibold->CalcTextSizeA(f_stat, FLT_MAX, 0, stats);
+    const ImVec2 sz_ctrl = g_fonts.regular->CalcTextSizeA(f_ctrl, FLT_MAX, 0, controls);
+
+    float row1_w = (b_fc.x + badge_px * 2) + px(10) + sz_stat.x;
+    if (fc.frozen) row1_w += px(6) + b_frz.x + badge_px * 2;
+    if (fc.cutscene) row1_w += px(6) + b_cut.x + badge_px * 2;
+
+    const float w = std::min(W - px(32), std::max(row1_w, sz_ctrl.x) + pad_x * 2);
+    const float row1_h = std::max(b_fc.y + badge_py * 2, sz_stat.y);
+    const float h = pad_y * 2 + row1_h + gap + sz_ctrl.y;
+
+    const float x0 = (W - w) * 0.5f;
+    const float y0 = H - px(24) - h;
+    const ImVec2 p0(x0, y0), p1(x0 + w, y0 + h);
+
+    for (int i = 3; i >= 1; i--)
+        dl->AddRectFilled(p0 + ImVec2(0, px(3)) - ImVec2(px(2) * i, px(2) * i),
+                          p1 + ImVec2(0, px(3)) + ImVec2(px(2) * i, px(2) * i), IM_COL32(0, 0, 0, 20),
+                          px(12) + px(2) * i);
+    dl->AddRectFilled(p0, p1, IM_COL32(16, 16, 21, 224), px(12));
+    dl->AddRect(p0, p1, IM_COL32(255, 255, 255, 34), px(12), 0, std::max(1.0f, px(1)));
+
+    auto draw_badge = [&](float& cx, float cy, const char* label, const ImVec2& sz, ImU32 bg, ImU32 fg) {
+        const float bw = sz.x + badge_px * 2, bh = sz.y + badge_py * 2;
+        dl->AddRectFilled(ImVec2(cx, cy), ImVec2(cx + bw, cy + bh), bg, px(5));
+        dl->AddText(g_fonts.semibold, f_badge, ImVec2(cx + badge_px, cy + badge_py), fg, label);
+        cx += bw;
+    };
+
+    float cx = x0 + (w - row1_w) * 0.5f;
+    const float r1_y = y0 + pad_y;
+    draw_badge(cx, r1_y, "FREE CAM", b_fc, IM_COL32(198, 52, 66, 220), IM_COL32(255, 255, 255, 245));
+    if (fc.frozen) {
+        cx += px(6);
+        draw_badge(cx, r1_y, "FROZEN", b_frz, IM_COL32(215, 150, 42, 220), IM_COL32(18, 16, 14, 255));
+    }
+    if (fc.cutscene) {
+        cx += px(6);
+        draw_badge(cx, r1_y, "CUTSCENE", b_cut, IM_COL32(68, 152, 210, 220), IM_COL32(255, 255, 255, 245));
+    }
+    cx += px(10);
+    dl->AddText(g_fonts.semibold, f_stat, ImVec2(cx, r1_y + (row1_h - sz_stat.y) * 0.5f), kText, stats);
+
+    const float r2_y = r1_y + row1_h + gap;
+    const float ctrl_x = x0 + std::max(pad_x, (w - sz_ctrl.x) * 0.5f);
+    dl->AddText(g_fonts.regular, f_ctrl, ImVec2(ctrl_x, r2_y), kDim, controls);
+}
+
 void overlay_frame(const rsx_overlay_frame* f, void*)
 {
     if (f->api != RSX_OVERLAY_D3D12 || !f->width || !f->height) return;
-    /* nothing showing and nothing waiting: no frame of ours at all */
-    if (!g_showing) {
+    Dod3FreeCamStatus fc{};
+    const bool show_fc = dod3_freecam_status(&fc) && fc.active && fc.overlay_enabled && !fc.hud_hidden;
+    bool has_toast = g_showing;
+    if (!has_toast) {
         std::lock_guard<std::mutex> lk(g_mu);
-        if (g_queue.empty()) return;
+        has_toast = !g_queue.empty();
     }
+    /* nothing showing and nothing waiting: no frame of ours at all */
+    if (!has_toast && !show_fc) return;
     if (!layer_ready(f)) return;
     ImGuiIO& io = ImGui::GetIO();
     const auto now = std::chrono::steady_clock::now();
@@ -272,26 +343,32 @@ void overlay_frame(const rsx_overlay_frame* f, void*)
 
     if (!g_showing) {
         std::lock_guard<std::mutex> lk(g_mu);
-        g_cur = std::move(g_queue.front());
-        g_queue.pop_front();
-        g_showing = true;
-        g_cur_at = g_clock;
-        g_cur_tex = nullptr;
+        if (!g_queue.empty()) {
+            g_cur = std::move(g_queue.front());
+            g_queue.pop_front();
+            g_showing = true;
+            g_cur_at = g_clock;
+            g_cur_tex = nullptr;
+        }
     }
     ImGui_ImplDX12_NewFrame();
     ImGui::NewFrame();
-    if (!g_cur.rgba.empty() && !g_cur_tex) {
-        auto it = g_icons.find(g_cur.key);
-        if (it == g_icons.end() && g_icons.size() < (size_t)kSrvHeapSize - 8)
-            it = g_icons.emplace(g_cur.key, art_texture(g_cur.rgba, g_cur.w, g_cur.h)).first;
-        if (it != g_icons.end()) g_cur_tex = it->second;
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    if (g_showing) {
+        if (!g_cur.rgba.empty() && !g_cur_tex) {
+            auto it = g_icons.find(g_cur.key);
+            if (it == g_icons.end() && g_icons.size() < (size_t)kSrvHeapSize - 8)
+                it = g_icons.emplace(g_cur.key, art_texture(g_cur.rgba, g_cur.w, g_cur.h)).first;
+            if (it != g_icons.end()) g_cur_tex = it->second;
+        }
+        const float t = (float)(g_clock - g_cur_at);
+        float in = 1.0f;
+        if (t < kIn) in = ease_out(t / kIn);
+        else if (t > kIn + kHold) in = 1.0f - ease_out((t - kIn - kHold) / kOut);
+        draw_toast(dl, io.DisplaySize.x, io.DisplaySize.y, std::clamp(in, 0.0f, 1.0f));
+        if (t >= kIn + kHold + kOut) g_showing = false;   /* the next one, if any, from the next frame */
     }
-    const float t = (float)(g_clock - g_cur_at);
-    float in = 1.0f;
-    if (t < kIn) in = ease_out(t / kIn);
-    else if (t > kIn + kHold) in = 1.0f - ease_out((t - kIn - kHold) / kOut);
-    draw_toast(ImGui::GetForegroundDrawList(), io.DisplaySize.x, io.DisplaySize.y, std::clamp(in, 0.0f, 1.0f));
-    if (t >= kIn + kHold + kOut) g_showing = false;   /* the next one, if any, from the next frame */
+    if (show_fc) draw_freecam_hud(dl, io.DisplaySize.x, io.DisplaySize.y, fc);
 
     ImGui::Render();
     ID3D12GraphicsCommandList* list = (ID3D12GraphicsCommandList*)f->list;
@@ -306,8 +383,10 @@ void dod3_overlay_install()
 {
     const char* e = getenv("DOD3_TROPHY_POPUPS");
     const bool popups = !(e && e[0] == '0');
+    const char* fe = getenv("DOD3_FREECAM");
+    const bool fc = !(fe && strcmp(fe, "0") == 0);
     trophy_host_set_listener(on_unlock, popups ? (void*)1 : nullptr);
 #ifdef _WIN32
-    if (popups) rsx_overlay_set(overlay_frame, nullptr);
+    if (popups || fc) rsx_overlay_set(overlay_frame, nullptr);
 #endif
 }

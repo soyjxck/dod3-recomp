@@ -55,6 +55,7 @@
 #include <string>
 #include <vector>
 #include "input/camera.h"
+#include "input/freecam.h"
 #include "input/kbm.h"
 #include "rsx_host_mouse.h"
 #include "util.h"
@@ -382,15 +383,17 @@ void stick(bool up, bool dn, bool lf, bool rt, uint8_t& x, uint8_t& y)
 int host_input(void*, int focused, CellPadHostInput* out)
 {
     const uint64_t now = dod3_now_us();
-    const int wheel = rsx_host_mouse_take_wheel();
     if (!focused) {   /* keys held while another window is in front are not ours */
         s_front = false;
+        rsx_host_mouse_take_wheel();   /* and neither are its notches */
         return 0;
     }
     if (!s_front) {
         s_front = true;
         note_stale();
     }
+    if (dod3_freecam_active()) return 0;   /* the free camera has the keyboard: no press reaches the game */
+    const int wheel = rsx_host_mouse_take_wheel();
     if (wheel > 0) s_wheel_until[0] = now + 70000;
     if (wheel < 0) s_wheel_until[1] = now + 70000;
 
@@ -472,11 +475,43 @@ bool dod3_kbm_present() { return s_installed; }
 bool dod3_kbm_mouse_look() { return s_installed && s_mouse_look; }
 const char* dod3_kbm_key(Dod3Bind b) { return s_installed && !s_keys[b].empty() ? s_keys[b][0].name.c_str() : nullptr; }
 
+int dod3_kbm_keys(const char* list, int* keys, int max)
+{
+    int n = 0;
+    std::string word;
+    for (const char* p = list;; p++) {
+        if (*p && *p != ',' && *p != ' ' && *p != '\t') {
+            word += *p;
+            continue;
+        }
+        if (!word.empty()) {
+            Key k;
+            if (!_stricmp(word.c_str(), "none")) {
+                /* no key */
+            } else if (!lookup(word, k) || k.vk == kNoSuchKey) {
+                fprintf(stderr, "[keyboard] \"%s\" is not a key here (the free camera's bindings, dod3.ini)\n",
+                        word.c_str());
+            } else if (k.vk != kWheelUp && k.vk != kWheelDown && n < max) {
+                keys[n++] = k.vk;   /* a notch is not a state to read */
+            }
+            word.clear();
+        }
+        if (!*p) break;
+    }
+    return n;
+}
+
+bool dod3_kbm_key_held(int key) { return key_held(key); }
+bool dod3_kbm_focused() { return s_front; }
+
 #else /* no keyboard and mouse of the port's own on this platform yet */
 
 void dod3_kbm_install() {}
 bool dod3_kbm_present() { return false; }
 bool dod3_kbm_mouse_look() { return false; }
 const char* dod3_kbm_key(Dod3Bind) { return nullptr; }
+int dod3_kbm_keys(const char*, int*, int) { return 0; }
+bool dod3_kbm_key_held(int) { return false; }
+bool dod3_kbm_focused() { return false; }
 
 #endif

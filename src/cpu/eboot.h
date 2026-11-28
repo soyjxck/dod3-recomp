@@ -68,6 +68,7 @@
 #define DOD3_FN_PAWN_RATE              func_00959B28 /* one of a pawn's rates (r4) */
 #define DOD3_FN_GAUGE_CHANGE           func_0095BA40 /* a pawn's gauge (r4) changed by f1 */
 #define DOD3_FN_PAWN_FRAME_MOVE        func_00955740 /* a pawn's frame move, with the push away from its camera (patches/camera_push.cpp) */
+#define DOD3_FN_PAWN_TICK              func_005275D4 /* APawn::Tick (vtable +0x194, all 70 pawn classes; input/freecam.cpp) */
 #define DOD3_FN_TEXT_REVEAL            func_009FCB78 /* a text's letters uncovered, one call a frame (patches/text_reveal.cpp) */
 #define DOD3_FN_SHOOTING_CURSOR_ON     func_0096B9A8 /* ASqex03GamePawn::IsEnableShootingCursor */
 #define DOD3_FN_UBER_CREATE_PROXY      func_00306728 /* UUberPostProcessEffect::CreateSceneProxy (patches/sysset.cpp) */
@@ -128,6 +129,7 @@
 #define DOD3_A_PAWN_RATE              0x00959B28u
 #define DOD3_A_GAUGE_CHANGE           0x0095BA40u
 #define DOD3_A_PAWN_FRAME_MOVE        0x00955740u
+#define DOD3_A_PAWN_TICK              0x005275D4u
 #define DOD3_A_TEXT_REVEAL            0x009FCB78u
 #define DOD3_A_PLAYER_CONTROLLER_VTABLE 0x0173ADA0u /* the player's controller (patches/cheats.cpp) */
 #define DOD3_O_PAWN_CONTROLLER        0x1E8u /* APawn::Controller */

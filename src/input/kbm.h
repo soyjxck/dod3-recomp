@@ -41,3 +41,13 @@ bool dod3_kbm_present();
 const char* dod3_kbm_key(Dod3Bind b);
 /* Is the mouse the camera (so the right stick's prompt is the mouse)? */
 bool dod3_kbm_mouse_look();
+
+/* A list of key names from dod3.ini (the free camera's own bindings,
+ * src/input/freecam.cpp) -> the platform's keys, as many as fit; the count.
+ * A name this platform cannot read, or a pad button, is left out. */
+int dod3_kbm_keys(const char* list, int* keys, int max);
+/* Is a key `dod3_kbm_keys` returned held now? Its own read: the game's
+ * bindings and the stale-key rule are not involved. */
+bool dod3_kbm_key_held(int key);
+/* The window was in front at the last pad poll. */
+bool dod3_kbm_focused();

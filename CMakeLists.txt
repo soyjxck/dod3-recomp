@@ -435,8 +435,9 @@ file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/gen/launcher_langs.h" CONTENT "${_lan
 # SPU_SOURCES, with the lifted SPU code's options).
 set(PORT_CPU_SOURCES                 # the lifted code's glue
     src/cpu/hot.cpp)
-set(PORT_INPUT_SOURCES               # the camera's stick; the keyboard and mouse as the pad
+set(PORT_INPUT_SOURCES               # the camera's stick; the keyboard and mouse as the pad; the free camera
     src/input/camera.cpp
+    src/input/freecam.cpp
     src/input/kbm.cpp)
 set(PORT_KERNEL_SOURCES              # the port's own HLE
     src/kernel/hle.cpp
