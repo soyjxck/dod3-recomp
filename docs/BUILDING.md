@@ -128,6 +128,21 @@ tools\build_win.bat            rem configure + build into build
 tools\build_win.bat build      rem build only
 ```
 
+The default build needs a CPU with AVX2 (`DOD3_X86_LEVEL`, below). For one
+without it, set the level before configuring (`all` or `configure`; `build`
+alone keeps the folder's):
+
+```bat
+set DOD3_X86_LEVEL=sandybridge
+tools\build_win.bat
+```
+
+`sandybridge` is for a CPU with AVX but no AVX2 (Sandy Bridge, Ivy Bridge,
+AMD's Bulldozer and Piledriver), `x86-64-v2` for one with SSE4.2 but no AVX,
+`x86-64` for any. The build folder keeps the level until it is given
+another: `set DOD3_X86_LEVEL=x86-64-v3` goes back to the default. With CMake
+run directly, as below, the same is `-DDOD3_X86_LEVEL=sandybridge`.
+
 Or run CMake yourself from a "x64 Native Tools" prompt:
 
 ```bat
@@ -169,7 +184,7 @@ CMake options:
 |---|---|---|
 | `DOD3_EBOOT` | 101 | the version the lift is from. 100 builds the disc version instead (`elf/EBOOT.ELF`, `recompiled/`, `src/cpu/eboot.h`'s other column); kept for comparison, not maintained |
 | `RECOMP_DIR` | `recompiled_101` | the lifted PPU C++ |
-| `DOD3_X86_LEVEL` | x86-64-v3 | the lifted code's x86 level (clang-cl, and clang on Linux); empty for the baseline. The default needs AVX2, FMA and BMI2, and the executable checks for them at start |
+| `DOD3_X86_LEVEL` | x86-64-v3 | the lifted code's x86 level (clang-cl, and clang on Linux); empty (or `x86-64`) for the baseline. The default needs AVX2, FMA and BMI2, and the executable checks for them at start; `sandybridge` builds for a CPU with AVX but no AVX2, `x86-64-v2` for one with SSE4.2. `tools\build_win.bat` passes it from the environment variable of the same name |
 | `DOD3_INLINE_VM` | ON | inline the guest-memory fast path into the lifted code |
 | `DOD3_SYMBOLS` | ON | Windows: `/Z7` on the port's and the runtime's sources, `/DEBUG` at link, for the profiler and the crash handler |
 | `DOD3_CONSOLE` | OFF | Windows: link as a console program |

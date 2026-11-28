@@ -7,6 +7,10 @@ rem
 rem Needs Visual Studio 2022 or newer (the Build Tools are enough), LLVM with
 rem clang-cl (on PATH, or in C:\Program Files\LLVM), CMake and Ninja, and
 rem vcpkg with zlib:x64-windows and sdl2:x64-windows (VCPKG_ROOT, or C:\vcpkg).
+rem DOD3_X86_LEVEL=<level> sets the lifted code's x86 level (CMake's option
+rem of that name; default x86-64-v3, which needs AVX2): sandybridge for a
+rem CPU with AVX but no AVX2, x86-64-v2 or x86-64 for older ones. The build
+rem folder keeps the level it was given until it is given another.
 setlocal
 set ACTION=%1
 if "%ACTION%"=="" set ACTION=all
@@ -17,6 +21,8 @@ if "%DOD3_EBOOT%"=="100" set BDIR=build_100
 if "%DOD3_EBOOT%"=="100" set EBOOT_ARG=-DDOD3_EBOOT=100
 if "%DOD3_EBOOT%"=="100" set RECOMP=recompiled
 if not defined VCPKG_ROOT set VCPKG_ROOT=C:\vcpkg
+set LEVEL_ARG=
+if defined DOD3_X86_LEVEL set LEVEL_ARG=-DDOD3_X86_LEVEL=%DOD3_X86_LEVEL%
 
 set VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe
 set VCVARS=
@@ -35,7 +41,7 @@ cd /d "%~dp0.."
 if "%ACTION%"=="build" goto build
 rem RECOMP_DIR is passed every time: a build folder's cache would otherwise
 rem keep the other version's lift.
-"%CMAKE%" -S . -B %BDIR% -G Ninja %EBOOT_ARG% -DRECOMP_DIR="%CD:\=/%/%RECOMP%" ^
+"%CMAKE%" -S . -B %BDIR% -G Ninja %EBOOT_ARG% %LEVEL_ARG% -DRECOMP_DIR="%CD:\=/%/%RECOMP%" ^
   -DCMAKE_BUILD_TYPE=Release ^
   -DCMAKE_C_COMPILER="%CLANGCL:\=/%" ^
   -DCMAKE_CXX_COMPILER="%CLANGCL:\=/%" ^
