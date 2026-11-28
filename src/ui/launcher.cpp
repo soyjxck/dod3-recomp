@@ -133,6 +133,10 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
         rows.push_back(r);
     }
 #ifdef _WIN32
+    rows.push_back({ .key = "RSX_UPSCALE",
+                     .label = TR_NOOP("Upscaling"),
+                     .desc = TR_NOOP("How a picture drawn smaller than the window is enlarged. FSR 1.0 is sharper."),
+                     .choices = { { nullptr, TR_NOOP("Standard") }, { "fsr", "FSR 1.0" } } });
     rows.push_back({ .key = "DOD3_PERF_OVERLAY",
                      .label = TR_NOOP("Performance Overlay"),
                      .desc = TR_NOOP("The frame rate at the top left of the game. Detailed adds the frame times."),
@@ -194,7 +198,7 @@ const struct {
 } kPlaces[] = {
     { "RSX_DISPLAY", kDisplay },    { "RSX_WINDOW", kDisplay },      { "RSX_SCALE", kDisplay },
     { "DOD3_ASPECT", kDisplay },    { "DOD3_FPS", kDisplay },        { "RSX_VSYNC", kDisplay },
-    { "DOD3_PERF_OVERLAY", kDisplay },
+    { "RSX_UPSCALE", kDisplay },    { "DOD3_PERF_OVERLAY", kDisplay },
     { "RSX_AA", kGraphics },        { "RSX_ANISO", kGraphics },      { "DOD3_FOV", kGraphics },
     { "DOD3_PROMPTS", kControls },  { "DOD3_MOUSE", kControls },     { "DOD3_MOUSE_SENS", kControls },
     { "DOD3_CAMERA_SPEED", kControls }, { "DOD3_LANGUAGE", kSystem }, { "DOD3_UI_LANGUAGE", kSystem },

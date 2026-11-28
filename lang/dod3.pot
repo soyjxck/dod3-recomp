@@ -906,6 +906,18 @@ msgid "Auto"
 msgstr ""
 
 #: src/ui/launcher.cpp
+msgid "Upscaling"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "How a picture drawn smaller than the window is enlarged. FSR 1.0 is sharper."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Standard"
+msgstr ""
+
+#: src/ui/launcher.cpp
 msgid "Performance Overlay"
 msgstr ""
 

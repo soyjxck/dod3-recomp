@@ -48,6 +48,7 @@ sed 's/$/\r/' third_party/imgui/LICENSE.txt > "$out/LICENSE-imgui.txt"
 sed 's/$/\r/' third_party/gamecontrollerdb/LICENSE.txt > "$out/LICENSE-gamecontrollerdb.txt"
 sed 's/$/\r/' third_party/fonts/inter/LICENSE.txt > "$out/LICENSE-inter.txt"
 sed 's/$/\r/' src/res/icons/LICENSE-octicons.txt > "$out/LICENSE-octicons.txt"
+sed 's/\r$//; s/$/\r/' ps3recomp/third_party/fsr1/LICENSE.txt > "$out/LICENSE-fidelityfx-fsr.txt"
 
 # Nothing the player supplies, and no build leftovers.
 for bad in EBOOT.ELF EBOOT_101.ELF EBOOT.BIN flashMP3.pic PARAM.SFO keys.txt guest_programs.bin; do
