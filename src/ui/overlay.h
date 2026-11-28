@@ -11,7 +11,12 @@
  *
  * DOD3_TROPHY_POPUPS=0 (dod3.ini) leaves the pop-ups out; the trophies are
  * still kept. Tests: PS3_TROPHY_PREVIEW=<id>[,<id>] shows those pop-ups
- * at boot without unlocking anything; RSX_OVERLAY=0 turns the layer off. */
+ * at boot without unlocking anything; RSX_OVERLAY=0 turns the layer off.
+ *
+ * The same layer draws the performance read-out, a strip at the top left:
+ * DOD3_PERF_OVERLAY=fps is the frame rate (the mean of the last half
+ * second's presents), =full adds the frame time, the longest of the last 180
+ * frames and their graph (the line is 16.7 ms). */
 #pragma once
 
 /* main.cpp, before the game starts: the layer, the trophy listener, and the

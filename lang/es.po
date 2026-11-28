@@ -906,6 +906,22 @@ msgid "Auto"
 msgstr "Auto"
 
 #: src/ui/launcher.cpp
+msgid "Performance Overlay"
+msgstr "Monitor de rendimiento"
+
+#: src/ui/launcher.cpp
+msgid "The frame rate at the top left of the game. Detailed adds the frame times."
+msgstr "Los fotogramas por segundo, arriba a la izquierda del juego. Detallado añade los tiempos de fotograma."
+
+#: src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "Frame Rate"
+msgstr "Fotogramas por segundo"
+
+#: src/ui/launcher.cpp
+msgid "Detailed"
+msgstr "Detallado"
+
+#: src/ui/launcher.cpp
 msgid "Trophy Pop-ups"
 msgstr "Notificaciones de trofeos"
 
@@ -1438,10 +1454,6 @@ msgstr "Sin bordes"
 #: src/ui/settings_menu.cpp
 msgid "Fullscreen"
 msgstr "Pantalla completa"
-
-#: src/ui/settings_menu.cpp
-msgid "Frame Rate"
-msgstr "Fotogramas por segundo"
 
 #: src/ui/settings_menu.cpp
 msgid "The frame rate limit. 60 is recommended."

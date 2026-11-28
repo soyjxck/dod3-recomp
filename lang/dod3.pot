@@ -906,6 +906,22 @@ msgid "Auto"
 msgstr ""
 
 #: src/ui/launcher.cpp
+msgid "Performance Overlay"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "The frame rate at the top left of the game. Detailed adds the frame times."
+msgstr ""
+
+#: src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "Frame Rate"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Detailed"
+msgstr ""
+
+#: src/ui/launcher.cpp
 msgid "Trophy Pop-ups"
 msgstr ""
 
@@ -1437,10 +1453,6 @@ msgstr ""
 
 #: src/ui/settings_menu.cpp
 msgid "Fullscreen"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgid "Frame Rate"
 msgstr ""
 
 #: src/ui/settings_menu.cpp

@@ -909,6 +909,22 @@ msgid "Auto"
 msgstr "Авто"
 
 #: src/ui/launcher.cpp
+msgid "Performance Overlay"
+msgstr "Оверлей производительности"
+
+#: src/ui/launcher.cpp
+msgid "The frame rate at the top left of the game. Detailed adds the frame times."
+msgstr "Частота кадров в левом верхнем углу игры. «Подробно» добавляет время кадра."
+
+#: src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "Frame Rate"
+msgstr "Частота кадров"
+
+#: src/ui/launcher.cpp
+msgid "Detailed"
+msgstr "Подробно"
+
+#: src/ui/launcher.cpp
 msgid "Trophy Pop-ups"
 msgstr "Уведомления о трофеях"
 
@@ -1443,10 +1459,6 @@ msgstr "Без рамки"
 #: src/ui/settings_menu.cpp
 msgid "Fullscreen"
 msgstr "Полноэкранный"
-
-#: src/ui/settings_menu.cpp
-msgid "Frame Rate"
-msgstr "Частота кадров"
 
 #: src/ui/settings_menu.cpp
 msgid "The frame rate limit. 60 is recommended."

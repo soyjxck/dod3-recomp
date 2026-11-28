@@ -110,6 +110,83 @@ std::map<std::string, ImTextureData*> g_icons;
 
 const float kIn = 0.35f, kHold = 5.6f, kOut = 0.40f;
 
+/* ---- the performance read-out (DOD3_PERF_OVERLAY) ---- */
+
+int g_perf;               /* 0 off, 1 the frame rate, 2 with the frame times and their graph */
+float g_times[180];       /* the last frames' times, in ms, as a ring */
+int g_time_next, g_time_count;
+double g_stats_at = -1;   /* when the numbers shown were worked out */
+float g_fps, g_ms, g_worst;
+
+/* a frame presented `ms` after the one before */
+void perf_frame(float ms)
+{
+    g_times[g_time_next] = ms;
+    g_time_next = (g_time_next + 1) % (int)(sizeof g_times / sizeof g_times[0]);
+    if (g_time_count < (int)(sizeof g_times / sizeof g_times[0])) g_time_count++;
+    if (g_clock - g_stats_at < 0.25) return;   /* the numbers change four times a second: readable */
+    g_stats_at = g_clock;
+    /* the mean of the last half second's frames, and the longest of all kept */
+    const int cap = (int)(sizeof g_times / sizeof g_times[0]);
+    float sum = 0, worst = 0;
+    int n = 0;
+    for (int i = 1; i <= g_time_count; i++) {
+        const float t = g_times[(g_time_next - i + cap) % cap];
+        worst = std::max(worst, t);
+        if (sum < 500.0f) {
+            sum += t;
+            n++;
+        }
+    }
+    g_ms = n ? sum / (float)n : 0;
+    g_fps = g_ms > 0 ? 1000.0f / g_ms : 0;
+    g_worst = worst;
+}
+
+void draw_perf(ImDrawList* dl, float H)
+{
+    /* one strip at the top left, 34 design units high: the game's HUD starts
+     * below it (the health bars at about 60), and its menus' hint line is at
+     * the bottom */
+    const float s = H / 720.0f;
+    auto px = [s](float v) { return v * s; };
+    char fps[32], ms[48];
+    snprintf(fps, sizeof fps, "%.0f", g_fps);
+    snprintf(ms, sizeof ms, "%.1f ms  \xC2\xB7  max %.1f", g_ms, g_worst);
+    const bool full = g_perf > 1;
+    const ImVec2 fs = g_fonts.display->CalcTextSizeA(px(20), FLT_MAX, 0, fps);
+    const ImVec2 us = g_fonts.semibold->CalcTextSizeA(px(10.5f), FLT_MAX, 0, "FPS");
+    const ImVec2 ts = g_fonts.regular->CalcTextSizeA(px(11.5f), FLT_MAX, 0, ms);
+    const float pad = px(10), gap = px(12), gw = px(110), gh = px(20), h = px(34);
+    const float w = pad + fs.x + px(5) + us.x + (full ? gap + ts.x + gap + gw : 0) + pad;
+    const ImVec2 p0(px(14), px(12)), p1(p0.x + w, p0.y + h);
+    dl->AddRectFilled(p0, p1, IM_COL32(12, 12, 16, 170), px(9));
+    float x = p0.x + pad;
+    const float cy = p0.y + h / 2;
+    dl->AddText(g_fonts.display, px(20), ImVec2(x, cy - fs.y / 2), kText, fps);
+    x += fs.x + px(5);
+    dl->AddText(g_fonts.semibold, px(10.5f), ImVec2(x, cy + fs.y / 2 - us.y - px(3)), kDim, "FPS");
+    if (!full) return;
+    x += us.x + gap;
+    dl->AddText(g_fonts.regular, px(11.5f), ImVec2(x, cy - ts.y / 2), kDim, ms);
+    x += ts.x + gap;
+    /* the frame times, the newest at the right; the scale holds 33.3 ms, or the longest kept if more */
+    const ImVec2 g0(x, cy - gh / 2), g1(x + gw, cy + gh / 2);
+    dl->AddRectFilled(g0, g1, IM_COL32(255, 255, 255, 12), px(4));
+    const int cap = (int)(sizeof g_times / sizeof g_times[0]);
+    const float top = std::max(33.4f, g_worst);
+    const float line16 = g1.y - gh * (16.67f / top);
+    dl->AddLine(ImVec2(g0.x, line16), ImVec2(g1.x, line16), IM_COL32(255, 255, 255, 40));   /* 60 fps */
+    const float step = gw / (float)(cap - 1);
+    ImVec2 prev;
+    for (int i = 0; i < g_time_count; i++) {
+        const float t = g_times[(g_time_next - 1 - i + 2 * cap) % cap];
+        const ImVec2 pt(g1.x - step * (float)i, g1.y - gh * std::min(1.0f, t / top));
+        if (i) dl->AddLine(prev, pt, kAccentHi, std::max(1.0f, px(1.2f)));
+        prev = pt;
+    }
+}
+
 void srv_alloc(ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE* c, D3D12_GPU_DESCRIPTOR_HANDLE* g)
 {
     IM_ASSERT(!g_free.empty());
@@ -256,21 +333,24 @@ void overlay_frame(const rsx_overlay_frame* f, void*)
 {
     if (f->api != RSX_OVERLAY_D3D12 || !f->width || !f->height) return;
     /* nothing showing and nothing waiting: no frame of ours at all */
-    if (!g_showing) {
+    bool waiting;
+    {
         std::lock_guard<std::mutex> lk(g_mu);
-        if (g_queue.empty()) return;
+        waiting = !g_queue.empty();
     }
+    if (!g_showing && !waiting && !g_perf) return;
     if (!layer_ready(f)) return;
     ImGuiIO& io = ImGui::GetIO();
     const auto now = std::chrono::steady_clock::now();
     float dt = std::chrono::duration<float>(now - g_last).count();
     g_last = now;
+    if (g_perf) perf_frame(dt * 1000.0f);
     dt = std::clamp(dt, 1.0f / 1000, 0.25f);   /* a long load does not skip the slide */
     g_clock += dt;
     io.DeltaTime = dt;
     io.DisplaySize = ImVec2((float)f->width, (float)f->height);
 
-    if (!g_showing) {
+    if (!g_showing && waiting) {
         std::lock_guard<std::mutex> lk(g_mu);
         g_cur = std::move(g_queue.front());
         g_queue.pop_front();
@@ -280,6 +360,14 @@ void overlay_frame(const rsx_overlay_frame* f, void*)
     }
     ImGui_ImplDX12_NewFrame();
     ImGui::NewFrame();
+    if (g_perf) draw_perf(ImGui::GetForegroundDrawList(), io.DisplaySize.y);
+    if (!g_showing) {   /* the read-out alone */
+        ImGui::Render();
+        ID3D12GraphicsCommandList* only = (ID3D12GraphicsCommandList*)f->list;
+        only->SetDescriptorHeaps(1, &g_heap);
+        ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), only);
+        return;
+    }
     if (!g_cur.rgba.empty() && !g_cur_tex) {
         auto it = g_icons.find(g_cur.key);
         if (it == g_icons.end() && g_icons.size() < (size_t)kSrvHeapSize - 8)
@@ -308,6 +396,8 @@ void dod3_overlay_install()
     const bool popups = !(e && e[0] == '0');
     trophy_host_set_listener(on_unlock, popups ? (void*)1 : nullptr);
 #ifdef _WIN32
-    if (popups) rsx_overlay_set(overlay_frame, nullptr);
+    if (const char* p = getenv("DOD3_PERF_OVERLAY"))
+        g_perf = !strcmp(p, "full") ? 2 : !strcmp(p, "fps") || !strcmp(p, "1") ? 1 : 0;
+    if (popups || g_perf) rsx_overlay_set(overlay_frame, nullptr);
 #endif
 }

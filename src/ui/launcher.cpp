@@ -132,6 +132,14 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
         for (const dod3::Language& l : langs) r.choices.push_back({ l.code.c_str(), l.name.c_str() });
         rows.push_back(r);
     }
+#ifdef _WIN32
+    rows.push_back({ .key = "DOD3_PERF_OVERLAY",
+                     .label = TR_NOOP("Performance Overlay"),
+                     .desc = TR_NOOP("The frame rate at the top left of the game. Detailed adds the frame times."),
+                     .choices = { { nullptr, TR_NOOP("Off") },
+                                  { "fps", TR_NOOP("Frame Rate") },
+                                  { "full", TR_NOOP("Detailed") } } });
+#endif
     rows.push_back({ .key = "DOD3_TROPHY_POPUPS",
                      .label = TR_NOOP("Trophy Pop-ups"),
                      .desc = TR_NOOP("Show a trophy at the top right of the game as you earn it."),
@@ -186,6 +194,7 @@ const struct {
 } kPlaces[] = {
     { "RSX_DISPLAY", kDisplay },    { "RSX_WINDOW", kDisplay },      { "RSX_SCALE", kDisplay },
     { "DOD3_ASPECT", kDisplay },    { "DOD3_FPS", kDisplay },        { "RSX_VSYNC", kDisplay },
+    { "DOD3_PERF_OVERLAY", kDisplay },
     { "RSX_AA", kGraphics },        { "RSX_ANISO", kGraphics },      { "DOD3_FOV", kGraphics },
     { "DOD3_PROMPTS", kControls },  { "DOD3_MOUSE", kControls },     { "DOD3_MOUSE_SENS", kControls },
     { "DOD3_CAMERA_SPEED", kControls }, { "DOD3_LANGUAGE", kSystem }, { "DOD3_UI_LANGUAGE", kSystem },
