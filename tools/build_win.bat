@@ -7,6 +7,8 @@ rem
 rem Needs Visual Studio 2022 or newer (the Build Tools are enough), LLVM with
 rem clang-cl (on PATH, or in C:\Program Files\LLVM), CMake and Ninja, and
 rem vcpkg with zlib:x64-windows and sdl2:x64-windows (VCPKG_ROOT, or C:\vcpkg).
+rem PS3RECOMP_DLSS_SDK=<the DLSS folder of NVIDIA's DLSS SDK> in the environment
+rem configures a build with DLSS (docs\BUILDING.md); a build folder keeps it.
 setlocal
 set ACTION=%1
 if "%ACTION%"=="" set ACTION=all
@@ -17,6 +19,8 @@ if "%DOD3_EBOOT%"=="100" set BDIR=build_100
 if "%DOD3_EBOOT%"=="100" set EBOOT_ARG=-DDOD3_EBOOT=100
 if "%DOD3_EBOOT%"=="100" set RECOMP=recompiled
 if not defined VCPKG_ROOT set VCPKG_ROOT=C:\vcpkg
+set DLSS_ARG=
+if defined PS3RECOMP_DLSS_SDK set DLSS_ARG=-DPS3RECOMP_DLSS_SDK="%PS3RECOMP_DLSS_SDK:\=/%"
 
 set VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe
 set VCVARS=
@@ -36,7 +40,7 @@ if "%ACTION%"=="build" goto build
 rem RECOMP_DIR is passed every time: a build folder's cache would otherwise
 rem keep the other version's lift.
 "%CMAKE%" -S . -B %BDIR% -G Ninja %EBOOT_ARG% -DRECOMP_DIR="%CD:\=/%/%RECOMP%" ^
-  -DCMAKE_BUILD_TYPE=Release ^
+  -DCMAKE_BUILD_TYPE=Release %DLSS_ARG% ^
   -DCMAKE_C_COMPILER="%CLANGCL:\=/%" ^
   -DCMAKE_CXX_COMPILER="%CLANGCL:\=/%" ^
   -DCMAKE_TOOLCHAIN_FILE=%VCPKG_ROOT:\=/%/scripts/buildsystems/vcpkg.cmake ^

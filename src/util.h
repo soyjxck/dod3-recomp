@@ -15,6 +15,8 @@
  *                                    UTF-8, on a system in another language)
  *   dod3::beside_exe(name)           whether a file is in the executable's
  *                                    folder (Windows; false elsewhere)
+ *   dod3::nvidia_gpu()               whether the system has an NVIDIA
+ *                                    graphics card (Windows; false elsewhere)
  */
 #pragma once
 #include <stdint.h>
@@ -60,6 +62,7 @@ FILE* open_file(const std::filesystem::path& p, const char* mode);
 std::string error_text(const std::error_code& ec);
 
 bool beside_exe(const char* name);
+bool nvidia_gpu();
 
 }  // namespace dod3
 #endif

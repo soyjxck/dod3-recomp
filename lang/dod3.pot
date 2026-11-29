@@ -1215,6 +1215,58 @@ msgstr ""
 msgid "Game Files"
 msgstr ""
 
+#: src/ui/launcher.cpp
+msgid "Credits"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "This port of the game."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "The recompiler, the runtime and the PS3 libraries."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "The DLSS upscaler, on NVIDIA RTX graphics cards."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "The FSR upscalers and frame generation."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "The XeSS upscaler."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "The interface of this launcher and of the setup."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "The typeface of this launcher and of the setup."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Controllers."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Decompression."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "The letters of the button prompts."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Images, sound tables, shader translation and the link icons."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "The full notices and each licence's text are in the files beside the game. This project is not affiliated with or endorsed by Square Enix, Access Games or Sony Interactive Entertainment."
+msgstr ""
+
 #: src/ui/launcher.cpp src/ui/wizard.cpp
 msgid "Installed"
 msgstr ""
@@ -1447,6 +1499,10 @@ msgstr ""
 
 #: src/ui/launcher.cpp
 msgid "A newer release of the port, from its GitHub page."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "The work this port is built on."
 msgstr ""
 
 #: src/ui/launcher.cpp

@@ -22,14 +22,16 @@
  *             its notes, and Install Update, which replaces the program's
  *             files and starts the new one
  * The footer has the version, Game Files (the setup, for the disc or the
- * update) and, at the right, links to the port's page on GitHub and to its
- * author's on Ko-fi, each with its icon.
+ * update), Credits (a panel: whose work the port is built on, each with its
+ * owner's line; the vendors' upscalers among them) and, at the right, links
+ * to the port's page on GitHub and to its author's on Ko-fi, each with its
+ * icon.
  *
  * The look -- Inter, the colours, the art, the widgets -- is the installer's
  * too (ui/look.h). Keyboard, mouse and controller all work (the backends feed
  * ImGui's navigation).
  *
- * Tests: DOD3_LAUNCHER_OPEN=mods|dlc|settings[:<n>]|trophies|update opens a panel at start
+ * Tests: DOD3_LAUNCHER_OPEN=mods|dlc|settings[:<n>]|trophies|update|credits opens a panel at start
  * (n: the settings tab, 0 Display to 4 Cheats), DOD3_LAUNCHER_ADD=
  * '<file>|<file>' adds files as Add Files would, and DOD3_SETUP_GRAB=<prefix>
  * saves the window as <prefix>_0.ppm once it has settled (the platform's
@@ -136,13 +138,17 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
 #ifdef _WIN32
     /* The upscalers (docs/PLAYING.md): the vendors' where their library is
      * beside the executable (the renderer loads them from there), the
-     * renderer's own two always. */
+     * renderer's own two always. DLSS in a build made with NVIDIA's SDK, on
+     * a system with an NVIDIA card (what its licence allows, and where it
+     * runs). */
     {
         Dod3RowSpec r{ .key = "RSX_UPSCALE",
                        .label = TR_NOOP("Upscaling"),
                        .desc = TR_NOOP("Draws the scene smaller and rebuilds it at the Resolution. The interface stays sharp."),
                        .choices = { { nullptr, TR_NOOP("Off") } } };
-        if (dod3::beside_exe("nvngx_dlss.dll")) r.choices.push_back({ "dlss", "DLSS" });
+#ifdef DOD3_DLSS
+        if (dod3::beside_exe("nvngx_dlss.dll") && dod3::nvidia_gpu()) r.choices.push_back({ "dlss", "DLSS" });
+#endif
         if (dod3::beside_exe("amd_fidelityfx_loader_dx12.dll") && dod3::beside_exe("amd_fidelityfx_upscaler_dx12.dll"))
             r.choices.push_back({ "fsr3", "FSR" });
         if (dod3::beside_exe("libxess.dll")) r.choices.push_back({ "xess", "XeSS" });
@@ -346,7 +352,7 @@ const char* key_name(ImGuiKey k)
 
 /* ---- the launcher -------------------------------------------------------------- */
 
-enum class Panel { None, Mods, Dlc, Settings, Trophies, Update };
+enum class Panel { None, Mods, Dlc, Settings, Trophies, Update, Credits };
 
 #ifdef _WIN32
 /* A release's notes (GitHub Markdown) as the Update panel shows them: one
@@ -792,6 +798,27 @@ struct Launcher : Kit {
         ImGui::EndDisabled();
         dl->AddText(F.semibold, px(13), gp, busy ? alpha(kDim, 0.4f) : hot ? kText : alpha(kDim, 0.9f), gf);
         if (hot) dl->AddLine(ImVec2(gp.x, gp.y + gs.y + px(1)), ImVec2(gp.x + gs.x, gp.y + gs.y + px(1)), kAccent, px(1.5f));
+        /* Credits: whose work the port is built on */
+        {
+            const char* cr = tr("Credits");
+            const ImVec2 cs = text_size(F.semibold, 13, cr);
+            const ImVec2 cp(gp.x + gs.x + px(26), y);
+            ImGui::SetCursorScreenPos(ImVec2(cp.x - px(6), cp.y - px(4)));
+            if (refocus == Panel::Credits) {
+                ImGui::SetKeyboardFocusHere();
+                refocus = Panel::None;
+            }
+            const bool cpressed = hit("##credits", ImVec2(cs.x + px(12), cs.y + px(8)));
+            const bool chot = hot_item();
+            dl->AddText(F.semibold, px(13), cp, chot ? kText : alpha(kDim, 0.9f), cr);
+            if (chot) dl->AddLine(ImVec2(cp.x, cp.y + cs.y + px(1)), ImVec2(cp.x + cs.x, cp.y + cs.y + px(1)), kAccent, px(1.5f));
+            if (cpressed && cooldown == 0 && !working()) {
+                if (panel == Panel::Credits)
+                    panel = Panel::None;
+                else
+                    open_panel(Panel::Credits);
+            }
+        }
         /* at the right, the port's page on GitHub and its author's on Ko-fi */
         if (!icon_github) {
             const int size = std::clamp((int)std::lround(px(16)), 12, 128);
@@ -801,6 +828,69 @@ struct Launcher : Kit {
         const float kofi_x = link("##kofi", icon_kofi, "Ko-fi", kKofiUrl, W - px(56), y);
         link("##github", icon_github, "GitHub", kGithubUrl, kofi_x - px(26), y);
         return pressed && cooldown == 0 && !busy ? kGameFiles : kGoOn;
+    }
+
+    /* ---- the Credits panel ---- */
+
+    /* Whose work the port is built on: a name, what it does here (in the
+     * player's language) and its owner's line, as THIRD_PARTY_NOTICES.md has
+     * them; the vendors' upscalers where this build has them. */
+    void credits_panel(ImVec2 body, ImVec2 size)
+    {
+        struct Credit {
+            const char* name;
+            const char* role;
+            const char* owner;
+        };
+        static const Credit credits[] = {
+            { "Drakengard 3 Recompiled", TR_NOOP("This port of the game."),
+              "© 2026 soyjxck and the dod3-recomp contributors. MIT." },
+            { "ps3recomp", TR_NOOP("The recompiler, the runtime and the PS3 libraries."),
+              "© 2026 Ned Heller / sp00nznet. MIT." },
+#ifdef _WIN32
+#ifdef DOD3_DLSS
+            { "NVIDIA DLSS", TR_NOOP("The DLSS upscaler, on NVIDIA RTX graphics cards."),
+              "© NVIDIA Corporation. NVIDIA, NVIDIA RTX and GeForce RTX are trademarks of NVIDIA Corporation. "
+              "NVIDIA RTX SDKs License." },
+#endif
+            { "AMD FidelityFX Super Resolution", TR_NOOP("The FSR upscalers and frame generation."),
+              "© Advanced Micro Devices, Inc. MIT." },
+            { "Intel XeSS", TR_NOOP("The XeSS upscaler."), "© Intel Corporation. Intel Simplified Software License." },
+#endif
+            { "Dear ImGui", TR_NOOP("The interface of this launcher and of the setup."),
+              "© 2014-2026 Omar Cornut. MIT." },
+            { "Inter", TR_NOOP("The typeface of this launcher and of the setup."),
+              "© 2016 The Inter Project Authors. SIL Open Font License 1.1." },
+            { "SDL2, SDL_GameControllerDB", TR_NOOP("Controllers."), "The SDL authors and community. zlib licence." },
+            { "zlib", TR_NOOP("Decompression."), "© Jean-loup Gailly and Mark Adler. zlib licence." },
+            { "Roboto, Macondo", TR_NOOP("The letters of the button prompts."),
+              "© Google, Apache-2.0. © John Vargas Beltrán, SIL Open Font License 1.1." },
+            { "stb, minimp3, glslang, SPIRV-Tools, SPIRV-Cross, Octicons, Simple Icons",
+              TR_NOOP("Images, sound tables, shader translation and the link icons."),
+              "Their authors, under MIT, CC0, BSD-3-Clause, Apache-2.0 or public domain terms." },
+        };
+        const int n = (int)std::size(credits);
+        const float foot = body.y + size.y - px(44);
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        dl->AddLine(ImVec2(body.x, foot - px(16)), ImVec2(body.x + size.x, foot - px(16)), kLine);
+        foot_note(body.x, foot, body.x + size.x,
+                  tr("The full notices and each licence's text are in the files beside the game. This project is not "
+                     "affiliated with or endorsed by Square Enix, Access Games or Sony Interactive Entertainment."));
+        const float gap = px(28), cw = (size.x - gap) / 2;
+        for (int col = 0; col < 2; col++) {
+            ImGui::SetCursorScreenPos(ImVec2(body.x + (float)col * (cw + gap), body.y));
+            ImGui::BeginChild(col ? "##credits1" : "##credits0", ImVec2(cw, size.y - px(64)), ImGuiChildFlags_None,
+                              ImGuiWindowFlags_NoBackground);
+            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, px(3)));
+            for (int i = col ? (n + 1) / 2 : 0; i < (col ? n : (n + 1) / 2); i++) {
+                para(F.semibold, 15, kText, credits[i].name);
+                para(F.regular, 13, kDim, tr(credits[i].role));
+                para(F.regular, 12, kFaint, credits[i].owner);
+                ImGui::Dummy(ImVec2(0, px(11)));
+            }
+            ImGui::PopStyleVar();
+            ImGui::EndChild();
+        }
     }
 
     /* ---- the Mods and DLC panels ---- */
@@ -1523,18 +1613,24 @@ struct Launcher : Kit {
                                   : panel == Panel::Dlc      ? tr("DLC")
                                   : panel == Panel::Trophies ? tr("Trophies")
                                   : panel == Panel::Update   ? trc("heading", "Update")
+                                  : panel == Panel::Credits  ? tr("Credits")
                                                              : tr("Settings");
             const char* sub =
                 panel == Panel::Mods       ? tr("Fan-made additions, installed beside your own game files.")
                 : panel == Panel::Dlc      ? tr("The downloadable content you own.")
                 : panel == Panel::Trophies ? tr("Earned as you play; kept with your saves.")
                 : panel == Panel::Update   ? tr("A newer release of the port, from its GitHub page.")
+                : panel == Panel::Credits  ? tr("The work this port is built on.")
                                            : tr("Saved to dod3.ini as you change them; used at the next start.");
             const bool close = panel_frame(heading, sub, panel_in(), true, &body, &size);
             if (panel == Panel::Settings)
                 settings_panel(body, size);
             else if (panel == Panel::Trophies) {
                 trophies.draw(*this, body, size, focus_panel);
+                focus_panel = false;
+            }
+            else if (panel == Panel::Credits) {
+                credits_panel(body, size);
                 focus_panel = false;
             }
 #ifdef _WIN32
@@ -1575,6 +1671,7 @@ struct Launcher : Kit {
                     : !strncmp(o, "settings", 8) ? Panel::Settings
                     : !strncmp(o, "trophies", 8) ? Panel::Trophies
                     : !strncmp(o, "update", 6)   ? Panel::Update
+                    : !strncmp(o, "credits", 7)  ? Panel::Credits
                                                  : Panel::None;
             if (const char* c = strchr(o, ':')) tab = std::clamp(atoi(c + 1), 0, kTabs - 1);
         }

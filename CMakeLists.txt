@@ -589,6 +589,11 @@ if(WIN32 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/res/app.rc")
 endif()
 
 target_compile_definitions(${PROJECT_NAME} PRIVATE DOD3_EBOOT=${DOD3_EBOOT})
+# A build with NVIDIA's DLSS SDK (ps3recomp's PS3RECOMP_DLSS_SDK, see
+# docs/BUILDING.md): the launcher offers DLSS and its Credits name it.
+if(PS3RECOMP_DLSS_SDK)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE DOD3_DLSS=1)
+endif()
 message(STATUS "EBOOT:           BLUS31197 ${DOD3_EBOOT}")
 
 target_include_directories(${PROJECT_NAME} PRIVATE

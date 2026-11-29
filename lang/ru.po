@@ -1219,6 +1219,58 @@ msgstr "Обновление до {1}"
 msgid "Game Files"
 msgstr "Файлы игры"
 
+#: src/ui/launcher.cpp
+msgid "Credits"
+msgstr "Авторы"
+
+#: src/ui/launcher.cpp
+msgid "This port of the game."
+msgstr "Этот порт игры."
+
+#: src/ui/launcher.cpp
+msgid "The recompiler, the runtime and the PS3 libraries."
+msgstr "Рекомпилятор, среда выполнения и библиотеки PS3."
+
+#: src/ui/launcher.cpp
+msgid "The DLSS upscaler, on NVIDIA RTX graphics cards."
+msgstr "Масштабирование DLSS на видеокартах NVIDIA RTX."
+
+#: src/ui/launcher.cpp
+msgid "The FSR upscalers and frame generation."
+msgstr "Масштабирование FSR и генерация кадров."
+
+#: src/ui/launcher.cpp
+msgid "The XeSS upscaler."
+msgstr "Масштабирование XeSS."
+
+#: src/ui/launcher.cpp
+msgid "The interface of this launcher and of the setup."
+msgstr "Интерфейс этого лаунчера и установщика."
+
+#: src/ui/launcher.cpp
+msgid "The typeface of this launcher and of the setup."
+msgstr "Шрифт этого лаунчера и установщика."
+
+#: src/ui/launcher.cpp
+msgid "Controllers."
+msgstr "Контроллеры."
+
+#: src/ui/launcher.cpp
+msgid "Decompression."
+msgstr "Распаковка данных."
+
+#: src/ui/launcher.cpp
+msgid "The letters of the button prompts."
+msgstr "Буквы на значках кнопок."
+
+#: src/ui/launcher.cpp
+msgid "Images, sound tables, shader translation and the link icons."
+msgstr "Изображения, звуковые таблицы, трансляция шейдеров и значки ссылок."
+
+#: src/ui/launcher.cpp
+msgid "The full notices and each licence's text are in the files beside the game. This project is not affiliated with or endorsed by Square Enix, Access Games or Sony Interactive Entertainment."
+msgstr "Полные уведомления и тексты всех лицензий находятся в файлах рядом с игрой. Этот проект не связан с Square Enix, Access Games или Sony Interactive Entertainment и не одобрен ими."
+
 #: src/ui/launcher.cpp src/ui/wizard.cpp
 msgid "Installed"
 msgstr "Установлено"
@@ -1452,6 +1504,10 @@ msgstr "Выдаются по ходу игры; хранятся вместе �
 #: src/ui/launcher.cpp
 msgid "A newer release of the port, from its GitHub page."
 msgstr "Новый релиз порта с его страницы на GitHub."
+
+#: src/ui/launcher.cpp
+msgid "The work this port is built on."
+msgstr "Чужая работа, на которой построен этот порт."
 
 #: src/ui/launcher.cpp
 msgid "Saved to dod3.ini as you change them; used at the next start."
@@ -2333,3 +2389,12 @@ msgstr "Установка не удалась"
 #: src/ui/wizard.cpp
 msgid "Something went wrong while installing."
 msgstr "Во время установки что-то пошло не так."
+
+#~ msgid "All"
+#~ msgstr "Все"
+#~ msgid "Not Earned"
+#~ msgstr "Не получено"
+#~ msgid "How a picture drawn smaller than the window is enlarged. FSR 1.0 is sharper."
+#~ msgstr "Как увеличивается картинка, отрисованная меньше окна. FSR 1.0 дает более четкое изображение."
+#~ msgid "Standard"
+#~ msgstr "Стандартное"

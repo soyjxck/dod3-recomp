@@ -68,13 +68,20 @@ if [ -f "$up/libxess.dll" ]; then
 else
   echo "package_win: no libxess.dll in $up: the package has no XeSS"
 fi
-# NVIDIA's DLSS library only when asked for, with the SDK's licence text
-# (DOD3_DLSS_LICENSE=<the SDK's LICENSE.txt>): its terms ask for more than a
-# notice (see the SDK), which is the releaser's to meet.
-if [ "${DOD3_SHIP_DLSS:-0}" = 1 ]; then
-  [ -f "$up/nvngx_dlss.dll" ] && [ -f "${DOD3_DLSS_LICENSE:-}" ] || { echo "package_win: DOD3_SHIP_DLSS=1 needs nvngx_dlss.dll in $up and DOD3_DLSS_LICENSE"; exit 1; }
-  cp "$up/nvngx_dlss.dll" "$out/"
-  sed 's/\r$//; s/$/\r/' "$DOD3_DLSS_LICENSE" > "$out/LICENSE-nvidia-dlss.txt"
+# NVIDIA's DLSS library, when the build was made with its SDK: taken from
+# that SDK (PS3RECOMP_DLSS_SDK in the build folder's CMakeCache.txt, or
+# DOD3_DLSS_SDK=<its DLSS folder>), not from the build folder: the release
+# build of nvngx_dlss.dll (the SDK's dev one draws a read-out over the game)
+# and the SDK's licence text. That licence also has the application name
+# NVIDIA in its credits, which the launcher's Credits and the notices do.
+# DOD3_SHIP_DLSS=0 leaves it out (the launcher then does not offer DLSS).
+dlss_sdk=${DOD3_DLSS_SDK:-$(sed -n 's/^PS3RECOMP_DLSS_SDK:[A-Z]*=//p' "$build/CMakeCache.txt" 2>/dev/null | tr -d '\r' | head -1)}
+if [ "${DOD3_SHIP_DLSS:-1}" != 0 ] && [ -n "$dlss_sdk" ]; then
+  [ -f "$dlss_sdk/lib/Windows_x86_64/rel/nvngx_dlss.dll" ] && [ -f "$dlss_sdk/LICENSE.txt" ] || { echo "package_win: no lib/Windows_x86_64/rel/nvngx_dlss.dll or LICENSE.txt in $dlss_sdk"; exit 1; }
+  cp "$dlss_sdk/lib/Windows_x86_64/rel/nvngx_dlss.dll" "$out/"
+  sed 's/\r$//; s/$/\r/' "$dlss_sdk/LICENSE.txt" > "$out/LICENSE-nvidia-dlss.txt"
+else
+  echo "package_win: the build has no DLSS SDK (or DOD3_SHIP_DLSS=0): the package has no DLSS"
 fi
 
 # Nothing the player supplies, and no build leftovers.

@@ -273,8 +273,9 @@ runtime's function from then on.
   primary button of the next n pages), `DOD3_SETUP_GRAB=<prefix>` (save every
   page as `<prefix>_<n>.ppm`, at the page's 40th frame or
   `DOD3_SETUP_GRAB_AT=<frame>`): the setup driven without a hand on it.
-- The launcher's: `DOD3_LAUNCHER_OPEN=mods|dlc|settings[:<tab>]` (open on
-  that page), `DOD3_LAUNCHER_ADD=<file>|<file>...` (add those files, as Add
+- The launcher's: `DOD3_LAUNCHER_OPEN=mods|dlc|settings[:<tab>]|trophies|update|credits`
+  (open on that page), `DOD3_LAUNCHER_SCROLL=<n>` (the settings list scrolled
+  that far, for a grab of its lower rows), `DOD3_LAUNCHER_ADD=<file>|<file>...` (add those files, as Add
   Files does), `DOD3_LAUNCHER_KEYS=<key>,<key>...` (press them one by one: Up,
   Down, Left, Right, Space, Enter, Esc, Tab, Q, L1, R1),
   `DOD3_LAUNCHER_SWITCH=spanish:on|spanish:off` (or `<id>:on|off` for any

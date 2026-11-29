@@ -1215,6 +1215,58 @@ msgstr "Actualizar a {1}"
 msgid "Game Files"
 msgstr "Archivos del juego"
 
+#: src/ui/launcher.cpp
+msgid "Credits"
+msgstr "Créditos"
+
+#: src/ui/launcher.cpp
+msgid "This port of the game."
+msgstr "Este port del juego."
+
+#: src/ui/launcher.cpp
+msgid "The recompiler, the runtime and the PS3 libraries."
+msgstr "El recompilador, el entorno de ejecución y las bibliotecas de PS3."
+
+#: src/ui/launcher.cpp
+msgid "The DLSS upscaler, on NVIDIA RTX graphics cards."
+msgstr "El reescalado DLSS, en tarjetas gráficas NVIDIA RTX."
+
+#: src/ui/launcher.cpp
+msgid "The FSR upscalers and frame generation."
+msgstr "El reescalado FSR y la generación de fotogramas."
+
+#: src/ui/launcher.cpp
+msgid "The XeSS upscaler."
+msgstr "El reescalado XeSS."
+
+#: src/ui/launcher.cpp
+msgid "The interface of this launcher and of the setup."
+msgstr "La interfaz de este lanzador y del instalador."
+
+#: src/ui/launcher.cpp
+msgid "The typeface of this launcher and of the setup."
+msgstr "La tipografía de este lanzador y del instalador."
+
+#: src/ui/launcher.cpp
+msgid "Controllers."
+msgstr "Mandos."
+
+#: src/ui/launcher.cpp
+msgid "Decompression."
+msgstr "Descompresión."
+
+#: src/ui/launcher.cpp
+msgid "The letters of the button prompts."
+msgstr "Las letras de los iconos de botones."
+
+#: src/ui/launcher.cpp
+msgid "Images, sound tables, shader translation and the link icons."
+msgstr "Imágenes, tablas de sonido, traducción de shaders y los iconos de los enlaces."
+
+#: src/ui/launcher.cpp
+msgid "The full notices and each licence's text are in the files beside the game. This project is not affiliated with or endorsed by Square Enix, Access Games or Sony Interactive Entertainment."
+msgstr "Los avisos completos y el texto de cada licencia están en los archivos junto al juego. Este proyecto no está afiliado a Square Enix, Access Games ni Sony Interactive Entertainment, ni cuenta con su respaldo."
+
 #: src/ui/launcher.cpp src/ui/wizard.cpp
 msgid "Installed"
 msgstr "Instalado"
@@ -1448,6 +1500,10 @@ msgstr "Se obtienen al jugar; se guardan con tus partidas."
 #: src/ui/launcher.cpp
 msgid "A newer release of the port, from its GitHub page."
 msgstr "Una versión más reciente del port, desde su página de GitHub."
+
+#: src/ui/launcher.cpp
+msgid "The work this port is built on."
+msgstr "El trabajo sobre el que se construye este port."
 
 #: src/ui/launcher.cpp
 msgid "Saved to dod3.ini as you change them; used at the next start."
@@ -2325,3 +2381,12 @@ msgstr "Error de instalación"
 #: src/ui/wizard.cpp
 msgid "Something went wrong while installing."
 msgstr "Algo salió mal durante la instalación."
+
+#~ msgid "All"
+#~ msgstr "Todos"
+#~ msgid "Not Earned"
+#~ msgstr "No obtenido"
+#~ msgid "How a picture drawn smaller than the window is enlarged. FSR 1.0 is sharper."
+#~ msgstr "Cómo se amplía una imagen dibujada más pequeña que la ventana. FSR 1.0 es más nítido."
+#~ msgid "Standard"
+#~ msgstr "Estándar"

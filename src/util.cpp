@@ -8,6 +8,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <dxgi.h>
 #endif
 
 extern "C" uint64_t dod3_now_us(void)
@@ -88,6 +89,25 @@ bool dod3::beside_exe(const char* name)
     return n && std::filesystem::exists(std::filesystem::path(std::wstring(path, n)).parent_path() / name, ec);
 #else
     (void)name;
+    return false;
+#endif
+}
+
+bool dod3::nvidia_gpu()
+{
+#ifdef _WIN32
+    IDXGIFactory1* factory = nullptr;
+    if (FAILED(CreateDXGIFactory1(__uuidof(IDXGIFactory1), (void**)&factory))) return false;
+    bool found = false;
+    IDXGIAdapter1* adapter = nullptr;
+    for (UINT i = 0; !found && factory->EnumAdapters1(i, &adapter) != DXGI_ERROR_NOT_FOUND; i++) {
+        DXGI_ADAPTER_DESC1 d;
+        found = SUCCEEDED(adapter->GetDesc1(&d)) && d.VendorId == 0x10DE && !(d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE);
+        adapter->Release();
+    }
+    factory->Release();
+    return found;
+#else
     return false;
 #endif
 }
