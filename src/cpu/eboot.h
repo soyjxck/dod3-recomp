@@ -75,6 +75,7 @@
 #define DOD3_FN_DOFBLOOM_CREATE_PROXY  func_001B1B64 /* UDOFAndBloomEffect::CreateSceneProxy */
 #define DOD3_FN_HUD_BLOOD_DRAW         func_009E5150 /* USqex03GameHUDBlood::Draw (patches/sysset.cpp) */
 #define DOD3_FN_HUD_DYING_UPDATE       func_009E8028 /* USqex03GameHUDDying::Update */
+#define DOD3_FN_LUT_PUSH               func_0019B658 /* FLUTBlender::PushLUT(UTexture*, float) (input/freecam.cpp) */
 /* code addresses */
 #define DOD3_A_EXEC_GETSTRING    0x0145E274u
 #define DOD3_A_EXEC_BRIDGE       0x013F43A0u
@@ -115,7 +116,34 @@
 #define DOD3_A_HUD_BLOOD_DRAW       0x009E5150u
 #define DOD3_A_HUD_DYING_UPDATE     0x009E8028u
 #define DOD3_O_HUD_DYING_ALPHA      0xB4u   /* USqex03GameHUDDying: m_fFrameColor */
-#define DOD3_O_DOF_PROXY_BLUR_NEAR  0x14u   /* FDOFPostProcessSceneProxy: MaxNearBlurAmount (MaxFar at +0x1C) */
+/* FDOFAndBloomPostProcessSceneProxy (ctor func_001B1770, size 0x70) */
+#define DOD3_O_DOF_PROXY_FALLOFF        0x08u /* float FalloffExponent */
+#define DOD3_O_DOF_PROXY_BLUR_KERNEL    0x0Cu /* float BlurKernelSize */
+#define DOD3_O_DOF_PROXY_BLOOM_KERNEL   0x10u /* float BlurBloomKernelSize */
+#define DOD3_O_DOF_PROXY_BLUR_NEAR      0x14u /* FDOFPostProcessSceneProxy: MaxNearBlurAmount (MaxFar at +0x1C) */
+#define DOD3_O_DOF_PROXY_BLUR_MIN       0x18u /* float MinBlurAmount */
+#define DOD3_O_DOF_PROXY_BLUR_FAR       0x1Cu /* float MaxFarBlurAmount */
+#define DOD3_O_DOF_PROXY_FOCUS_TYPE     0x20u /* uint8 FocusType (0=Distance, 1=Position) */
+#define DOD3_O_DOF_PROXY_FOCUS_RADIUS   0x24u /* float FocusInnerRadius */
+#define DOD3_O_DOF_PROXY_FOCUS_DIST     0x28u /* float FocusDistance */
+#define DOD3_O_DOF_PROXY_BLOOM_SCALE    0x38u /* float BloomScale */
+#define DOD3_O_DOF_PROXY_BLOOM_THRESH   0x3Cu /* float BloomThreshold */
+#define DOD3_O_DOF_PROXY_BLOOM_TINT     0x40u /* FLinearColor BloomTint (4 floats RGBA) */
+
+/* FUberPostProcessSceneProxy (CreateSceneProxy func_00306728, size 0x124) */
+#define DOD3_O_UBER_PROXY_SHADOWS       0x70u /* FVector SceneShadows (3 floats RGB, id 0,0,0) */
+#define DOD3_O_UBER_PROXY_HIGHLIGHTS    0x7Cu /* FVector SceneHighLights (3 floats RGB, id 1,1,1; NEVER 0) */
+#define DOD3_O_UBER_PROXY_MIDTONES      0x88u /* FVector SceneMidTones (3 floats RGB, id 1,1,1; NEVER 0) */
+#define DOD3_O_UBER_PROXY_DESAT         0x94u /* float SceneDesaturation (0=normal, 1=B&W, <0=boost) */
+#define DOD3_O_UBER_PROXY_COLORIZE      0x98u /* FVector SceneColorize (3 floats RGB, id 1,1,1) */
+#define DOD3_O_UBER_PROXY_LUT_TEX_DATA  0xBCu /* FLUTBlender::LUTTextures.Data (UTexture**) */
+#define DOD3_O_UBER_PROXY_LUT_TEX_NUM   0xC0u /* FLUTBlender::LUTTextures.Num */
+#define DOD3_O_UBER_PROXY_LUT_WT_DATA   0xC8u /* FLUTBlender::LUTWeights.Data (float*) */
+#define DOD3_O_UBER_PROXY_LUT_WT_NUM    0xCCu /* FLUTBlender::LUTWeights.Num */
+#define DOD3_O_UBER_PROXY_LUT_CHANGED   0xD4u /* FLUTBlender::bHasChanged (PPC bit 0 = 0x80000000u) */
+#define DOD3_O_UBER_PROXY_BLOOM_SCALES  0x104u /* float[3] BloomSizeScaleSmall/Med/Large * BlurBloomKernelSize */
+#define DOD3_O_UBER_PROXY_MOTION_BLUR   0x110u /* u32 bEnableMotionBlur (0/1) */
+#define DOD3_O_UBER_PROXY_SCENE_EFFECT  0x118u /* u32 bEnableSceneEffect (0/1) */
 #define DOD3_A_ARCHIVE_ASYNC_SERIALIZE 0x00141420u
 #define DOD3_A_LINKER_SERIALIZE       0x0014A32Cu
 #define DOD3_A_LINKER_NAME            0x0014A62Cu

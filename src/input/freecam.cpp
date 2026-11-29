@@ -103,7 +103,7 @@ const uint32_t kPadLen = 0, kPadEntry = 4;
 const uint32_t kPadDigital1 = kPadEntry + 2 * 2, kPadDigital2 = kPadEntry + 3 * 2;
 const uint32_t kPadRightX = kPadEntry + 4 * 2, kPadRightY = kPadEntry + 5 * 2;
 const uint32_t kPadLeftX = kPadEntry + 6 * 2, kPadLeftY = kPadEntry + 7 * 2;
-const uint16_t kPadLeft = 1 << 7, kPadL1 = 1 << 10;
+const uint16_t kPadLeft = 1 << 7, kPadL1 = 1 << 10, kPadTriangle = 1 << 12;
 const uint16_t kStickCentre = 128;
 
 /* UE3's native world freeze (AWorldInfo::bPlayersOnly / bPlayersOnlyPending):
@@ -118,6 +118,7 @@ const uint32_t kWorldInfoFlags = 0x330;
 const uint32_t kWorldInfoPlayersOnly = 0x00400000u;        /* PPC bit 9 */
 const uint32_t kWorldInfoPlayersOnlyPending = 0x00200000u; /* PPC bit 10 */
 const uint32_t kPawnMesh = 0x384;                          /* APawn::Mesh (USkeletalMeshComponent*) */
+const uint32_t kPawnLocation = 0x54;                       /* AActor::Location (FVector) */
 const uint32_t kCompTickVtableSlot = 0x13C;                /* UActorComponent::Tick (func_002CDCD0) */
 
 const float kRadian = 3.14159265358979f / 180.0f;
@@ -135,6 +136,7 @@ enum Bind {
     kFreeze,
     kHud,
     kReset,
+    kMenu,
     kForward,
     kBack,
     kLeft,
@@ -151,18 +153,23 @@ enum Bind {
 };
 
 const char* const kBindName[kBinds] = {
-    "DOD3_FREECAM_KEY",        "DOD3_FREECAM_FREEZE_KEY", "DOD3_FREECAM_HUD_KEY", "DOD3_FREECAM_RESET_KEY",
-    "DOD3_FREECAM_FORWARD",    "DOD3_FREECAM_BACK",       "DOD3_FREECAM_LEFT",    "DOD3_FREECAM_RIGHT",
-    "DOD3_FREECAM_UP",         "DOD3_FREECAM_DOWN",       "DOD3_FREECAM_ROLL_LEFT", "DOD3_FREECAM_ROLL_RIGHT",
-    "DOD3_FREECAM_FAST",       "DOD3_FREECAM_SLOW",       "DOD3_FREECAM_FOV_IN",  "DOD3_FREECAM_FOV_OUT",
+    "DOD3_FREECAM_KEY",        "DOD3_FREECAM_FREEZE_KEY", "DOD3_FREECAM_HUD_KEY",    "DOD3_FREECAM_RESET_KEY",
+    "DOD3_FREECAM_MENU_KEY",   "DOD3_FREECAM_FORWARD",    "DOD3_FREECAM_BACK",       "DOD3_FREECAM_LEFT",
+    "DOD3_FREECAM_RIGHT",      "DOD3_FREECAM_UP",         "DOD3_FREECAM_DOWN",       "DOD3_FREECAM_ROLL_LEFT",
+    "DOD3_FREECAM_ROLL_RIGHT", "DOD3_FREECAM_FAST",       "DOD3_FREECAM_SLOW",       "DOD3_FREECAM_FOV_IN",
+    "DOD3_FREECAM_FOV_OUT",
 };
 const char* const kBindDefaults[kBinds] = {
-    "F5", "F6", "F7", "R", "W", "S", "A", "D", "E Space", "Q C", "Z", "X", "LShift", "LCtrl", "Minus", "Equals",
+    "F5", "F6", "F7", "R", "Tab", "W", "S", "A", "D", "E Space", "Q C", "Z", "X", "LShift", "LCtrl", "Minus",
+    "Equals",
 };
 
 bool s_enabled = true;
 std::atomic<bool> s_active{ false };    /* flying: the POV is the port's */
 std::atomic<bool> s_hud{ false };       /* the HUD hidden */
+std::atomic<bool> s_panel_open{ false };
+std::atomic<bool> s_player_control{ false }; /* pass pad/keyboard through to the game */
+bool s_cursor_unlocked = false;
 bool s_wanted;                          /* F5 pressed, waiting for the play camera's view */
 bool s_have_pov;
 bool s_frozen;
@@ -182,23 +189,60 @@ float s_fov_step = 2.0f;
 float s_freeze_value = 0.0001f;
 
 /* The view, once captured. */
-float s_loc[3];
+float s_loc[3], s_loc_captured[3];
 float s_pitch, s_yaw, s_roll;   /* degrees */
+float s_pitch_captured, s_yaw_captured;
 float s_target_pitch, s_target_yaw;
 float s_fov, s_fov_captured;
 float s_vel[3];
+float s_pawn_dist;
 
 std::mutex s_status_mu;
 Dod3FreeCamStatus s_status{};
 
+std::mutex s_postfx_mu;
+Dod3PhotoPostFx s_postfx{};
+Dod3PhotoSceneSnapshot s_scene_snap{};
+int s_lut_dirty_frames;
+
+struct UiCmd {
+    bool has_panel = false, req_panel = false;
+    bool has_fov = false, has_roll = false, has_speed = false;
+    float req_fov = 65.0f, req_roll = 0.0f, req_speed = 600.0f;
+    bool has_freeze = false, req_freeze = false;
+    bool has_player_control = false, req_player_control = false;
+    bool has_hud = false, req_hud = false;
+    bool req_reset_cam = false;
+    float drag_dx = 0.0f, drag_dy = 0.0f;
+};
+std::mutex s_ui_cmd_mu;
+UiCmd s_ui_cmd{};
+
+bool readable(uint32_t a, uint32_t n);
+float guest_float(uint32_t ea);
+
 void publish_status()
 {
+    bool postfx_disabled = false;
+#ifdef DOD3_FN_UBER_CREATE_PROXY
+    if (readable(DOD3_A_SYSTEM_SETTINGS_DATA + 0x03Cu, 4))
+        postfx_disabled = (vm_read32(DOD3_A_SYSTEM_SETTINGS_DATA + 0x03Cu) == 0);
+#endif
     std::lock_guard<std::mutex> lk(s_status_mu);
     s_status.active = s_enabled && s_active.load(std::memory_order_relaxed);
     s_status.frozen = s_frozen;
+    s_status.player_control = s_status.active && s_player_control.load(std::memory_order_relaxed);
     s_status.hud_hidden = s_hud.load(std::memory_order_relaxed);
     s_status.cutscene = s_in_cutscene;
     s_status.overlay_enabled = s_overlay;
+    s_status.panel_open = s_status.active && s_panel_open.load(std::memory_order_relaxed);
+#ifdef DOD3_FN_UBER_CREATE_PROXY
+    s_status.postfx_supported = true;
+#else
+    s_status.postfx_supported = false;
+#endif
+    s_status.postfx_globally_disabled = postfx_disabled;
+    s_status.pawn_distance = s_pawn_dist;
     s_status.loc[0] = s_loc[0];
     s_status.loc[1] = s_loc[1];
     s_status.loc[2] = s_loc[2];
@@ -216,6 +260,7 @@ std::atomic<uint16_t> s_pad_buttons{ 0 };
 std::atomic<int> s_pad_lx{ kStickCentre }, s_pad_ly{ kStickCentre }, s_pad_rx{ kStickCentre },
     s_pad_ry{ kStickCentre };
 bool s_combo_last;
+bool s_tri_last;
 
 /* The AWorldInfo* currently held frozen (bPlayersOnly). */
 uint32_t s_world_info_ea;
@@ -233,9 +278,11 @@ uint32_t s_pawn;         /* the view's pawn, as the last call had it */
 std::atomic_flag s_in_tick = ATOMIC_FLAG_INIT;
 bool s_warned_patch;
 bool s_pawn_warned;
+bool s_focused_now = true;
 
 bool any_held(int b)
 {
+    if (!s_focused_now) return false;
     for (int i = 0; i < s_nkeys[b]; i++)
         if (dod3_kbm_key_held(s_keys[b][i])) return true;
     return false;
@@ -434,11 +481,14 @@ bool capture(const Dod3FreeCamPov* in)
         if (in->rotation[i] > 0x100000 || in->rotation[i] < -0x100000) return false;
     for (int i = 0; i < 3; i++) {
         s_loc[i] = in->location[i];
+        s_loc_captured[i] = s_loc[i];
         s_vel[i] = 0.0f;
     }
     s_pitch = clampf((float)in->rotation[0] / kUnitsPerDegree, -kPitchLimit, kPitchLimit);
     s_yaw = wrap_degrees((float)in->rotation[1] / kUnitsPerDegree);
     s_roll = wrap_degrees((float)in->rotation[2] / kUnitsPerDegree);
+    s_pitch_captured = s_pitch;
+    s_yaw_captured = s_yaw;
     s_target_pitch = s_pitch;
     s_target_yaw = s_yaw;
     s_fov = in->fov > 1.0f && in->fov < 170.0f ? in->fov : 65.0f;
@@ -451,12 +501,56 @@ bool capture(const Dod3FreeCamPov* in)
     return true;
 }
 
+void reset_camera_pose()
+{
+    for (int i = 0; i < 3; i++) {
+        s_loc[i] = s_loc_captured[i];
+        s_vel[i] = 0.0f;
+    }
+    s_pitch = s_target_pitch = s_pitch_captured;
+    s_yaw = s_target_yaw = s_yaw_captured;
+    s_roll = 0.0f;
+    s_fov = s_fov_captured;
+}
+
+void sync_mouse_capture()
+{
+    const bool want_cursor =
+        s_enabled && s_active.load(std::memory_order_relaxed) && s_panel_open.load(std::memory_order_relaxed);
+    if (want_cursor == s_cursor_unlocked) return;
+    s_cursor_unlocked = want_cursor;
+    if (want_cursor) {
+        rsx_host_mouse_capture(0);
+    } else {
+        rsx_host_mouse_capture(dod3_kbm_mouse_look() ? 1 : 0);
+        int dx = 0, dy = 0;
+        rsx_host_mouse_take_motion(&dx, &dy);
+        rsx_host_mouse_take_wheel();
+    }
+}
+
+bool compute_pawn_distance(float* out_dist)
+{
+    if (!s_pawn || !readable(s_pawn + kPawnLocation, 12)) return false;
+    const float px = guest_float(s_pawn + kPawnLocation);
+    const float py = guest_float(s_pawn + kPawnLocation + 4u);
+    const float pz = guest_float(s_pawn + kPawnLocation + 8u) + 35.0f; /* torso/head offset */
+    if (!isfinite(px) || !isfinite(py) || !isfinite(pz)) return false;
+    const float dx = px - s_loc[0], dy = py - s_loc[1], dz = pz - s_loc[2];
+    const float d = sqrtf(dx * dx + dy * dy + dz * dz);
+    if (!isfinite(d)) return false;
+    *out_dist = clampf(d, 10.0f, 15000.0f);
+    return true;
+}
+
 void set_active(bool on)
 {
     if (on == s_active.load()) return;
     if (on) {
+        s_panel_open.store(s_overlay);
         s_active.store(true);
         if (s_auto_freeze) freeze_world(true);
+        sync_mouse_capture();
         publish_status();
         fprintf(stderr, "[freecam] on: the view at (%.1f, %.1f, %.1f), %+.1f pitch %+.1f yaw %+.1f roll, %.1f FOV, "
                         "%.0f units a second\n",
@@ -465,12 +559,64 @@ void set_active(bool on)
     } else {
         freeze_world(false);
         s_hud.store(false);
+        s_panel_open.store(false);
+        s_player_control.store(false);
         s_active.store(false);
         s_have_pov = false;
         s_wanted = false;
+        s_pawn_dist = 0.0f;
+        {
+            std::lock_guard<std::mutex> lk(s_postfx_mu);
+            if (s_postfx.color_override) s_lut_dirty_frames = 4;
+            s_postfx = Dod3PhotoPostFx{};
+            s_scene_snap = Dod3PhotoSceneSnapshot{};
+        }
+        {
+            std::lock_guard<std::mutex> lk(s_ui_cmd_mu);
+            s_ui_cmd = UiCmd{};
+        }
+        sync_mouse_capture();
         publish_status();
         fprintf(stderr, "[freecam] off: the play camera's view again\n");
     }
+}
+
+void apply_ui_cmds(float* out_drag_dx, float* out_drag_dy)
+{
+    UiCmd cmd;
+    {
+        std::lock_guard<std::mutex> lk(s_ui_cmd_mu);
+        cmd = s_ui_cmd;
+        s_ui_cmd.has_panel = false;
+        s_ui_cmd.has_fov = false;
+        s_ui_cmd.has_roll = false;
+        s_ui_cmd.has_speed = false;
+        s_ui_cmd.has_freeze = false;
+        s_ui_cmd.has_player_control = false;
+        s_ui_cmd.has_hud = false;
+        s_ui_cmd.req_reset_cam = false;
+        s_ui_cmd.drag_dx = 0.0f;
+        s_ui_cmd.drag_dy = 0.0f;
+    }
+    *out_drag_dx = cmd.drag_dx;
+    *out_drag_dy = cmd.drag_dy;
+    if (!s_active.load()) return;
+
+    if (cmd.has_panel) s_panel_open.store(cmd.req_panel);
+    if (cmd.has_fov) s_fov = clampf(cmd.req_fov, kFovMin, kFovMax);
+    if (cmd.has_roll) s_roll = wrap_degrees(cmd.req_roll);
+    if (cmd.has_speed) s_speed = clampf(cmd.req_speed, kSpeedMin, kSpeedMax);
+    if (cmd.has_freeze) freeze_world(cmd.req_freeze);
+    if (cmd.has_player_control) {
+        s_player_control.store(cmd.req_player_control, std::memory_order_relaxed);
+        if (cmd.req_player_control && s_frozen) freeze_world(false);
+        for (int i = 0; i < 3; i++) s_vel[i] = 0.0f;
+        int dx = 0, dy = 0;
+        rsx_host_mouse_take_motion(&dx, &dy);
+        rsx_host_mouse_take_wheel();
+    }
+    if (cmd.has_hud) s_hud.store(cmd.req_hud);
+    if (cmd.req_reset_cam) reset_camera_pose();
 }
 
 /* The controls that hold from frame to frame. */
@@ -480,6 +626,10 @@ void read_toggles(bool focused)
     const bool combo = (buttons & (kPadL1 | kPadLeft)) == (kPadL1 | kPadLeft);
     const bool combo_edge = combo && !s_combo_last;
     s_combo_last = combo;
+
+    const bool tri = (buttons & kPadTriangle) != 0;
+    const bool tri_edge = tri && !s_tri_last;
+    s_tri_last = tri;
 
     if ((focused && edge(kToggle)) || combo_edge) {
         if (s_active.load()) {
@@ -492,7 +642,16 @@ void read_toggles(bool focused)
             s_wanted_time = dod3_now_us();
         }
     }
-    if (focused && edge(kFreeze) && s_active.load()) {
+    if (!s_active.load()) {
+        if (focused && edge(kHud)) {
+            const bool on = !s_hud.load();
+            s_hud.store(on);
+            publish_status();
+            fprintf(stderr, "[freecam] HUD %s\n", on ? "hidden" : "shown");
+        }
+        return;
+    }
+    if (focused && edge(kFreeze)) {
         freeze_world(!s_frozen);
         publish_status();
     }
@@ -502,23 +661,44 @@ void read_toggles(bool focused)
         publish_status();
         fprintf(stderr, "[freecam] HUD %s\n", on ? "hidden" : "shown");
     }
+    if ((focused && edge(kMenu)) || tri_edge) {
+        const bool open = !s_panel_open.load();
+        s_panel_open.store(open);
+        sync_mouse_capture();
+        publish_status();
+        fprintf(stderr, "[freecam] photomode panel %s\n", open ? "open" : "closed");
+    }
 }
 
 /* The mouse, the pad and the keys this frame, while flying. */
-void read_axes(float dt)
+void read_axes(float dt, bool focused, float drag_dx, float drag_dy)
 {
-    if (s_mouse_look) {
+    const bool cursor_ui = s_cursor_unlocked;
+    if (!focused || cursor_ui) {
+        /* Keep raw queue drained so nothing snaps when regaining focus or
+         * closing the panel, while allowing RMB-drag orbiting when focused. */
+        int dx = 0, dy = 0;
+        rsx_host_mouse_take_motion(&dx, &dy);
+        rsx_host_mouse_take_wheel();
+        if (focused && (drag_dx != 0.0f || drag_dy != 0.0f)) {
+            s_target_yaw = wrap_degrees(s_target_yaw + drag_dx * s_sens * kDegreesPerCount * 1.4f);
+            s_target_pitch = clampf(s_target_pitch - drag_dy * s_sens * kDegreesPerCount * 1.4f, -kPitchLimit, kPitchLimit);
+        }
+    } else if (s_mouse_look) {
         int dx = 0, dy = 0;
         rsx_host_mouse_take_motion(&dx, &dy);
         s_target_yaw = wrap_degrees(s_target_yaw + (float)dx * s_sens * kDegreesPerCount);
         s_target_pitch = clampf(s_target_pitch - (float)dy * s_sens * kDegreesPerCount, -kPitchLimit, kPitchLimit);
     }
-    const float rx = (float)(s_pad_rx.load(std::memory_order_relaxed) - kStickCentre) / 127.0f;
-    const float ry = (float)(s_pad_ry.load(std::memory_order_relaxed) - kStickCentre) / 127.0f;
-    const float ax = fabsf(rx) > kPadDeadZone ? rx : 0.0f;
-    const float ay = fabsf(ry) > kPadDeadZone ? ry : 0.0f;
-    s_target_yaw = wrap_degrees(s_target_yaw + ax * kPadLookRate * dt * s_sens);
-    s_target_pitch = clampf(s_target_pitch - ay * kPadLookRate * dt * s_sens, -kPitchLimit, kPitchLimit);
+    const uint16_t buttons = focused ? s_pad_buttons.load(std::memory_order_relaxed) : 0;
+    if (focused) {
+        const float rx = (float)(s_pad_rx.load(std::memory_order_relaxed) - kStickCentre) / 127.0f;
+        const float ry = (float)(s_pad_ry.load(std::memory_order_relaxed) - kStickCentre) / 127.0f;
+        const float ax = fabsf(rx) > kPadDeadZone ? rx : 0.0f;
+        const float ay = fabsf(ry) > kPadDeadZone ? ry : 0.0f;
+        s_target_yaw = wrap_degrees(s_target_yaw + ax * kPadLookRate * dt * s_sens);
+        s_target_pitch = clampf(s_target_pitch - ay * kPadLookRate * dt * s_sens, -kPitchLimit, kPitchLimit);
+    }
 
     /* Frame-rate-independent exponential ease toward target yaw/pitch. */
     const float tau = s_smooth * 0.12f;
@@ -527,7 +707,6 @@ void read_axes(float dt)
     s_pitch = clampf(s_pitch + (s_target_pitch - s_pitch) * k, -kPitchLimit, kPitchLimit);
 
     const float roll = (float)(any_held(kRollRight) - any_held(kRollLeft));
-    const uint16_t buttons = s_pad_buttons.load(std::memory_order_relaxed);
     const float dpad = (float)(((buttons & (1 << 5)) ? 1 : 0) - ((buttons & (1 << 7)) ? 1 : 0));
     s_roll = wrap_degrees(s_roll + (roll + dpad) * kPadRollRate * dt);
 
@@ -536,18 +715,17 @@ void read_axes(float dt)
     const float fov_pad = (float)(((buttons & (1 << 4)) ? 1 : 0) - ((buttons & (1 << 6)) ? 1 : 0));   /* d-pad up, down */
     if (fov_pad != 0.0f) s_fov = clampf(s_fov + fov_pad * 30.0f * dt, kFovMin, kFovMax);
 
-    if (edge(kReset)) {
-        s_roll = 0.0f;
-        s_fov = s_fov_captured;
+    if (edge(kReset)) reset_camera_pose();
+    if (focused && !cursor_ui) {
+        const int wheel = rsx_host_mouse_take_wheel();
+        if (wheel) s_speed = clampf(s_speed * powf(1.15f, (float)wheel), kSpeedMin, kSpeedMax);
     }
-    const int wheel = rsx_host_mouse_take_wheel();
-    if (wheel) s_speed = clampf(s_speed * powf(1.15f, (float)wheel), kSpeedMin, kSpeedMax);
 
     s_pitch = clampf(s_pitch, -kPitchLimit, kPitchLimit);
     s_yaw = wrap_degrees(s_yaw);
 }
 
-void integrate(float dt)
+void integrate(float dt, bool focused)
 {
     float f[3], r[3], u[3];
     basis(s_pitch, s_yaw, s_roll, f, r, u);
@@ -555,12 +733,14 @@ void integrate(float dt)
     float fwd = (float)(any_held(kForward) - any_held(kBack));
     float side = (float)(any_held(kRight) - any_held(kLeft));
     float vert = (float)(any_held(kUp) - any_held(kDown));
-    const int lx = s_pad_lx.load(std::memory_order_relaxed), ly = s_pad_ly.load(std::memory_order_relaxed);
-    const float px = (float)(lx - kStickCentre) / 127.0f, py = (float)(kStickCentre - ly) / 127.0f;
-    fwd += fabsf(py) > kPadDeadZone ? py : 0.0f;
-    side += fabsf(px) > kPadDeadZone ? px : 0.0f;
-    const uint16_t buttons = s_pad_buttons.load(std::memory_order_relaxed);
-    vert += (float)(((buttons & (1 << 9)) ? 1 : 0) - ((buttons & (1 << 8)) ? 1 : 0));   /* R2 up, L2 down */
+    const uint16_t buttons = focused ? s_pad_buttons.load(std::memory_order_relaxed) : 0;
+    if (focused) {
+        const int lx = s_pad_lx.load(std::memory_order_relaxed), ly = s_pad_ly.load(std::memory_order_relaxed);
+        const float px = (float)(lx - kStickCentre) / 127.0f, py = (float)(kStickCentre - ly) / 127.0f;
+        fwd += fabsf(py) > kPadDeadZone ? py : 0.0f;
+        side += fabsf(px) > kPadDeadZone ? px : 0.0f;
+        vert += (float)(((buttons & (1 << 9)) ? 1 : 0) - ((buttons & (1 << 8)) ? 1 : 0));   /* R2 up, L2 down */
+    }
 
     float move[3] = { 0.0f, 0.0f, 0.0f };
     const float up[3] = { s_world_up ? 0.0f : u[0], s_world_up ? 0.0f : u[1], s_world_up ? 1.0f : u[2] };
@@ -609,11 +789,34 @@ void tick()
     if (dt > 0.1f) dt = 0.1f;   /* a stall is not a long fly */
 
     const bool focused = !dod3_kbm_present() || dod3_kbm_focused();
+    s_focused_now = focused;
+    float drag_dx = 0.0f, drag_dy = 0.0f;
+    apply_ui_cmds(&drag_dx, &drag_dy);
     read_toggles(focused);
+    sync_mouse_capture();
     if (s_active.load()) {
-        read_axes(dt);
-        integrate(dt);
+        if (!s_player_control.load(std::memory_order_relaxed)) {
+            read_axes(dt, focused, drag_dx, drag_dy);
+            integrate(dt, focused);
+        } else {
+            int dx = 0, dy = 0;
+            rsx_host_mouse_take_motion(&dx, &dy);
+            rsx_host_mouse_take_wheel();
+            if (focused && (drag_dx != 0.0f || drag_dy != 0.0f)) {
+                s_target_yaw = wrap_degrees(s_target_yaw + drag_dx * s_sens * kDegreesPerCount * 1.4f);
+                s_target_pitch = clampf(s_target_pitch - drag_dy * s_sens * kDegreesPerCount * 1.4f, -kPitchLimit, kPitchLimit);
+                s_yaw = s_target_yaw;
+                s_pitch = s_target_pitch;
+            }
+        }
         hold_world();
+        float d = 0.0f;
+        s_pawn_dist = compute_pawn_distance(&d) ? d : 0.0f;
+        if (s_pawn_dist > 0.0f) {
+            std::lock_guard<std::mutex> lk(s_postfx_mu);
+            if (s_postfx.dof_mode == 2 && s_postfx.dof_auto_focus)
+                s_postfx.dof_focus_dist = s_pawn_dist;
+        }
         publish_status();
         log_view(now);
     } else if (s_wanted && now - s_wanted_time > 2000000 && !s_warned_patch) {
@@ -666,8 +869,8 @@ void dod3_freecam_install()
         const char* e = getenv(kBindName[b]);
         return e && *e ? e : kBindDefaults[b];
     };
-    fprintf(stderr, "[freecam] %s flies, %s holds the world, %s the HUD (%s turns it off)\n", bind_str(kToggle),
-            bind_str(kFreeze), bind_str(kHud), "DOD3_FREECAM=0");
+    fprintf(stderr, "[freecam] %s flies, %s holds the world, %s the HUD, %s Photomode (%s turns it off)\n",
+            bind_str(kToggle), bind_str(kFreeze), bind_str(kHud), bind_str(kMenu), "DOD3_FREECAM=0");
 }
 
 bool dod3_freecam_enabled() { return s_enabled; }
@@ -687,7 +890,7 @@ void dod3_freecam_pad_hle(ppu_context* ctx)
     s_pad_lx.store(vm_read16(data + kPadLeftX), std::memory_order_relaxed);
     s_pad_ly.store(vm_read16(data + kPadLeftY), std::memory_order_relaxed);
     tick();
-    if (!s_active.load()) return;
+    if (!s_active.load() || s_player_control.load(std::memory_order_relaxed)) return;
     /* The title gets a pad with nothing held and both sticks centred: no
      * walk, no attack, no camera turn, from a pad or from the keys. */
     const int n = len < 24 ? len : 24;
@@ -745,6 +948,7 @@ int dod3_freecam_fov_bits()
 }
 
 bool dod3_freecam_active() { return s_enabled && s_active.load(); }
+bool dod3_freecam_player_control() { return s_enabled && s_active.load() && s_player_control.load(std::memory_order_relaxed); }
 bool dod3_freecam_hud_hidden() { return s_enabled && s_hud.load(); }
 
 bool dod3_freecam_status(Dod3FreeCamStatus* out)
@@ -753,4 +957,406 @@ bool dod3_freecam_status(Dod3FreeCamStatus* out)
     std::lock_guard<std::mutex> lk(s_status_mu);
     *out = s_status;
     return true;
+}
+
+void dod3_freecam_get_postfx(Dod3PhotoPostFx* out)
+{
+    if (!out) return;
+    std::lock_guard<std::mutex> lk(s_postfx_mu);
+    *out = s_postfx;
+}
+
+void dod3_freecam_set_postfx(const Dod3PhotoPostFx& in)
+{
+    std::lock_guard<std::mutex> lk(s_postfx_mu);
+    if (s_postfx.color_override && !in.color_override) s_lut_dirty_frames = 4;
+    s_postfx = in;
+    if (s_postfx.color_override) s_lut_dirty_frames = 4;
+}
+
+void dod3_freecam_reset_postfx()
+{
+    std::lock_guard<std::mutex> lk(s_postfx_mu);
+    if (s_postfx.color_override) s_lut_dirty_frames = 4;
+    s_postfx = Dod3PhotoPostFx{};
+}
+
+void dod3_freecam_apply_preset(int preset_id)
+{
+    std::lock_guard<std::mutex> lk(s_postfx_mu);
+    const bool was_color = s_postfx.color_override;
+    const int keep_grid = s_postfx.grid_mode;
+    const int keep_letterbox = s_postfx.letterbox_mode;
+    const bool keep_blood = s_postfx.hide_blood;
+
+    Dod3PhotoPostFx p{};
+    p.grid_mode = keep_grid;
+    p.letterbox_mode = keep_letterbox;
+    p.hide_blood = keep_blood;
+
+    switch (preset_id) {
+    case 0:   /* Game Default */
+        p.active_preset = 0;
+        break;
+    case 1:   /* Clean */
+        p.active_preset = 1;
+        p.dof_mode = 1;
+        p.bloom_mode = 0;
+        p.motion_blur_mode = 1;
+        p.color_override = true;
+        p.lut_strength = 0.0f;
+        p.exposure_ev = 0.05f;
+        p.contrast = 1.05f;
+        p.saturation = 1.05f;
+        break;
+    case 2:   /* Portrait */
+        p.active_preset = 2;
+        p.dof_mode = 2;
+        p.dof_auto_focus = true;
+        p.dof_focus_dist = 300.0f;
+        p.dof_inner_radius = 90.0f;
+        p.dof_blur_kernel = 18.0f;
+        p.dof_near_blur = 0.65f;
+        p.dof_far_blur = 0.90f;
+        p.dof_falloff = 2.2f;
+        p.bloom_mode = 2;
+        p.bloom_scale = 1.15f;
+        p.bloom_threshold = 1.0f;
+        p.bloom_kernel = 18.0f;
+        p.motion_blur_mode = 1;
+        p.color_override = true;
+        p.lut_strength = 0.65f;
+        p.exposure_ev = 0.08f;
+        p.contrast = 1.08f;
+        p.shadow_lift = 0.01f;
+        p.saturation = 1.08f;
+        p.temperature = 0.10f;
+        break;
+    case 3:   /* Noir */
+        p.active_preset = 3;
+        p.dof_mode = 0;
+        p.bloom_mode = 2;
+        p.bloom_scale = 1.35f;
+        p.bloom_threshold = 0.85f;
+        p.bloom_kernel = 22.0f;
+        p.motion_blur_mode = 1;
+        p.color_override = true;
+        p.lut_strength = 0.0f;
+        p.exposure_ev = -0.05f;
+        p.contrast = 1.32f;
+        p.shadow_lift = -0.04f;
+        p.saturation = 0.0f;
+        break;
+    case 4:   /* Dreamy */
+        p.active_preset = 4;
+        p.dof_mode = 2;
+        p.dof_auto_focus = true;
+        p.dof_focus_dist = 320.0f;
+        p.dof_inner_radius = 120.0f;
+        p.dof_blur_kernel = 22.0f;
+        p.dof_near_blur = 0.70f;
+        p.dof_far_blur = 0.85f;
+        p.dof_falloff = 1.5f;
+        p.bloom_mode = 2;
+        p.bloom_scale = 2.20f;
+        p.bloom_threshold = 0.65f;
+        p.bloom_kernel = 32.0f;
+        p.bloom_tint[0] = 1.0f;
+        p.bloom_tint[1] = 0.94f;
+        p.bloom_tint[2] = 0.96f;
+        p.motion_blur_mode = 1;
+        p.color_override = true;
+        p.lut_strength = 0.50f;
+        p.exposure_ev = 0.15f;
+        p.contrast = 0.92f;
+        p.shadow_lift = 0.04f;
+        p.saturation = 0.92f;
+        p.temperature = 0.18f;
+        p.tint = 0.12f;
+        break;
+    case 5:   /* Vibrant */
+        p.active_preset = 5;
+        p.dof_mode = 0;
+        p.bloom_mode = 2;
+        p.bloom_scale = 1.25f;
+        p.bloom_threshold = 0.95f;
+        p.bloom_kernel = 20.0f;
+        p.motion_blur_mode = 1;
+        p.color_override = true;
+        p.lut_strength = 0.25f;
+        p.exposure_ev = 0.05f;
+        p.contrast = 1.14f;
+        p.shadow_lift = -0.015f;
+        p.saturation = 1.45f;
+        p.temperature = 0.08f;
+        p.tint = -0.04f;
+        break;
+    default:
+        p.active_preset = 0;
+        break;
+    }
+
+    if (was_color && !p.color_override) s_lut_dirty_frames = 4;
+    if (p.color_override) s_lut_dirty_frames = 4;
+    s_postfx = p;
+}
+
+bool dod3_freecam_scene_snapshot(Dod3PhotoSceneSnapshot* out)
+{
+    if (!out) return false;
+    std::lock_guard<std::mutex> lk(s_postfx_mu);
+    *out = s_scene_snap;
+    return s_scene_snap.valid;
+}
+
+void dod3_freecam_set_panel_open(bool open)
+{
+    std::lock_guard<std::mutex> lk(s_ui_cmd_mu);
+    s_ui_cmd.has_panel = true;
+    s_ui_cmd.req_panel = open;
+}
+
+void dod3_freecam_set_camera_params(float fov, float roll, float speed)
+{
+    std::lock_guard<std::mutex> lk(s_ui_cmd_mu);
+    s_ui_cmd.has_fov = true;
+    s_ui_cmd.req_fov = fov;
+    s_ui_cmd.has_roll = true;
+    s_ui_cmd.req_roll = roll;
+    s_ui_cmd.has_speed = true;
+    s_ui_cmd.req_speed = speed;
+}
+
+void dod3_freecam_set_frozen(bool frozen)
+{
+    std::lock_guard<std::mutex> lk(s_ui_cmd_mu);
+    s_ui_cmd.has_freeze = true;
+    s_ui_cmd.req_freeze = frozen;
+}
+
+void dod3_freecam_set_player_control(bool on)
+{
+    std::lock_guard<std::mutex> lk(s_ui_cmd_mu);
+    s_ui_cmd.has_player_control = true;
+    s_ui_cmd.req_player_control = on;
+}
+
+void dod3_freecam_set_hud_hidden(bool hidden)
+{
+    std::lock_guard<std::mutex> lk(s_ui_cmd_mu);
+    s_ui_cmd.has_hud = true;
+    s_ui_cmd.req_hud = hidden;
+}
+
+void dod3_freecam_reset_camera()
+{
+    std::lock_guard<std::mutex> lk(s_ui_cmd_mu);
+    s_ui_cmd.req_reset_cam = true;
+}
+
+void dod3_freecam_add_drag_look(float dx_px, float dy_px)
+{
+    std::lock_guard<std::mutex> lk(s_ui_cmd_mu);
+    s_ui_cmd.drag_dx += dx_px;
+    s_ui_cmd.drag_dy += dy_px;
+}
+
+bool dod3_freecam_focus_character(float* out_dist)
+{
+    float d = 0.0f;
+    {
+        std::lock_guard<std::mutex> lk(s_status_mu);
+        d = s_status.pawn_distance;
+    }
+    if (d <= 0.0f) return false;
+    {
+        std::lock_guard<std::mutex> lk(s_postfx_mu);
+        s_postfx.dof_focus_dist = d;
+    }
+    if (out_dist) *out_dist = d;
+    return true;
+}
+
+bool dod3_freecam_hide_blood()
+{
+    if (!s_enabled || !s_active.load(std::memory_order_relaxed)) return false;
+    std::lock_guard<std::mutex> lk(s_postfx_mu);
+    return s_postfx.hide_blood;
+}
+
+void dod3_freecam_apply_postfx(ppu_context* ctx, uint32_t proxy, bool is_uber)
+{
+#ifdef DOD3_FN_UBER_CREATE_PROXY
+    if (!proxy || !readable(proxy, is_uber ? 0x124u : 0x70u)) return;
+
+    const bool active = s_enabled && s_active.load(std::memory_order_relaxed);
+    if (!active) {
+        (void)ctx;
+        if (is_uber) {
+            bool need_rebuild = false;
+            {
+                std::lock_guard<std::mutex> lk(s_postfx_mu);
+                if (s_lut_dirty_frames > 0) {
+                    s_lut_dirty_frames--;
+                    need_rebuild = true;
+                }
+            }
+            if (need_rebuild) {
+                const uint32_t flags = vm_read32(proxy + DOD3_O_UBER_PROXY_LUT_CHANGED);
+                vm_write32(proxy + DOD3_O_UBER_PROXY_LUT_CHANGED, flags | 0x80000000u);
+            }
+        }
+        return;
+    }
+
+    /* Capture live game post-process defaults before overriding. */
+    Dod3PhotoSceneSnapshot snap{};
+    snap.valid = true;
+    snap.dof_falloff = clampf(guest_float(proxy + DOD3_O_DOF_PROXY_FALLOFF), 0.25f, 8.0f);
+    snap.dof_blur_kernel = clampf(guest_float(proxy + DOD3_O_DOF_PROXY_BLUR_KERNEL), 0.5f, 32.0f);
+    snap.dof_near_blur = clampf(guest_float(proxy + DOD3_O_DOF_PROXY_BLUR_NEAR), 0.0f, 1.0f);
+    snap.dof_far_blur = clampf(guest_float(proxy + DOD3_O_DOF_PROXY_BLUR_FAR), 0.0f, 1.0f);
+    snap.dof_inner_radius = clampf(guest_float(proxy + DOD3_O_DOF_PROXY_FOCUS_RADIUS), 0.0f, 4000.0f);
+    const float raw_fd = guest_float(proxy + DOD3_O_DOF_PROXY_FOCUS_DIST);
+    snap.dof_focus_dist = (isfinite(raw_fd) && raw_fd >= 10.0f && raw_fd <= 15000.0f) ? raw_fd : 350.0f;
+    snap.bloom_scale = clampf(guest_float(proxy + DOD3_O_DOF_PROXY_BLOOM_SCALE), 0.0f, 4.0f);
+    snap.bloom_threshold = clampf(guest_float(proxy + DOD3_O_DOF_PROXY_BLOOM_THRESH), 0.0f, 4.0f);
+    snap.bloom_kernel = clampf(guest_float(proxy + DOD3_O_DOF_PROXY_BLOOM_KERNEL), 1.0f, 64.0f);
+    for (int i = 0; i < 3; i++)
+        snap.bloom_tint[i] = clampf(guest_float(proxy + DOD3_O_DOF_PROXY_BLOOM_TINT + (uint32_t)i * 4u), 0.0f, 1.0f);
+
+    Dod3PhotoPostFx cfg{};
+    bool rebuild_lut_restoring = false;
+    {
+        std::lock_guard<std::mutex> lk(s_postfx_mu);
+        s_scene_snap = snap;
+        cfg = s_postfx;
+        if (is_uber && !cfg.color_override && s_lut_dirty_frames > 0) {
+            s_lut_dirty_frames--;
+            rebuild_lut_restoring = true;
+        }
+    }
+
+    /* Depth of Field */
+    if (cfg.dof_mode == 1) {
+        vm_write32(proxy + DOD3_O_DOF_PROXY_BLUR_NEAR, 0u);
+        vm_write32(proxy + DOD3_O_DOF_PROXY_BLUR_MIN, 0u);
+        vm_write32(proxy + DOD3_O_DOF_PROXY_BLUR_FAR, 0u);
+    } else if (cfg.dof_mode == 2) {
+        vm_write8(proxy + DOD3_O_DOF_PROXY_FOCUS_TYPE, 0); /* FOCUS_Distance */
+        set_guest_float(proxy + DOD3_O_DOF_PROXY_FOCUS_DIST, clampf(cfg.dof_focus_dist, 1.0f, 50000.0f));
+        set_guest_float(proxy + DOD3_O_DOF_PROXY_FOCUS_RADIUS, clampf(cfg.dof_inner_radius, 0.0f, 10000.0f));
+        set_guest_float(proxy + DOD3_O_DOF_PROXY_BLUR_KERNEL, clampf(cfg.dof_blur_kernel, 0.5f, 32.0f));
+        set_guest_float(proxy + DOD3_O_DOF_PROXY_BLUR_NEAR, clampf(cfg.dof_near_blur, 0.0f, 1.0f));
+        vm_write32(proxy + DOD3_O_DOF_PROXY_BLUR_MIN, 0u);
+        set_guest_float(proxy + DOD3_O_DOF_PROXY_BLUR_FAR, clampf(cfg.dof_far_blur, 0.0f, 1.0f));
+        set_guest_float(proxy + DOD3_O_DOF_PROXY_FALLOFF, clampf(cfg.dof_falloff, 0.1f, 16.0f));
+    }
+
+    /* Bloom */
+    if (cfg.bloom_mode == 1) {
+        vm_write32(proxy + DOD3_O_DOF_PROXY_BLOOM_SCALE, 0u);
+    } else if (cfg.bloom_mode == 2) {
+        const float old_k = guest_float(proxy + DOD3_O_DOF_PROXY_BLOOM_KERNEL);
+        const float new_k = clampf(cfg.bloom_kernel, 1.0f, 64.0f);
+        set_guest_float(proxy + DOD3_O_DOF_PROXY_BLOOM_SCALE, clampf(cfg.bloom_scale, 0.0f, 4.0f));
+        set_guest_float(proxy + DOD3_O_DOF_PROXY_BLOOM_THRESH, clampf(cfg.bloom_threshold, 0.0f, 4.0f));
+        set_guest_float(proxy + DOD3_O_DOF_PROXY_BLOOM_KERNEL, new_k);
+        for (int i = 0; i < 3; i++)
+            set_guest_float(proxy + DOD3_O_DOF_PROXY_BLOOM_TINT + (uint32_t)i * 4u, clampf(cfg.bloom_tint[i], 0.0f, 1.0f));
+        set_guest_float(proxy + DOD3_O_DOF_PROXY_BLOOM_TINT + 12u, 1.0f);
+        if (is_uber) {
+            if (isfinite(old_k) && old_k > 0.01f) {
+                const float ratio = new_k / old_k;
+                for (uint32_t i = 0; i < 3; i++) {
+                    const float s = guest_float(proxy + DOD3_O_UBER_PROXY_BLOOM_SCALES + i * 4u);
+                    if (isfinite(s)) set_guest_float(proxy + DOD3_O_UBER_PROXY_BLOOM_SCALES + i * 4u, s * ratio);
+                }
+            } else {
+                set_guest_float(proxy + DOD3_O_UBER_PROXY_BLOOM_SCALES + 0u, 0.25f * new_k);
+                set_guest_float(proxy + DOD3_O_UBER_PROXY_BLOOM_SCALES + 4u, 1.0f * new_k);
+                set_guest_float(proxy + DOD3_O_UBER_PROXY_BLOOM_SCALES + 8u, 3.0f * new_k);
+            }
+        }
+    }
+
+    if (!is_uber) return;
+
+    /* Motion Blur */
+    if (cfg.motion_blur_mode == 1) vm_write32(proxy + DOD3_O_UBER_PROXY_MOTION_BLUR, 0u);
+    else if (cfg.motion_blur_mode == 2) vm_write32(proxy + DOD3_O_UBER_PROXY_MOTION_BLUR, 1u);
+
+    /* Color Grading & Area LUT Strength */
+    if (cfg.color_override) {
+        vm_write32(proxy + DOD3_O_UBER_PROXY_SCENE_EFFECT, 1u);
+
+        const float grade_s = clampf(cfg.lut_strength, 0.0f, 1.0f);
+        auto safe_f = [](uint32_t ea, float fallback, float lo) {
+            const float v = guest_float(ea);
+            if (!isfinite(v)) return fallback;
+            return v < lo ? lo : v;
+        };
+
+        float g_sh[3], g_hl[3], g_mt[3], g_col[3];
+        for (uint32_t i = 0; i < 3; i++) {
+            const float raw_sh = guest_float(proxy + DOD3_O_UBER_PROXY_SHADOWS + i * 4u);
+            g_sh[i] = isfinite(raw_sh) ? raw_sh : 0.0f;
+            g_hl[i] = safe_f(proxy + DOD3_O_UBER_PROXY_HIGHLIGHTS + i * 4u, 1.0f, 0.05f);
+            g_mt[i] = safe_f(proxy + DOD3_O_UBER_PROXY_MIDTONES + i * 4u, 1.0f, 0.05f);
+            const float raw_col = guest_float(proxy + DOD3_O_UBER_PROXY_COLORIZE + i * 4u);
+            g_col[i] = isfinite(raw_col) ? clampf(raw_col, 0.05f, 4.0f) : 1.0f;
+        }
+        const float raw_desat = guest_float(proxy + DOD3_O_UBER_PROXY_DESAT);
+        const float g_desat = isfinite(raw_desat) ? clampf(raw_desat, -1.0f, 1.0f) : 0.0f;
+
+        const float exp_mul = powf(2.0f, -cfg.exposure_ev);
+        const float user_col[3] = {
+            clampf(1.0f + cfg.temperature * 0.30f + cfg.tint * 0.15f, 0.2f, 2.0f),
+            clampf(1.0f - cfg.tint * 0.25f, 0.2f, 2.0f),
+            clampf(1.0f - cfg.temperature * 0.30f + cfg.tint * 0.15f, 0.2f, 2.0f),
+        };
+
+        for (uint32_t i = 0; i < 3; i++) {
+            const float base_sh = g_sh[i] * grade_s;
+            const float base_hl = 1.0f + (g_hl[i] - 1.0f) * grade_s;
+            const float base_mt = 1.0f + (g_mt[i] - 1.0f) * grade_s;
+            const float base_col = 1.0f + (g_col[i] - 1.0f) * grade_s;
+
+            set_guest_float(proxy + DOD3_O_UBER_PROXY_SHADOWS + i * 4u,
+                            clampf(base_sh - cfg.shadow_lift, -0.5f, 0.5f));
+            set_guest_float(proxy + DOD3_O_UBER_PROXY_HIGHLIGHTS + i * 4u,
+                            clampf(base_hl * exp_mul, 0.05f, 8.0f)); /* shader takes 1/HighLights: never 0 */
+            set_guest_float(proxy + DOD3_O_UBER_PROXY_MIDTONES + i * 4u,
+                            clampf(base_mt * cfg.contrast, 0.2f, 3.0f));
+            set_guest_float(proxy + DOD3_O_UBER_PROXY_COLORIZE + i * 4u,
+                            clampf(base_col * user_col[i], 0.2f, 2.0f));
+        }
+        const float base_desat = g_desat * grade_s;
+        set_guest_float(proxy + DOD3_O_UBER_PROXY_DESAT,
+                        clampf(1.0f - (1.0f - base_desat) * cfg.saturation, -1.0f, 1.0f));
+
+        if (grade_s < 0.999f && ctx) {
+            const float neutral_w = (grade_s <= 0.001f) ? 1.0f : (1.0f - grade_s);
+            const uint64_t saved_r3 = ctx->gpr[3];
+            const uint64_t saved_lr = ctx->lr;
+            ctx->gpr[3] = proxy + DOD3_O_UBER_PROXY_LUT_TEX_DATA;
+            ctx->gpr[4] = 0; /* NULL = neutral identity LUT */
+            ctx->fpr[1] = (double)neutral_w;
+            DOD3_FN_LUT_PUSH(ctx);
+            dod3_drain(ctx);
+            ctx->gpr[3] = saved_r3;
+            ctx->lr = saved_lr;
+        }
+
+        const uint32_t flags = vm_read32(proxy + DOD3_O_UBER_PROXY_LUT_CHANGED);
+        vm_write32(proxy + DOD3_O_UBER_PROXY_LUT_CHANGED, flags | 0x80000000u);
+    } else if (rebuild_lut_restoring) {
+        const uint32_t flags = vm_read32(proxy + DOD3_O_UBER_PROXY_LUT_CHANGED);
+        vm_write32(proxy + DOD3_O_UBER_PROXY_LUT_CHANGED, flags | 0x80000000u);
+    }
+#else
+    (void)ctx;
+    (void)proxy;
+    (void)is_uber;
+#endif
 }

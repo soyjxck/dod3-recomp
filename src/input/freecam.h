@@ -38,6 +38,8 @@ int dod3_freecam_fov_bits();
 /* Does the free camera have the view? The game's own mouse and sticks are
  * held while it does (src/input/camera.cpp, src/input/kbm.cpp). */
 bool dod3_freecam_active();
+/* Player control is passed through to the game while Free Cam holds the view. */
+bool dod3_freecam_player_control();
 /* The HUD is hidden (F7; src/patches/hud_aspect.cpp). */
 bool dod3_freecam_hud_hidden();
 
@@ -45,12 +47,88 @@ bool dod3_freecam_hud_hidden();
 struct Dod3FreeCamStatus {
     bool active;
     bool frozen;
+    bool player_control;
     bool hud_hidden;
     bool cutscene;
     bool overlay_enabled;
+    bool panel_open;
+    bool postfx_supported;
+    bool postfx_globally_disabled;
+    float pawn_distance;
     float loc[3];
     float pitch, yaw, roll;
     float fov;
     float speed;
 };
 bool dod3_freecam_status(Dod3FreeCamStatus* out);
+
+/* Photomode post-processing & framing settings (adjusted from src/ui/overlay.cpp,
+ * applied per frame in src/patches/sysset.cpp / overlay.cpp). */
+struct Dod3PhotoPostFx {
+    /* Depth of Field */
+    int dof_mode = 0;           /* 0 = Game, 1 = Off, 2 = Manual */
+    bool dof_auto_focus = false;
+    float dof_focus_dist = 350.0f;
+    float dof_inner_radius = 150.0f;
+    float dof_blur_kernel = 16.0f;
+    float dof_near_blur = 0.75f;
+    float dof_far_blur = 0.85f;
+    float dof_falloff = 2.0f;
+
+    /* Bloom */
+    int bloom_mode = 0;         /* 0 = Game, 1 = Off, 2 = Manual */
+    float bloom_scale = 1.0f;
+    float bloom_threshold = 1.0f;
+    float bloom_kernel = 16.0f;
+    float bloom_tint[3] = { 1.0f, 1.0f, 1.0f };
+
+    /* Color Grading / Tone & Game LUT */
+    bool color_override = false;
+    float lut_strength = 1.0f;  /* 0..1 */
+    float exposure_ev = 0.0f;   /* -2..+2 */
+    float contrast = 1.0f;      /* 0.4..2.2 */
+    float shadow_lift = 0.0f;   /* -0.25..+0.25 */
+    float saturation = 1.0f;    /* 0..2.0 */
+    float temperature = 0.0f;   /* -1..+1 */
+    float tint = 0.0f;          /* -1..+1 */
+
+    /* Extras & Composition */
+    int motion_blur_mode = 0;   /* 0 = Game, 1 = Off, 2 = On */
+    bool hide_blood = false;
+    int grid_mode = 0;          /* 0 = Off, 1 = Rule of Thirds, 2 = Golden Ratio, 3 = Crosshair */
+    int letterbox_mode = 0;     /* 0 = Off, 1 = 2.35:1, 2 = 1.85:1, 3 = 1:1, 4 = 4:5 */
+    int active_preset = 0;      /* 0..5 preset index, -1 = Custom */
+};
+
+struct Dod3PhotoSceneSnapshot {
+    bool valid = false;
+    float dof_focus_dist = 350.0f;
+    float dof_inner_radius = 150.0f;
+    float dof_blur_kernel = 16.0f;
+    float dof_near_blur = 0.0f;
+    float dof_far_blur = 0.0f;
+    float dof_falloff = 2.0f;
+    float bloom_scale = 1.0f;
+    float bloom_threshold = 1.0f;
+    float bloom_kernel = 16.0f;
+    float bloom_tint[3] = { 1.0f, 1.0f, 1.0f };
+};
+
+void dod3_freecam_get_postfx(Dod3PhotoPostFx* out);
+void dod3_freecam_set_postfx(const Dod3PhotoPostFx& in);
+void dod3_freecam_reset_postfx();
+void dod3_freecam_apply_preset(int preset_id);
+bool dod3_freecam_scene_snapshot(Dod3PhotoSceneSnapshot* out);
+
+void dod3_freecam_set_panel_open(bool open);
+void dod3_freecam_set_camera_params(float fov, float roll, float speed);
+void dod3_freecam_set_frozen(bool frozen);
+void dod3_freecam_set_player_control(bool on);
+void dod3_freecam_set_hud_hidden(bool hidden);
+void dod3_freecam_reset_camera();
+void dod3_freecam_add_drag_look(float dx_px, float dy_px);
+bool dod3_freecam_focus_character(float* out_dist);
+
+/* Read by src/patches/sysset.cpp while Free Cam is active. */
+bool dod3_freecam_hide_blood();
+void dod3_freecam_apply_postfx(ppu_context* ctx, uint32_t proxy, bool is_uber);

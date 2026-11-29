@@ -69,6 +69,7 @@
 #include "ppu_recomp.h"
 #include "cpu/eboot.h"   /* the EBOOT version's addresses */
 #include "cpu/ppu.h"
+#include "input/freecam.h"
 #include "patches/sysset.h"
 #include "lang.h"   /* TR_NOOP: the rows' text, for the launcher's translations */
 #ifdef _WIN32
@@ -370,22 +371,25 @@ void hook_flip_dof(ppu_context* ctx) { keep_off(ctx, DOD3_FN_FLIP_DEPTH_OF_FIELD
  * DOD3_DOF=0 both are zeroed in the proxy the effect returns. */
 std::atomic<bool> s_dof_blur_off{ false };
 #ifdef DOD3_FN_UBER_CREATE_PROXY
-void zero_dof_blur(ppu_context* ctx, void (*lifted)(ppu_context*))
+void postfx_create_proxy(ppu_context* ctx, void (*lifted)(ppu_context*), bool is_uber)
 {
     lifted(ctx);
     dod3_drain(ctx);
     const uint32_t proxy = (uint32_t)ctx->gpr[3];
-    if (!proxy || !s_dof_blur_off.load(std::memory_order_relaxed)) return;
-    vm_write32(proxy + DOD3_O_DOF_PROXY_BLUR_NEAR, 0);          /* 0.0f */
-    vm_write32(proxy + DOD3_O_DOF_PROXY_BLUR_NEAR + 8u, 0);
-    static bool said;
-    if (!said) {
-        said = true;
-        fprintf(stderr, "[sysset] depth of field off: the post-process proxy's blur zeroed\n");
+    if (!proxy) return;
+    if (s_dof_blur_off.load(std::memory_order_relaxed)) {
+        vm_write32(proxy + DOD3_O_DOF_PROXY_BLUR_NEAR, 0);          /* 0.0f */
+        vm_write32(proxy + DOD3_O_DOF_PROXY_BLUR_NEAR + 8u, 0);
+        static bool said;
+        if (!said) {
+            said = true;
+            fprintf(stderr, "[sysset] depth of field off: the post-process proxy's blur zeroed\n");
+        }
     }
+    dod3_freecam_apply_postfx(ctx, proxy, is_uber);
 }
-void hook_uber_create_proxy(ppu_context* ctx) { zero_dof_blur(ctx, DOD3_FN_UBER_CREATE_PROXY); }
-void hook_dofbloom_create_proxy(ppu_context* ctx) { zero_dof_blur(ctx, DOD3_FN_DOFBLOOM_CREATE_PROXY); }
+void hook_uber_create_proxy(ppu_context* ctx) { postfx_create_proxy(ctx, DOD3_FN_UBER_CREATE_PROXY, true); }
+void hook_dofbloom_create_proxy(ppu_context* ctx) { postfx_create_proxy(ctx, DOD3_FN_DOFBLOOM_CREATE_PROXY, false); }
 #endif
 void set_dof(const char* v) { s_dof_blur_off = off(v); }
 
@@ -409,9 +413,9 @@ std::atomic<int> s_blood_mode{ 0 };   /* 0 as the title, 1 no splashes, 2 neithe
 #ifdef DOD3_FN_HUD_BLOOD_DRAW
 void hook_hud_blood_draw(ppu_context* ctx)
 {
-    if (s_blood_mode.load(std::memory_order_relaxed) >= 1) {   /* void: its exec thunk has read its argument */
+    if (s_blood_mode.load(std::memory_order_relaxed) >= 1 || dod3_freecam_hide_blood()) {   /* void: its exec thunk has read its argument */
         static bool said;
-        if (!said) {
+        if (!said && s_blood_mode.load(std::memory_order_relaxed) >= 1) {
             said = true;
             fprintf(stderr, "[sysset] blood on screen: the splashes are not drawn\n");
         }
@@ -425,8 +429,9 @@ void hook_hud_dying_update(ppu_context* ctx)
     const uint32_t self = (uint32_t)ctx->gpr[3];
     DOD3_FN_HUD_DYING_UPDATE(ctx);
     dod3_drain(ctx);
-    if (s_blood_mode.load(std::memory_order_relaxed) < 2 || !self) return;
-    if (vm_read32(self + DOD3_O_HUD_DYING_ALPHA)) {
+    const bool hide_all = s_blood_mode.load(std::memory_order_relaxed) >= 2 || dod3_freecam_hide_blood();
+    if (!hide_all || !self) return;
+    if (s_blood_mode.load(std::memory_order_relaxed) >= 2 && vm_read32(self + DOD3_O_HUD_DYING_ALPHA)) {
         static bool said;
         if (!said) {
             said = true;

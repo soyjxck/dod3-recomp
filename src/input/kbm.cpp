@@ -392,7 +392,7 @@ int host_input(void*, int focused, CellPadHostInput* out)
         s_front = true;
         note_stale();
     }
-    if (dod3_freecam_active()) return 0;   /* the free camera has the keyboard: no press reaches the game */
+    if (dod3_freecam_active() && !dod3_freecam_player_control()) return 0;   /* the free camera has the keyboard: no press reaches the game */
     const int wheel = rsx_host_mouse_take_wheel();
     if (wheel > 0) s_wheel_until[0] = now + 70000;
     if (wheel < 0) s_wheel_until[1] = now + 70000;

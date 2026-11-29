@@ -16,12 +16,17 @@
 #include <vector>
 
 #ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
 #include "ui/look.h"
 #include "backends/imgui_impl_dx12.h"
 #include "rsx_draw_engine.h"   /* rsx_overlay_set */
 
+#include <windows.h>
 #include <d3d12.h>
 #include <algorithm>
+#include <cfloat>
 #include <chrono>
 #include <map>
 
@@ -108,6 +113,12 @@ ImTextureData* g_cur_tex;
 double g_cur_at;
 double g_clock;
 std::map<std::string, ImTextureData*> g_icons;
+
+/* Photomode panel cursor & RMB drag state */
+bool g_prev_interactive;
+bool g_rmb_dragging;
+bool g_prev_rmb;
+float g_rmb_last_x, g_rmb_last_y;
 
 const float kIn = 0.35f, kHold = 5.6f, kOut = 0.40f;
 
@@ -253,84 +264,472 @@ void draw_toast(ImDrawList* dl, float W, float H, float in)
     if (!detail.empty()) dl->AddText(g_fonts.regular, px(13), ImVec2(tx, ty), alpha(kDim, a), detail.c_str(), nullptr, tx_w);
 }
 
-void draw_freecam_hud(ImDrawList* dl, float W, float H, const Dod3FreeCamStatus& fc)
+void draw_letterbox(ImDrawList* dl, float W, float H, int mode)
+{
+    float target = 0.0f;
+    switch (mode) {
+    case 1: target = 2.35f; break;
+    case 2: target = 1.85f; break;
+    case 3: target = 1.0f; break;
+    case 4: target = 0.8f; break;
+    default: return;
+    }
+    const float cur = W / std::max(1.0f, H);
+    if (target > cur + 0.005f) {
+        const float bar_h = 0.5f * (H - W / target);
+        dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, bar_h), IM_COL32(0, 0, 0, 255));
+        dl->AddRectFilled(ImVec2(0, H - bar_h), ImVec2(W, H), IM_COL32(0, 0, 0, 255));
+    } else if (target < cur - 0.005f) {
+        const float bar_w = 0.5f * (W - H * target);
+        dl->AddRectFilled(ImVec2(0, 0), ImVec2(bar_w, H), IM_COL32(0, 0, 0, 255));
+        dl->AddRectFilled(ImVec2(W - bar_w, 0), ImVec2(W, H), IM_COL32(0, 0, 0, 255));
+    }
+}
+
+void draw_composition_grid(ImDrawList* dl, float W, float H, int mode)
+{
+    if (mode <= 0) return;
+    const ImU32 dark = IM_COL32(0, 0, 0, 56);
+    const ImU32 light = IM_COL32(255, 255, 255, 76);
+    auto line_shadowed = [&](ImVec2 a, ImVec2 b) {
+        dl->AddLine(a + ImVec2(1.0f, 1.0f), b + ImVec2(1.0f, 1.0f), dark, 1.0f);
+        dl->AddLine(a, b, light, 1.0f);
+    };
+    if (mode == 1 || mode == 2) {
+        const float f1 = (mode == 1) ? (1.0f / 3.0f) : 0.381966f;
+        const float f2 = 1.0f - f1;
+        line_shadowed(ImVec2(W * f1, 0), ImVec2(W * f1, H));
+        line_shadowed(ImVec2(W * f2, 0), ImVec2(W * f2, H));
+        line_shadowed(ImVec2(0, H * f1), ImVec2(W, H * f1));
+        line_shadowed(ImVec2(0, H * f2), ImVec2(W, H * f2));
+    } else if (mode == 3) {
+        const float cx = W * 0.5f, cy = H * 0.5f, arm = std::min(W, H) * 0.028f;
+        line_shadowed(ImVec2(cx - arm, cy), ImVec2(cx + arm, cy));
+        line_shadowed(ImVec2(cx, cy - arm), ImVec2(cx, cy + arm));
+        dl->AddCircle(ImVec2(cx, cy), arm * 0.45f, light, 24, 1.0f);
+    }
+}
+
+void draw_photomode_panel(float W, float H, const Dod3FreeCamStatus& fc, Dod3PhotoPostFx& pfx)
 {
     const float s = H / 720.0f;
     auto px = [s](float v) { return v * s; };
 
-    char stats[160];
-    snprintf(stats, sizeof stats, "FOV %.1f\xC2\xB0  \xC2\xB7  Speed %.0f u/s  \xC2\xB7  Roll %+.1f\xC2\xB0",
-             (double)fc.fov, (double)fc.speed, (double)fc.roll);
-    const char* controls =
-        "WASD / QE Move  \xC2\xB7  Mouse Look  \xC2\xB7  Wheel Speed  \xC2\xB7  Z/X Roll  \xC2\xB7  -/+ FOV  \xC2\xB7  R Reset  \xC2\xB7  "
-        "F6 Freeze  \xC2\xB7  F7 Hide HUD  \xC2\xB7  F5 Exit";
+    const float margin = px(18);
+    const float panel_w = px(332);
+    const float max_h = std::max(px(260), H - margin * 2.0f);
 
-    const float pad_x = px(16), pad_y = px(10), gap = px(6), badge_px = px(8), badge_py = px(2.5f);
-    const float f_badge = px(11.5f), f_stat = px(13.5f), f_ctrl = px(11.5f);
+    ImGui::SetNextWindowPos(ImVec2(W - panel_w - margin, margin), ImGuiCond_Always);
+    ImGui::SetNextWindowSizeConstraints(ImVec2(panel_w, px(120)), ImVec2(panel_w, max_h));
 
-    const ImVec2 b_fc = g_fonts.semibold->CalcTextSizeA(f_badge, FLT_MAX, 0, "FREE CAM");
-    const ImVec2 b_frz = fc.frozen ? g_fonts.semibold->CalcTextSizeA(f_badge, FLT_MAX, 0, "FROZEN") : ImVec2(0, 0);
-    const ImVec2 b_cut = fc.cutscene ? g_fonts.semibold->CalcTextSizeA(f_badge, FLT_MAX, 0, "CUTSCENE") : ImVec2(0, 0);
-    const ImVec2 sz_stat = g_fonts.semibold->CalcTextSizeA(f_stat, FLT_MAX, 0, stats);
-    const ImVec2 sz_ctrl = g_fonts.regular->CalcTextSizeA(f_ctrl, FLT_MAX, 0, controls);
+    ImGui::PushFont(g_fonts.regular, px(13.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, px(12));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(14), px(12)));
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, px(5));
+    ImGui::PushStyleVar(ImGuiStyleVar_TabRounding, px(5));
+    ImGui::PushStyleVar(ImGuiStyleVar_GrabRounding, px(4));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(px(8), px(6)));
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(px(8), px(4)));
 
-    float row1_w = (b_fc.x + badge_px * 2) + px(10) + sz_stat.x;
-    if (fc.frozen) row1_w += px(6) + b_frz.x + badge_px * 2;
-    if (fc.cutscene) row1_w += px(6) + b_cut.x + badge_px * 2;
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.055f, 0.055f, 0.075f, 0.91f));
+    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(1.0f, 1.0f, 1.0f, 0.14f));
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(1.0f, 1.0f, 1.0f, 0.08f));
+    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4(1.0f, 1.0f, 1.0f, 0.14f));
+    ImGui::PushStyleColor(ImGuiCol_FrameBgActive, ImVec4(0.77f, 0.12f, 0.18f, 0.35f));
+    ImGui::PushStyleColor(ImGuiCol_SliderGrab, ImVec4(0.87f, 0.20f, 0.25f, 0.95f));
+    ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, ImVec4(0.95f, 0.30f, 0.35f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(1.0f, 1.0f, 1.0f, 0.09f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(1.0f, 1.0f, 1.0f, 0.17f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.77f, 0.12f, 0.18f, 0.70f));
+    ImGui::PushStyleColor(ImGuiCol_CheckMark, ImVec4(0.92f, 0.26f, 0.31f, 1.0f));
+    ImGui::PushStyleColor(ImGuiCol_Tab, ImVec4(1.0f, 1.0f, 1.0f, 0.06f));
+    ImGui::PushStyleColor(ImGuiCol_TabHovered, ImVec4(0.77f, 0.12f, 0.18f, 0.55f));
+    ImGui::PushStyleColor(ImGuiCol_TabSelected, ImVec4(0.77f, 0.12f, 0.18f, 0.88f));
+    ImGui::PushStyleColor(ImGuiCol_Header, ImVec4(0.77f, 0.12f, 0.18f, 0.65f));
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImVec4(0.87f, 0.20f, 0.25f, 0.75f));
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, ImVec4(0.07f, 0.07f, 0.095f, 0.97f));
 
-    const float w = std::min(W - px(32), std::max(row1_w, sz_ctrl.x) + pad_x * 2);
-    const float row1_h = std::max(b_fc.y + badge_py * 2, sz_stat.y);
-    const float h = pad_y * 2 + row1_h + gap + sz_ctrl.y;
+    const ImGuiWindowFlags wf = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
+                                ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize;
 
-    const float x0 = (W - w) * 0.5f;
-    const float y0 = H - px(24) - h;
-    const ImVec2 p0(x0, y0), p1(x0 + w, y0 + h);
+    if (ImGui::Begin("##PhotomodePanel", nullptr, wf)) {
+        /* Header row */
+        ImGui::PushFont(g_fonts.semibold, px(15.0f));
+        ImGui::TextColored(ImVec4(0.94f, 0.30f, 0.34f, 1.0f), "PHOTOMODE");
+        ImGui::PopFont();
 
-    for (int i = 3; i >= 1; i--)
-        dl->AddRectFilled(p0 + ImVec2(0, px(3)) - ImVec2(px(2) * i, px(2) * i),
-                          p1 + ImVec2(0, px(3)) + ImVec2(px(2) * i, px(2) * i), IM_COL32(0, 0, 0, 20),
-                          px(12) + px(2) * i);
-    dl->AddRectFilled(p0, p1, IM_COL32(16, 16, 21, 224), px(12));
-    dl->AddRect(p0, p1, IM_COL32(255, 255, 255, 34), px(12), 0, std::max(1.0f, px(1)));
+        const float btn_close_w = px(26);
+        const float btn_reset_w = px(72);
+        ImGui::SameLine(ImGui::GetWindowWidth() - px(14) - btn_reset_w - btn_close_w - px(6));
+        if (ImGui::Button("Reset All", ImVec2(btn_reset_w, 0))) {
+            dod3_freecam_reset_postfx();
+            dod3_freecam_reset_camera();
+            dod3_freecam_get_postfx(&pfx);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("X", ImVec2(btn_close_w, 0))) dod3_freecam_set_panel_open(false);
 
-    auto draw_badge = [&](float& cx, float cy, const char* label, const ImVec2& sz, ImU32 bg, ImU32 fg) {
-        const float bw = sz.x + badge_px * 2, bh = sz.y + badge_py * 2;
-        dl->AddRectFilled(ImVec2(cx, cy), ImVec2(cx + bw, cy + bh), bg, px(5));
-        dl->AddText(g_fonts.semibold, f_badge, ImVec2(cx + badge_px, cy + badge_py), fg, label);
-        cx += bw;
-    };
+        const bool has_pfx =
+            pfx.dof_mode != 0 || pfx.bloom_mode != 0 || pfx.color_override || pfx.motion_blur_mode != 0;
+        if (fc.frozen || fc.player_control || fc.cutscene || has_pfx) {
+            ImDrawList* pdl = ImGui::GetWindowDrawList();
+            const float f_pill = px(10.5f), ppx = px(6), ppy = px(2);
+            auto status_pill = [&](const char* label, ImU32 bg, ImU32 fg, bool first) {
+                if (!first) ImGui::SameLine(0, px(5));
+                const ImVec2 sz = g_fonts.semibold->CalcTextSizeA(f_pill, FLT_MAX, 0, label);
+                const ImVec2 pos = ImGui::GetCursorScreenPos();
+                const ImVec2 bsz(sz.x + ppx * 2, sz.y + ppy * 2);
+                pdl->AddRectFilled(pos, pos + bsz, bg, px(4));
+                pdl->AddText(g_fonts.semibold, f_pill, pos + ImVec2(ppx, ppy), fg, label);
+                ImGui::Dummy(bsz);
+            };
+            bool first = true;
+            if (fc.frozen) {
+                status_pill("FROZEN", IM_COL32(215, 150, 42, 220), IM_COL32(18, 16, 14, 255), first);
+                first = false;
+            }
+            if (fc.player_control) {
+                status_pill("PLAYER", IM_COL32(84, 184, 118, 220), IM_COL32(16, 22, 18, 255), first);
+                first = false;
+            }
+            if (fc.cutscene) {
+                status_pill("CUTSCENE", IM_COL32(68, 152, 210, 220), IM_COL32(255, 255, 255, 245), first);
+                first = false;
+            }
+            if (has_pfx) status_pill("POST-FX", IM_COL32(118, 92, 214, 220), IM_COL32(255, 255, 255, 245), first);
+        }
 
-    float cx = x0 + (w - row1_w) * 0.5f;
-    const float r1_y = y0 + pad_y;
-    draw_badge(cx, r1_y, "FREE CAM", b_fc, IM_COL32(198, 52, 66, 220), IM_COL32(255, 255, 255, 245));
-    if (fc.frozen) {
-        cx += px(6);
-        draw_badge(cx, r1_y, "FROZEN", b_frz, IM_COL32(215, 150, 42, 220), IM_COL32(18, 16, 14, 255));
+        if (!fc.postfx_supported) {
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.93f, 0.69f, 0.31f, 1.0f));
+            ImGui::TextWrapped("Post-FX controls require EBOOT 1.01.");
+            ImGui::PopStyleColor();
+        } else if (fc.postfx_globally_disabled) {
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.93f, 0.69f, 0.31f, 1.0f));
+            ImGui::TextWrapped("Post-Processing is Off in Graphics Settings.");
+            ImGui::PopStyleColor();
+        }
+
+        /* Presets grid */
+        ImGui::Spacing();
+        ImGui::PushFont(g_fonts.semibold, px(12.0f));
+        ImGui::TextColored(ImVec4(0.68f, 0.66f, 0.70f, 1.0f), "PRESETS");
+        ImGui::PopFont();
+
+        const char* kPresetNames[6] = { "Default", "Clean", "Portrait", "Noir", "Dreamy", "Vibrant" };
+        const float col_w = (ImGui::GetContentRegionAvail().x - px(12)) / 3.0f;
+        for (int i = 0; i < 6; i++) {
+            if (i % 3 != 0) ImGui::SameLine(0, px(6));
+            const bool cur = (pfx.active_preset == i);
+            if (cur) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.77f, 0.12f, 0.18f, 0.88f));
+            if (ImGui::Button(kPresetNames[i], ImVec2(col_w, 0)) && fc.postfx_supported) {
+                dod3_freecam_apply_preset(i);
+                dod3_freecam_get_postfx(&pfx);
+            }
+            if (cur) ImGui::PopStyleColor();
+        }
+
+        ImGui::Spacing();
+        bool pfx_dirty = false;
+
+        if (ImGui::BeginTabBar("##PhotoTabs")) {
+            /* ---- Camera & Framing --------------------------------------- */
+            if (ImGui::BeginTabItem("Camera")) {
+                float fov = fc.fov;
+                float roll = fc.roll;
+                float spd = fc.speed;
+                bool cam_changed = false;
+
+                ImGui::SetNextItemWidth(-px(95));
+                if (ImGui::SliderFloat("FOV", &fov, 20.0f, 140.0f, "%.1f\xC2\xB0")) cam_changed = true;
+                ImGui::SetNextItemWidth(-px(145));
+                if (ImGui::SliderFloat("Roll", &roll, -180.0f, 180.0f, "%+.1f\xC2\xB0")) cam_changed = true;
+                ImGui::SameLine();
+                if (ImGui::Button("Level")) {
+                    roll = 0.0f;
+                    cam_changed = true;
+                }
+                ImGui::SetNextItemWidth(-px(95));
+                if (ImGui::SliderFloat("Fly Speed", &spd, 5.0f, 40000.0f, "%.0f", ImGuiSliderFlags_Logarithmic))
+                    cam_changed = true;
+                if (cam_changed) dod3_freecam_set_camera_params(fov, roll, spd);
+
+                bool frozen = fc.frozen;
+                if (ImGui::Checkbox("Freeze World (F6)", &frozen)) dod3_freecam_set_frozen(frozen);
+                ImGui::SameLine();
+                bool pctrl = fc.player_control;
+                if (ImGui::Checkbox("Player Control", &pctrl)) dod3_freecam_set_player_control(pctrl);
+                if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+                    ImGui::SetTooltip("Unfreezes the world and routes keyboard/pad input to your character while keeping the camera fixed.");
+
+                bool hud_hidden = fc.hud_hidden;
+                if (ImGui::Checkbox("Hide Game HUD (F7)", &hud_hidden)) dod3_freecam_set_hud_hidden(hud_hidden);
+                ImGui::SameLine();
+                if (ImGui::Button("Reset Camera (R)")) dod3_freecam_reset_camera();
+
+                ImGui::Separator();
+                ImGui::SetNextItemWidth(-px(95));
+                if (ImGui::Combo("Grid", &pfx.grid_mode, "Off\0Rule of Thirds\0Golden Ratio\0Crosshair\0"))
+                    pfx_dirty = true;
+                ImGui::SetNextItemWidth(-px(95));
+                if (ImGui::Combo("Letterbox", &pfx.letterbox_mode,
+                                 "Off\0" "2.35:1 Cinema\0" "1.85:1 Wide\0" "1:1 Square\0" "4:5 Portrait\0"))
+                    pfx_dirty = true;
+                if (ImGui::Checkbox("Hide Screen Blood", &pfx.hide_blood)) pfx_dirty = true;
+
+                ImGui::Spacing();
+                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.62f, 0.60f, 0.65f, 1.0f));
+                ImGui::TextWrapped("Tip: Hold Right-Click outside panel to look around.");
+                ImGui::PopStyleColor();
+                ImGui::EndTabItem();
+            }
+
+            /* ---- Depth of Field ----------------------------------------- */
+            if (ImGui::BeginTabItem("DOF")) {
+                ImGui::BeginDisabled(!fc.postfx_supported);
+                const int old_mode = pfx.dof_mode;
+                ImGui::SetNextItemWidth(-px(95));
+                if (ImGui::Combo("DOF Mode", &pfx.dof_mode, "Game Default\0Off\0Manual\0")) {
+                    if (old_mode != 2 && pfx.dof_mode == 2) {
+                        Dod3PhotoSceneSnapshot snap{};
+                        const bool has_snap = dod3_freecam_scene_snapshot(&snap);
+                        if (fc.pawn_distance > 0.0f) pfx.dof_focus_dist = fc.pawn_distance;
+                        else if (has_snap) pfx.dof_focus_dist = snap.dof_focus_dist;
+                        if (has_snap) {
+                            pfx.dof_inner_radius = snap.dof_inner_radius;
+                            pfx.dof_blur_kernel = snap.dof_blur_kernel;
+                            pfx.dof_near_blur = snap.dof_near_blur > 0.01f ? snap.dof_near_blur : 0.65f;
+                            pfx.dof_far_blur = snap.dof_far_blur > 0.01f ? snap.dof_far_blur : 0.85f;
+                            pfx.dof_falloff = snap.dof_falloff;
+                        }
+                    }
+                    pfx.active_preset = -1;
+                    pfx_dirty = true;
+                }
+                if (pfx.dof_mode == 2) {
+                    if (ImGui::Checkbox("Auto-Focus Character", &pfx.dof_auto_focus)) {
+                        pfx.active_preset = -1;
+                        pfx_dirty = true;
+                    }
+                    ImGui::SameLine();
+                    if (ImGui::Button("Focus Now")) {
+                        float d = 0.0f;
+                        if (dod3_freecam_focus_character(&d)) pfx.dof_focus_dist = d;
+                    }
+                    if (fc.pawn_distance > 0.0f)
+                        ImGui::TextColored(ImVec4(0.66f, 0.65f, 0.70f, 1.0f), "Character distance: %.0f u",
+                                           (double)fc.pawn_distance);
+
+                    ImGui::BeginDisabled(pfx.dof_auto_focus && fc.pawn_distance > 0.0f);
+                    ImGui::SetNextItemWidth(-px(95));
+                    if (ImGui::SliderFloat("Focus Dist", &pfx.dof_focus_dist, 10.0f, 15000.0f, "%.0f",
+                                           ImGuiSliderFlags_Logarithmic)) {
+                        pfx.active_preset = -1;
+                        pfx_dirty = true;
+                    }
+                    ImGui::EndDisabled();
+
+                    ImGui::SetNextItemWidth(-px(95));
+                    if (ImGui::SliderFloat("Focus Radius", &pfx.dof_inner_radius, 0.0f, 3000.0f, "%.0f",
+                                           ImGuiSliderFlags_Logarithmic)) {
+                        pfx.active_preset = -1;
+                        pfx_dirty = true;
+                    }
+                    ImGui::SetNextItemWidth(-px(95));
+                    if (ImGui::SliderFloat("Blur Size", &pfx.dof_blur_kernel, 0.5f, 32.0f, "%.1f")) {
+                        pfx.active_preset = -1;
+                        pfx_dirty = true;
+                    }
+                    float near_pct = pfx.dof_near_blur * 100.0f;
+                    ImGui::SetNextItemWidth(-px(95));
+                    if (ImGui::SliderFloat("Near Blur", &near_pct, 0.0f, 100.0f, "%.0f%%")) {
+                        pfx.dof_near_blur = near_pct * 0.01f;
+                        pfx.active_preset = -1;
+                        pfx_dirty = true;
+                    }
+                    float far_pct = pfx.dof_far_blur * 100.0f;
+                    ImGui::SetNextItemWidth(-px(95));
+                    if (ImGui::SliderFloat("Far Blur", &far_pct, 0.0f, 100.0f, "%.0f%%")) {
+                        pfx.dof_far_blur = far_pct * 0.01f;
+                        pfx.active_preset = -1;
+                        pfx_dirty = true;
+                    }
+                    ImGui::SetNextItemWidth(-px(95));
+                    if (ImGui::SliderFloat("Falloff", &pfx.dof_falloff, 0.25f, 8.0f, "%.2f")) {
+                        pfx.active_preset = -1;
+                        pfx_dirty = true;
+                    }
+                }
+                ImGui::EndDisabled();
+                ImGui::EndTabItem();
+            }
+
+            /* ---- Bloom -------------------------------------------------- */
+            if (ImGui::BeginTabItem("Bloom")) {
+                ImGui::BeginDisabled(!fc.postfx_supported);
+                const int old_mode = pfx.bloom_mode;
+                ImGui::SetNextItemWidth(-px(95));
+                if (ImGui::Combo("Bloom Mode", &pfx.bloom_mode, "Game Default\0Off\0Manual\0")) {
+                    if (old_mode != 2 && pfx.bloom_mode == 2) {
+                        Dod3PhotoSceneSnapshot snap{};
+                        if (dod3_freecam_scene_snapshot(&snap)) {
+                            pfx.bloom_scale = snap.bloom_scale;
+                            pfx.bloom_threshold = snap.bloom_threshold;
+                            pfx.bloom_kernel = snap.bloom_kernel;
+                            for (int i = 0; i < 3; i++) pfx.bloom_tint[i] = snap.bloom_tint[i];
+                        }
+                    }
+                    pfx.active_preset = -1;
+                    pfx_dirty = true;
+                }
+                if (pfx.bloom_mode == 2) {
+                    ImGui::SetNextItemWidth(-px(95));
+                    if (ImGui::SliderFloat("Intensity", &pfx.bloom_scale, 0.0f, 4.0f, "%.2f")) {
+                        pfx.active_preset = -1;
+                        pfx_dirty = true;
+                    }
+                    ImGui::SetNextItemWidth(-px(95));
+                    if (ImGui::SliderFloat("Threshold", &pfx.bloom_threshold, 0.0f, 4.0f, "%.2f")) {
+                        pfx.active_preset = -1;
+                        pfx_dirty = true;
+                    }
+                    ImGui::SetNextItemWidth(-px(95));
+                    if (ImGui::SliderFloat("Spread", &pfx.bloom_kernel, 1.0f, 64.0f, "%.1f")) {
+                        pfx.active_preset = -1;
+                        pfx_dirty = true;
+                    }
+                    ImGui::SetNextItemWidth(-px(95));
+                    if (ImGui::ColorEdit3("Bloom Tint", pfx.bloom_tint)) {
+                        pfx.active_preset = -1;
+                        pfx_dirty = true;
+                    }
+                }
+                ImGui::EndDisabled();
+                ImGui::EndTabItem();
+            }
+
+            /* ---- Color & Tone ------------------------------------------- */
+            if (ImGui::BeginTabItem("Color")) {
+                ImGui::BeginDisabled(!fc.postfx_supported);
+                if (ImGui::Checkbox("Override Color Grading", &pfx.color_override)) {
+                    pfx.active_preset = -1;
+                    pfx_dirty = true;
+                }
+                ImGui::BeginDisabled(!pfx.color_override);
+
+                float lut_pct = pfx.lut_strength * 100.0f;
+                ImGui::SetNextItemWidth(-px(95));
+                if (ImGui::SliderFloat("Game Grade", &lut_pct, 0.0f, 100.0f, "%.0f%%")) {
+                    pfx.lut_strength = lut_pct * 0.01f;
+                    pfx.active_preset = -1;
+                    pfx_dirty = true;
+                }
+                if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+                    ImGui::SetTooltip("Blends the area's built-in color grading & LUT (100%% = original, 0%% = neutral).");
+                ImGui::SetNextItemWidth(-px(95));
+                if (ImGui::SliderFloat("Exposure", &pfx.exposure_ev, -2.0f, 2.0f, "%+.2f EV")) {
+                    pfx.active_preset = -1;
+                    pfx_dirty = true;
+                }
+                ImGui::SetNextItemWidth(-px(95));
+                if (ImGui::SliderFloat("Contrast", &pfx.contrast, 0.40f, 2.20f, "%.2f")) {
+                    pfx.active_preset = -1;
+                    pfx_dirty = true;
+                }
+                ImGui::SetNextItemWidth(-px(95));
+                if (ImGui::SliderFloat("Shadow Lift", &pfx.shadow_lift, -0.25f, 0.25f, "%+.3f")) {
+                    pfx.active_preset = -1;
+                    pfx_dirty = true;
+                }
+                float sat_pct = pfx.saturation * 100.0f;
+                ImGui::SetNextItemWidth(-px(95));
+                if (ImGui::SliderFloat("Saturation", &sat_pct, 0.0f, 200.0f, "%.0f%%")) {
+                    pfx.saturation = sat_pct * 0.01f;
+                    pfx.active_preset = -1;
+                    pfx_dirty = true;
+                }
+                float temp_pct = pfx.temperature * 100.0f;
+                ImGui::SetNextItemWidth(-px(95));
+                if (ImGui::SliderFloat("Temperature", &temp_pct, -100.0f, 100.0f, "%+.0f%%")) {
+                    pfx.temperature = temp_pct * 0.01f;
+                    pfx.active_preset = -1;
+                    pfx_dirty = true;
+                }
+                float tint_pct = pfx.tint * 100.0f;
+                ImGui::SetNextItemWidth(-px(95));
+                if (ImGui::SliderFloat("Tint", &tint_pct, -100.0f, 100.0f, "%+.0f%%")) {
+                    pfx.tint = tint_pct * 0.01f;
+                    pfx.active_preset = -1;
+                    pfx_dirty = true;
+                }
+                ImGui::EndDisabled();
+
+                ImGui::Separator();
+                ImGui::SetNextItemWidth(-px(95));
+                if (ImGui::Combo("Motion Blur", &pfx.motion_blur_mode, "Game Default\0Off\0On\0")) {
+                    pfx.active_preset = -1;
+                    pfx_dirty = true;
+                }
+                if (ImGui::Button("Reset Color")) {
+                    pfx.color_override = false;
+                    pfx.lut_strength = 1.0f;
+                    pfx.exposure_ev = 0.0f;
+                    pfx.contrast = 1.0f;
+                    pfx.shadow_lift = 0.0f;
+                    pfx.saturation = 1.0f;
+                    pfx.temperature = 0.0f;
+                    pfx.tint = 0.0f;
+                    pfx.motion_blur_mode = 0;
+                    pfx.active_preset = -1;
+                    pfx_dirty = true;
+                }
+                ImGui::EndDisabled();
+                ImGui::EndTabItem();
+            }
+
+            ImGui::EndTabBar();
+        }
+
+        if (pfx_dirty) dod3_freecam_set_postfx(pfx);
     }
-    if (fc.cutscene) {
-        cx += px(6);
-        draw_badge(cx, r1_y, "CUTSCENE", b_cut, IM_COL32(68, 152, 210, 220), IM_COL32(255, 255, 255, 245));
-    }
-    cx += px(10);
-    dl->AddText(g_fonts.semibold, f_stat, ImVec2(cx, r1_y + (row1_h - sz_stat.y) * 0.5f), kText, stats);
+    ImGui::End();
 
-    const float r2_y = r1_y + row1_h + gap;
-    const float ctrl_x = x0 + std::max(pad_x, (w - sz_ctrl.x) * 0.5f);
-    dl->AddText(g_fonts.regular, f_ctrl, ImVec2(ctrl_x, r2_y), kDim, controls);
+    ImGui::PopStyleColor(17);
+    ImGui::PopStyleVar(7);
+    ImGui::PopFont();
 }
 
 void overlay_frame(const rsx_overlay_frame* f, void*)
 {
     if (f->api != RSX_OVERLAY_D3D12 || !f->width || !f->height) return;
     Dod3FreeCamStatus fc{};
-    const bool show_fc = dod3_freecam_status(&fc) && fc.active && fc.overlay_enabled && !fc.hud_hidden;
+    const bool fc_ok = dod3_freecam_status(&fc);
+    Dod3PhotoPostFx pfx{};
+    if (fc_ok && fc.active) dod3_freecam_get_postfx(&pfx);
+
+    const bool show_panel = fc_ok && fc.active && fc.overlay_enabled && fc.panel_open;
+    const bool show_letterbox = fc_ok && fc.active && pfx.letterbox_mode != 0;
+    const bool show_grid = fc_ok && fc.active && fc.panel_open && pfx.grid_mode != 0;
+
     bool has_toast = g_showing;
     if (!has_toast) {
         std::lock_guard<std::mutex> lk(g_mu);
         has_toast = !g_queue.empty();
     }
     /* nothing showing and nothing waiting: no frame of ours at all */
-    if (!has_toast && !show_fc) return;
+    if (!has_toast && !show_panel && !show_letterbox && !show_grid) {
+        if (g_ctx && g_prev_interactive) {
+            ImGui::SetCurrentContext(g_ctx);
+            ImGuiIO& io = ImGui::GetIO();
+            io.ConfigFlags |= ImGuiConfigFlags_NoMouse;
+            io.AddMouseButtonEvent(0, false);
+            io.AddMouseButtonEvent(1, false);
+            io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+        }
+        g_prev_interactive = false;
+        g_rmb_dragging = false;
+        g_prev_rmb = false;
+        return;
+    }
     if (!layer_ready(f)) return;
     ImGuiIO& io = ImGui::GetIO();
     const auto now = std::chrono::steady_clock::now();
@@ -340,6 +739,59 @@ void overlay_frame(const rsx_overlay_frame* f, void*)
     g_clock += dt;
     io.DeltaTime = dt;
     io.DisplaySize = ImVec2((float)f->width, (float)f->height);
+
+    if (show_panel) {
+        io.ConfigFlags &= ~ImGuiConfigFlags_NoMouse;
+        HWND fg = GetForegroundWindow();
+        DWORD pid = 0;
+        if (fg) GetWindowThreadProcessId(fg, &pid);
+        if (fg && pid == GetCurrentProcessId()) {
+            if (!g_prev_interactive) PostMessageA(fg, WM_SETCURSOR, (WPARAM)fg, MAKELPARAM(HTCLIENT, WM_MOUSEMOVE));
+            POINT pt{};
+            RECT rc{};
+            GetCursorPos(&pt);
+            ScreenToClient(fg, &pt);
+            GetClientRect(fg, &rc);
+            const float cw = (float)std::max<LONG>(1, rc.right - rc.left);
+            const float ch = (float)std::max<LONG>(1, rc.bottom - rc.top);
+            const float mx = (float)pt.x * (float)f->width / cw;
+            const float my = (float)pt.y * (float)f->height / ch;
+            io.AddMousePosEvent(mx, my);
+            const bool lmb = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+            const bool rmb = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
+            io.AddMouseButtonEvent(0, lmb);
+            io.AddMouseButtonEvent(1, rmb);
+
+            if (rmb && !g_prev_rmb && !io.WantCaptureMouse) {
+                g_rmb_dragging = true;
+                g_rmb_last_x = mx;
+                g_rmb_last_y = my;
+            } else if (rmb && g_rmb_dragging) {
+                dod3_freecam_add_drag_look(mx - g_rmb_last_x, my - g_rmb_last_y);
+                g_rmb_last_x = mx;
+                g_rmb_last_y = my;
+            } else if (!rmb) {
+                g_rmb_dragging = false;
+            }
+            g_prev_rmb = rmb;
+        } else {
+            io.AddMouseButtonEvent(0, false);
+            io.AddMouseButtonEvent(1, false);
+            io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+            g_rmb_dragging = false;
+            g_prev_rmb = false;
+        }
+    } else {
+        io.ConfigFlags |= ImGuiConfigFlags_NoMouse;
+        if (g_prev_interactive) {
+            io.AddMouseButtonEvent(0, false);
+            io.AddMouseButtonEvent(1, false);
+            io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+        }
+        g_rmb_dragging = false;
+        g_prev_rmb = false;
+    }
+    g_prev_interactive = show_panel;
 
     if (!g_showing) {
         std::lock_guard<std::mutex> lk(g_mu);
@@ -353,6 +805,10 @@ void overlay_frame(const rsx_overlay_frame* f, void*)
     }
     ImGui_ImplDX12_NewFrame();
     ImGui::NewFrame();
+    ImDrawList* bg = ImGui::GetBackgroundDrawList();
+    if (show_letterbox) draw_letterbox(bg, io.DisplaySize.x, io.DisplaySize.y, pfx.letterbox_mode);
+    if (show_grid) draw_composition_grid(bg, io.DisplaySize.x, io.DisplaySize.y, pfx.grid_mode);
+
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     if (g_showing) {
         if (!g_cur.rgba.empty() && !g_cur_tex) {
@@ -368,7 +824,7 @@ void overlay_frame(const rsx_overlay_frame* f, void*)
         draw_toast(dl, io.DisplaySize.x, io.DisplaySize.y, std::clamp(in, 0.0f, 1.0f));
         if (t >= kIn + kHold + kOut) g_showing = false;   /* the next one, if any, from the next frame */
     }
-    if (show_fc) draw_freecam_hud(dl, io.DisplaySize.x, io.DisplaySize.y, fc);
+    if (show_panel) draw_photomode_panel(io.DisplaySize.x, io.DisplaySize.y, fc, pfx);
 
     ImGui::Render();
     ID3D12GraphicsCommandList* list = (ID3D12GraphicsCommandList*)f->list;
