@@ -78,3 +78,16 @@ std::string dod3::error_text(const std::error_code& ec)
 #endif
     return ec.message();
 }
+
+bool dod3::beside_exe(const char* name)
+{
+#ifdef _WIN32
+    wchar_t path[MAX_PATH * 2];
+    const DWORD n = GetModuleFileNameW(nullptr, path, (DWORD)(sizeof path / sizeof path[0]));
+    std::error_code ec;
+    return n && std::filesystem::exists(std::filesystem::path(std::wstring(path, n)).parent_path() / name, ec);
+#else
+    (void)name;
+    return false;
+#endif
+}

@@ -910,11 +910,47 @@ msgid "Upscaling"
 msgstr ""
 
 #: src/ui/launcher.cpp
-msgid "How a picture drawn smaller than the window is enlarged. FSR 1.0 is sharper."
+msgid "Draws the scene smaller and rebuilds it at the Resolution. The interface stays sharp."
 msgstr ""
 
 #: src/ui/launcher.cpp
-msgid "Standard"
+msgid "Built-in"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Upscaling Quality"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "How much smaller the scene is drawn. Native keeps its size and only smooths edges."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Native"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Quality"
+msgstr ""
+
+#: src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "Balanced"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Performance"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Ultra Performance"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Frame Generation"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Shows a generated frame between each two the game draws: twice the frame rate shown."
 msgstr ""
 
 #: src/ui/launcher.cpp
@@ -1693,10 +1729,6 @@ msgstr ""
 
 #: src/ui/settings_menu.cpp
 msgid "How much colour the brightest light, such as fire, keeps."
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgid "Balanced"
 msgstr ""
 
 #: src/ui/settings_menu.cpp

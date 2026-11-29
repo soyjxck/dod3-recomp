@@ -49,6 +49,33 @@ sed 's/$/\r/' third_party/gamecontrollerdb/LICENSE.txt > "$out/LICENSE-gamecontr
 sed 's/$/\r/' third_party/fonts/inter/LICENSE.txt > "$out/LICENSE-inter.txt"
 sed 's/$/\r/' src/res/icons/LICENSE-octicons.txt > "$out/LICENSE-octicons.txt"
 sed 's/\r$//; s/$/\r/' ps3recomp/third_party/fsr1/LICENSE.txt > "$out/LICENSE-fidelityfx-fsr.txt"
+# The upscalers' and frame generation's libraries (docs/PLAYING.md, Upscaling):
+# the vendors' own files, unmodified, loaded from beside the executable if
+# they are there. Taken from the build folder, or DOD3_UPSCALER_DLLS=<folder>:
+# AMD's from the FidelityFX SDK's Kits/FidelityFX/signedbin, Intel's from the
+# XeSS SDK's bin. Each kind goes in whole or not at all, with its licence.
+up=${DOD3_UPSCALER_DLLS:-$build}
+if [ -f "$up/amd_fidelityfx_loader_dx12.dll" ] && [ -f "$up/amd_fidelityfx_upscaler_dx12.dll" ]; then
+  cp "$up/amd_fidelityfx_loader_dx12.dll" "$up/amd_fidelityfx_upscaler_dx12.dll" "$out/"
+  [ -f "$up/amd_fidelityfx_framegeneration_dx12.dll" ] && cp "$up/amd_fidelityfx_framegeneration_dx12.dll" "$out/"
+  sed 's/\r$//; s/$/\r/' ps3recomp/third_party/fidelityfx/license.md > "$out/LICENSE-fidelityfx-sdk.txt"
+else
+  echo "package_win: no FSR libraries in $up: the package has no FSR upscaling or frame generation"
+fi
+if [ -f "$up/libxess.dll" ]; then
+  cp "$up/libxess.dll" "$out/"
+  sed 's/\r$//; s/$/\r/' ps3recomp/third_party/xess/LICENSE.txt > "$out/LICENSE-xess.txt"
+else
+  echo "package_win: no libxess.dll in $up: the package has no XeSS"
+fi
+# NVIDIA's DLSS library only when asked for, with the SDK's licence text
+# (DOD3_DLSS_LICENSE=<the SDK's LICENSE.txt>): its terms ask for more than a
+# notice (see the SDK), which is the releaser's to meet.
+if [ "${DOD3_SHIP_DLSS:-0}" = 1 ]; then
+  [ -f "$up/nvngx_dlss.dll" ] && [ -f "${DOD3_DLSS_LICENSE:-}" ] || { echo "package_win: DOD3_SHIP_DLSS=1 needs nvngx_dlss.dll in $up and DOD3_DLSS_LICENSE"; exit 1; }
+  cp "$up/nvngx_dlss.dll" "$out/"
+  sed 's/\r$//; s/$/\r/' "$DOD3_DLSS_LICENSE" > "$out/LICENSE-nvidia-dlss.txt"
+fi
 
 # Nothing the player supplies, and no build leftovers.
 for bad in EBOOT.ELF EBOOT_101.ELF EBOOT.BIN flashMP3.pic PARAM.SFO keys.txt guest_programs.bin; do

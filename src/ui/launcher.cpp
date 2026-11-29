@@ -41,7 +41,8 @@
  * mod's id>:off|on) switches the translation, or that mod, at start, and
  * prints why not if it is refused; DOD3_LAUNCHER_KEYS='Down,Down,Space,...'
  * presses those keys, one every 12 frames (a key a player presses, as ImGui
- * gets it from the platform). The first start's language page (ui/setup_shared.h)
+ * gets it from the platform); DOD3_LAUNCHER_SCROLL=<n> shows the settings
+ * list scrolled n units down. The first start's language page (ui/setup_shared.h)
  * is not shown with DOD3_UI_LANGUAGE in the environment. */
 #include "ui/ui.h"
 #include "ui/ini.h"
@@ -133,10 +134,36 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
         rows.push_back(r);
     }
 #ifdef _WIN32
-    rows.push_back({ .key = "RSX_UPSCALE",
-                     .label = TR_NOOP("Upscaling"),
-                     .desc = TR_NOOP("How a picture drawn smaller than the window is enlarged. FSR 1.0 is sharper."),
-                     .choices = { { nullptr, TR_NOOP("Standard") }, { "fsr", "FSR 1.0" } } });
+    /* The upscalers (docs/PLAYING.md): the vendors' where their library is
+     * beside the executable (the renderer loads them from there), the
+     * renderer's own two always. */
+    {
+        Dod3RowSpec r{ .key = "RSX_UPSCALE",
+                       .label = TR_NOOP("Upscaling"),
+                       .desc = TR_NOOP("Draws the scene smaller and rebuilds it at the Resolution. The interface stays sharp."),
+                       .choices = { { nullptr, TR_NOOP("Off") } } };
+        if (dod3::beside_exe("nvngx_dlss.dll")) r.choices.push_back({ "dlss", "DLSS" });
+        if (dod3::beside_exe("amd_fidelityfx_loader_dx12.dll") && dod3::beside_exe("amd_fidelityfx_upscaler_dx12.dll"))
+            r.choices.push_back({ "fsr3", "FSR" });
+        if (dod3::beside_exe("libxess.dll")) r.choices.push_back({ "xess", "XeSS" });
+        r.choices.push_back({ "taa", TR_NOOP("Built-in") });
+        r.choices.push_back({ "fsr", "FSR 1.0" });
+        rows.push_back(r);
+    }
+    rows.push_back({ .key = "RSX_UPSCALE_QUALITY",
+                     .label = TR_NOOP("Upscaling Quality"),
+                     .desc = TR_NOOP("How much smaller the scene is drawn. Native keeps its size and only smooths edges."),
+                     .choices = { { nullptr, TR_NOOP("Auto") },
+                                  { "native", TR_NOOP("Native") },
+                                  { "quality", TR_NOOP("Quality") },
+                                  { "balanced", TR_NOOP("Balanced") },
+                                  { "performance", TR_NOOP("Performance") },
+                                  { "ultra", TR_NOOP("Ultra Performance") } } });
+    if (dod3::beside_exe("amd_fidelityfx_loader_dx12.dll") && dod3::beside_exe("amd_fidelityfx_framegeneration_dx12.dll"))
+        rows.push_back({ .key = "RSX_FRAMEGEN",
+                         .label = TR_NOOP("Frame Generation"),
+                         .desc = TR_NOOP("Shows a generated frame between each two the game draws: twice the frame rate shown."),
+                         .choices = { { nullptr, TR_NOOP("Off") }, { "fsr", "FSR" } } });
     rows.push_back({ .key = "DOD3_PERF_OVERLAY",
                      .label = TR_NOOP("Performance Overlay"),
                      .desc = TR_NOOP("The frame rate at the top left of the game. Detailed adds the frame times."),
@@ -198,7 +225,8 @@ const struct {
 } kPlaces[] = {
     { "RSX_DISPLAY", kDisplay },    { "RSX_WINDOW", kDisplay },      { "RSX_SCALE", kDisplay },
     { "DOD3_ASPECT", kDisplay },    { "DOD3_FPS", kDisplay },        { "RSX_VSYNC", kDisplay },
-    { "RSX_UPSCALE", kDisplay },    { "DOD3_PERF_OVERLAY", kDisplay },
+    { "RSX_UPSCALE", kDisplay },    { "RSX_UPSCALE_QUALITY", kDisplay }, { "RSX_FRAMEGEN", kDisplay },
+    { "DOD3_PERF_OVERLAY", kDisplay },
     { "RSX_AA", kGraphics },        { "RSX_ANISO", kGraphics },      { "DOD3_FOV", kGraphics },
     { "DOD3_PROMPTS", kControls },  { "DOD3_MOUSE", kControls },     { "DOD3_MOUSE_SENS", kControls },
     { "DOD3_CAMERA_SPEED", kControls }, { "DOD3_LANGUAGE", kSystem }, { "DOD3_UI_LANGUAGE", kSystem },
@@ -1420,6 +1448,8 @@ struct Launcher : Kit {
         std::stable_sort(list.begin(), list.end(),
                          [](const Dod3RowSpec* a, const Dod3RowSpec* b) { return place_of(a->key) < place_of(b->key); });
         take_focus();
+        /* DOD3_LAUNCHER_SCROLL=<pixels>: the list scrolled that far, for a test's grab of its lower rows */
+        if (const char* sc = getenv("DOD3_LAUNCHER_SCROLL")) ImGui::SetScrollY(px((float)atof(sc)));
         for (const Dod3RowSpec* r : list) setting_row(*r);
         if (tab == kControls) {
             ImGui::Dummy(ImVec2(0, px(14)));

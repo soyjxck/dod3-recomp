@@ -13,6 +13,8 @@
  *                                    Windows ec.message() is in the ANSI code
  *                                    page: unreadable in a window that draws
  *                                    UTF-8, on a system in another language)
+ *   dod3::beside_exe(name)           whether a file is in the executable's
+ *                                    folder (Windows; false elsewhere)
  */
 #pragma once
 #include <stdint.h>
@@ -56,6 +58,8 @@ inline std::string utf8(const std::filesystem::path& p)
 FILE* open_file(const std::filesystem::path& p, const char* mode);
 
 std::string error_text(const std::error_code& ec);
+
+bool beside_exe(const char* name);
 
 }  // namespace dod3
 #endif

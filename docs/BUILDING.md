@@ -170,6 +170,7 @@ CMake options:
 | `DOD3_EBOOT` | 101 | the version the lift is from. 100 builds the disc version instead (`elf/EBOOT.ELF`, `recompiled/`, `src/cpu/eboot.h`'s other column); kept for comparison, not maintained |
 | `RECOMP_DIR` | `recompiled_101` | the lifted PPU C++ |
 | `DOD3_X86_LEVEL` | x86-64-v3 | the lifted code's x86 level (clang-cl, and clang on Linux); empty for the baseline. The default needs AVX2, FMA and BMI2, and the executable checks for them at start |
+| `PS3RECOMP_DLSS_SDK` | unset | a checkout of [NVIDIA's DLSS SDK](https://github.com/NVIDIA/DLSS): builds the Upscaling setting's DLSS (Windows). NVIDIA's licence does not let the SDK be kept in this repository; without it the build has every other upscaler and says so if DLSS is asked for |
 | `DOD3_INLINE_VM` | ON | inline the guest-memory fast path into the lifted code |
 | `DOD3_SYMBOLS` | ON | Windows: `/Z7` on the port's and the runtime's sources, `/DEBUG` at link, for the profiler and the crash handler |
 | `DOD3_CONSOLE` | OFF | Windows: link as a console program |

@@ -910,12 +910,48 @@ msgid "Upscaling"
 msgstr "Reescalado"
 
 #: src/ui/launcher.cpp
-msgid "How a picture drawn smaller than the window is enlarged. FSR 1.0 is sharper."
-msgstr "Cómo se amplía una imagen dibujada más pequeña que la ventana. FSR 1.0 es más nítido."
+msgid "Draws the scene smaller and rebuilds it at the Resolution. The interface stays sharp."
+msgstr "La escena se dibuja más pequeña y se reconstruye a la resolución. La interfaz se mantiene nítida."
 
 #: src/ui/launcher.cpp
-msgid "Standard"
-msgstr "Estándar"
+msgid "Built-in"
+msgstr "Integrado"
+
+#: src/ui/launcher.cpp
+msgid "Upscaling Quality"
+msgstr "Calidad de reescalado"
+
+#: src/ui/launcher.cpp
+msgid "How much smaller the scene is drawn. Native keeps its size and only smooths edges."
+msgstr "Cuánto más pequeña se dibuja la escena. Nativa mantiene su tamaño y solo suaviza los bordes."
+
+#: src/ui/launcher.cpp
+msgid "Native"
+msgstr "Nativa"
+
+#: src/ui/launcher.cpp
+msgid "Quality"
+msgstr "Calidad"
+
+#: src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "Balanced"
+msgstr "Equilibrado"
+
+#: src/ui/launcher.cpp
+msgid "Performance"
+msgstr "Rendimiento"
+
+#: src/ui/launcher.cpp
+msgid "Ultra Performance"
+msgstr "Ultrarrendimiento"
+
+#: src/ui/launcher.cpp
+msgid "Frame Generation"
+msgstr "Generación de fotogramas"
+
+#: src/ui/launcher.cpp
+msgid "Shows a generated frame between each two the game draws: twice the frame rate shown."
+msgstr "Muestra un fotograma generado entre cada dos que dibuja el juego: el doble de fotogramas en pantalla."
 
 #: src/ui/launcher.cpp
 msgid "Performance Overlay"
@@ -1694,10 +1730,6 @@ msgstr "Color de las luces del HDR"
 #: src/ui/settings_menu.cpp
 msgid "How much colour the brightest light, such as fire, keeps."
 msgstr "Cuánto color conservan las luces más intensas, como el fuego."
-
-#: src/ui/settings_menu.cpp
-msgid "Balanced"
-msgstr "Equilibrado"
 
 #: src/ui/settings_menu.cpp
 msgid "Full"
