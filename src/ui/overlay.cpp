@@ -310,6 +310,83 @@ void draw_composition_grid(ImDrawList* dl, float W, float H, int mode)
     }
 }
 
+void draw_photomode_controls(float s)
+{
+    auto px = [s](float v) { return v * s; };
+
+    ImGui::Spacing();
+    ImGui::Separator();
+
+    ImGui::PushFont(g_fonts.semibold, px(11.0f));
+    ImGui::TextColored(ImVec4(0.68f, 0.66f, 0.70f, 1.0f), "CONTROLS");
+    ImGui::PopFont();
+
+    ImGui::PushFont(g_fonts.regular, px(11.5f));
+    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.68f, 0.66f, 0.72f, 1.0f));
+    ImGui::TextWrapped("Move: WASD, E/Q   Look: Mouse (RMB drag)");
+    ImGui::TextWrapped("Speed: Shift/Ctrl/Wheel   Roll: Z/X   FOV: -/=");
+    ImGui::TextWrapped("F5 Exit  \xC2\xB7  Tab Panel  \xC2\xB7  F6 Freeze  \xC2\xB7  F7 HUD  \xC2\xB7  R Reset");
+    ImGui::PopStyleColor();
+
+    if (ImGui::CollapsingHeader("All Controls (KB/M & Pad)")) {
+        struct BindingRow {
+            const char* action;
+            const char* keys;
+        };
+        static constexpr BindingRow kKbmRows[] = {
+            { "Toggle Free Cam", "F5" },
+            { "Toggle Panel", "Tab" },
+            { "Freeze World", "F6" },
+            { "Hide Game HUD", "F7" },
+            { "Reset Camera", "R" },
+            { "Move", "W / A / S / D" },
+            { "Up / Down", "E, Space / Q, C" },
+            { "Look Around", "Mouse / RMB Drag" },
+            { "Roll Left / Right", "Z / X" },
+            { "Fast / Slow", "LShift / LCtrl" },
+            { "Fly Speed", "Mouse Wheel" },
+            { "Zoom FOV", "- / =" },
+        };
+        static constexpr BindingRow kPadRows[] = {
+            { "Toggle Free Cam", "L1 + D-Pad Left" },
+            { "Toggle Panel", "Triangle" },
+            { "Move", "Left Stick" },
+            { "Look Around", "Right Stick" },
+            { "Up / Down", "R2 / L2" },
+            { "Faster / Slower", "R1 / L1" },
+            { "Roll Left / Right", "D-Pad Left / Right" },
+            { "Zoom FOV", "D-Pad Up / Down" },
+        };
+
+        auto draw_table = [&](const char* title, const char* id, const BindingRow* rows, int count) {
+            ImGui::PushFont(g_fonts.semibold, px(11.5f));
+            ImGui::TextColored(ImVec4(0.84f, 0.82f, 0.86f, 1.0f), "%s", title);
+            ImGui::PopFont();
+            const ImGuiTableFlags tf =
+                ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH;
+            if (ImGui::BeginTable(id, 2, tf)) {
+                ImGui::TableSetupColumn("Action", ImGuiTableColumnFlags_WidthStretch, 0.54f);
+                ImGui::TableSetupColumn("Binding", ImGuiTableColumnFlags_WidthStretch, 0.46f);
+                for (int i = 0; i < count; i++) {
+                    ImGui::TableNextRow();
+                    ImGui::TableSetColumnIndex(0);
+                    ImGui::TextUnformatted(rows[i].action);
+                    ImGui::TableSetColumnIndex(1);
+                    ImGui::TextColored(ImVec4(0.86f, 0.85f, 0.90f, 1.0f), "%s", rows[i].keys);
+                }
+                ImGui::EndTable();
+            }
+        };
+
+        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(px(5), px(2)));
+        draw_table("Keyboard & Mouse", "##PhotoControlsKBM", kKbmRows, (int)(sizeof(kKbmRows) / sizeof(kKbmRows[0])));
+        ImGui::Spacing();
+        draw_table("Controller", "##PhotoControlsPad", kPadRows, (int)(sizeof(kPadRows) / sizeof(kPadRows[0])));
+        ImGui::PopStyleVar();
+    }
+    ImGui::PopFont();
+}
+
 void draw_photomode_panel(float W, float H, const Dod3FreeCamStatus& fc, Dod3PhotoPostFx& pfx)
 {
     const float s = H / 720.0f;
@@ -475,11 +552,6 @@ void draw_photomode_panel(float W, float H, const Dod3FreeCamStatus& fc, Dod3Pho
                                  "Off\0" "2.35:1 Cinema\0" "1.85:1 Wide\0" "1:1 Square\0" "4:5 Portrait\0"))
                     pfx_dirty = true;
                 if (ImGui::Checkbox("Hide Screen Blood", &pfx.hide_blood)) pfx_dirty = true;
-
-                ImGui::Spacing();
-                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.62f, 0.60f, 0.65f, 1.0f));
-                ImGui::TextWrapped("Tip: Hold Right-Click outside panel to look around.");
-                ImGui::PopStyleColor();
                 ImGui::EndTabItem();
             }
 
@@ -688,6 +760,8 @@ void draw_photomode_panel(float W, float H, const Dod3FreeCamStatus& fc, Dod3Pho
 
             ImGui::EndTabBar();
         }
+
+        draw_photomode_controls(s);
 
         if (pfx_dirty) dod3_freecam_set_postfx(pfx);
     }
