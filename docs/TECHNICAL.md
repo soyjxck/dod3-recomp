@@ -290,10 +290,44 @@ without mip levels. Which set is shown follows player 1's pad as SDL names
 it, or `DOD3_PROMPTS`; a change asks the engine to put its question again,
 and only the atlas is uploaded anew.
 
-Not covered, and still the DualShock 3's: the words "Press the START
-Button" and "Press START to Skip" (textures of their own), the Circle
-drawn into the dragon's call icon, the pad pictured on the controller
-settings page, and the handful of messages that name a control in words.
+A few prompts are not sprites of that atlas, and the same hook answers for
+their textures, each named by its content hash (`kTarget`):
+
+- Words drawn into a texture: the title screen's "Press the START Button"
+  (`hud_title.Texture.font_start`) and the cutscenes' "Press START to Skip"
+  with the loading line under it (`HUD_BATTLE.Texture.demo_skip`, which has
+  a second copy in the maps' packages), each in English and French. The
+  same sentences with the button's name on the pad held (OPTIONS, MENU, +)
+  are tiles of one sheet a set, `src/res/prompts/words_<set>.png`, drawn by
+  `tools/prompt_words.py` from the layouts' numbers: each line keeps the
+  cap height, base line and edge of the game's, and the title's line leaves
+  empty the columns where `hud_title.menu.font_start` cuts it into the
+  three pieces it lights one after another. The keyboard's sentences have a
+  gap, and the cap of a key bound to Start is laid into it: Enter when it is
+  one of them (the default is Esc, then Enter, and "Press Esc" on a title
+  reads as "leave"), else the first.
+- A button drawn into a picture: the Circle on the bar that calls the dragon
+  (`HUD_BATTLE.Texture.d_icon`, and the tutorial's picture of it,
+  `tutorial_pic57`), and the pad on the controller settings page
+  (`hud_pause.Texture.icon_option_config`), whose layout lights the button
+  being set at fixed places. These stay the game's pictures: the texture is
+  decoded as it is uploaded, and the set's glyphs, taken out of its atlas,
+  are laid over the buttons drawn into it. A DualShock 4 and a DualSense
+  have those same buttons and keep the pictures.
+
+A few lines of text name a control in words ("Press the START button to
+open the Pause Menu", "Use the left stick to ..."). A line leaves its
+message table through `USqex03DataMessage`'s `GetString` or
+`GetMessageData`, both virtuals, so the function registry replaces them
+without a re-lift, and the port hands the line on with those words changed
+(`kRule`, English and French): the START button becomes the button's glyph,
+by the control code the other lines use, and on the keyboard the sticks
+become the glyphs of the keys and the mouse that stand for them.
+`DOD3_PROMPTS_TEXT=0` leaves the text alone; `DOD3_PROMPTS_LOG=1` prints
+each texture answered and each line changed.
+
+With `DOD3_PROMPTS=ps3` nothing is answered and no line is changed: the
+game's own art and text.
 
 ## Keyboard, mouse and the camera
 

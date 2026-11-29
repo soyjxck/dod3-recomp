@@ -230,4 +230,5 @@ All three refuse to package anything of the game's.
 | `src/apu/mp3_standin.h` | `tools/lift_spu.sh` (through `tools/make_spu_overlays.py standin`) |
 | `src/res/app.ico` | `python tools/make_icon.py src/res/app.ico` |
 | `src/res/prompts/*.png` | `python tools/prompt_atlas.py --font Roboto-Bold.ttf` (the button-prompt atlases and the sheet of key caps the keyboard's is made from; the build embeds them as `gen/prompts_data.h`) |
+| `src/res/prompts/words_*.png` | `python tools/prompt_words.py --font Macondo-Regular.ttf` (the prompts the game keeps as words, "Press the START Button" and "Press START to Skip", with each pad's name for the button) |
 | `src/patches/collision_native.cpp` | `python tools/lift_native.py <lift>/ppu_recomp_010.cpp func_00272E58 --name dod3_collision_native --inline-zero func_00252A70 -o src/patches/collision_native.cpp`, from a lift made with `PPU_NV_DIRTY=0` in the environment into a folder of its own (`-o <lift>/`): the tool reads the form in which every register is written back at every call, not the one the game is built from. The lifted body may be in another unit (`grep -l func_00272E58_lifted <lift>/*.cpp`) |

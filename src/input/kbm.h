@@ -39,5 +39,7 @@ bool dod3_kbm_present();
 /* The first key bound to it, as the settings file names keys (the button
  * prompts draw it); NULL when nothing is. */
 const char* dod3_kbm_key(Dod3Bind b);
+/* Is that key, by its name in the settings file, one of those bound to it? */
+bool dod3_kbm_bound(Dod3Bind b, const char* key);
 /* Is the mouse the camera (so the right stick's prompt is the mouse)? */
 bool dod3_kbm_mouse_look();

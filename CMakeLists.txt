@@ -566,9 +566,10 @@ target_include_directories(${PROJECT_NAME} PRIVATE "${CMAKE_BINARY_DIR}/gen")
 
 # The button-prompt atlases (src/res/prompts, drawn by tools/prompt_atlas.py)
 # as arrays in gen/prompts_data.h, for src/patches/prompts.cpp: the pads',
-# and the sheet of key caps the keyboard's is made from.
+# the sheet of key caps the keyboard's is made from, and each set's sheet of
+# the prompts that are words (words_*, drawn by tools/prompt_words.py).
 set(_prompt_h "/* Generated from src/res/prompts by CMakeLists.txt. */\n")
-set(_prompt_sets ps4 ps5 xbox switch keys)
+set(_prompt_sets ps4 ps5 xbox switch keys words_ps words_xbox words_switch words_keys)
 foreach(_set IN LISTS _prompt_sets)
     set(_png "${CMAKE_CURRENT_SOURCE_DIR}/src/res/prompts/${_set}.png")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_png}")

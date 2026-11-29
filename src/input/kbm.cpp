@@ -471,6 +471,13 @@ void dod3_kbm_install()
 bool dod3_kbm_present() { return s_installed; }
 bool dod3_kbm_mouse_look() { return s_installed && s_mouse_look; }
 const char* dod3_kbm_key(Dod3Bind b) { return s_installed && !s_keys[b].empty() ? s_keys[b][0].name.c_str() : nullptr; }
+bool dod3_kbm_bound(Dod3Bind b, const char* key)
+{
+    if (!s_installed) return false;
+    for (const Key& k : s_keys[b])
+        if (k.name == key) return true;
+    return false;
+}
 
 #else /* no keyboard and mouse of the port's own on this platform yet */
 
@@ -478,5 +485,6 @@ void dod3_kbm_install() {}
 bool dod3_kbm_present() { return false; }
 bool dod3_kbm_mouse_look() { return false; }
 const char* dod3_kbm_key(Dod3Bind) { return nullptr; }
+bool dod3_kbm_bound(Dod3Bind, const char*) { return false; }
 
 #endif

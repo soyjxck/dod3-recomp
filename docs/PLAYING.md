@@ -304,10 +304,13 @@ pad, B and A on a Switch one, the DualShock 4's or the DualSense's own, the
 keys when you play on the keyboard. It changes when you plug another pad in
 or pick up the other of pad and keyboard;
 Settings > System Settings > Button Prompts fixes it to one (PlayStation 3
-is the game's original art). A few places still name the PlayStation 3
-pad whatever you choose: "Press the START Button" on the title screen,
-"Press START to Skip" in cutscenes, the Circle on the dragon's icon, and
-the picture on the controller settings page.
+is the game's original art). The prompts that are words follow it too:
+the title screen's "Press the START Button" and the cutscenes' "Press
+START to Skip" name OPTIONS, MENU or + instead, or on the keyboard show
+Enter (the first key you bound to Start, if Enter is not one of them); the
+dragon's call bar and the pad pictured on the controller settings page
+wear your buttons; and the tips and tutorials that name a control in words
+show its button or keys.
 
 The camera stick turns the camera at the speed it has on the console
 whatever the frame rate. The game itself slows it as the frame rate rises

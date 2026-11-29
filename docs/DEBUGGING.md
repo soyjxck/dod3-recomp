@@ -350,3 +350,9 @@ runtime's function from then on.
   shows buttons. `python tools/ue3 info <package> 99999` lists a package's
   exports, its textures and menu layouts among them, when one more needs
   finding.
+- `DOD3_PROMPTS_LOG=1`: a line for each of the game's textures a prompt set
+  answered and for each line of text it reworded, once each; `2` also
+  prints the hash of every texture of a listed size that is none of them
+  (a texture that should have swapped and did not: compare with `kTarget`).
+  `DOD3_PROMPTS_TEXT=0` leaves the game's text as it is (the textures still
+  follow the set).
