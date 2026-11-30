@@ -93,6 +93,7 @@
 #define DOD3_A_SHA_TABLE_HI         0x019AD480u
 #define DOD3_A_GNATIVES             0x019BF2F0u
 #define DOD3_A_GWORLD               0x0199B880u
+#define DOD3_A_GNAMES               0x019C81E8u /* FName::Names (TArrayNoInit<FNameEntry*>: data, num, max) */
 #define DOD3_A_GOBJOBJECTS          0x01A0C234u /* TArray<UObject*>: data, num */
 #define DOD3_A_GOBJ_FIRST_GC_INDEX  0x01A0C2BCu
 #define DOD3_A_GC_VISIT_COUNTER     0x019C80ECu

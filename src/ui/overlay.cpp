@@ -127,6 +127,10 @@ ImTextureData* g_logo_tex;
 int g_logo_w, g_logo_h;
 bool g_logo_tried;
 
+/* Photomode Pose catalog cache (render thread) */
+Dod3PoseCatalog g_pose_catalog;
+int g_pose_set_filter = -1; /* -1 = All AnimSets */
+
 const float kIn = 0.35f, kHold = 5.6f, kOut = 0.40f;
 
 void srv_alloc(ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE* c, D3D12_GPU_DESCRIPTOR_HANDLE* g)
@@ -480,6 +484,14 @@ void draw_photomode_panel(float W, float H, const Dod3FreeCamStatus& fc, Dod3Pho
                                 ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize;
 
     if (ImGui::Begin("##PhotomodePanel", nullptr, wf)) {
+        Dod3PoseState pose{};
+        dod3_freecam_get_pose_state(&pose);
+        if (pose.catalog_generation != g_pose_catalog.generation) {
+            if (dod3_freecam_get_pose_catalog(&g_pose_catalog, g_pose_catalog.generation)) {
+                if (g_pose_set_filter >= (int)g_pose_catalog.sets.size()) g_pose_set_filter = -1;
+            }
+        }
+
         /* Header row */
         ImGui::PushFont(g_fonts.semibold, px(15.0f));
         ImGui::TextColored(ImVec4(0.94f, 0.30f, 0.34f, 1.0f), "PHOTOMODE");
@@ -491,6 +503,7 @@ void draw_photomode_panel(float W, float H, const Dod3FreeCamStatus& fc, Dod3Pho
         if (ImGui::Button("Reset All", ImVec2(btn_reset_w, 0))) {
             dod3_freecam_reset_postfx();
             dod3_freecam_reset_camera();
+            dod3_freecam_pose_restore();
             dod3_freecam_get_postfx(&pfx);
         }
         ImGui::SameLine();
@@ -498,7 +511,7 @@ void draw_photomode_panel(float W, float H, const Dod3FreeCamStatus& fc, Dod3Pho
 
         const bool has_pfx =
             pfx.dof_mode != 0 || pfx.bloom_mode != 0 || pfx.color_override || pfx.motion_blur_mode != 0;
-        if (fc.frozen || fc.player_control || fc.cutscene || has_pfx || pfx.logo_enabled) {
+        if (fc.frozen || fc.player_control || fc.cutscene || pose.active || has_pfx || pfx.logo_enabled) {
             ImDrawList* pdl = ImGui::GetWindowDrawList();
             const float f_pill = px(10.5f), ppx = px(6), ppy = px(2);
             auto status_pill = [&](const char* label, ImU32 bg, ImU32 fg, bool first) {
@@ -521,6 +534,10 @@ void draw_photomode_panel(float W, float H, const Dod3FreeCamStatus& fc, Dod3Pho
             }
             if (fc.cutscene) {
                 status_pill("CUTSCENE", IM_COL32(68, 152, 210, 220), IM_COL32(255, 255, 255, 245), first);
+                first = false;
+            }
+            if (pose.active) {
+                status_pill("POSE", IM_COL32(46, 178, 178, 225), IM_COL32(12, 22, 24, 255), first);
                 first = false;
             }
             if (has_pfx) {
@@ -607,6 +624,151 @@ void draw_photomode_panel(float W, float H, const Dod3FreeCamStatus& fc, Dod3Pho
                                  "Off\0" "2.35:1 Cinema\0" "1.85:1 Wide\0" "1:1 Square\0" "4:5 Portrait\0"))
                     pfx_dirty = true;
                 if (ImGui::Checkbox("Hide Screen Blood", &pfx.hide_blood)) pfx_dirty = true;
+                ImGui::EndTabItem();
+            }
+
+            /* ---- Pose (Character Animation) ----------------------------- */
+            if (ImGui::BeginTabItem("Pose")) {
+                if (!pose.supported) {
+                    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.93f, 0.69f, 0.31f, 1.0f));
+                    ImGui::TextWrapped("Pose controls require EBOOT 1.01.");
+                    ImGui::PopStyleColor();
+                } else if (!pose.available || g_pose_catalog.anims.empty()) {
+                    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.70f, 0.69f, 0.74f, 1.0f));
+                    ImGui::TextWrapped("No character animations available in this view.");
+                    ImGui::PopStyleColor();
+                    if (ImGui::Button("Refresh##PoseEmptyRefresh")) dod3_freecam_pose_refresh();
+                } else {
+                    /* Current animation status + Restore / Refresh */
+                    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.70f, 0.69f, 0.74f, 1.0f));
+                    ImGui::TextUnformatted("Current:");
+                    ImGui::PopStyleColor();
+                    ImGui::SameLine();
+                    ImGui::TextColored(pose.active ? ImVec4(0.36f, 0.88f, 0.88f, 1.0f)
+                                                   : ImVec4(0.88f, 0.87f, 0.92f, 1.0f),
+                                       "%s", pose.current_name[0] ? pose.current_name : "(none)");
+
+                    ImGui::BeginDisabled(!pose.active);
+                    if (ImGui::Button("Restore Game Pose")) dod3_freecam_pose_restore();
+                    ImGui::EndDisabled();
+                    ImGui::SameLine();
+                    if (ImGui::Button("Refresh##PoseRefresh")) dod3_freecam_pose_refresh();
+
+                    ImGui::Spacing();
+                    ImGui::Separator();
+
+                    /* Playback & timeline controls */
+                    ImGui::BeginDisabled(!pose.active);
+                    if (ImGui::Button(pose.playing ? "Pause##PosePlay" : "Play##PosePlay", ImVec2(px(58), 0)))
+                        dod3_freecam_pose_set_playing(!pose.playing);
+                    ImGui::SameLine(0, px(5));
+                    if (ImGui::Button("-1f##PoseStepBack")) {
+                        dod3_freecam_pose_set_playing(false);
+                        dod3_freecam_pose_set_time(std::max(0.0f, pose.time - (1.0f / 30.0f)));
+                    }
+                    ImGui::SameLine(0, px(4));
+                    if (ImGui::Button("+1f##PoseStepFwd")) {
+                        dod3_freecam_pose_set_playing(false);
+                        const float max_t = pose.duration > 0.0f ? pose.duration : 0.0f;
+                        dod3_freecam_pose_set_time(std::min(max_t, pose.time + (1.0f / 30.0f)));
+                    }
+                    ImGui::SameLine(0, px(8));
+                    bool looping = pose.looping;
+                    if (ImGui::Checkbox("Loop##PoseLoop", &looping)) dod3_freecam_pose_set_looping(looping);
+
+                    const float max_dur = pose.duration > 0.001f ? pose.duration : 0.001f;
+                    float cur_t = std::clamp(pose.time, 0.0f, max_dur);
+                    char t_fmt[48];
+                    snprintf(t_fmt, sizeof(t_fmt), "%.2fs / %.2fs", (double)cur_t, (double)pose.duration);
+                    ImGui::SetNextItemWidth(-px(52));
+                    if (ImGui::SliderFloat("Time##PoseTime", &cur_t, 0.0f, max_dur, t_fmt))
+                        dod3_freecam_pose_set_time(cur_t);
+
+                    float spd = pose.speed;
+                    ImGui::SetNextItemWidth(-px(92));
+                    if (ImGui::SliderFloat("Speed##PoseSpeed", &spd, 0.05f, 2.0f, "%.2fx"))
+                        dod3_freecam_pose_set_speed(spd);
+                    ImGui::SameLine();
+                    if (ImGui::Button("1x##PoseSpeedReset")) dod3_freecam_pose_set_speed(1.0f);
+                    ImGui::EndDisabled();
+
+                    ImGui::Spacing();
+                    ImGui::Separator();
+
+                    /* AnimSet filter */
+                    std::string filter_preview;
+                    if (g_pose_set_filter < 0 || g_pose_set_filter >= (int)g_pose_catalog.sets.size()) {
+                        filter_preview = "All (" + std::to_string(g_pose_catalog.anims.size()) + ")";
+                    } else {
+                        filter_preview = g_pose_catalog.sets[g_pose_set_filter];
+                    }
+                    ImGui::SetNextItemWidth(-px(62));
+                    if (ImGui::BeginCombo("Anim Set", filter_preview.c_str())) {
+                        const std::string all_lbl = "All (" + std::to_string(g_pose_catalog.anims.size()) + ")";
+                        if (ImGui::Selectable(all_lbl.c_str(), g_pose_set_filter == -1)) g_pose_set_filter = -1;
+                        for (int si = 0; si < (int)g_pose_catalog.sets.size(); si++) {
+                            const bool sel = (g_pose_set_filter == si);
+                            if (ImGui::Selectable(g_pose_catalog.sets[si].c_str(), sel)) g_pose_set_filter = si;
+                            if (sel) ImGui::SetItemDefaultFocus();
+                        }
+                        ImGui::EndCombo();
+                    }
+
+                    /* Build filtered list & quick-cycle Prev / Next */
+                    std::vector<int> filtered;
+                    filtered.reserve(g_pose_catalog.anims.size());
+                    int filtered_pos = -1;
+                    for (int i = 0; i < (int)g_pose_catalog.anims.size(); i++) {
+                        if (g_pose_set_filter >= 0 && g_pose_catalog.anims[i].set_index != g_pose_set_filter) continue;
+                        if (pose.active && i == pose.selected_index) filtered_pos = (int)filtered.size();
+                        filtered.push_back(i);
+                    }
+
+                    const int total_f = (int)filtered.size();
+                    ImGui::BeginDisabled(total_f == 0);
+                    if (ImGui::Button("< Prev##PosePrev", ImVec2(px(68), 0)) && total_f > 0) {
+                        const int next_p = (filtered_pos <= 0) ? (total_f - 1) : (filtered_pos - 1);
+                        dod3_freecam_pose_select(filtered[next_p]);
+                    }
+                    ImGui::SameLine(0, px(6));
+                    if (ImGui::Button("Next >##PoseNext", ImVec2(px(68), 0)) && total_f > 0) {
+                        const int next_p = (filtered_pos < 0 || filtered_pos + 1 >= total_f) ? 0 : (filtered_pos + 1);
+                        dod3_freecam_pose_select(filtered[next_p]);
+                    }
+                    ImGui::EndDisabled();
+                    ImGui::SameLine();
+                    if (filtered_pos >= 0)
+                        ImGui::TextColored(ImVec4(0.68f, 0.67f, 0.72f, 1.0f), "%d / %d", filtered_pos + 1, total_f);
+                    else
+                        ImGui::TextColored(ImVec4(0.68f, 0.67f, 0.72f, 1.0f), "%d anims", total_f);
+
+                    /* Scrollable animation list */
+                    if (ImGui::BeginChild("##PoseAnimList", ImVec2(0, px(185)), ImGuiChildFlags_Borders)) {
+                        ImGuiListClipper clipper;
+                        clipper.Begin(total_f);
+                        while (clipper.Step()) {
+                            for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; row++) {
+                                const int idx = filtered[row];
+                                const Dod3PoseAnimEntry& e = g_pose_catalog.anims[idx];
+                                const bool is_sel = pose.active && (pose.selected_index == idx);
+                                ImGui::PushID(idx);
+                                if (ImGui::Selectable(e.name, is_sel)) dod3_freecam_pose_select(idx);
+                                if (e.duration > 0.0f) {
+                                    char d_buf[24];
+                                    snprintf(d_buf, sizeof(d_buf), "%.2fs", (double)e.duration);
+                                    const float dw = ImGui::CalcTextSize(d_buf).x;
+                                    const float avail_x = ImGui::GetContentRegionAvail().x;
+                                    if (avail_x > dw + px(8)) {
+                                        ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - dw - px(4));
+                                        ImGui::TextColored(ImVec4(0.56f, 0.55f, 0.60f, 1.0f), "%s", d_buf);
+                                    }
+                                }
+                                ImGui::PopID();
+                            }
+                        }
+                    }
+                    ImGui::EndChild();
+                }
                 ImGui::EndTabItem();
             }
 
@@ -981,6 +1143,8 @@ void overlay_frame(const rsx_overlay_frame* f, void*)
             const bool rmb = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
             io.AddMouseButtonEvent(0, lmb);
             io.AddMouseButtonEvent(1, rmb);
+            const int wheel = dod3_freecam_take_ui_wheel();
+            if (wheel != 0) io.AddMouseWheelEvent(0.0f, (float)wheel);
 
             if (rmb && !g_prev_rmb && !io.WantCaptureMouse) {
                 g_rmb_dragging = true;

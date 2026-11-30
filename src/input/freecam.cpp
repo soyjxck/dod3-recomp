@@ -72,13 +72,16 @@
  * the POV. The keys still work -- F7 hides the HUD, which needs nothing of
  * the script -- and F5 says so in the log rather than doing nothing.
  */
+#include <ctype.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <algorithm>
 #include <atomic>
 #include <mutex>
+#include <unordered_set>
 #include "cpu/eboot.h"
 #include "cpu/ppu.h"
 #include "input/freecam.h"
@@ -92,6 +95,7 @@ extern "C" {
  * big-endian (the pointer is a guest effective address). */
 int cellPadGetData(uint32_t port, void* data);
 void ppu_register_function(uint64_t addr, void (*fn)(ppu_context*));
+void ps3_indirect_call(ppu_context* ctx);
 }
 
 namespace {
@@ -120,6 +124,31 @@ const uint32_t kWorldInfoPlayersOnlyPending = 0x00200000u; /* PPC bit 10 */
 const uint32_t kPawnMesh = 0x384;                          /* APawn::Mesh (USkeletalMeshComponent*) */
 const uint32_t kPawnLocation = 0x54;                       /* AActor::Location (FVector) */
 const uint32_t kCompTickVtableSlot = 0x13C;                /* UActorComponent::Tick (func_002CDCD0) */
+
+/* UE3 animation offsets on EBOOT 1.01 (verified from ASqex03GamePawn::func_00932F38 /
+ * func_00933C98, USkeletalMeshComponent::FindAnimSequence func_0053DE0C,
+ * UAnimSet::FindAnimSequence func_0053DC28, UAnimNodeSequence func_0035D9D4 / func_0035E6B0). */
+const uint32_t kObjName = 0x2C;                   /* UObject::Name (FName: Index + Number) */
+const uint32_t kPawnAnimBlend = 0x600;            /* ASqex03GamePawn::m_AnimBlend (UAnimNodeBlend*) */
+const uint32_t kPawnAnimNodeSeq0 = 0x604;         /* ASqex03GamePawn::m_AnimNodeSeq[0] (UAnimNodeSequence*) */
+const uint32_t kPawnAnimNodeSeq1 = 0x608;         /* ASqex03GamePawn::m_AnimNodeSeq[1] (UAnimNodeSequence*) */
+const uint32_t kPawnAnimNodeIdx = 0x60C;          /* ASqex03GamePawn::m_AnimNodeIdx (0 or 1) */
+const uint32_t kMeshAnimSetsData = 0x2AC;         /* USkeletalMeshComponent::AnimSets.Data */
+const uint32_t kMeshAnimSetsNum = 0x2B0;          /* USkeletalMeshComponent::AnimSets.ArrayNum */
+const uint32_t kAnimSetSeqsData = 0x4C;           /* UAnimSet::Sequences.Data */
+const uint32_t kAnimSetSeqsNum = 0x50;            /* UAnimSet::Sequences.ArrayNum */
+const uint32_t kAnimSeqName = 0x3C;               /* UAnimSequence::SequenceName (FName) */
+const uint32_t kAnimSeqLength = 0x68;             /* UAnimSequence::SequenceLength (float) */
+const uint32_t kAnimNodeSkelComp = 0x3C;          /* UAnimNode::SkelComponent */
+const uint32_t kAnimNodeSeqName = 0xB4;           /* UAnimNodeSequence::AnimSeqName (FName) */
+const uint32_t kAnimNodeSeqRate = 0xBC;           /* UAnimNodeSequence::Rate (float) */
+const uint32_t kAnimNodeSeqFlags = 0xC0;          /* UAnimNodeSequence::bPlaying / bLooping bitfield */
+const uint32_t kAnimNodeSeqTime = 0xC4;           /* UAnimNodeSequence::CurrentTime (float) */
+const uint32_t kAnimNodeSeqPtr = 0xD0;            /* UAnimNodeSequence::AnimSeq (UAnimSequence*) */
+const uint32_t kAnimNodeStopVtable = 0x13C;       /* UAnimNodeSequence::StopAnim() */
+const uint32_t kAnimNodeSetAnimVtable = 0x190;    /* UAnimNodeSequence::SetAnim(FName) */
+const uint32_t kAnimNodeSetPosVtable = 0x194;     /* UAnimNodeSequence::SetPosition(float, UBOOL) */
+const uint32_t kAnimBlendSetTargetVtable = 0x1F0; /* UAnimNodeBlend::SetBlendTarget(float, float) */
 
 const float kRadian = 3.14159265358979f / 180.0f;
 const float kUnitsPerDegree = 65536.0f / 360.0f;
@@ -217,6 +246,55 @@ struct UiCmd {
 };
 std::mutex s_ui_cmd_mu;
 UiCmd s_ui_cmd{};
+std::atomic<int> s_ui_wheel{ 0 };
+
+/* Pose (player character animation switcher) state & command queue. */
+struct PoseCmd {
+    bool has_select = false;
+    int req_select = -1;
+    bool has_playing = false;
+    bool req_playing = true;
+    bool has_looping = false;
+    bool req_looping = true;
+    bool has_time = false;
+    float req_time = 0.0f;
+    bool has_speed = false;
+    float req_speed = 1.0f;
+    bool req_restore = false;
+    bool req_refresh = false;
+};
+struct PoseSavedNodes {
+    bool valid = false;
+    uint32_t pawn = 0;
+    uint32_t mesh = 0;
+    uint32_t saved_idx = 0;
+    uint32_t seq_fname_idx[2] = {};
+    uint32_t seq_fname_num[2] = {};
+    float seq_rate[2] = { 1.0f, 1.0f };
+    uint32_t seq_flags[2] = {};
+    float seq_time[2] = {};
+};
+std::mutex s_pose_mu;
+Dod3PoseCatalog s_pose_catalog{};
+Dod3PoseState s_pose_state{};
+PoseCmd s_pose_cmd{};
+std::atomic<bool> s_pose_active{ false };
+std::atomic<bool> s_pose_pending_select{ false };
+std::atomic<bool> s_pose_pending_restore{ false };
+PoseSavedNodes s_pose_saved{};
+uint32_t s_pose_target_fname_idx = 0;
+uint32_t s_pose_target_fname_num = 0;
+int s_pose_selected_idx = -1;
+bool s_pose_playing = true;
+bool s_pose_looping = true;
+float s_pose_time = 0.0f;
+float s_pose_duration = 0.0f;
+float s_pose_speed = 1.0f;
+bool s_pose_time_dirty = false;
+float s_pose_req_time = 0.0f;
+uint64_t s_pose_last_tick_us = 0;
+uint64_t s_pose_catalog_sig = 0;
+char s_pose_cur_name[96] = {};
 
 bool readable(uint32_t a, uint32_t n);
 float guest_float(uint32_t ea);
@@ -363,14 +441,524 @@ uint32_t find_world_info()
     return wi;
 }
 
+/* ---- Pose (player character animation switcher) --------------------------- */
+
+bool read_fname(uint32_t index, uint32_t number, char* out, size_t out_sz)
+{
+    if (!out || out_sz < 2) return false;
+    out[0] = '\0';
+#ifdef DOD3_A_GNAMES
+    if (!index || !readable(DOD3_A_GNAMES, 8)) return false;
+    const uint32_t data = vm_read32(DOD3_A_GNAMES);
+    const uint32_t num = vm_read32(DOD3_A_GNAMES + 4u);
+    if (!data || index >= num || !readable(data + index * 4u, 4)) return false;
+    const uint32_t entry = vm_read32(data + index * 4u);
+    if (!entry || !readable(entry, 12)) return false;
+    const bool is_wide = (vm_read32(entry) & 1u) != 0;
+    size_t len = 0;
+    const size_t max_chars = out_sz - 1;
+    if (is_wide) {
+        for (size_t i = 0; i < max_chars; i++) {
+            const uint32_t ea = entry + 8u + (uint32_t)(i * 2);
+            if (!readable(ea, 2)) break;
+            const uint16_t ch = vm_read16(ea);
+            if (ch == 0) break;
+            out[len++] = (ch < 0x80u && ch >= 0x20u) ? (char)ch : '?';
+        }
+    } else {
+        for (size_t i = 0; i < max_chars; i++) {
+            const uint32_t ea = entry + 8u + (uint32_t)i;
+            if (!readable(ea, 1)) break;
+            const uint8_t ch = vm_read8(ea);
+            if (ch == 0) break;
+            out[len++] = (ch >= 0x20u && ch < 0x7Fu) ? (char)ch : '?';
+        }
+    }
+    out[len] = '\0';
+    if (len == 0) return false;
+    if (number > 0 && len + 12 < out_sz) snprintf(out + len, out_sz - len, "_%u", number - 1u);
+    return true;
+#else
+    (void)index;
+    (void)number;
+    return false;
+#endif
+}
+
+bool vtable_opd_readable(uint32_t obj, uint32_t slot, uint32_t* out_code, uint32_t* out_toc)
+{
+    if (!obj || !readable(obj, 4)) return false;
+    const uint32_t vt = vm_read32(obj);
+    if (!vt || !readable(vt + slot, 4)) return false;
+    const uint32_t opd = vm_read32(vt + slot);
+    if (!opd || !readable(opd, 8)) return false;
+    const uint32_t code = vm_read32(opd);
+    if (!code) return false;
+    if (out_code) *out_code = code;
+    if (out_toc) *out_toc = vm_read32(opd + 4u);
+    return true;
+}
+
+bool pawn_has_anim_nodes(uint32_t pawn, uint32_t* out_mesh, uint32_t* out_blend, uint32_t* out_seq0, uint32_t* out_seq1)
+{
+#ifdef DOD3_A_GNAMES
+    if (!pawn || !readable(pawn + kPawnMesh, 4) || !readable(pawn + kPawnAnimBlend, 16)) return false;
+    const uint32_t mesh = vm_read32(pawn + kPawnMesh);
+    const uint32_t blend = vm_read32(pawn + kPawnAnimBlend);
+    const uint32_t seq0 = vm_read32(pawn + kPawnAnimNodeSeq0);
+    const uint32_t seq1 = vm_read32(pawn + kPawnAnimNodeSeq1);
+    if (!mesh || !blend || !seq0 || !seq1) return false;
+    if (!readable(mesh, kMeshAnimSetsNum + 4u)) return false;
+    if (!readable(blend, 0x44u) || !readable(seq0, 0xDCu) || !readable(seq1, 0xDCu)) return false;
+    if (vm_read32(blend + kAnimNodeSkelComp) != mesh) return false;
+    if (vm_read32(seq0 + kAnimNodeSkelComp) != mesh) return false;
+    if (vm_read32(seq1 + kAnimNodeSkelComp) != mesh) return false;
+    if (!vtable_opd_readable(blend, kAnimBlendSetTargetVtable, nullptr, nullptr)) return false;
+    if (!vtable_opd_readable(seq0, kAnimNodeStopVtable, nullptr, nullptr)) return false;
+    if (!vtable_opd_readable(seq0, kAnimNodeSetAnimVtable, nullptr, nullptr)) return false;
+    if (!vtable_opd_readable(seq0, kAnimNodeSetPosVtable, nullptr, nullptr)) return false;
+    if (!vtable_opd_readable(seq1, kAnimNodeStopVtable, nullptr, nullptr)) return false;
+    if (!vtable_opd_readable(seq1, kAnimNodeSetAnimVtable, nullptr, nullptr)) return false;
+    if (!vtable_opd_readable(seq1, kAnimNodeSetPosVtable, nullptr, nullptr)) return false;
+    if (out_mesh) *out_mesh = mesh;
+    if (out_blend) *out_blend = blend;
+    if (out_seq0) *out_seq0 = seq0;
+    if (out_seq1) *out_seq1 = seq1;
+    return true;
+#else
+    (void)pawn;
+    (void)out_mesh;
+    (void)out_blend;
+    (void)out_seq0;
+    (void)out_seq1;
+    return false;
+#endif
+}
+
+struct GuestCallSavedRegs {
+    uint64_t r2, r3, r4, r5, lr, ctr;
+    double f1, f2;
+    GuestCallSavedRegs(ppu_context* ctx)
+        : r2(ctx->gpr[2]), r3(ctx->gpr[3]), r4(ctx->gpr[4]), r5(ctx->gpr[5]), lr(ctx->lr), ctr(ctx->ctr),
+          f1(ctx->fpr[1]), f2(ctx->fpr[2]) {}
+    void restore(ppu_context* ctx) const
+    {
+        ctx->gpr[2] = r2;
+        ctx->gpr[3] = r3;
+        ctx->gpr[4] = r4;
+        ctx->gpr[5] = r5;
+        ctx->lr = lr;
+        ctx->ctr = ctr;
+        ctx->fpr[1] = f1;
+        ctx->fpr[2] = f2;
+    }
+};
+
+void call_guest_set_anim(ppu_context* ctx, uint32_t node, uint32_t fname_idx, uint32_t fname_num)
+{
+    uint32_t code = 0, toc = 0;
+    if (!vtable_opd_readable(node, kAnimNodeSetAnimVtable, &code, &toc)) return;
+    GuestCallSavedRegs saved(ctx);
+    ctx->gpr[2] = toc;
+    ctx->gpr[3] = node;
+    ctx->gpr[4] = ((uint64_t)fname_idx << 32) | (uint64_t)fname_num;
+    ctx->ctr = code;
+    ps3_indirect_call(ctx);
+    dod3_drain(ctx);
+    saved.restore(ctx);
+}
+
+void call_guest_stop_anim(ppu_context* ctx, uint32_t node)
+{
+    uint32_t code = 0, toc = 0;
+    if (!vtable_opd_readable(node, kAnimNodeStopVtable, &code, &toc)) return;
+    GuestCallSavedRegs saved(ctx);
+    ctx->gpr[2] = toc;
+    ctx->gpr[3] = node;
+    ctx->ctr = code;
+    ps3_indirect_call(ctx);
+    dod3_drain(ctx);
+    saved.restore(ctx);
+}
+
+void call_guest_set_position(ppu_context* ctx, uint32_t node, float seconds, uint32_t fire_notifies)
+{
+    uint32_t code = 0, toc = 0;
+    if (!vtable_opd_readable(node, kAnimNodeSetPosVtable, &code, &toc)) return;
+    GuestCallSavedRegs saved(ctx);
+    ctx->gpr[2] = toc;
+    ctx->gpr[3] = node;
+    ctx->fpr[1] = (double)seconds;
+    ctx->gpr[5] = fire_notifies;
+    ctx->ctr = code;
+    ps3_indirect_call(ctx);
+    dod3_drain(ctx);
+    saved.restore(ctx);
+}
+
+void call_guest_set_blend_target(ppu_context* ctx, uint32_t blend, float target, float blend_time)
+{
+    uint32_t code = 0, toc = 0;
+    if (!vtable_opd_readable(blend, kAnimBlendSetTargetVtable, &code, &toc)) return;
+    GuestCallSavedRegs saved(ctx);
+    ctx->gpr[2] = toc;
+    ctx->gpr[3] = blend;
+    ctx->fpr[1] = (double)target;
+    ctx->fpr[2] = (double)blend_time;
+    ctx->ctr = code;
+    ps3_indirect_call(ctx);
+    dod3_drain(ctx);
+    saved.restore(ctx);
+}
+
+void publish_pose_state()
+{
+    std::lock_guard<std::mutex> lk(s_pose_mu);
+#ifdef DOD3_A_GNAMES
+    s_pose_state.supported = true;
+#else
+    s_pose_state.supported = false;
+#endif
+    s_pose_state.available = s_pose_catalog.available;
+    s_pose_state.active = s_pose_active.load(std::memory_order_relaxed);
+    s_pose_state.playing = s_pose_playing;
+    s_pose_state.looping = s_pose_looping;
+    s_pose_state.selected_index = s_pose_selected_idx;
+    s_pose_state.time = s_pose_time;
+    s_pose_state.duration = s_pose_duration;
+    s_pose_state.speed = s_pose_speed;
+    snprintf(s_pose_state.current_name, sizeof(s_pose_state.current_name), "%s", s_pose_cur_name);
+    s_pose_state.catalog_generation = s_pose_catalog.generation;
+}
+
+void pose_clear_state_unlocked()
+{
+    s_pose_active.store(false, std::memory_order_relaxed);
+    s_pose_pending_select.store(false, std::memory_order_relaxed);
+    s_pose_pending_restore.store(false, std::memory_order_relaxed);
+    s_pose_saved = PoseSavedNodes{};
+    s_pose_selected_idx = -1;
+    s_pose_time = 0.0f;
+    s_pose_duration = 0.0f;
+    s_pose_time_dirty = false;
+    s_pose_cur_name[0] = '\0';
+}
+
+void pose_scan_catalog(bool force)
+{
+#ifdef DOD3_A_GNAMES
+    uint32_t mesh = 0, blend = 0, seq0 = 0, seq1 = 0;
+    if (!pawn_has_anim_nodes(s_pawn, &mesh, &blend, &seq0, &seq1)) {
+        if (s_pose_catalog_sig != 0 || force) {
+            s_pose_catalog_sig = 0;
+            pose_clear_state_unlocked();
+            {
+                std::lock_guard<std::mutex> lk(s_pose_mu);
+                s_pose_catalog.available = false;
+                s_pose_catalog.sets.clear();
+                s_pose_catalog.anims.clear();
+                s_pose_catalog.generation++;
+            }
+            publish_pose_state();
+        }
+        return;
+    }
+
+    /* Track currently active animation name even when Pose is not active. */
+    if (!s_pose_active.load(std::memory_order_relaxed)) {
+        const uint32_t cur_idx = vm_read32(s_pawn + kPawnAnimNodeIdx) & 1u;
+        const uint32_t cur_node = cur_idx ? seq1 : seq0;
+        const uint32_t fn_i = vm_read32(cur_node + kAnimNodeSeqName);
+        const uint32_t fn_n = vm_read32(cur_node + kAnimNodeSeqName + 4u);
+        if (!read_fname(fn_i, fn_n, s_pose_cur_name, sizeof(s_pose_cur_name))) s_pose_cur_name[0] = '\0';
+    }
+
+    const uint32_t sets_data = vm_read32(mesh + kMeshAnimSetsData);
+    const int32_t raw_sets_num = (int32_t)vm_read32(mesh + kMeshAnimSetsNum);
+    const uint32_t sets_num = (raw_sets_num > 0 && raw_sets_num <= 64) ? (uint32_t)raw_sets_num : 0u;
+
+    uint64_t sig = ((uint64_t)s_pawn << 32) ^ (uint64_t)mesh ^ ((uint64_t)sets_data << 13) ^ ((uint64_t)sets_num << 7);
+    if (sets_data && sets_num > 0 && readable(sets_data, sets_num * 4u)) {
+        for (uint32_t i = 0; i < sets_num; i++) {
+            const uint32_t set_ea = vm_read32(sets_data + i * 4u);
+            sig = sig * 1315423911ull ^ (uint64_t)set_ea;
+            if (set_ea && readable(set_ea + kAnimSetSeqsData, 8))
+                sig ^= (uint64_t)vm_read32(set_ea + kAnimSetSeqsNum) * (i + 17u);
+        }
+    }
+    if (!sig) sig = 1;
+    if (!force && sig == s_pose_catalog_sig) {
+        publish_pose_state();
+        return;
+    }
+
+    /* If pawn or mesh changed while Pose was active, drop stale saved pointers safely. */
+    if (s_pose_saved.valid && (s_pose_saved.pawn != s_pawn || s_pose_saved.mesh != mesh)) {
+        pose_clear_state_unlocked();
+    }
+
+    s_pose_catalog_sig = sig;
+    std::vector<std::string> sets;
+    std::vector<Dod3PoseAnimEntry> anims;
+    std::unordered_set<uint64_t> seen;
+
+    if (sets_data && sets_num > 0 && readable(sets_data, sets_num * 4u)) {
+        /* Walk highest-priority AnimSet first so duplicate FNames keep the one
+         * USkeletalMeshComponent::FindAnimSequence will actually resolve. */
+        sets.reserve(sets_num);
+        for (int32_t si = (int32_t)sets_num - 1; si >= 0; si--) {
+            const uint32_t set_ea = vm_read32(sets_data + (uint32_t)si * 4u);
+            if (!set_ea || !readable(set_ea, kAnimSetSeqsNum + 4u)) continue;
+            char set_name[96] = {};
+            if (!read_fname(vm_read32(set_ea + kObjName), vm_read32(set_ea + kObjName + 4u), set_name,
+                            sizeof(set_name))) {
+                snprintf(set_name, sizeof(set_name), "AnimSet_%d", si);
+            }
+            const int set_idx = (int)sets.size();
+            sets.emplace_back(set_name);
+
+            const uint32_t seqs_data = vm_read32(set_ea + kAnimSetSeqsData);
+            const int32_t raw_seqs_num = (int32_t)vm_read32(set_ea + kAnimSetSeqsNum);
+            if (!seqs_data || raw_seqs_num <= 0 || raw_seqs_num > 2048) continue;
+            const uint32_t seqs_num = (uint32_t)raw_seqs_num;
+            if (!readable(seqs_data, seqs_num * 4u)) continue;
+
+            for (uint32_t j = 0; j < seqs_num && anims.size() < 4096; j++) {
+                const uint32_t seq_ea = vm_read32(seqs_data + j * 4u);
+                if (!seq_ea || !readable(seq_ea, kAnimSeqLength + 4u)) continue;
+                const uint32_t fn_idx = vm_read32(seq_ea + kAnimSeqName);
+                const uint32_t fn_num = vm_read32(seq_ea + kAnimSeqName + 4u);
+                if (!fn_idx) continue;
+                const uint64_t key = ((uint64_t)fn_idx << 32) | (uint64_t)fn_num;
+                if (!seen.insert(key).second) continue;
+
+                Dod3PoseAnimEntry e{};
+                if (!read_fname(fn_idx, fn_num, e.name, sizeof(e.name))) continue;
+                const float dur = guest_float(seq_ea + kAnimSeqLength);
+                e.fname_index = fn_idx;
+                e.fname_number = fn_num;
+                e.duration = (isfinite(dur) && dur >= 0.0f && dur < 3600.0f) ? dur : 0.0f;
+                e.set_index = set_idx;
+                anims.push_back(e);
+            }
+        }
+    }
+
+    std::sort(anims.begin(), anims.end(), [](const Dod3PoseAnimEntry& a, const Dod3PoseAnimEntry& b) {
+        const char* p = a.name;
+        const char* q = b.name;
+        while (*p && *q) {
+            const int ca = tolower((unsigned char)*p++);
+            const int cb = tolower((unsigned char)*q++);
+            if (ca != cb) return ca < cb;
+        }
+        return tolower((unsigned char)*p) < tolower((unsigned char)*q);
+    });
+
+    /* Re-match selected_index if Pose is currently active. */
+    if (s_pose_active.load(std::memory_order_relaxed)) {
+        s_pose_selected_idx = -1;
+        for (int i = 0; i < (int)anims.size(); i++) {
+            if (anims[i].fname_index == s_pose_target_fname_idx && anims[i].fname_number == s_pose_target_fname_num) {
+                s_pose_selected_idx = i;
+                break;
+            }
+        }
+    }
+
+    {
+        std::lock_guard<std::mutex> lk(s_pose_mu);
+        s_pose_catalog.available = !anims.empty();
+        s_pose_catalog.sets = std::move(sets);
+        s_pose_catalog.anims = std::move(anims);
+        s_pose_catalog.generation++;
+    }
+    publish_pose_state();
+#else
+    (void)force;
+#endif
+}
+
+void pose_apply_cmds()
+{
+    PoseCmd cmd{};
+    {
+        std::lock_guard<std::mutex> lk(s_pose_mu);
+        cmd = s_pose_cmd;
+        s_pose_cmd = PoseCmd{};
+    }
+    if (cmd.req_refresh) pose_scan_catalog(true);
+    if (cmd.req_restore) {
+        if (s_pose_active.load(std::memory_order_relaxed) || s_pose_pending_select.load(std::memory_order_relaxed)) {
+            s_pose_pending_select.store(false, std::memory_order_relaxed);
+            s_pose_pending_restore.store(true, std::memory_order_relaxed);
+        }
+        return;
+    }
+    if (cmd.has_looping) s_pose_looping = cmd.req_looping;
+    if (cmd.has_speed) s_pose_speed = clampf(cmd.req_speed, 0.05f, 2.0f);
+    if (cmd.has_playing) {
+        s_pose_playing = cmd.req_playing;
+        if (s_pose_playing && s_pose_duration > 0.0001f && s_pose_time >= s_pose_duration - 0.001f) {
+            s_pose_req_time = 0.0f;
+            s_pose_time_dirty = true;
+        }
+        s_pose_last_tick_us = dod3_now_us();
+    }
+    if (cmd.has_time) {
+        s_pose_req_time = clampf(cmd.req_time, 0.0f, s_pose_duration > 0.0f ? s_pose_duration : 0.0f);
+        s_pose_time_dirty = true;
+    }
+    if (cmd.has_select) {
+        Dod3PoseAnimEntry chosen{};
+        bool ok = false;
+        {
+            std::lock_guard<std::mutex> lk(s_pose_mu);
+            if (cmd.req_select >= 0 && cmd.req_select < (int)s_pose_catalog.anims.size()) {
+                chosen = s_pose_catalog.anims[cmd.req_select];
+                ok = true;
+            }
+        }
+        if (ok) {
+            /* Disable Player Control so game AI/input doesn't fight the selected pose. */
+            if (s_player_control.load(std::memory_order_relaxed))
+                s_player_control.store(false, std::memory_order_relaxed);
+            s_pose_selected_idx = cmd.req_select;
+            s_pose_target_fname_idx = chosen.fname_index;
+            s_pose_target_fname_num = chosen.fname_number;
+            s_pose_duration = chosen.duration;
+            s_pose_time = 0.0f;
+            s_pose_time_dirty = false;
+            snprintf(s_pose_cur_name, sizeof(s_pose_cur_name), "%s", chosen.name);
+            s_pose_pending_restore.store(false, std::memory_order_relaxed);
+            s_pose_pending_select.store(true, std::memory_order_relaxed);
+            s_pose_last_tick_us = dod3_now_us();
+        }
+    }
+}
+
+void pose_on_skel_tick(ppu_context* ctx, uint32_t mesh, void (*orig_tick)(ppu_context*))
+{
+    uint32_t cur_mesh = 0, blend = 0, seq0 = 0, seq1 = 0;
+    const bool nodes_ok = pawn_has_anim_nodes(s_pawn, &cur_mesh, &blend, &seq0, &seq1) && (cur_mesh == mesh);
+
+    if (s_pose_pending_restore.load(std::memory_order_relaxed)) {
+        s_pose_pending_restore.store(false, std::memory_order_relaxed);
+        if (nodes_ok && s_pose_saved.valid && s_pose_saved.pawn == s_pawn && s_pose_saved.mesh == mesh) {
+            const uint32_t seqs[2] = { seq0, seq1 };
+            for (int i = 0; i < 2; i++) {
+                if (s_pose_saved.seq_fname_idx[i])
+                    call_guest_set_anim(ctx, seqs[i], s_pose_saved.seq_fname_idx[i], s_pose_saved.seq_fname_num[i]);
+                set_guest_float(seqs[i] + kAnimNodeSeqRate, s_pose_saved.seq_rate[i]);
+                vm_write32(seqs[i] + kAnimNodeSeqFlags, s_pose_saved.seq_flags[i]);
+                call_guest_set_position(ctx, seqs[i], s_pose_saved.seq_time[i], 0);
+            }
+            vm_write32(s_pawn + kPawnAnimNodeIdx, s_pose_saved.saved_idx);
+            call_guest_set_blend_target(ctx, blend, (float)s_pose_saved.saved_idx, 0.0f);
+            fprintf(stderr, "[freecam] pose restored to game animation\n");
+        }
+        pose_clear_state_unlocked();
+        publish_pose_state();
+        /* Tick once with 0 dt if frozen so the restored pose renders immediately. */
+        const double saved_dt = ctx->fpr[1];
+        if (s_frozen) ctx->fpr[1] = 0.0;
+        orig_tick(ctx);
+        dod3_drain(ctx);
+        ctx->fpr[1] = saved_dt;
+        return;
+    }
+
+    if (!nodes_ok) {
+        pose_clear_state_unlocked();
+        publish_pose_state();
+        if (!s_frozen) {
+            orig_tick(ctx);
+            dod3_drain(ctx);
+        }
+        return;
+    }
+
+    /* Snapshot the game's original animation nodes the first time Pose activates. */
+    if (!s_pose_saved.valid) {
+        s_pose_saved.valid = true;
+        s_pose_saved.pawn = s_pawn;
+        s_pose_saved.mesh = mesh;
+        s_pose_saved.saved_idx = vm_read32(s_pawn + kPawnAnimNodeIdx) & 1u;
+        const uint32_t seqs[2] = { seq0, seq1 };
+        for (int i = 0; i < 2; i++) {
+            s_pose_saved.seq_fname_idx[i] = vm_read32(seqs[i] + kAnimNodeSeqName);
+            s_pose_saved.seq_fname_num[i] = vm_read32(seqs[i] + kAnimNodeSeqName + 4u);
+            s_pose_saved.seq_rate[i] = guest_float(seqs[i] + kAnimNodeSeqRate);
+            s_pose_saved.seq_flags[i] = vm_read32(seqs[i] + kAnimNodeSeqFlags);
+            s_pose_saved.seq_time[i] = guest_float(seqs[i] + kAnimNodeSeqTime);
+        }
+    }
+
+    const uint32_t active_idx = vm_read32(s_pawn + kPawnAnimNodeIdx) & 1u;
+    const uint32_t active_node = active_idx ? seq1 : seq0;
+    const uint32_t other_node = active_idx ? seq0 : seq1;
+    const uint64_t now = dod3_now_us();
+
+    if (s_pose_pending_select.load(std::memory_order_relaxed)) {
+        s_pose_pending_select.store(false, std::memory_order_relaxed);
+        call_guest_stop_anim(ctx, other_node);
+        call_guest_set_blend_target(ctx, blend, (float)active_idx, 0.0f);
+        call_guest_set_anim(ctx, active_node, s_pose_target_fname_idx, s_pose_target_fname_num);
+        call_guest_stop_anim(ctx, active_node);
+        const uint32_t seq_ptr = vm_read32(active_node + kAnimNodeSeqPtr);
+        if (seq_ptr && readable(seq_ptr + kAnimSeqLength, 4)) {
+            const float len = guest_float(seq_ptr + kAnimSeqLength);
+            if (isfinite(len) && len >= 0.0f && len < 3600.0f) s_pose_duration = len;
+        }
+        s_pose_time = 0.0f;
+        s_pose_time_dirty = false;
+        call_guest_set_position(ctx, active_node, 0.0f, 0);
+        s_pose_active.store(true, std::memory_order_relaxed);
+        s_pose_last_tick_us = now;
+        fprintf(stderr, "[freecam] pose playing '%s' (%.2fs)\n", s_pose_cur_name, (double)s_pose_duration);
+    } else if (s_pose_active.load(std::memory_order_relaxed)) {
+        float dt = s_pose_last_tick_us ? (float)(now - s_pose_last_tick_us) / 1e6f : 0.0f;
+        s_pose_last_tick_us = now;
+        if (dt < 0.0f) dt = 0.0f;
+        if (dt > 0.1f) dt = 0.1f;
+
+        if (s_pose_time_dirty) {
+            s_pose_time = clampf(s_pose_req_time, 0.0f, s_pose_duration > 0.0f ? s_pose_duration : 0.0f);
+            s_pose_time_dirty = false;
+        } else if (s_pose_playing && s_pose_duration > 0.0001f) {
+            s_pose_time += dt * s_pose_speed;
+            if (s_pose_looping) {
+                s_pose_time = fmodf(s_pose_time, s_pose_duration);
+                if (s_pose_time < 0.0f) s_pose_time += s_pose_duration;
+            } else if (s_pose_time >= s_pose_duration) {
+                s_pose_time = s_pose_duration;
+                s_pose_playing = false;
+            }
+        }
+        call_guest_set_blend_target(ctx, blend, (float)active_idx, 0.0f);
+        call_guest_stop_anim(ctx, active_node);
+        call_guest_set_position(ctx, active_node, s_pose_time, 0);
+    }
+
+    publish_pose_state();
+    orig_tick(ctx);
+    dod3_drain(ctx);
+}
+
 #ifdef DOD3_FN_PAWN_TICK
-/* Intercept APawn::Tick (vtable +0x194) while frozen: returning 0 makes
+/* Intercept APawn::Tick (vtable +0x194) while frozen or posing: returning 0 makes
  * TickActors (func_01125130) skip both Tick() and TickComponents(), freezing
- * Zero/Mikhail mid-air without touching CustomTimeDilation. */
+ * Zero/Mikhail mid-air without touching CustomTimeDilation and preventing AI/state
+ * transitions from overriding a Photomode Pose when the world is unfrozen. */
 void hook_pawn_tick(ppu_context* ctx)
 {
     const uint32_t actor = (uint32_t)ctx->gpr[3];
-    if (s_frozen && actor && actor == s_pawn) {
+    const bool pose_holding =
+        s_pose_active.load(std::memory_order_relaxed) || s_pose_pending_select.load(std::memory_order_relaxed);
+    const bool hold_pawn =
+        s_frozen ||
+        (s_active.load(std::memory_order_relaxed) && pose_holding && !s_player_control.load(std::memory_order_relaxed));
+    if (hold_pawn && actor && actor == s_pawn) {
         ctx->gpr[3] = 0;
         return;
     }
@@ -382,7 +970,9 @@ void hook_pawn_tick(ppu_context* ctx)
 /* Dynamic USkeletalMeshComponent::Tick hook (vtable +0x13C): UE3 ticks
  * SkeletalMeshComponents in the global component tick list independently of
  * APawn::Tick, so skipping this while frozen holds attack/jump animations on
- * the exact sub-frame instead of letting the current clip finish playing. */
+ * the exact sub-frame instead of letting the current clip finish playing.
+ * When Photomode Pose is active (or restoring), the player's own mesh is driven
+ * here while all other world skeletal meshes remain frozen. */
 using PpuFn = void (*)(ppu_context*);
 constexpr int kMaxSkelHooks = 4;
 uint32_t s_skel_tick_addr[kMaxSkelHooks];
@@ -392,6 +982,14 @@ int s_skel_hook_count;
 template <int N>
 void hook_skel_tick_n(ppu_context* ctx)
 {
+    const uint32_t mesh = (uint32_t)ctx->gpr[3];
+    const bool pose_busy = s_pose_pending_restore.load(std::memory_order_relaxed) ||
+                           s_pose_active.load(std::memory_order_relaxed) ||
+                           s_pose_pending_select.load(std::memory_order_relaxed);
+    if (pose_busy && mesh && s_pawn && readable(s_pawn + kPawnMesh, 4) && vm_read32(s_pawn + kPawnMesh) == mesh) {
+        pose_on_skel_tick(ctx, mesh, s_skel_tick_orig[N]);
+        return;
+    }
     if (s_frozen) return;
     s_skel_tick_orig[N](ctx);
     dod3_drain(ctx);
@@ -551,12 +1149,22 @@ void set_active(bool on)
         s_active.store(true);
         if (s_auto_freeze) freeze_world(true);
         sync_mouse_capture();
+        pose_scan_catalog(true);
         publish_status();
         fprintf(stderr, "[freecam] on: the view at (%.1f, %.1f, %.1f), %+.1f pitch %+.1f yaw %+.1f roll, %.1f FOV, "
                         "%.0f units a second\n",
                 (double)s_loc[0], (double)s_loc[1], (double)s_loc[2], (double)s_pitch, (double)s_yaw, (double)s_roll,
                 (double)s_fov, (double)s_speed);
     } else {
+        if (s_pose_active.load(std::memory_order_relaxed) || s_pose_pending_select.load(std::memory_order_relaxed)) {
+            s_pose_pending_select.store(false, std::memory_order_relaxed);
+            s_pose_pending_restore.store(true, std::memory_order_relaxed);
+        }
+        {
+            std::lock_guard<std::mutex> lk(s_pose_mu);
+            s_pose_cmd = PoseCmd{};
+        }
+        s_ui_wheel.store(0, std::memory_order_relaxed);
         freeze_world(false);
         s_hud.store(false);
         s_panel_open.store(false);
@@ -609,7 +1217,14 @@ void apply_ui_cmds(float* out_drag_dx, float* out_drag_dy)
     if (cmd.has_freeze) freeze_world(cmd.req_freeze);
     if (cmd.has_player_control) {
         s_player_control.store(cmd.req_player_control, std::memory_order_relaxed);
-        if (cmd.req_player_control && s_frozen) freeze_world(false);
+        if (cmd.req_player_control) {
+            if (s_frozen) freeze_world(false);
+            if (s_pose_active.load(std::memory_order_relaxed) ||
+                s_pose_pending_select.load(std::memory_order_relaxed)) {
+                s_pose_pending_select.store(false, std::memory_order_relaxed);
+                s_pose_pending_restore.store(true, std::memory_order_relaxed);
+            }
+        }
         for (int i = 0; i < 3; i++) s_vel[i] = 0.0f;
         int dx = 0, dy = 0;
         rsx_host_mouse_take_motion(&dx, &dy);
@@ -679,7 +1294,8 @@ void read_axes(float dt, bool focused, float drag_dx, float drag_dy)
          * closing the panel, while allowing RMB-drag orbiting when focused. */
         int dx = 0, dy = 0;
         rsx_host_mouse_take_motion(&dx, &dy);
-        rsx_host_mouse_take_wheel();
+        const int wheel = rsx_host_mouse_take_wheel();
+        if (focused && cursor_ui && wheel != 0) s_ui_wheel.fetch_add(wheel, std::memory_order_relaxed);
         if (focused && (drag_dx != 0.0f || drag_dy != 0.0f)) {
             s_target_yaw = wrap_degrees(s_target_yaw + drag_dx * s_sens * kDegreesPerCount * 1.4f);
             s_target_pitch = clampf(s_target_pitch - drag_dy * s_sens * kDegreesPerCount * 1.4f, -kPitchLimit, kPitchLimit);
@@ -801,7 +1417,8 @@ void tick()
         } else {
             int dx = 0, dy = 0;
             rsx_host_mouse_take_motion(&dx, &dy);
-            rsx_host_mouse_take_wheel();
+            const int wheel = rsx_host_mouse_take_wheel();
+            if (focused && s_cursor_unlocked && wheel != 0) s_ui_wheel.fetch_add(wheel, std::memory_order_relaxed);
             if (focused && (drag_dx != 0.0f || drag_dy != 0.0f)) {
                 s_target_yaw = wrap_degrees(s_target_yaw + drag_dx * s_sens * kDegreesPerCount * 1.4f);
                 s_target_pitch = clampf(s_target_pitch - drag_dy * s_sens * kDegreesPerCount * 1.4f, -kPitchLimit, kPitchLimit);
@@ -810,6 +1427,8 @@ void tick()
             }
         }
         hold_world();
+        pose_scan_catalog(false);
+        pose_apply_cmds();
         float d = 0.0f;
         s_pawn_dist = compute_pawn_distance(&d) ? d : 0.0f;
         if (s_pawn_dist > 0.0f) {
@@ -861,6 +1480,7 @@ void dod3_freecam_install()
 {
     read_config();
     publish_status();
+    publish_pose_state();
     if (!s_enabled) return;
 #ifdef DOD3_FN_PAWN_TICK
     ppu_register_function(DOD3_A_PAWN_TICK, hook_pawn_tick);
@@ -904,7 +1524,13 @@ int dod3_freecam_pov(int gameplay, uint32_t pawn, const Dod3FreeCamPov* in)
 {
     if (!s_enabled || !in) return 0;
     tick();
-    if (pawn && pawn != s_pawn) ensure_skel_tick_hooked(pawn);
+    if (pawn && pawn != s_pawn) {
+        ensure_skel_tick_hooked(pawn);
+        if (s_pose_pending_restore.load(std::memory_order_relaxed) && s_pose_saved.pawn != pawn) {
+            pose_clear_state_unlocked();
+            publish_pose_state();
+        }
+    }
     s_pawn = pawn;
     s_in_cutscene = !gameplay;
     if (s_wanted && !s_active.load()) {
@@ -1200,6 +1826,72 @@ void dod3_freecam_add_drag_look(float dx_px, float dy_px)
     std::lock_guard<std::mutex> lk(s_ui_cmd_mu);
     s_ui_cmd.drag_dx += dx_px;
     s_ui_cmd.drag_dy += dy_px;
+}
+
+int dod3_freecam_take_ui_wheel() { return s_ui_wheel.exchange(0, std::memory_order_relaxed); }
+
+bool dod3_freecam_get_pose_state(Dod3PoseState* out)
+{
+    if (!out) return false;
+    std::lock_guard<std::mutex> lk(s_pose_mu);
+    *out = s_pose_state;
+    return true;
+}
+
+bool dod3_freecam_get_pose_catalog(Dod3PoseCatalog* out, uint32_t known_generation)
+{
+    if (!out) return false;
+    std::lock_guard<std::mutex> lk(s_pose_mu);
+    if (s_pose_catalog.generation == known_generation) return false;
+    *out = s_pose_catalog;
+    return true;
+}
+
+void dod3_freecam_pose_select(int anim_index)
+{
+    std::lock_guard<std::mutex> lk(s_pose_mu);
+    s_pose_cmd.has_select = true;
+    s_pose_cmd.req_select = anim_index;
+}
+
+void dod3_freecam_pose_set_playing(bool playing)
+{
+    std::lock_guard<std::mutex> lk(s_pose_mu);
+    s_pose_cmd.has_playing = true;
+    s_pose_cmd.req_playing = playing;
+}
+
+void dod3_freecam_pose_set_looping(bool looping)
+{
+    std::lock_guard<std::mutex> lk(s_pose_mu);
+    s_pose_cmd.has_looping = true;
+    s_pose_cmd.req_looping = looping;
+}
+
+void dod3_freecam_pose_set_time(float seconds)
+{
+    std::lock_guard<std::mutex> lk(s_pose_mu);
+    s_pose_cmd.has_time = true;
+    s_pose_cmd.req_time = seconds;
+}
+
+void dod3_freecam_pose_set_speed(float speed)
+{
+    std::lock_guard<std::mutex> lk(s_pose_mu);
+    s_pose_cmd.has_speed = true;
+    s_pose_cmd.req_speed = speed;
+}
+
+void dod3_freecam_pose_restore()
+{
+    std::lock_guard<std::mutex> lk(s_pose_mu);
+    s_pose_cmd.req_restore = true;
+}
+
+void dod3_freecam_pose_refresh()
+{
+    std::lock_guard<std::mutex> lk(s_pose_mu);
+    s_pose_cmd.req_refresh = true;
 }
 
 bool dod3_freecam_focus_character(float* out_dist)

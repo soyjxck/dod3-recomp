@@ -1,6 +1,8 @@
 /* The free camera (photomode): src/input/freecam.cpp. */
 #pragma once
 #include <stdint.h>
+#include <string>
+#include <vector>
 
 struct ppu_context;   /* cpu/ppu.h */
 
@@ -137,7 +139,48 @@ void dod3_freecam_set_player_control(bool on);
 void dod3_freecam_set_hud_hidden(bool hidden);
 void dod3_freecam_reset_camera();
 void dod3_freecam_add_drag_look(float dx_px, float dy_px);
+int dod3_freecam_take_ui_wheel();
 bool dod3_freecam_focus_character(float* out_dist);
+
+/* Photomode Pose (player character animation switcher, EBOOT 1.01). */
+struct Dod3PoseAnimEntry {
+    uint32_t fname_index = 0;
+    uint32_t fname_number = 0;
+    float duration = 0.0f;
+    int set_index = 0;
+    char name[96] = {};
+};
+
+struct Dod3PoseCatalog {
+    uint32_t generation = 0;
+    bool available = false;
+    std::vector<std::string> sets;
+    std::vector<Dod3PoseAnimEntry> anims;
+};
+
+struct Dod3PoseState {
+    bool supported = false;
+    bool available = false;
+    bool active = false;
+    bool playing = true;
+    bool looping = true;
+    int selected_index = -1;
+    float time = 0.0f;
+    float duration = 0.0f;
+    float speed = 1.0f;
+    char current_name[96] = {};
+    uint32_t catalog_generation = 0;
+};
+
+bool dod3_freecam_get_pose_state(Dod3PoseState* out);
+bool dod3_freecam_get_pose_catalog(Dod3PoseCatalog* out, uint32_t known_generation);
+void dod3_freecam_pose_select(int anim_index);
+void dod3_freecam_pose_set_playing(bool playing);
+void dod3_freecam_pose_set_looping(bool looping);
+void dod3_freecam_pose_set_time(float seconds);
+void dod3_freecam_pose_set_speed(float speed);
+void dod3_freecam_pose_restore();
+void dod3_freecam_pose_refresh();
 
 /* Read by src/patches/sysset.cpp while Free Cam is active. */
 bool dod3_freecam_hide_blood();
