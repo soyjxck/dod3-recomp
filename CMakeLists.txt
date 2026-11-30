@@ -579,6 +579,15 @@ foreach(_set IN LISTS _prompt_sets)
 endforeach()
 file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/gen/prompts_data.h" CONTENT "${_prompt_h}" @ONLY)
 
+# The photomode Logo overlay image (src/res/logo.png) as a byte array in
+# gen/photomode_logo.h, for src/ui/overlay.cpp.
+set(_logo_png "${CMAKE_CURRENT_SOURCE_DIR}/src/res/logo.png")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_logo_png}")
+file(READ "${_logo_png}" _logo_hex HEX)
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," _logo_bytes "${_logo_hex}")
+file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/gen/photomode_logo.h" CONTENT
+"/* Generated from src/res/logo.png by CMakeLists.txt. */\nstatic const unsigned char kPhotomodeLogoPng[] = {${_logo_bytes}};\n" @ONLY)
+
 # app.rc carries the icon and the version block, and needs a resource
 # compiler. Listing it as a source on a host that has none is not a link
 # error, it is a "no rule to make" for a file nothing can consume.

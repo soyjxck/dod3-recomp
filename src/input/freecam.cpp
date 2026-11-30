@@ -988,11 +988,25 @@ void dod3_freecam_apply_preset(int preset_id)
     const int keep_grid = s_postfx.grid_mode;
     const int keep_letterbox = s_postfx.letterbox_mode;
     const bool keep_blood = s_postfx.hide_blood;
+    const bool keep_logo_enabled = s_postfx.logo_enabled;
+    const float keep_logo_x = s_postfx.logo_x;
+    const float keep_logo_y = s_postfx.logo_y;
+    const float keep_logo_scale = s_postfx.logo_scale;
+    const float keep_logo_rotation = s_postfx.logo_rotation;
+    const float keep_logo_opacity = s_postfx.logo_opacity;
+    const int keep_logo_preset = s_postfx.logo_preset;
 
     Dod3PhotoPostFx p{};
     p.grid_mode = keep_grid;
     p.letterbox_mode = keep_letterbox;
     p.hide_blood = keep_blood;
+    p.logo_enabled = keep_logo_enabled;
+    p.logo_x = keep_logo_x;
+    p.logo_y = keep_logo_y;
+    p.logo_scale = keep_logo_scale;
+    p.logo_rotation = keep_logo_rotation;
+    p.logo_opacity = keep_logo_opacity;
+    p.logo_preset = keep_logo_preset;
 
     switch (preset_id) {
     case 0:   /* Game Default */
@@ -1099,6 +1113,33 @@ void dod3_freecam_apply_preset(int preset_id)
     if (was_color && !p.color_override) s_lut_dirty_frames = 4;
     if (p.color_override) s_lut_dirty_frames = 4;
     s_postfx = p;
+}
+
+void dod3_freecam_apply_logo_preset(int preset_id)
+{
+    struct LogoPreset {
+        float x, y, scale, rotation;
+    };
+    static constexpr LogoPreset kLogoPresets[9] = {
+        { 0.16f, 0.14f, 0.52f,   0.0f }, /* 0: Top Left */
+        { 0.50f, 0.17f, 0.78f,   0.0f }, /* 1: Top Center */
+        { 0.84f, 0.14f, 0.52f,   0.0f }, /* 2: Top Right */
+        { 0.16f, 0.86f, 0.52f,   0.0f }, /* 3: Bottom Left */
+        { 0.50f, 0.83f, 0.78f,   0.0f }, /* 4: Bottom Center */
+        { 0.84f, 0.86f, 0.52f,   0.0f }, /* 5: Bottom Right */
+        { 0.50f, 0.50f, 1.15f,   0.0f }, /* 6: Center Hero */
+        { 0.20f, 0.80f, 0.65f, -12.0f }, /* 7: Tilted Left */
+        { 0.09f, 0.50f, 0.68f, -90.0f }, /* 8: Vertical Edge */
+    };
+    if (preset_id < 0 || preset_id >= 9) return;
+    std::lock_guard<std::mutex> lk(s_postfx_mu);
+    const LogoPreset& lp = kLogoPresets[preset_id];
+    s_postfx.logo_enabled = true;
+    s_postfx.logo_x = lp.x;
+    s_postfx.logo_y = lp.y;
+    s_postfx.logo_scale = lp.scale;
+    s_postfx.logo_rotation = lp.rotation;
+    s_postfx.logo_preset = preset_id;
 }
 
 bool dod3_freecam_scene_snapshot(Dod3PhotoSceneSnapshot* out)

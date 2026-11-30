@@ -98,6 +98,15 @@ struct Dod3PhotoPostFx {
     int grid_mode = 0;          /* 0 = Off, 1 = Rule of Thirds, 2 = Golden Ratio, 3 = Crosshair */
     int letterbox_mode = 0;     /* 0 = Off, 1 = 2.35:1, 2 = 1.85:1, 3 = 1:1, 4 = 4:5 */
     int active_preset = 0;      /* 0..5 preset index, -1 = Custom */
+
+    /* Logo overlay */
+    bool logo_enabled = false;
+    float logo_x = 0.84f;       /* normalized screen X (0..1) */
+    float logo_y = 0.86f;       /* normalized screen Y (0..1) */
+    float logo_scale = 0.52f;   /* scale multiplier (0.15..2.50) */
+    float logo_rotation = 0.0f; /* degrees (-180..+180) */
+    float logo_opacity = 1.0f;  /* 0..1 */
+    int logo_preset = 5;        /* 0..8 logo preset index, -1 = Custom */
 };
 
 struct Dod3PhotoSceneSnapshot {
@@ -118,6 +127,7 @@ void dod3_freecam_get_postfx(Dod3PhotoPostFx* out);
 void dod3_freecam_set_postfx(const Dod3PhotoPostFx& in);
 void dod3_freecam_reset_postfx();
 void dod3_freecam_apply_preset(int preset_id);
+void dod3_freecam_apply_logo_preset(int preset_id);
 bool dod3_freecam_scene_snapshot(Dod3PhotoSceneSnapshot* out);
 
 void dod3_freecam_set_panel_open(bool open);

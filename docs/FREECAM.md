@@ -65,10 +65,11 @@ The interactive **Photomode** side panel opens automatically when you enter Free
 - **DOF (Depth of Field)** *(EBOOT 1.01)*: Switch between `Game Default`, `Off`, or `Manual` to tune `Focus Distance`, `Focus Radius`, `Blur Size`, `Near Blur`, `Far Blur`, and `Falloff`. Includes **Focus Now** and **Auto-Focus Character** to track the active character automatically.
 - **Bloom** *(EBOOT 1.01)*: Switch between `Game Default`, `Off`, or `Manual` to adjust `Intensity`, `Threshold`, `Spread`, and `Bloom Tint`.
 - **Color & Tone** *(EBOOT 1.01)*: Override UE3's `UberPostProcessEffect` color grading (`Game Grade` strength blending the area's built-in color grade/LUT toward neutral, `Exposure` in EV, `Contrast`, `Shadow Lift`, `Saturation` from 0% B&W to 200%, `Temperature`, `Tint`) and `Motion Blur` (`Game Default` / `Off` / `On`).
+- **Logo**: Overlay the Drakengard 3 logo on screen with adjustable `Position X`, `Position Y`, `Scale`, `Rotation`, and `Opacity`, plus 9 one-click transform presets (`Top Left`, `Top Center`, `Top Right`, `Bottom Left`, `Bottom Center`, `Bottom Right`, `Center Hero`, `Tilted Left`, `Vertical Edge`). Persists when the Photomode panel (`Tab`) or game HUD (`F7`) is hidden.
 
 ## Notes
 
-- **Clean Screenshots (`F7` / `Tab`)**: `F7` toggles the game's own HUD independently of the Photomode panel, and `Tab` (or `Triangle`) toggles the Photomode panel and composition grid. Any enabled letterbox bars remain visible when both are hidden.
+- **Clean Screenshots (`F7` / `Tab`)**: `F7` toggles the game's own HUD independently of the Photomode panel, and `Tab` (or `Triangle`) toggles the Photomode panel and composition grid. Any enabled letterbox bars and logo overlay remain visible when both are hidden.
 - **Pause Menu**: If you open the Pause/Settings menu while the HUD is hidden (`F7`), the Pause menu renders normally and hides again when you resume.
 - **World Freeze (`F6`)**: Toggles UE3's native `AWorldInfo::bPlayersOnly` flag, which completely freezes all world actors, AI, animations, physics, and cutscenes while `PlayerController` and `Camera` continue ticking at full speed. Exiting Free Cam (`F5`) automatically resumes the world.
 

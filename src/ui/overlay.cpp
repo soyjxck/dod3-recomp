@@ -20,6 +20,7 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include "ui/look.h"
+#include "photomode_logo.h"
 #include "backends/imgui_impl_dx12.h"
 #include "rsx_draw_engine.h"   /* rsx_overlay_set */
 
@@ -28,6 +29,7 @@
 #include <algorithm>
 #include <cfloat>
 #include <chrono>
+#include <cmath>
 #include <map>
 
 namespace dod3setup {
@@ -119,6 +121,11 @@ bool g_prev_interactive;
 bool g_rmb_dragging;
 bool g_prev_rmb;
 float g_rmb_last_x, g_rmb_last_y;
+
+/* Photomode Logo texture (lazy-loaded on first use) */
+ImTextureData* g_logo_tex;
+int g_logo_w, g_logo_h;
+bool g_logo_tried;
 
 const float kIn = 0.35f, kHold = 5.6f, kOut = 0.40f;
 
@@ -310,6 +317,49 @@ void draw_composition_grid(ImDrawList* dl, float W, float H, int mode)
     }
 }
 
+bool ensure_logo_texture()
+{
+    if (g_logo_tex) return true;
+    if (g_logo_tried) return false;
+    g_logo_tried = true;
+    const std::vector<uint8_t> png(kPhotomodeLogoPng, kPhotomodeLogoPng + sizeof(kPhotomodeLogoPng));
+    std::vector<uint8_t> rgba;
+    int w = 0, h = 0;
+    if (!dod3setup::png_rgba(png, &rgba, &w, &h) || w <= 0 || h <= 0) {
+        fprintf(stderr, "[overlay] failed to decode photomode logo PNG\n");
+        return false;
+    }
+    g_logo_tex = art_texture(rgba, w, h);
+    g_logo_w = w;
+    g_logo_h = h;
+    return g_logo_tex != nullptr;
+}
+
+void draw_logo(ImDrawList* dl, float W, float H, const Dod3PhotoPostFx& pfx)
+{
+    if (!pfx.logo_enabled || !ensure_logo_texture() || g_logo_w <= 0 || g_logo_h <= 0) return;
+    const float ref_w = std::min(W, H * (16.0f / 9.0f));
+    const float draw_w = ref_w * 0.40f * std::clamp(pfx.logo_scale, 0.05f, 4.0f);
+    const float draw_h = draw_w * ((float)g_logo_h / (float)g_logo_w);
+    const float hw = draw_w * 0.5f;
+    const float hh = draw_h * 0.5f;
+    const float cx = pfx.logo_x * W;
+    const float cy = pfx.logo_y * H;
+    const float rad = pfx.logo_rotation * (3.14159265358979323846f / 180.0f);
+    const float cs = std::cos(rad);
+    const float sn = std::sin(rad);
+    auto rot = [&](float dx, float dy) {
+        return ImVec2(cx + dx * cs - dy * sn, cy + dx * sn + dy * cs);
+    };
+    const ImVec2 p1 = rot(-hw, -hh);
+    const ImVec2 p2 = rot(hw, -hh);
+    const ImVec2 p3 = rot(hw, hh);
+    const ImVec2 p4 = rot(-hw, hh);
+    const ImU32 col = alpha(IM_COL32_WHITE, std::clamp(pfx.logo_opacity, 0.0f, 1.0f));
+    dl->AddImageQuad(g_logo_tex->GetTexRef(), p1, p2, p3, p4,
+                     ImVec2(0, 0), ImVec2(1, 0), ImVec2(1, 1), ImVec2(0, 1), col);
+}
+
 void draw_photomode_controls(float s)
 {
     auto px = [s](float v) { return v * s; };
@@ -448,7 +498,7 @@ void draw_photomode_panel(float W, float H, const Dod3FreeCamStatus& fc, Dod3Pho
 
         const bool has_pfx =
             pfx.dof_mode != 0 || pfx.bloom_mode != 0 || pfx.color_override || pfx.motion_blur_mode != 0;
-        if (fc.frozen || fc.player_control || fc.cutscene || has_pfx) {
+        if (fc.frozen || fc.player_control || fc.cutscene || has_pfx || pfx.logo_enabled) {
             ImDrawList* pdl = ImGui::GetWindowDrawList();
             const float f_pill = px(10.5f), ppx = px(6), ppy = px(2);
             auto status_pill = [&](const char* label, ImU32 bg, ImU32 fg, bool first) {
@@ -473,7 +523,12 @@ void draw_photomode_panel(float W, float H, const Dod3FreeCamStatus& fc, Dod3Pho
                 status_pill("CUTSCENE", IM_COL32(68, 152, 210, 220), IM_COL32(255, 255, 255, 245), first);
                 first = false;
             }
-            if (has_pfx) status_pill("POST-FX", IM_COL32(118, 92, 214, 220), IM_COL32(255, 255, 255, 245), first);
+            if (has_pfx) {
+                status_pill("POST-FX", IM_COL32(118, 92, 214, 220), IM_COL32(255, 255, 255, 245), first);
+                first = false;
+            }
+            if (pfx.logo_enabled)
+                status_pill("LOGO", IM_COL32(196, 30, 45, 220), IM_COL32(255, 255, 255, 245), first);
         }
 
         if (!fc.postfx_supported) {
@@ -758,6 +813,96 @@ void draw_photomode_panel(float W, float H, const Dod3FreeCamStatus& fc, Dod3Pho
                 ImGui::EndTabItem();
             }
 
+            /* ---- Logo --------------------------------------------------- */
+            if (ImGui::BeginTabItem("Logo")) {
+                if (ImGui::Checkbox("Show Logo", &pfx.logo_enabled)) pfx_dirty = true;
+
+                ImGui::Spacing();
+                ImGui::PushFont(g_fonts.semibold, px(11.5f));
+                ImGui::TextColored(ImVec4(0.68f, 0.66f, 0.70f, 1.0f), "TRANSFORM PRESETS");
+                ImGui::PopFont();
+
+                static constexpr const char* kLogoPresetNames[9] = {
+                    "Top Left",     "Top Center",    "Top Right",
+                    "Bottom Left",  "Bottom Center", "Bottom Right",
+                    "Center Hero",  "Tilted Left",   "Vertical Edge",
+                };
+                const float lcol_w = (ImGui::GetContentRegionAvail().x - px(12)) / 3.0f;
+                for (int i = 0; i < 9; i++) {
+                    if (i % 3 != 0) ImGui::SameLine(0, px(6));
+                    const bool cur = pfx.logo_enabled && (pfx.logo_preset == i);
+                    if (cur) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.77f, 0.12f, 0.18f, 0.88f));
+                    if (ImGui::Button(kLogoPresetNames[i], ImVec2(lcol_w, 0))) {
+                        dod3_freecam_apply_logo_preset(i);
+                        dod3_freecam_get_postfx(&pfx);
+                    }
+                    if (cur) ImGui::PopStyleColor();
+                }
+
+                ImGui::Spacing();
+                ImGui::Separator();
+                ImGui::BeginDisabled(!pfx.logo_enabled);
+
+                float pos_x_pct = pfx.logo_x * 100.0f;
+                ImGui::SetNextItemWidth(-px(95));
+                if (ImGui::SliderFloat("Position X", &pos_x_pct, 0.0f, 100.0f, "%.1f%%")) {
+                    pfx.logo_x = pos_x_pct * 0.01f;
+                    pfx.logo_preset = -1;
+                    pfx_dirty = true;
+                }
+                float pos_y_pct = pfx.logo_y * 100.0f;
+                ImGui::SetNextItemWidth(-px(95));
+                if (ImGui::SliderFloat("Position Y", &pos_y_pct, 0.0f, 100.0f, "%.1f%%")) {
+                    pfx.logo_y = pos_y_pct * 0.01f;
+                    pfx.logo_preset = -1;
+                    pfx_dirty = true;
+                }
+                float scale_pct = pfx.logo_scale * 100.0f;
+                ImGui::SetNextItemWidth(-px(95));
+                if (ImGui::SliderFloat("Scale", &scale_pct, 15.0f, 250.0f, "%.0f%%")) {
+                    pfx.logo_scale = scale_pct * 0.01f;
+                    pfx.logo_preset = -1;
+                    pfx_dirty = true;
+                }
+                ImGui::SetNextItemWidth(-px(130));
+                if (ImGui::SliderFloat("Rotation", &pfx.logo_rotation, -180.0f, 180.0f, "%+.1f\xC2\xB0")) {
+                    pfx.logo_preset = -1;
+                    pfx_dirty = true;
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("0\xC2\xB0##LogoRotZero")) {
+                    pfx.logo_rotation = 0.0f;
+                    pfx.logo_preset = -1;
+                    pfx_dirty = true;
+                }
+                float opacity_pct = pfx.logo_opacity * 100.0f;
+                ImGui::SetNextItemWidth(-px(95));
+                if (ImGui::SliderFloat("Opacity", &opacity_pct, 0.0f, 100.0f, "%.0f%%")) {
+                    pfx.logo_opacity = opacity_pct * 0.01f;
+                    pfx_dirty = true;
+                }
+
+                if (ImGui::Button("Center##LogoCenter")) {
+                    pfx.logo_x = 0.5f;
+                    pfx.logo_y = 0.5f;
+                    pfx.logo_preset = -1;
+                    pfx_dirty = true;
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Reset Logo")) {
+                    pfx.logo_x = 0.84f;
+                    pfx.logo_y = 0.86f;
+                    pfx.logo_scale = 0.52f;
+                    pfx.logo_rotation = 0.0f;
+                    pfx.logo_opacity = 1.0f;
+                    pfx.logo_preset = 5;
+                    pfx_dirty = true;
+                }
+
+                ImGui::EndDisabled();
+                ImGui::EndTabItem();
+            }
+
             ImGui::EndTabBar();
         }
 
@@ -783,6 +928,7 @@ void overlay_frame(const rsx_overlay_frame* f, void*)
     const bool show_panel = fc_ok && fc.active && fc.overlay_enabled && fc.panel_open;
     const bool show_letterbox = fc_ok && fc.active && pfx.letterbox_mode != 0;
     const bool show_grid = fc_ok && fc.active && fc.panel_open && pfx.grid_mode != 0;
+    const bool show_logo = fc_ok && fc.active && pfx.logo_enabled;
 
     bool has_toast = g_showing;
     if (!has_toast) {
@@ -790,7 +936,7 @@ void overlay_frame(const rsx_overlay_frame* f, void*)
         has_toast = !g_queue.empty();
     }
     /* nothing showing and nothing waiting: no frame of ours at all */
-    if (!has_toast && !show_panel && !show_letterbox && !show_grid) {
+    if (!has_toast && !show_panel && !show_letterbox && !show_grid && !show_logo) {
         if (g_ctx && g_prev_interactive) {
             ImGui::SetCurrentContext(g_ctx);
             ImGuiIO& io = ImGui::GetIO();
@@ -881,6 +1027,7 @@ void overlay_frame(const rsx_overlay_frame* f, void*)
     ImGui::NewFrame();
     ImDrawList* bg = ImGui::GetBackgroundDrawList();
     if (show_letterbox) draw_letterbox(bg, io.DisplaySize.x, io.DisplaySize.y, pfx.letterbox_mode);
+    if (show_logo) draw_logo(bg, io.DisplaySize.x, io.DisplaySize.y, pfx);
     if (show_grid) draw_composition_grid(bg, io.DisplaySize.x, io.DisplaySize.y, pfx.grid_mode);
 
     ImDrawList* dl = ImGui::GetForegroundDrawList();
