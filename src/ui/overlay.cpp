@@ -491,6 +491,8 @@ void draw_photomode_panel(float W, float H, const Dod3FreeCamStatus& fc, Dod3Pho
                 if (g_pose_set_filter >= (int)g_pose_catalog.sets.size()) g_pose_set_filter = -1;
             }
         }
+        Dod3FaceState face{};
+        dod3_freecam_get_face_state(&face);
 
         /* Header row */
         ImGui::PushFont(g_fonts.semibold, px(15.0f));
@@ -504,6 +506,7 @@ void draw_photomode_panel(float W, float H, const Dod3FreeCamStatus& fc, Dod3Pho
             dod3_freecam_reset_postfx();
             dod3_freecam_reset_camera();
             dod3_freecam_pose_restore();
+            dod3_freecam_face_restore();
             dod3_freecam_get_postfx(&pfx);
         }
         ImGui::SameLine();
@@ -511,7 +514,7 @@ void draw_photomode_panel(float W, float H, const Dod3FreeCamStatus& fc, Dod3Pho
 
         const bool has_pfx =
             pfx.dof_mode != 0 || pfx.bloom_mode != 0 || pfx.color_override || pfx.motion_blur_mode != 0;
-        if (fc.frozen || fc.player_control || fc.cutscene || pose.active || has_pfx || pfx.logo_enabled) {
+        if (fc.frozen || fc.player_control || fc.cutscene || pose.active || face.active || has_pfx || pfx.logo_enabled) {
             ImDrawList* pdl = ImGui::GetWindowDrawList();
             const float f_pill = px(10.5f), ppx = px(6), ppy = px(2);
             auto status_pill = [&](const char* label, ImU32 bg, ImU32 fg, bool first) {
@@ -538,6 +541,10 @@ void draw_photomode_panel(float W, float H, const Dod3FreeCamStatus& fc, Dod3Pho
             }
             if (pose.active) {
                 status_pill("POSE", IM_COL32(46, 178, 178, 225), IM_COL32(12, 22, 24, 255), first);
+                first = false;
+            }
+            if (face.active) {
+                status_pill("FACE", IM_COL32(228, 122, 168, 225), IM_COL32(26, 12, 18, 255), first);
                 first = false;
             }
             if (has_pfx) {
@@ -768,6 +775,134 @@ void draw_photomode_panel(float W, float H, const Dod3FreeCamStatus& fc, Dod3Pho
                         }
                     }
                     ImGui::EndChild();
+                }
+                ImGui::EndTabItem();
+            }
+
+            /* ---- Face (Facial Expressions) ------------------------------ */
+            if (ImGui::BeginTabItem("Face")) {
+                if (!face.supported) {
+                    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.93f, 0.69f, 0.31f, 1.0f));
+                    ImGui::TextWrapped("Face controls require EBOOT 1.01.");
+                    ImGui::PopStyleColor();
+                } else if (!face.available) {
+                    ImGui::TextColored(ImVec4(0.68f, 0.68f, 0.72f, 1.0f),
+                                       "No facial rig or morph targets loaded for the current character.");
+                    if (ImGui::Button("Refresh##FaceEmptyRefresh")) dod3_freecam_face_refresh();
+                } else {
+                    static const char* kFacePresetNames[DOD3_FACE_PRESET_COUNT] = {
+                        "Neutral", "Smile", "Smirk", "Happy", "Angry",
+                        "Sad", "Surprised", "Disgusted", "Shout", "Serene"
+                    };
+                    Dod3FaceParams fp = face.params;
+                    bool face_dirty = false;
+                    const char* cur_label =
+                        (fp.preset >= 0 && fp.preset < DOD3_FACE_PRESET_COUNT) ? kFacePresetNames[fp.preset] : "Neutral";
+
+                    ImGui::TextColored(ImVec4(0.66f, 0.65f, 0.70f, 1.0f), "Expression:");
+                    ImGui::SameLine();
+                    ImGui::TextColored(face.active ? ImVec4(0.95f, 0.56f, 0.72f, 1.0f)
+                                                   : ImVec4(0.86f, 0.86f, 0.89f, 1.0f),
+                                       "%s", cur_label);
+
+                    ImGui::BeginDisabled(!face.active);
+                    if (ImGui::Button("Restore Game Face")) dod3_freecam_face_restore();
+                    ImGui::EndDisabled();
+                    ImGui::SameLine();
+                    if (ImGui::Button("Refresh##FaceRefresh")) dod3_freecam_face_refresh();
+
+                    if (face.has_bones) {
+                        ImGui::Spacing();
+                        const float avail_w = ImGui::GetContentRegionAvail().x;
+                        const float gap = px(6);
+                        const float col_w = (avail_w - gap) * 0.5f;
+                        for (int i = 0; i < DOD3_FACE_PRESET_COUNT; i++) {
+                            if (i % 2 == 1) ImGui::SameLine(0.0f, gap);
+                            const bool is_sel = (fp.preset == i);
+                            if (is_sel) {
+                                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.76f, 0.24f, 0.36f, 0.92f));
+                                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.84f, 0.30f, 0.42f, 0.96f));
+                            }
+                            char id_buf[48];
+                            snprintf(id_buf, sizeof(id_buf), "%s##FacePre%d", kFacePresetNames[i], i);
+                            if (ImGui::Button(id_buf, ImVec2(col_w, px(24)))) {
+                                dod3_freecam_face_apply_preset(i);
+                            }
+                            if (is_sel) ImGui::PopStyleColor(2);
+                        }
+
+                        ImGui::Spacing();
+                        float intensity_pct = fp.intensity * 100.0f;
+                        ImGui::BeginDisabled(fp.preset == DOD3_FACE_NEUTRAL);
+                        ImGui::SetNextItemWidth(-px(95));
+                        if (ImGui::SliderFloat("Intensity", &intensity_pct, 0.0f, 100.0f, "%.0f%%")) {
+                            fp.intensity = intensity_pct / 100.0f;
+                            face_dirty = true;
+                        }
+                        ImGui::EndDisabled();
+                    }
+
+                    if (face.has_wink) {
+                        float wink_pct = fp.wink * 100.0f;
+                        ImGui::SetNextItemWidth(-px(95));
+                        if (ImGui::SliderFloat("Wink / Blink", &wink_pct, 0.0f, 100.0f, "%.0f%%")) {
+                            fp.wink = wink_pct / 100.0f;
+                            face_dirty = true;
+                        }
+                    }
+
+                    if (face.has_bones) {
+                        ImGui::Spacing();
+                        ImGui::Separator();
+                        ImGui::TextColored(ImVec4(0.66f, 0.65f, 0.70f, 1.0f), "Fine Controls");
+
+                        float mouth_pct = fp.mouth_open * 100.0f;
+                        ImGui::SetNextItemWidth(-px(95));
+                        if (ImGui::SliderFloat("Mouth Open", &mouth_pct, 0.0f, 100.0f, "%.0f%%")) {
+                            fp.mouth_open = mouth_pct / 100.0f;
+                            face_dirty = true;
+                        }
+                        float smile_pct = fp.smile * 100.0f;
+                        ImGui::SetNextItemWidth(-px(95));
+                        if (ImGui::SliderFloat("Smile / Frown", &smile_pct, -100.0f, 100.0f, "%+.0f%%")) {
+                            fp.smile = smile_pct / 100.0f;
+                            face_dirty = true;
+                        }
+                        float brow_pct = fp.brow * 100.0f;
+                        ImGui::SetNextItemWidth(-px(95));
+                        if (ImGui::SliderFloat("Brow Mood", &brow_pct, -100.0f, 100.0f, "%+.0f%%")) {
+                            fp.brow = brow_pct / 100.0f;
+                            face_dirty = true;
+                        }
+
+                        ImGui::Spacing();
+                        ImGui::Separator();
+                        ImGui::TextColored(ImVec4(0.66f, 0.65f, 0.70f, 1.0f), "Eyes & Head");
+
+                        float ey_pct = fp.eye_yaw * 100.0f;
+                        ImGui::SetNextItemWidth(-px(95));
+                        if (ImGui::SliderFloat("Eye Gaze H", &ey_pct, -100.0f, 100.0f, "%+.0f%%")) {
+                            fp.eye_yaw = ey_pct / 100.0f;
+                            face_dirty = true;
+                        }
+                        float ep_pct = fp.eye_pitch * 100.0f;
+                        ImGui::SetNextItemWidth(-px(95));
+                        if (ImGui::SliderFloat("Eye Gaze V", &ep_pct, -100.0f, 100.0f, "%+.0f%%")) {
+                            fp.eye_pitch = ep_pct / 100.0f;
+                            face_dirty = true;
+                        }
+                        ImGui::SetNextItemWidth(-px(95));
+                        if (ImGui::SliderFloat("Head Turn", &fp.head_yaw, -60.0f, 60.0f, "%+.0f deg"))
+                            face_dirty = true;
+                        ImGui::SetNextItemWidth(-px(95));
+                        if (ImGui::SliderFloat("Head Pitch", &fp.head_pitch, -40.0f, 40.0f, "%+.0f deg"))
+                            face_dirty = true;
+                        ImGui::SetNextItemWidth(-px(95));
+                        if (ImGui::SliderFloat("Head Tilt", &fp.head_roll, -35.0f, 35.0f, "%+.0f deg"))
+                            face_dirty = true;
+                    }
+
+                    if (face_dirty) dod3_freecam_set_face_params(fp);
                 }
                 ImGui::EndTabItem();
             }

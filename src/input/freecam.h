@@ -182,6 +182,50 @@ void dod3_freecam_pose_set_speed(float speed);
 void dod3_freecam_pose_restore();
 void dod3_freecam_pose_refresh();
 
+/* Photomode Face / Expression (morph Wink + 34-bone facial rig, EBOOT 1.01). */
+enum Dod3FacePreset {
+    DOD3_FACE_NEUTRAL = 0,
+    DOD3_FACE_SMILE,
+    DOD3_FACE_SMIRK,
+    DOD3_FACE_HAPPY,
+    DOD3_FACE_ANGRY,
+    DOD3_FACE_SAD,
+    DOD3_FACE_SURPRISED,
+    DOD3_FACE_DISGUSTED,
+    DOD3_FACE_SHOUT,
+    DOD3_FACE_SERENE,
+    DOD3_FACE_PRESET_COUNT
+};
+
+struct Dod3FaceParams {
+    int preset = DOD3_FACE_NEUTRAL;
+    float intensity = 1.0f;     /* 0..1 preset strength */
+    float wink = 0.0f;          /* 0..1 native Wink/Blink morph target */
+    float mouth_open = 0.0f;    /* 0..1 jaw open */
+    float smile = 0.0f;         /* -1 (frown) .. +1 (smile) */
+    float brow = 0.0f;          /* -1 (angry) .. +1 (raised/surprised) */
+    float eye_yaw = 0.0f;       /* -1..+1 horizontal eye gaze */
+    float eye_pitch = 0.0f;     /* -1..+1 vertical eye gaze */
+    float head_yaw = 0.0f;      /* degrees (-60..+60) */
+    float head_pitch = 0.0f;    /* degrees (-40..+40) */
+    float head_roll = 0.0f;     /* degrees (-35..+35) */
+};
+
+struct Dod3FaceState {
+    bool supported = false;
+    bool available = false;
+    bool has_wink = false;
+    bool has_bones = false;
+    bool active = false;
+    Dod3FaceParams params{};
+};
+
+bool dod3_freecam_get_face_state(Dod3FaceState* out);
+void dod3_freecam_set_face_params(const Dod3FaceParams& in);
+void dod3_freecam_face_apply_preset(int preset_id);
+void dod3_freecam_face_restore();
+void dod3_freecam_face_refresh();
+
 /* Read by src/patches/sysset.cpp while Free Cam is active. */
 bool dod3_freecam_hide_blood();
 void dod3_freecam_apply_postfx(ppu_context* ctx, uint32_t proxy, bool is_uber);
