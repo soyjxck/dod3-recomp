@@ -37,6 +37,8 @@ fi
 
 EOF
   cat docs/FREECAM.md
+  printf '\n---\n\n'
+  cat docs/PHOTOMODE.md
 } | sed 's/\r$//; s/$/\r/' > "$out/FREECAM.txt"
 
 # Nothing the player supplies, and no build leftovers.

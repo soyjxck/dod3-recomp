@@ -9,7 +9,8 @@
  */
 
 #include "ppu_recomp.h"
-#include "input/freecam.h"   /* the pad, read and, flying, held neutral */
+#include "input/freecam.h"       /* the pad, read and, flying, held neutral */
+#include "photomode/photomode.h" /* photomode (F6) also uses the pad HLE */
 #include "ps3emu/nid.h"
 
 #include <stdint.h>
@@ -53,8 +54,8 @@ extern "C" void ps3_load_prx_modules(void)
     dod3_register_spurs_lfqueue();
     dod3_register_spurs_queue();
     ps3_hle_register_ctx(ps3_compute_nid("cellFsGetFreeSize"), "cellFsGetFreeSize", fs_get_free_size);
-    /* The free camera's controls are the pad, read here before the title
-     * has it: src/input/freecam.cpp. Registered only when it is on. */
-    if (dod3_freecam_enabled())
+    /* The free camera / photomode controls read the pad before the title
+     * has it: src/input/freecam.cpp. Registered when either feature is on. */
+    if (dod3_freecam_enabled() || dod3_photomode_enabled())
         ps3_hle_register_ctx(ps3_compute_nid("cellPadGetData"), "cellPadGetData", dod3_freecam_pad_hle);
 }

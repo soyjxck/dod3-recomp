@@ -69,7 +69,7 @@
 #include "ppu_recomp.h"
 #include "cpu/eboot.h"   /* the EBOOT version's addresses */
 #include "cpu/ppu.h"
-#include "input/freecam.h"
+#include "photomode/photomode.h"
 #include "patches/sysset.h"
 #include "lang.h"   /* TR_NOOP: the rows' text, for the launcher's translations */
 #ifdef _WIN32
@@ -386,7 +386,7 @@ void postfx_create_proxy(ppu_context* ctx, void (*lifted)(ppu_context*), bool is
             fprintf(stderr, "[sysset] depth of field off: the post-process proxy's blur zeroed\n");
         }
     }
-    dod3_freecam_apply_postfx(ctx, proxy, is_uber);
+    dod3_photomode_apply_postfx(ctx, proxy, is_uber);
 }
 void hook_uber_create_proxy(ppu_context* ctx) { postfx_create_proxy(ctx, DOD3_FN_UBER_CREATE_PROXY, true); }
 void hook_dofbloom_create_proxy(ppu_context* ctx) { postfx_create_proxy(ctx, DOD3_FN_DOFBLOOM_CREATE_PROXY, false); }
@@ -413,7 +413,7 @@ std::atomic<int> s_blood_mode{ 0 };   /* 0 as the title, 1 no splashes, 2 neithe
 #ifdef DOD3_FN_HUD_BLOOD_DRAW
 void hook_hud_blood_draw(ppu_context* ctx)
 {
-    if (s_blood_mode.load(std::memory_order_relaxed) >= 1 || dod3_freecam_hide_blood()) {   /* void: its exec thunk has read its argument */
+    if (s_blood_mode.load(std::memory_order_relaxed) >= 1 || dod3_photomode_hide_blood()) {   /* void: its exec thunk has read its argument */
         static bool said;
         if (!said && s_blood_mode.load(std::memory_order_relaxed) >= 1) {
             said = true;
@@ -429,7 +429,7 @@ void hook_hud_dying_update(ppu_context* ctx)
     const uint32_t self = (uint32_t)ctx->gpr[3];
     DOD3_FN_HUD_DYING_UPDATE(ctx);
     dod3_drain(ctx);
-    const bool hide_all = s_blood_mode.load(std::memory_order_relaxed) >= 2 || dod3_freecam_hide_blood();
+    const bool hide_all = s_blood_mode.load(std::memory_order_relaxed) >= 2 || dod3_photomode_hide_blood();
     if (!hide_all || !self) return;
     if (s_blood_mode.load(std::memory_order_relaxed) >= 2 && vm_read32(self + DOD3_O_HUD_DYING_ALPHA)) {
         static bool said;

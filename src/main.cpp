@@ -44,8 +44,9 @@
 #include "ppu_recomp.h"                  /* the lifter's: ppu_context and the function table */
 #include "cpu/eboot.h"              /* the EBOOT version's addresses */
 #include "apu/mp3_standin.h"        /* our flashMP3.pic (tools/make_spu_overlays.py standin) */
-#include "input/freecam.h"              /* the free camera (photomode) */
+#include "input/freecam.h"              /* the free camera (F5) */
 #include "input/kbm.h"                  /* the keyboard and mouse as the pad */
+#include "photomode/photomode.h"        /* photomode (F6): post-fx, pose, face, logo */
 #include "patches/prompts.h"            /* the button prompts in the pad's own glyphs */
 #include "patches/sysset.h"             /* the engine's graphics switches */
 #include "util.h"
@@ -2437,6 +2438,7 @@ int main(int argc, char** argv)
     dod3_text_reveal_install();     /* text uncovered a letter at a time, by the frame's time */
     dod3_archive_native_install();  /* the package loader's reads, natively */
     dod3_kbm_install();
+    dod3_photomode_install();
     dod3_freecam_install();
     dod3_prompts_install();
     ps3_load_prx_modules();  /* this game's lifted system PRX, if it has any */

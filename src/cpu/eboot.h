@@ -75,7 +75,7 @@
 #define DOD3_FN_DOFBLOOM_CREATE_PROXY  func_001B1B64 /* UDOFAndBloomEffect::CreateSceneProxy */
 #define DOD3_FN_HUD_BLOOD_DRAW         func_009E5150 /* USqex03GameHUDBlood::Draw (patches/sysset.cpp) */
 #define DOD3_FN_HUD_DYING_UPDATE       func_009E8028 /* USqex03GameHUDDying::Update */
-#define DOD3_FN_LUT_PUSH               func_0019B658 /* FLUTBlender::PushLUT(UTexture*, float) (input/freecam.cpp) */
+#define DOD3_FN_LUT_PUSH               func_0019B658 /* FLUTBlender::PushLUT(UTexture*, float) (photomode/postfx.cpp) */
 /* code addresses */
 #define DOD3_A_EXEC_GETSTRING    0x0145E274u
 #define DOD3_A_EXEC_BRIDGE       0x013F43A0u
