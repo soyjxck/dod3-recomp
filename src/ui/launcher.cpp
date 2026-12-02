@@ -1637,8 +1637,8 @@ int run_launcher(const fs::path& base)
         std::string from;
         if (update_cleanup(L.prog, &from)) L.say(trf("Updated from {1} to {2}", from, DOD3_VERSION_STRING));
         const char* e = getenv("DOD3_UPDATE_CHECK");
-        /* Side-by-side modded build: skip the upstream update check unless explicitly requested. */
-        if (e && strcmp(e, "1") == 0) L.upd.start();
+        const auto it = L.kv.find("DOD3_UPDATE_CHECK");
+        if (e ? strcmp(e, "0") != 0 : it == L.kv.end() || it->second != "0") L.upd.start();
     }
 #endif
     int result = kQuit;
