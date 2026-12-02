@@ -202,6 +202,10 @@ frame rate uncapped, an empty save folder, started from an empty folder):
   Quit Game ends the process through the console's exit.
 - Everything written was under the title's folder (17 MB after a new game:
   the translated shaders, the script package, the save).
+- Seen and not explained: in 4 of some 60 frames of the first battle, three
+  overlapping black squares 9 pixels wide in the sky above the far gate,
+  fixed in the scene. Not looked for on the desktop Linux build or on
+  another driver.
 
 **PlayStation 5**: the title builds, links (no import without a module that
 exports it) and is signed: `eboot.bin`, 422 MB, 370 MiB of it code.
@@ -218,6 +222,6 @@ exports it) and is signed: `eboot.bin`, 422 MB, 370 MiB of it code.
 - the copy of the game's files into the title's folder (above), and whether
   the files the title writes can be fetched and replaced over FTP.
 
-Not on a console yet: the trophy pop-ups and the port's other overlays (they
-are the Direct3D 12 and desktop Vulkan presenters'), the launcher's pages
+Not on a console yet: the trophy pop-ups and the performance read-out (the
+overlay is drawn by the Direct3D 12 presenter only), the launcher's pages
 (mods, updates, languages other than the game's own).
