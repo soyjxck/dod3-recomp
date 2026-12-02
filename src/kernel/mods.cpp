@@ -24,6 +24,13 @@
  *    too -- a translation's text -- the mod's is read in Japanese as well:
  *    the undub's is English text retimed for the Japanese voices.
  *
+ * On a games console the same hook also places the game's own install of its
+ * data (/dev_hdd0/game/BLES00000DATA): the title's content there may be
+ * read-only and has no links, so the two folders a computer's setup links
+ * onto the disc are answered with the disc's files, and the rest of that
+ * tree is kept in the title's data folder (serve_install, dod3_vfs_data_root;
+ * src/os/console/setup_console.cpp has the layout).
+ *
  * A mod's file in the update's folder that the EBOOT's hash table names (a
  * start-up or script package, COALESCED_INT.BIN) gets its own hash there at
  * boot (dod3_table_hash_file, src/patches/menu_patch.cpp): the title checks
@@ -46,6 +53,7 @@
 #include "util.h"
 
 extern "C" void (*ps3_vfs_title_hook)(char* path, size_t cap);   /* runtime/syscalls/sys_fs.c */
+extern "C" void cellGame_set_host_path_hook(void (*hook)(char* path, size_t cap));   /* libs/system/cellGame.c */
 extern "C" int32_t ps3_sysutil_language(void);                   /* libs/system/cellSysutil.c */
 bool dod3_table_hash_file(const std::filesystem::path& file);    /* src/patches/menu_patch.cpp */
 
@@ -56,6 +64,7 @@ namespace {
 const int kChapters = 6;   /* ADDSCENARIO00000 (Zero's) to 00005 (Five's) */
 
 std::string s_root;                         /* the game tree (PS3_VFS_ROOT): '/', upper case */
+std::string s_data;                         /* a console's game tree for what the game writes, as the host spells it */
 std::string s_mods;                         /* game/mods, as the host spells it */
 std::unordered_set<std::string> s_tree;     /* paths under the game tree that game/mods has: "/GAME/..." */
 std::string s_undub;                        /* DLC_JPV/UNDUB */
@@ -138,6 +147,31 @@ bool serve_undub(char* path, size_t cap, std::string_view rel, size_t root_len)
     return false;
 }
 
+/* A console (dod3_vfs_data_root): the game's own install of its data,
+ * /dev_hdd0/game/BLES00000DATA. The two folders the game would fill from the
+ * disc are answered with the disc's own, file for file, so nothing is copied
+ * or linked; every other path of that tree -- what the game itself writes
+ * there -- is the data folder's. True if `rel` is in the tree. */
+bool serve_install(char* path, size_t cap, std::string_view rel, size_t root_len)
+{
+    static const std::string_view kInstall = "/GAME/BLES00000DATA";
+    if (!rel.starts_with(kInstall) || (rel.size() > kInstall.size() && rel[kInstall.size()] != '/')) return false;
+    const std::string asked(path + root_len);   /* "/game/BLES00000DATA/...", as the title spelled it */
+    static const std::string_view kCooked = "/GAME/BLES00000DATA/USRDIR/FIOS-UNREALENGINE3/SQEX03GAME/";
+    if (rel.starts_with(kCooked)) {
+        const std::string_view in = rel.substr(kCooked.size());
+        for (const std::string_view folder : { std::string_view("COOKEDSOUND"), std::string_view("COOKEDPS3") })
+            if (in.starts_with(folder) && (in.size() == folder.size() || in[folder.size()] == '/')) {
+                const std::string to =
+                    std::string(path, root_len) + "/PS3_GAME/USRDIR/SQEX03GAME/" + asked.substr(kCooked.size());
+                snprintf(path, cap, "%s", to.c_str());
+                return true;
+            }
+    }
+    snprintf(path, cap, "%s%s", s_data.c_str(), asked.c_str());
+    return true;
+}
+
 /* ps3_vfs_title_hook: every host path the title's file calls resolve to */
 void hook(char* path, size_t cap)
 {
@@ -151,7 +185,11 @@ void hook(char* path, size_t cap)
     if (memcmp(up, s_root.data(), rn) != 0 || up[rn] != '/') return;
     const std::string_view rel(up + rn, n - rn);   /* "/GAME/..." */
     if (s_jpvoice && serve_undub(path, cap, rel, rn)) return;
-    if (!s_tree.empty() && s_tree.count(std::string(rel))) serve(path, cap, s_mods + std::string(path + rn), rel);
+    if (!s_tree.empty() && s_tree.count(std::string(rel))) {
+        serve(path, cap, s_mods + std::string(path + rn), rel);
+        return;
+    }
+    if (!s_data.empty()) serve_install(path, cap, rel, rn);
 }
 
 /* A mod's list of its files (game/modfiles/<id>.txt: "patch/<path>" a file in
@@ -249,5 +287,23 @@ void dod3_mods_prepare()
                 s_movies.size(), by_chapter);
     }
     if (!s_tree.empty()) fprintf(stderr, "[mods] %zu files from %s\n", s_tree.size(), s_mods.c_str());
-    if (s_jpvoice || !s_tree.empty()) ps3_vfs_title_hook = hook;
+    if (s_jpvoice || !s_tree.empty() || !s_data.empty()) ps3_vfs_title_hook = hook;
+    if (!s_data.empty()) {
+        /* cellGame checks and makes the game-data folder by its host path: the same rules */
+        cellGame_set_host_path_hook(hook);
+        fprintf(stderr, "[files] the game-data install: its two disc folders are the disc's own, the rest is %s\n",
+                s_data.c_str());
+    }
+}
+
+/* A console, before dod3_mods_prepare (src/os/console/setup_console.cpp): the
+ * game tree's counterpart in the title's data folder, where what the game
+ * writes under its tree goes (serve_install). On a computer the game tree is
+ * written in place and this is never called. */
+void dod3_vfs_data_root(const char* dir)
+{
+    s_data = dir ? dir : "";
+    for (char& c : s_data)
+        if (c == '\\') c = '/';
+    while (s_data.size() > 1 && s_data.back() == '/') s_data.pop_back();
 }

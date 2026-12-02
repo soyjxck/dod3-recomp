@@ -27,6 +27,7 @@
 #   PS5_PAYLOAD_SDK, PS5_VULKAN_DIR   as ps3recomp/tools/ps5/link-title.sh
 #   PS5_DEPS                          where ps3recomp/tools/ps5/build-deps.sh installed
 #   DOD3_PS5_FLEXIBLE_MB              the title's flexible memory, 448 (the console's default) to 1024
+#   DOD3_PS5_DOWNLOAD_MB              the room for the title's data folder, in MiB (2048)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 build=${1:-build-ps5}
@@ -77,8 +78,13 @@ flexible=()
 
 # (the title's version is left at link-title.sh's 01.000.000: what the console
 # makes of another one has not been tried)
+# /download0 is the title's data folder when its content cannot be written (an
+# image, a package: docs/CONSOLES.md): the settings, the log, the saves, the
+# script package the port makes (10 MB), the translated shaders and the
+# driver's cache (held to 512 MB by the title) have to fit in it.
 bash ps3recomp/tools/ps5/link-title.sh --out "$out" --title-id "$title_id" --name "$name" \
-    "${icon[@]}" "${flexible[@]}" --work "$work" -- "${objects[@]}" "${archives[@]}"
+    "${icon[@]}" "${flexible[@]}" --download-mb "${DOD3_PS5_DOWNLOAD_MB:-2048}" \
+    --work "$work" -- "${objects[@]}" "${archives[@]}"
 
 app="$out/$title_id"
 grep -qF "\"titleName\": \"$name\"" "$app/sce_sys/param.json" ||

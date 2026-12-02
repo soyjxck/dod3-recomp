@@ -409,7 +409,12 @@ bool dod3_menu_patch_prepare()
     const char* r = getenv("PS3_VFS_ROOT");
     if (!r || !*r) return false;
     const fs::path root(r);
-    const fs::path ov = root.parent_path().empty() ? fs::path(MENU_OVERLAY) : root.parent_path() / MENU_OVERLAY;
+    /* beside the game tree; a console, whose game tree may be read-only, names
+     * a folder of its data instead (src/os/console/setup_console.cpp) */
+    const char* named = getenv("DOD3_MENU_OVERLAY_DIR");
+    const fs::path ov = named && *named                 ? fs::u8path(named)
+                        : root.parent_path().empty() ? fs::path(MENU_OVERLAY)
+                                                     : root.parent_path() / MENU_OVERLAY;
     const fs::path stamp = ov / "menu_patch.stamp";
     /* the stamp: this patch, made from this package -- or "... mod <its hash>",
      * a mod's package, seen before and played as it is */

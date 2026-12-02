@@ -111,6 +111,7 @@ int dod3_setup_linux(const char* base_dir, int force);
  * is asked of the system. */
 #include "host_console.h"
 extern "C" {   /* src/os/console/setup_console.cpp */
+const char* dod3_console_content_dir(void);
 const char* dod3_console_data_dir(void);
 int dod3_console_setup(void);
 }
@@ -124,14 +125,27 @@ int dod3_console_setup(void);
 #define dod3_name_thread(n) ((void)(n))
 #endif
 
-/* A path of the release layout ("cache/spirv", "gamedata/dev_flash"). On a
- * desktop the setup has made the data folder the current one, and the path is
- * used as it is; a console has no current folder, and it is put under the
- * title's own. */
+/* A path of the release layout that the port writes ("cache/spirv",
+ * "gamedata/dev_flash"). On a desktop the setup has made the data folder the
+ * current one, and the path is used as it is; a console has no current
+ * folder, and it is put under the title's data folder. */
 static std::string data_path(const char* rel)
 {
 #ifdef PS3RECOMP_HOST_CONSOLE
     return std::string(dod3_console_data_dir()) + "/" + rel;
+#else
+    return rel;
+#endif
+}
+
+/* A path of the release layout that is only read: the game's executable, the
+ * port's shader. A console keeps those in the title's content folder, which
+ * may be read-only and another folder than its data
+ * (src/os/console/setup_console.cpp). */
+static std::string content_path(const char* rel)
+{
+#ifdef PS3RECOMP_HOST_CONSOLE
+    return std::string(dod3_console_content_dir()) + "/" + rel;
 #else
     return rel;
 #endif
@@ -2148,7 +2162,7 @@ int main(int argc, char** argv)
      * (the installer, src/install/install.h lists them). With an ELF argument
      * the developer layout is unchanged. */
     static char s_release_elf[1024];
-    snprintf(s_release_elf, sizeof s_release_elf, "%s", data_path(dod3setup::eboot_path()).c_str());   /* per version */
+    snprintf(s_release_elf, sizeof s_release_elf, "%s", content_path(dod3setup::eboot_path()).c_str());   /* per version */
     static char* s_release_argv[3];
     /* --check <file>...: what the installer makes of each file (the disc,
      * the update, DLC), installing nothing (support, and tests). */
@@ -2430,7 +2444,7 @@ int main(int argc, char** argv)
     const char* hdr = getenv("RSX_HDR");
     const bool postfx_high = pq && !strcmp(pq, "high");
     if (postfx_high || (hdr && *hdr && hdr[0] != '0')) {
-        static std::string dir = data_path("shaders/override");
+        static std::string dir = content_path("shaders/override");
         std::vector<std::string> where;
 #ifdef __APPLE__
         if (const char* res = dod3_mac_resources_dir()) where.push_back(std::string(res) + "/shaders/override");
@@ -2502,9 +2516,13 @@ int main(int argc, char** argv)
     apply_unfocused();
     apply_sha_overrides();
     dod3_boot_mark("patches applied");
-    /* the title's game-data install as links onto the disc (install/install.h) */
+#ifndef PS3RECOMP_HOST_CONSOLE
+    /* the title's game-data install as links onto the disc (install/install.h);
+     * a console has no links and may not write beside the disc: the file
+     * layer answers for those folders there (src/kernel/mods.cpp) */
     if (const char* root = getenv("PS3_VFS_ROOT"))
         if (*root) dod3setup::gamedata_layout(std::filesystem::u8path(root));
+#endif
     dod3_boot_mark("the game-data layout");
     dod3_menu_patch_prepare();
     dod3_boot_mark("the menu patch");
