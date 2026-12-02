@@ -182,6 +182,10 @@ The replay tool (`rsx_replay`, for the rendering regression) is not part of
 the default target: `cmake --build build --target rsx_replay`, or
 `tools\build_win.bat build rsx_replay`.
 
+A games console is another build of the same tree (a PlayStation 5 homebrew
+title, and a console's rules on Linux to debug it under):
+[CONSOLES.md](CONSOLES.md).
+
 ## Running
 
 With no arguments, `dod3` runs the game installed next to it (the release
