@@ -90,7 +90,8 @@ void dod3_quit();                                                 /* src/main.cp
 void dod3_fps_reload();             /* main.cpp: DOD3_FPS again */
 void dod3_unfocused_reload();       /* main.cpp: DOD3_UNFOCUSED again */
 extern "C" volatile int g_rsx_display_reload;   /* rsx_draw_engine.c: the renderer re-reads its display settings */
-#if defined(_WIN32) || defined(__APPLE__) || defined(PS3RECOMP_VULKAN_ENGINE_SDL)
+#if defined(_WIN32) || defined(__APPLE__) || defined(PS3RECOMP_VULKAN_ENGINE_SDL) || \
+    defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
 extern "C" int g_rsx_aniso;         /* the live anisotropy level: rsx_d3d12_engine.c, rsx_metal_backend.m,
                                        rsx_vulkan_engine.c (Linux) */
 #endif
@@ -534,7 +535,8 @@ void read_current(Row& r, int& idx)
 /* The renderer applies RSX_DISPLAY / RSX_VSYNC / RSX_SCALE changes at its
  * next window pump (g_rsx_display_reload); the Direct3D 12, Vulkan and
  * Metal engines do. */
-#if defined(_WIN32) || defined(__APPLE__) || defined(PS3RECOMP_VULKAN_ENGINE_SDL)
+#if defined(_WIN32) || defined(__APPLE__) || defined(PS3RECOMP_VULKAN_ENGINE_SDL) || \
+    defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
 #define LIVE_DISPLAY true
 #else
 #define LIVE_DISPLAY false
@@ -556,6 +558,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      LIVE_DISPLAY,
                      nullptr,
                      PAGE_GRAPHICS });
+#ifndef PS3RECOMP_HOST_CONSOLE
     rows.push_back({ "RSX_DISPLAY",
                      TR_NOOP("Display Mode"),
                      TR_NOOP("Window, borderless window or fullscreen."),
@@ -566,6 +569,19 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      LIVE_DISPLAY,
                      nullptr,
                      PAGE_GRAPHICS });
+#elif defined(__PROSPERO__) || defined(PS3RECOMP_CONSOLE_HOSTTEST)
+    /* A console has no window: the row is the display's mode instead (the
+     * runtime's PS3_CONSOLE_MODE; a PlayStation 5's three, which the Linux
+     * stand-in takes too), read when the renderer starts. */
+    rows.push_back({ "PS3_CONSOLE_MODE",
+                     TR_NOOP("Display Mode"),
+                     "The display's resolution.",
+                     { { NULL, "1920x1080" }, { "2560x1440", "2560x1440" }, { "3840x2160", "3840x2160" } },
+                     0,
+                     false,
+                     nullptr,
+                     PAGE_GRAPHICS });
+#endif
     rows.push_back({ "DOD3_FPS",
                      TR_NOOP("Frame Rate"),
                      TR_NOOP("The frame rate limit. 60 is recommended."),
@@ -578,6 +594,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      true,
                      nullptr,
                      PAGE_GRAPHICS });
+#ifndef PS3RECOMP_HOST_CONSOLE   /* a console's display always waits for its refresh */
     rows.push_back({ "RSX_VSYNC",
                      TR_NOOP("V-Sync"),
                      TR_NOOP("Wait for the display's refresh."),
@@ -586,6 +603,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      LIVE_DISPLAY,
                      nullptr,
                      PAGE_GRAPHICS });
+#endif
     rows.push_back({ "RSX_AA",
                      TR_NOOP("Anti-Aliasing"),
                      TR_NOOP("Smooths jagged edges. FXAA softens the picture slightly."),
@@ -647,6 +665,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      false,
                      nullptr,
                      PAGE_SYSTEM });
+#ifndef PS3RECOMP_HOST_CONSOLE   /* no window to be behind another */
     rows.push_back({ "DOD3_UNFOCUSED",
                      TR_NOOP("When Unfocused"),
                      TR_NOOP("What the game does while its window is in the background."),
@@ -655,6 +674,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      true,
                      nullptr,
                      PAGE_SYSTEM });
+#endif
     rows.push_back({ "DOD3_PROMPTS",
                      TR_NOOP("Button Prompts"),
                      TR_NOOP("The buttons the game shows. Auto follows the pad you hold."),
@@ -664,11 +684,15 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                        { "ps5", "PlayStation 5" },
                        { "xbox", "Xbox" },
                        { "switch", "Nintendo Switch" },
-                       { "keyboard", TR_NOOP("Keyboard") } },
+#ifndef PS3RECOMP_HOST_CONSOLE
+                       { "keyboard", TR_NOOP("Keyboard") },
+#endif
+                     },
                      0,
                      true,
                      [](const char*) { dod3_prompts_poll(true); },
                      PAGE_SYSTEM });
+#ifndef PS3RECOMP_HOST_CONSOLE   /* no mouse, and one renderer */
     rows.push_back({ "DOD3_MOUSE_SENS",
                      TR_NOOP("Mouse Sensitivity"),
                      TR_NOOP("How far the mouse turns the camera."),
@@ -700,6 +724,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      false,
                      nullptr,
                      PAGE_SYSTEM });
+#endif /* !PS3RECOMP_HOST_CONSOLE */
     /* Advanced Graphics: the engine's own switches (src/patches/sysset.cpp) */
     dod3_sysset_rows(rows);
     /* Picture Settings */
@@ -879,7 +904,8 @@ void apply()
             else
                 dod3_unsetenv(r.key);
             r.running = r.pending;
-#if defined(_WIN32) || defined(__APPLE__) || defined(PS3RECOMP_VULKAN_ENGINE_SDL)
+#if defined(_WIN32) || defined(__APPLE__) || defined(PS3RECOMP_VULKAN_ENGINE_SDL) || \
+    defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
             if (!strcmp(r.key, "RSX_ANISO")) g_rsx_aniso = v ? atoi(v) : 16;
 #endif
             if (!strcmp(r.key, "RSX_AA")) {
