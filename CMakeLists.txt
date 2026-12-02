@@ -11,10 +11,20 @@ set(DOD3_VERSION_LABEL "0.6.4 alpha")
 if(APPLE)
     enable_language(OBJCXX)   # src/os/macos/setup_mac.mm
 endif()
+# A games console (the runtime's PS3RECOMP_CONSOLE, which a console's
+# toolchain file sets: ps5, or hosttest for a console's rules on Linux; see
+# ps3recomp/docs/PS5.md and docs/CONSOLES.md): no SDL, no launcher and no
+# setup window, the runtime's Vulkan engine on the console's display, the
+# game's files in the folder the console gives the title.
+if(PS3RECOMP_CONSOLE)
+    set(DOD3_HOST_CONSOLE ON)
+else()
+    set(DOD3_HOST_CONSOLE OFF)
+endif()
 # Linux: the renderer is the draw engine over Vulkan (the runtime's
 # rsx_vulkan_engine.c, the one Windows runs with RSX_BACKEND=vulkan) in an
 # SDL2 window, and the setup's window is SDL2 too (src/ui/ui_linux.cpp).
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT DOD3_HOST_CONSOLE)
     set(DOD3_LINUX ON)
 else()
     set(DOD3_LINUX OFF)
@@ -140,16 +150,25 @@ if(DOD3_LINUX)
     # nothing presents through Metal here: no spirv-cross in the release
     set(PS3RECOMP_MSL OFF CACHE BOOL "Build the HLSL -> MSL translator" FORCE)
 endif()
+# A console: the runtime brings the engine's console variant by itself (it
+# stops at configure without the console's Vulkan headers and glslang).
+if(DOD3_HOST_CONSOLE)
+    set(PS3RECOMP_MSL OFF CACHE BOOL "Build the HLSL -> MSL translator" FORCE)
+endif()
 add_subdirectory("${PS3RECOMP_DIR}" "${CMAKE_BINARY_DIR}/ps3recomp_sdk"
                  EXCLUDE_FROM_ALL)
 # (the runtime's public PS3RECOMP_VULKAN_ENGINE_SDL says it built the engine:
 # its option's variables stay in the subdirectory's scope)
-if(DOD3_LINUX)
+if(DOD3_LINUX OR DOD3_HOST_CONSOLE)
     get_target_property(_rt_defs ps3recomp_runtime INTERFACE_COMPILE_DEFINITIONS)
 endif()
 if(DOD3_LINUX AND NOT "PS3RECOMP_VULKAN_ENGINE_SDL=1" IN_LIST _rt_defs)
     message(FATAL_ERROR "Linux: the renderer needs glslang (with SPIRV-Tools) for the game's shaders; "
                         "Debian/Ubuntu: apt install glslang-dev glslang-tools spirv-tools libvulkan-dev")
+endif()
+if(DOD3_HOST_CONSOLE AND NOT "PS3RECOMP_VULKAN_ENGINE_CONSOLE=1" IN_LIST _rt_defs)
+    message(FATAL_ERROR "PS3RECOMP_CONSOLE=${PS3RECOMP_CONSOLE}: this ps3recomp has no console variant of the "
+                        "Vulkan engine (PS3RECOMP_VULKAN_ENGINE_CONSOLE)")
 endif()
 
 # ---------------------------------------------------------------------------
@@ -304,6 +323,10 @@ elseif(DOD3_LINUX)
     # The data folder, the log file and the setup's start: the counterpart of
     # os/win32/setup_win.cpp and os/macos/setup_mac.mm.
     list(APPEND PORT_PLATFORM_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/os/linux/setup_linux.cpp")
+elseif(DOD3_HOST_CONSOLE)
+    # The title's folder and everything in it by its full path, the settings
+    # file, the log: the counterpart of the three above, with no window.
+    list(APPEND PORT_PLATFORM_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/os/console/setup_console.cpp")
 endif()
 
 # The installer (src/install/install.h): the core on every platform; the pages
@@ -488,7 +511,7 @@ set(PORT_SOURCES
     ${PORT_UI_SOURCES}
 )
 
-add_executable(${PROJECT_NAME}
+set(DOD3_ALL_SOURCES
     ${PORT_SOURCES}
     ${PORT_PLATFORM_SOURCES}
     ${SETUP_SOURCES}
@@ -498,6 +521,29 @@ add_executable(${PROJECT_NAME}
     ${RECOMP_SOURCES}
     ${SPU_SOURCES}
 )
+# A PlayStation 5 title is not linked by CMake: the console's own recipe links
+# the objects with the runtime, the Vulkan driver and its start-up code, and
+# makes the title's folder (tools/package_ps5.sh). The objects are built here
+# and listed, one a line, in <build>/dod3.objects. Objects and not an archive:
+# the lifted SPU images and the job modules register themselves from
+# constructors nothing else refers to, which a linker leaves in an archive.
+# DOD3_TITLE_OBJECTS is that choice: on for the PlayStation 5, off where the
+# toolchain links a program (the Linux stand-in, and any console that does).
+set(_dod3_title_objects OFF)
+if(PS3RECOMP_CONSOLE STREQUAL "ps5")
+    set(_dod3_title_objects ON)
+endif()
+option(DOD3_TITLE_OBJECTS "Build the game's objects and list them, for a console title linked by a recipe of its own"
+       ${_dod3_title_objects})
+if(DOD3_HOST_CONSOLE AND DOD3_TITLE_OBJECTS)
+    add_library(${PROJECT_NAME} OBJECT ${DOD3_ALL_SOURCES})
+    file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/dod3.objects"
+         CONTENT "$<JOIN:$<TARGET_OBJECTS:${PROJECT_NAME}>,\n>\n")
+    set(DOD3_LINKS_PROGRAM OFF)
+else()
+    add_executable(${PROJECT_NAME} ${DOD3_ALL_SOURCES})
+    set(DOD3_LINKS_PROGRAM ON)
+endif()
 
 # The lifted SPU sources use bare #include "spu_context.h". Scope that include
 # directory (and their flags) to those TUs alone: adding it to the whole target
@@ -638,8 +684,9 @@ endif()
 # The community's controller mappings (third_party/gamecontrollerdb), beside
 # the executable, where the runtime's pad code looks for them: pads SDL has
 # no mapping of its own for -- a third-party one in its DirectInput mode --
-# are controllers with it. (A macOS bundle carries its copy in Resources.)
-if(NOT APPLE)
+# are controllers with it. (A macOS bundle carries its copy in Resources; a
+# console reads its own pad.)
+if(NOT APPLE AND NOT DOD3_HOST_CONSOLE)
     add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 "${CMAKE_CURRENT_SOURCE_DIR}/third_party/gamecontrollerdb/gamecontrollerdb.txt"
@@ -781,14 +828,26 @@ else()
     # Linux on x86-64: the Windows build's level (DOD3_X86_LEVEL, above), for
     # the same reasons -- fused fmadd, sqrt and trunc as instructions, lzcnt,
     # pshufb. The Steam Deck's Zen 2 has all of x86-64-v3.
-    if(DOD3_LINUX AND CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
-        set(DOD3_X86_LEVEL "x86-64-v3" CACHE STRING
-            "-march for the lifted PPU code on x86-64 (empty: baseline x86-64)")
+    # A console with an x86-64 processor: the same switches, so the lifted
+    # code rounds as it does on Windows and Linux (no contraction; a lifted
+    # fmadd one fused instruction; sqrt the instruction). The Linux stand-in
+    # takes the level too. The PlayStation 5's compiler targets the console's
+    # own processor without being asked (Zen 2: all of x86-64-v3, and tuned
+    # for it), so the level is left empty there and means that processor.
+    if((DOD3_LINUX OR DOD3_HOST_CONSOLE) AND CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
+        set(_dod3_x86_level "x86-64-v3")
+        if(PS3RECOMP_CONSOLE STREQUAL "ps5")
+            set(_dod3_x86_level "")
+        endif()
+        set(DOD3_X86_LEVEL "${_dod3_x86_level}" CACHE STRING
+            "-march for the lifted PPU code on x86-64 (empty: baseline x86-64; on a console, its compiler's own)")
         if(DOD3_X86_LEVEL)
             list(APPEND _recomp_opts "-march=${DOD3_X86_LEVEL}" "-fno-math-errno")
             if(DOD3_X86_LEVEL MATCHES "v3|v4|haswell|skylake|znver")
                 set_property(SOURCE src/main.cpp APPEND PROPERTY COMPILE_DEFINITIONS DOD3_X86_V3)
             endif()
+        elseif(DOD3_HOST_CONSOLE)
+            list(APPEND _recomp_opts "-fno-math-errno")
         endif()
     endif()
     # DOD3_PGO on Linux: as with clang-cl above, in clang's own spelling (the
@@ -828,8 +887,10 @@ if(MSVC)
     endif()
 else()
     set(_native_fp_opts "-ffp-contract=off")
-    if(DOD3_LINUX AND DOD3_X86_LEVEL)
+    if((DOD3_LINUX OR DOD3_HOST_CONSOLE) AND DOD3_X86_LEVEL)
         set(_native_fp_opts "-march=${DOD3_X86_LEVEL};-ffp-contract=off;-fno-math-errno")
+    elseif(DOD3_HOST_CONSOLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
+        set(_native_fp_opts "-ffp-contract=off;-fno-math-errno")
     endif()
 endif()
 if(_native_fp_opts)
@@ -850,4 +911,6 @@ set_property(SOURCE ${RECOMP_SOURCES} APPEND PROPERTY INCLUDE_DIRECTORIES "${PS3
 # ---------------------------------------------------------------------------
 # Install
 # ---------------------------------------------------------------------------
-install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION bin)
+if(DOD3_LINKS_PROGRAM)
+    install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION bin)
+endif()

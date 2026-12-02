@@ -67,6 +67,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "mingw_timespec_get.h"   /* ps3recomp: timespec_get where the C library has none (a console's) */
 
 /* Sony's lifted decodeFrame, when the build found the firmware to lift it
  * (spu/spu_overlays.c, from tools/make_spu_overlays.py); 0 otherwise. */

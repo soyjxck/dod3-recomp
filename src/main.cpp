@@ -90,7 +90,13 @@ void dod3_mac_log_to_file(void);
 int dod3_setup_mac(const char* base_dir, int force);
 }
 #endif
-#ifdef __linux__
+/* The Linux desktop port: SDL2, the setup's window, a data folder found at
+ * start. A console build on Linux's kernel (the runtime's stand-in for a
+ * console, PS3RECOMP_CONSOLE=hosttest) is not it. */
+#if defined(__linux__) && !defined(PS3RECOMP_HOST_CONSOLE)
+#define DOD3_LINUX_DESKTOP 1
+#endif
+#ifdef DOD3_LINUX_DESKTOP
 #include <SDL2/SDL.h>                     /* the message box when the game cannot load */
 extern "C" {   /* src/os/linux/setup_linux.cpp */
 const char* dod3_linux_data_dir(void);
@@ -98,11 +104,38 @@ const char* dod3_linux_exe_dir(void);
 void dod3_linux_log_to_file(void);
 int dod3_setup_linux(const char* base_dir, int force);
 }
+#endif
+#ifdef PS3RECOMP_HOST_CONSOLE
+/* A games console (ps3recomp's runtime/platform/host_console.h): the title's
+ * folder instead of a current one, no window, no arguments, and an end that
+ * is asked of the system. */
+#include "host_console.h"
+extern "C" {   /* src/os/console/setup_console.cpp */
+const char* dod3_console_data_dir(void);
+int dod3_console_setup(void);
+}
+#endif
+#ifdef __linux__
 /* the host thread's name for debuggers and profilers (15 characters at most) */
 #define dod3_name_thread(n) pthread_setname_np(pthread_self(), n)
 #elif defined(__APPLE__)
 #define dod3_name_thread(n) pthread_setname_np(n)
+#elif defined(PS3RECOMP_HOST_CONSOLE)
+#define dod3_name_thread(n) ((void)(n))
 #endif
+
+/* A path of the release layout ("cache/spirv", "gamedata/dev_flash"). On a
+ * desktop the setup has made the data folder the current one, and the path is
+ * used as it is; a console has no current folder, and it is put under the
+ * title's own. */
+static std::string data_path(const char* rel)
+{
+#ifdef PS3RECOMP_HOST_CONSOLE
+    return std::string(dod3_console_data_dir()) + "/" + rel;
+#else
+    return rel;
+#endif
+}
 
 void dod3_settings_menu_install();  /* src/ui/settings_menu.cpp: the Graphics Settings page */
 void dod3_hud_aspect_install();     /* src/patches/hud_aspect.cpp */
@@ -202,11 +235,12 @@ extern "C" int rsx_metal_backend_pump_messages(void);
 #define rsx_backend_present rsx_metal_backend_present
 #define rsx_backend_pump    rsx_metal_backend_pump_messages
 #define RSX_BACKEND_NAME    "Metal"
-#elif defined(PS3RECOMP_VULKAN_ENGINE_SDL)
+#elif defined(PS3RECOMP_VULKAN_ENGINE_SDL) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
 /* Linux: the register-file draw engine over Vulkan 1.3 in an SDL2 window
  * (ps3recomp/libs/video/rsx_vulkan_engine.c), the renderer the Windows build
  * runs with RSX_BACKEND=vulkan. A present shows the buffer cellGcmSys says
- * the guest flipped to, as rsx_d3d12_backend_present does under an engine. */
+ * the guest flipped to, as rsx_d3d12_backend_present does under an engine.
+ * A console: the same engine on the console's display, with no window. */
 #include "rsx_vulkan_engine.h"
 extern "C" void rsx_draw_engine_present_buffer(uint32_t buffer_id);
 extern "C" uint32_t cellGcmGetCurrentDisplayBufferId(void);
@@ -798,6 +832,8 @@ void dod3_quit()
     pgo_write();
 #ifdef _WIN32
     TerminateProcess(GetCurrentProcess(), 0);
+#elif defined(PS3RECOMP_HOST_CONSOLE)
+    ps3_console_exit(0);   /* the console is asked to close the title */
 #else
     _exit(0);
 #endif
@@ -1172,7 +1208,7 @@ static void ab_earlysubmit(int on)
     if (n < 0) { const char* e = getenv("RSX_SUBMIT_EVERY"); n = e && atoi(e) > 0 ? atoi(e) : 256; }
     g_eng_submit_every = on ? n : 0;
 }
-#elif defined(PS3RECOMP_VULKAN_ENGINE_SDL)   /* rsx_vulkan_engine.c: off by default there */
+#elif defined(PS3RECOMP_VULKAN_ENGINE_SDL) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)   /* rsx_vulkan_engine.c: off by default there */
 extern "C" int g_vk_submit_every;
 static void ab_earlysubmit(int on)
 {
@@ -1248,7 +1284,7 @@ static const struct {
     { "snapincr", ab_snapincr }, { "mstwin", ab_mstwin }, { "usleepspin", ab_usleepspin },
     { "kickhr", ab_kickhr },
 #endif
-#if defined(_WIN32) || defined(PS3RECOMP_VULKAN_ENGINE_SDL)
+#if defined(_WIN32) || defined(PS3RECOMP_VULKAN_ENGINE_SDL) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
     { "earlysubmit", ab_earlysubmit },
 #endif
 #ifdef __linux__
@@ -1609,6 +1645,17 @@ static DWORD WINAPI frame_clock(LPVOID)
         }
 
         ab_step(now);
+#ifdef PS3RECOMP_HOST_CONSOLE
+        /* A console: what the guest's memory costs it, twice a minute (memory
+         * that is committed there is real memory, not address space). */
+        {
+            static uint64_t mem_last = 0;
+            if (now - mem_last >= 30000000ull) {
+                mem_last = now;
+                fprintf(stderr, "[console] guest memory committed: %zu MiB\n", ps3_console_vm_committed() >> 20);
+            }
+        }
+#endif
 
         int fired = 0;
         while ((long long)(now - next_tick) >= 0 && fired < 240) {
@@ -1701,7 +1748,27 @@ static void derive_vfs_root(const char* eboot)
 /* ---------------------------------------------------------------------------
  * Guest VM
  * -----------------------------------------------------------------------*/
+/* Windows, and a games console: a console's memory is not backed as it is
+ * touched either, and the runtime's shim makes VirtualAlloc and VirtualQuery
+ * the real reserve and commit there (ps3recomp's runtime/platform/
+ * console_vm.c), so the guest's memory is the same arena, committed on first
+ * touch by the same handler. A fault arrives there as a signal, on the
+ * thread that faulted, through the shim's vectored handlers. */
+#if defined(_WIN32) || defined(PS3RECOMP_HOST_CONSOLE)
+#define DOD3_VM_COMMIT_ON_FAULT 1
+#endif
+
+#ifdef DOD3_VM_COMMIT_ON_FAULT
+/* What the arena is committed in, and a page of it. A console's are its own
+ * (64 KiB and 16 KiB on the PlayStation 5). */
 #ifdef _WIN32
+static inline uintptr_t vm_commit_block(void) { return 0x10000; }
+static inline uintptr_t vm_host_page(void) { return 0x1000; }
+#else
+static inline uintptr_t vm_commit_block(void) { return (uintptr_t)ps3_console_commit_unit(); }
+static inline uintptr_t vm_host_page(void) { return (uintptr_t)ps3_console_page_size(); }
+#endif
+
 /* Demand-paging for the flat VM: reserve the whole 4 GB guest space, which
  * costs no commit, and commit each 64 KB page on first access. Every 32-bit
  * guest offset is then valid, so a garbage guest pointer reads zero instead of
@@ -1718,17 +1785,18 @@ static LONG WINAPI vm_commit_veh(EXCEPTION_POINTERS* ep)
         if (vm_base && fault >= base && fault < base + VM_SIZE) {
             /* Only the reserved part of the 64 KB block: re-committing a
              * page the texture write-watch protected would re-open it. */
-            void* page = (void*)(fault & ~(uintptr_t)0xFFFF);
+            const uintptr_t block = vm_commit_block(), host_page = vm_host_page();
+            void* page = (void*)(fault & ~(block - 1));
             MEMORY_BASIC_INFORMATION mi;
             if (!VirtualQuery((void*)fault, &mi, sizeof mi)) return EXCEPTION_CONTINUE_SEARCH;
             if (mi.State == MEM_RESERVE)
-                return vm_commit_reserved(page, 0x10000) ? EXCEPTION_CONTINUE_EXECUTION : EXCEPTION_CONTINUE_SEARCH;
+                return vm_commit_reserved(page, block) ? EXCEPTION_CONTINUE_EXECUTION : EXCEPTION_CONTINUE_SEARCH;
             /* Committed already: another thread got here first (retry), or
              * a read-only page the watch does not track, opened as before. */
             if (mi.State == MEM_COMMIT) {
                 if (mi.Protect & PAGE_READWRITE) return EXCEPTION_CONTINUE_EXECUTION;
                 DWORD old;
-                if (VirtualProtect((void*)(fault & ~(uintptr_t)0xFFF), 0x1000, PAGE_READWRITE, &old))
+                if (VirtualProtect((void*)(fault & ~(host_page - 1)), host_page, PAGE_READWRITE, &old))
                     return EXCEPTION_CONTINUE_EXECUTION;
             }
         }
@@ -1737,7 +1805,7 @@ static LONG WINAPI vm_commit_veh(EXCEPTION_POINTERS* ep)
 }
 #endif
 
-#ifndef _WIN32
+#ifndef DOD3_VM_COMMIT_ON_FAULT
 /* The texture write-watch's faults (ps3emu/vm_watch.h): a store to a page it
  * protected is noted, the page opened, and the store re-runs. */
 static LONG WINAPI vm_watch_veh(EXCEPTION_POINTERS* ep)
@@ -1752,7 +1820,7 @@ static LONG WINAPI vm_watch_veh(EXCEPTION_POINTERS* ep)
 
 static bool alloc_guest_vm(void)
 {
-#ifdef _WIN32
+#ifdef DOD3_VM_COMMIT_ON_FAULT
     AddVectoredExceptionHandler(1, vm_commit_veh);
     vm_base = (uint8_t*)VirtualAlloc(NULL, VM_SIZE, MEM_RESERVE, PAGE_READWRITE);
     ppu_vm_size = 0;              /* the whole space is backed; no OOB guard needed */
@@ -1791,21 +1859,38 @@ static void harness_guest_caller(uint32_t opd, uint64_t a0, uint64_t a1, uint64_
     ppu_guest_call(opd, a0, a1, a2, a3, a4, a5, a6, a7);
 }
 
-#if defined(__APPLE__) || defined(__linux__)
+#if defined(__APPLE__) || defined(__linux__) || defined(PS3RECOMP_HOST_CONSOLE)
 static uint32_t s_boot_entry;
 
 /* The guest's half of the Apple split in main(): run the entry OPD, then end
  * the process the way the non-Apple path's return from main() would. Linux
  * splits the same way: the guest's main thread wants the 256 MB stack the
  * other guest threads get, where the process's own has the 8 MB of
- * `ulimit -s` (Windows links dod3.exe with a large one). */
+ * `ulimit -s` (Windows links dod3.exe with a large one). A console too: its
+ * first thread's stack is small (2 MiB on the PlayStation 5). */
 static void* guest_main(void*)
 {
     dod3_name_thread("main");
     int rc = ppu_run(s_boot_entry, STACK_TOP);
     printf("\n[boot] ppu_run returned %d (entry function unwound)\n", rc);
     fflush(stdout);
+#ifdef PS3RECOMP_HOST_CONSOLE
+    ps3_console_exit(g_sys_process_exit_called ? (int)g_sys_process_exit_code : 0);
+#else
     exit(g_sys_process_exit_called ? (int)g_sys_process_exit_code : 0);
+#endif
+}
+#endif
+#ifdef PS3RECOMP_HOST_CONSOLE
+/* A console: the frame clock on a thread of its own as well, with a stack
+ * that is asked for (16 MB: twice what the Linux build's has on its process's
+ * first thread), where the console's first thread has too little for the
+ * renderer and the shader translator. */
+static void* frame_clock_thread(void*)
+{
+    dod3_name_thread("rsx walker");
+    frame_clock(NULL);
+    return NULL;
 }
 #endif
 
@@ -1856,7 +1941,12 @@ static void find_settings_file()
 {
     const size_t slash = s_exe_path.find_last_of("/\\");
     const std::string beside = slash == std::string::npos ? "" : s_exe_path.substr(0, slash + 1) + "dod3.ini";
-    for (const std::string& p : { beside, std::string("dod3.ini") })
+#ifdef PS3RECOMP_HOST_CONSOLE
+    const std::string elsewhere;   /* no current folder to look in */
+#else
+    const std::string elsewhere = "dod3.ini";
+#endif
+    for (const std::string& p : { beside, elsewhere })
         if (!p.empty())
             if (FILE* f = fopen(p.c_str(), "r")) {
                 fclose(f);
@@ -2021,6 +2111,17 @@ static std::vector<std::filesystem::path> cli_paths(int argc, char** argv, int f
 
 int main(int argc, char** argv)
 {
+#ifdef PS3RECOMP_HOST_CONSOLE
+    /* First thing on a console: its log, this thread's floating-point state.
+     * The port's own lines are on standard error: they go with the rest. A
+     * console starts a title with no arguments worth reading. */
+    ps3_console_init("dod3");
+    ps3_console_log_stderr();
+    static char s_console_arg0[] = "dod3";
+    static char* s_console_argv[] = { s_console_arg0, NULL };
+    argc = 1;
+    argv = s_console_argv;
+#endif
     dod3_boot_mark("main");
 #ifdef _WIN32
     win_stdio_init();
@@ -2034,7 +2135,7 @@ int main(int argc, char** argv)
         fprintf(stderr, "%s\n", msg);
 #ifdef _WIN32
         MessageBoxA(NULL, msg, "Drakengard 3 Recompiled", MB_OK | MB_ICONERROR);
-#else
+#elif defined(DOD3_LINUX_DESKTOP)
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Drakengard 3 Recompiled", msg, NULL);
 #endif
         return 1;
@@ -2046,8 +2147,8 @@ int main(int argc, char** argv)
      * default accordingly, and missing files are asked for first
      * (the installer, src/install/install.h lists them). With an ELF argument
      * the developer layout is unchanged. */
-    static char s_release_elf[64];
-    snprintf(s_release_elf, sizeof s_release_elf, "%s", dod3setup::eboot_path());   /* per version */
+    static char s_release_elf[1024];
+    snprintf(s_release_elf, sizeof s_release_elf, "%s", data_path(dod3setup::eboot_path()).c_str());   /* per version */
     static char* s_release_argv[3];
     /* --check <file>...: what the installer makes of each file (the disc,
      * the update, DLC), installing nothing (support, and tests). */
@@ -2076,7 +2177,7 @@ int main(int argc, char** argv)
         const char* data = dod3_mac_data_dir();
         if (!data) return 1;
         const std::filesystem::path base(data);
-#elif defined(__linux__)
+#elif defined(DOD3_LINUX_DESKTOP)
         const char* data = dod3_linux_data_dir();
         if (!data) return 1;
         const std::filesystem::path base(data);
@@ -2132,6 +2233,14 @@ int main(int argc, char** argv)
         dod3_mac_log_to_file();
         init_ui_language();
         if (dod3_setup_mac(data, force_setup ? 1 : 0) != 0) return 1;
+#elif defined(PS3RECOMP_HOST_CONSOLE)
+        /* The folder the console gives the title, with the game copied into
+         * it; no current folder is relied on, every path is a whole one
+         * (src/os/console/setup_console.cpp, which also says how the settings
+         * get there with no launcher to write them). */
+        if (dod3_console_setup() != 0) ps3_console_exit(1);
+        s_exe_path = data_path("dod3");   /* dod3.ini is the title's folder's */
+        init_ui_language();
 #elif defined(__linux__)
         /* The executable's folder, as on Windows, unless it cannot be written
          * to: then ~/.local/share/dod3-recomp (src/os/linux/setup_linux.cpp). */
@@ -2236,9 +2345,12 @@ int main(int argc, char** argv)
      * loads is our stand-in, written to gamedata/dev_flash -- nothing from the
      * firmware is needed. DOD3_MP3_NATIVE=0 and the MP3 check modes use Sony's
      * decoder instead, from a firmware dev_flash in fw/dev_flash. */
-    if (!getenv("PS3_DEV_FLASH") && dod3_mp3_standin_wanted() && dod3_mp3_standin_install("gamedata/dev_flash"))
-        dod3_setenv("PS3_DEV_FLASH", "gamedata/dev_flash", 1);
-    dod3_setenv("PS3_DEV_FLASH", "fw/dev_flash", 0);
+    {
+        const std::string standin = data_path("gamedata/dev_flash");
+        if (!getenv("PS3_DEV_FLASH") && dod3_mp3_standin_wanted() && dod3_mp3_standin_install(standin.c_str()))
+            dod3_setenv("PS3_DEV_FLASH", standin.c_str(), 1);
+    }
+    dod3_setenv("PS3_DEV_FLASH", data_path("fw/dev_flash").c_str(), 0);
     /* The trophies: the pop-ups over the game (src/ui/overlay.cpp). */
     dod3_overlay_install();
     /* The PhysX taskset (memory-manager and physics tasks sharing request
@@ -2318,11 +2430,11 @@ int main(int argc, char** argv)
     const char* hdr = getenv("RSX_HDR");
     const bool postfx_high = pq && !strcmp(pq, "high");
     if (postfx_high || (hdr && *hdr && hdr[0] != '0')) {
-        static std::string dir = "shaders/override";
+        static std::string dir = data_path("shaders/override");
         std::vector<std::string> where;
 #ifdef __APPLE__
         if (const char* res = dod3_mac_resources_dir()) where.push_back(std::string(res) + "/shaders/override");
-#elif defined(__linux__)
+#elif defined(DOD3_LINUX_DESKTOP)
         /* the release's folder, which is not the data folder when that is
          * ~/.local/share/dod3-recomp (src/os/linux/setup_linux.cpp) */
         where.push_back(std::string(dod3_linux_exe_dir()) + "/shaders/override");
@@ -2336,15 +2448,15 @@ int main(int argc, char** argv)
         if (postfx_high) dod3_setenv("RSX_FP_OVERRIDE_DEFINES", "POSTFX_HIGH", 0);
     }
     /* Translated shaders survive between runs (see rsx_metal_backend.m). */
-    dod3_setenv("PS3RECOMP_MSL_CACHE", "cache/msl", 0);
+    dod3_setenv("PS3RECOMP_MSL_CACHE", data_path("cache/msl").c_str(), 0);
     /* ...and compiled DXBC on Windows (rsx_d3d12_engine.c). */
-    dod3_setenv("PS3RECOMP_DXBC_CACHE", "cache/dxbc", 0);
-    mkdir("cache", 0755);
-#ifdef PS3RECOMP_VULKAN_ENGINE_SDL
+    dod3_setenv("PS3RECOMP_DXBC_CACHE", data_path("cache/dxbc").c_str(), 0);
+    mkdir(data_path("cache").c_str(), 0755);
+#if defined(PS3RECOMP_VULKAN_ENGINE_SDL) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
     /* ...and the SPIR-V the guest's programs translate to (rsx_shader_spirv.cpp;
      * the directory has to exist). */
-    mkdir("cache/spirv", 0755);
-    dod3_setenv("PS3RECOMP_SPIRV_CACHE", "cache/spirv", 0);
+    mkdir(data_path("cache/spirv").c_str(), 0755);
+    dod3_setenv("PS3RECOMP_SPIRV_CACHE", data_path("cache/spirv").c_str(), 0);
 #endif
     /* The sound driver (CDevSd's MultiStream threads and the MultiStream SPU
      * task, image 1 = spu_0000) at user-interactive QoS: at default QoS a
@@ -2370,7 +2482,7 @@ int main(int argc, char** argv)
                  "set the game up again.",
                  argv[1]);
         MessageBoxA(NULL, msg, "Drakengard 3 Recompiled", MB_OK | MB_ICONERROR);
-#elif defined(__linux__)
+#elif defined(DOD3_LINUX_DESKTOP)
         char msg[512];
         snprintf(msg, sizeof msg,
                  "The game's executable (%s) could not be loaded. Run dod3 --setup to "
@@ -2455,7 +2567,32 @@ int main(int argc, char** argv)
     dod3_boot_mark("HLE modules and syscalls registered");
     printf("\n[boot] dispatching entry OPD 0x%08X (stack top 0x%08X)\n\n", entry, STACK_TOP);
 
-#if defined(__APPLE__) || defined(__linux__)
+#if defined(PS3RECOMP_HOST_CONSOLE)
+    /* A console: the guest and the frame clock each on a thread whose stack
+     * is asked for (the guest's 256 MB is cut to what the console allows,
+     * PS3_CONSOLE_STACK_MB), and this thread, whose stack is the console's
+     * small one, waits. The process ends from the guest's thread, or from the
+     * frame clock when the system asks the title to close. */
+    s_boot_entry = entry;
+    {
+        pthread_attr_t attr;
+        pthread_attr_init(&attr);
+        pthread_attr_setstacksize(&attr, 16u * 1024 * 1024);
+        pthread_t walker;
+        if (pthread_create(&walker, &attr, frame_clock_thread, NULL) != 0) {
+            fprintf(stderr, "ERROR: could not start the frame clock's thread\n");
+            ps3_console_exit(1);
+        }
+        pthread_attr_setstacksize(&attr, 256u * 1024 * 1024);
+        pthread_t guest;
+        if (pthread_create(&guest, &attr, guest_main, NULL) != 0) {
+            fprintf(stderr, "ERROR: could not start the guest thread\n");
+            ps3_console_exit(1);
+        }
+        pthread_attr_destroy(&attr);
+    }
+    for (;;) Sleep(1000);
+#elif defined(__APPLE__) || defined(__linux__)
     /* AppKit only creates windows on the main thread, and the Metal backend's
      * init dispatch_syncs onto the main queue when called from anywhere else.
      * With the guest occupying the main thread nothing drains that queue and
