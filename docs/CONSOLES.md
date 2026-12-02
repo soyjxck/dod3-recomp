@@ -9,7 +9,7 @@ how it is built, and what has and has not been run.
 | Console | `PS3RECOMP_CONSOLE` | State |
 | --- | --- | --- |
 | a console's rules on Linux | `hosttest` | builds and runs: see [State](#state) |
-| PlayStation 5 (homebrew) | `ps5` | builds and links; **not yet run on a console** |
+| PlayStation 5 (homebrew) | `ps5` | builds and links, as a folder or as one image file with the game in it; **not yet run on a console** |
 
 `hosttest` is not a release: it is where the console code paths are run and
 debugged on a computer (memory committed 64 KiB at a time on first touch,
@@ -35,20 +35,40 @@ toolchain file sets it) and in the sources by `PS3RECOMP_HOST_CONSOLE`:
   asked for; the process's first thread, whose stack is the console's small
   one, only waits. A guest thread's request for 256 MB is cut to
   `PS3_CONSOLE_STACK_MB` (32).
-- **Paths.** A console gives a title one folder and no current folder, so
-  every path is a whole one under it (`src/os/console/setup_console.cpp`):
+- **Paths.** A console gives a title no current folder, so every path is a
+  whole one, under one of two folders (`src/os/console/setup_console.cpp`).
+  The **content** is what the title was shipped with and the game put beside
+  it; it may be a package or a mounted image, and nothing is written under
+  it. The **data** is everything the title writes. Where a console lets a
+  title write beside its files they are one folder, and the layout is the
+  two tables laid over each other.
 
-  | In the title's folder | |
+  | In the content folder | |
   | --- | --- |
-  | `dod3.ini` | the settings |
-  | `dod3.log` | the log (PlayStation 5: both of the game's output streams) |
   | `game/disc/`, `elf/EBOOT_101.ELF` | the installed game, as the setup lays it out on a computer |
+  | `dod3.ini` | the settings the title came with |
+  | `shaders/override/` | the port's own post-processing shader |
+
+  | In the data folder | |
+  | --- | --- |
+  | `dod3.ini` | the settings (the content's, copied at the first start) |
+  | `dod3.log` | the log (PlayStation 5: both of the game's output streams; `dod3.before.log` is the run before) |
   | `gamedata/dev_hdd0/home/00000001/savedata/` | the saves |
   | `gamedata/trophies/` | the trophies earned |
-  | `game/disc/cache/` | the game's own disc cache (empty files) |
+  | `game/disc/game/BLES00000DATA/` | what the game writes in its own install of its data (below) |
   | `game/patch101/` | the game's script package with the Settings pages added, made at the first start |
+  | `hdd1/` | the game's cache partition (two empty files: its disc cache finds the partition full and stays off) |
   | `cache/spirv/` | the game's shaders, translated once (below) |
-  | `shaders/override/` | the port's own post-processing shader |
+  | `radv-shader-cache/` | the Vulkan driver's cache of compiled pipelines, held to 512 MB |
+
+- **The game-data install.** On first boot the game copies two folders of
+  the disc, 5 GB, to `/dev_hdd0/game/BLES00000DATA`; a computer's setup makes
+  them links onto the disc instead. A console has no links, its content may
+  be read-only, and a title's own writing is slow there. So on a console
+  nothing is copied or linked: the port's file layer
+  (`serve_install` in `src/kernel/mods.cpp`) answers every path in those two
+  folders with the disc's own file, and keeps the rest of that tree, the few
+  small files the game writes there, in the data folder.
 
 - **The end.** The process ends by asking the console to close the title
   (`ps3_console_exit`), from Quit Game in the Settings menu as from anywhere
@@ -58,13 +78,16 @@ toolchain file sets it) and in the sources by `PS3RECOMP_HOST_CONSOLE`:
 
 There is no launcher to write `dod3.ini`:
 
-- the title's folder comes with one (`src/os/console/dod3.ini`: the settings
-  that mean something on a console, most of them commented out);
-- the game's own Settings menu writes it (Graphics Settings, System Settings,
-  Advanced Graphics, Picture Settings), and makes it when it is missing. On a
-  console the Graphics page has the display's mode in place of the window's,
-  and the rows for a window, a mouse and a choice of renderer are left out;
-- it is a text file: fetch it, edit it, send it back.
+- the title comes with one (`src/os/console/dod3.ini`: the settings that
+  mean something on a console, most of them commented out), which is copied
+  to the data folder at the first start when the two folders are not one;
+- the game's own Settings menu writes the data folder's file (Graphics
+  Settings, System Settings, Advanced Graphics, Picture Settings), and makes
+  it when it is missing. On a console the Graphics page has the display's
+  mode in place of the window's, and the rows for a window, a mouse and a
+  choice of renderer are left out;
+- it is a text file: fetch it, edit it, send it back (where the data folder
+  can be reached: below).
 
 `PS3_CONSOLE_MODE` (the display's mode, `1920x1080`, `2560x1440` or
 `3840x2160` on a PlayStation 5) and `PS3_CONSOLE_STACK_MB` are the console
@@ -81,10 +104,12 @@ met, and compiled by the driver. Two caches keep that to the first time:
   header carries glslang's version and the translator's build time), so the
   cache starts again after an update of the title, and one made on a
   computer is not taken by a console's build.
-- the Vulkan driver's own cache of compiled pipelines (on a PlayStation 5,
-  RADV's, in `radv-shader-cache` in the title's folder).
+- the Vulkan driver's own cache of compiled pipelines (Mesa's; on a
+  PlayStation 5, RADV's), which the title puts in `radv-shader-cache` in its
+  data folder.
 
-Neither is shipped: a first visit to each place compiles as it goes.
+Both are in the data folder. Neither is shipped: a first visit to each place
+compiles as it goes.
 
 ## Building
 
@@ -160,23 +185,95 @@ A title links the payload SDK's platform layer and PS5_Vulkan's start-up
 code, both GPL-3.0. One built for a console of your own is yours to run; one
 handed to anybody else is under the GPL as a whole.
 
-### On the console
+## The game on the console
+
+A console title needs the installed game beside it. It is installed on a
+computer by the port's setup (Windows, macOS or Linux), and gets to the
+console in one of two ways.
+
+### One file: the image
+
+`dod3_console_package` makes one file of a console build's title folder and
+the installed game:
+
+```sh
+bash tools/fetch_package_tools.sh                       # once: fetches and builds UFS2Tool
+cmake --build build --target dod3_console_package       # any desktop build folder
+dod3_console_package ps5 --title dist/ps5/PPSA93100 --game <the folder with game and elf> --out dist/ps5
+```
+
+For a PlayStation 5 the file is `PPSA93100.ffpkg`: the title folder as a
+UFS2 file system. The loader for homebrew titles (ShadowMountPlus) mounts
+such a file from `/data/homebrew/` on the console, or from a `homebrew`
+folder on a USB or extended drive, read-only, as the title's `/app0`. The
+title then writes to `/download0`, the console's own place for a title's
+data (2 GiB are asked for), which is kept when the image is replaced by a
+newer one.
+
+- What goes in: the title folder, `game/disc/PS3_GAME`, the update, the DLC
+  (`--no-dlc` leaves it out) and `elf`: 31 GB with the DLC. What does not:
+  the game-data install (above), the game's cache, mods, and the computer's
+  own saves and caches. `--list` says what would go in and writes nothing.
+- The game is not copied on the computer: whole folders of it are linked
+  into a staging tree (junctions on Windows, symbolic links elsewhere),
+  which is removed again, links first.
+- The image is written by UFS2Tool (SvenGDK, BSD 2-Clause), an outside
+  program: `tools/fetch_package_tools.sh` fetches one pinned revision into
+  `build-tools/`, which git ignores, and builds it with the .NET SDK (8 or
+  newer). It is run with the options the PS5_Vulkan project makes its own
+  titles' images with (`-S 4096`, 32 KiB blocks, 4 KiB fragments), with 5%
+  of free blocks instead of that project's 20% (`DOD3_PS5_IMAGE_SLACK`): an
+  image of this title is never written to. `DOD3_UFS2TOOL` names the tool
+  when it is somewhere else.
+- The image is then read back by a UFS2 reader of this tree's own
+  (`src/install/package_ps5.cpp`): every file in it is held against the file
+  it was made from, byte for byte, and nothing else may be in it. `--check
+  <file>` does that alone for an image made before.
+- The image carries a file named `content.image`. The title knows an image
+  by it and keeps what it writes out of it, also where the loader was told
+  to mount the image writable.
+
+`src/install/console_package.h` is the front end: the list of files, the
+staging tree, and a table of targets with three functions each (the title's
+identity, the writer, the read-back). It uses the C++ library alone, so that
+a page of the setup can call it; a setup that brings no outside program
+needs a UFS2 writer of its own in place of the tool, which the reader is the
+start of.
+
+A package the console installs. A jailbroken PlayStation 5 can also install
+a title from a package file (a "debug fPKG"), where the kernel patches in
+use support it; other projects' documents give firmware up to 11.60 since
+September 2026 and 12.00 to 13.60 as a beta since the end of November 2026.
+Open tools build such packages (LibProsperoPkg and programs around it,
+GPL-3.0), none of which is used or was run here. A package would be another
+target beside the image. Once installed it is read-only like the image, and
+the title writes to `/download0` in the same way.
+
+### A folder
 
 1. Copy the title's folder to `/data/homebrew/PPSA93100/` (FTP).
-2. Copy the installed game into it, from a computer on which the port's
-   setup has installed it: the folders `game/disc` and `elf`, as they are.
-   `game/disc` holds `PS3_GAME` (15 GB), `game/BLES00000` (the 1.01 update,
-   155 MB), with the DLC `game/NPUB31251` (14 GB), and
-   `game/BLES00000DATA`. That last one is the game's own install of its
-   data: on a computer it is two links onto the disc's folders, and an FTP
-   client sends what they point at, 5 GB of copies. Send them: a
-   PlayStation 5 title can make no links, so without the folder the game
-   installs its data itself at the first start, copying the same 5 GB one
-   step a frame (about 8 minutes on a PlayStation 3; not tried here).
+2. Copy the installed game into it, from the computer: `game/disc/PS3_GAME`
+   (15 GB), `game/disc/PS3_DISC.SFB`, `game/disc/game/BLES00000` (the 1.01
+   update, 155 MB), with the DLC `game/disc/game/NPUB31251` (14 GB), and
+   `elf`. Leave out `game/disc/game/BLES00000DATA`, which on a computer is
+   links onto the disc that an FTP program would send as 5 GB of copies: a
+   console does not need it (above).
 3. Start the title from the home screen.
 
-The log is `dod3.log` in the title's folder; the saves are under `gamedata/`.
-Nothing is written outside the title's folder.
+The loader mounts such a folder writable, so the title's data is the same
+folder: the log is `/data/homebrew/PPSA93100/dod3.log`, the saves are under
+`gamedata/` there, and nothing is written outside it.
+
+### Where the data is
+
+| The title runs from | Its data folder | Reached over FTP |
+| --- | --- | --- |
+| a folder under `/data/homebrew` | that folder | at any time |
+| an image, or an installed package | `/download0` | while the title runs, at `/mnt/sandbox/PPSA93100_000/download0/` (the number may differ); otherwise it is inside a file of the console's, `/user/download/PPSA93100/download0.dat` |
+
+Where `/download0` lives is as other projects' documents say and has not
+been seen here. Because a log in it can only be fetched while the title
+runs, the title keeps the log of the run before as `dod3.before.log`.
 
 ## State
 
@@ -202,6 +299,11 @@ frame rate uncapped, an empty save folder, started from an empty folder):
   Quit Game ends the process through the console's exit.
 - Everything written was under the title's folder (17 MB after a new game:
   the translated shaders, the script package, the save).
+- With the two folders apart: the content mounted read-only by the kernel (a
+  mount namespace; the installed game seen through links and likewise
+  read-only) and an empty data folder elsewhere, the game went from the
+  title screen through a new game into the first battle (330 s), wrote
+  nothing under the content, and left 21 MB in the data folder.
 - Seen and not explained: in 4 of some 60 frames of the first battle, three
   overlapping black squares 9 pixels wide in the sky above the far gate,
   fixed in the scene. Not looked for on the desktop Linux build or on
@@ -219,8 +321,19 @@ exports it) and is signed: `eboot.bin`, 422 MB, 370 MiB of it code.
 - the driver's behaviour with the game's shaders and how long the first
   visit to each place takes to compile;
 - the pad, the sound, the movies;
-- the copy of the game's files into the title's folder (above), and whether
-  the files the title writes can be fetched and replaced over FTP.
+- whether the loader mounts the image and the title starts from it; what
+  `/app0` and `/download0` then are (taken here from other projects'
+  documents), and whether the title's data can be fetched as said above;
+- the copy of the game's files, as an image or into the title's folder.
+
+**The image.** `dod3_console_package ps5` on Windows, with the installed
+game (19,406 files, 31.07 GB with the DLC) and the title folder: an image of
+35.5 GB written in 189 s and read back in 94 s, every file in it with the
+bytes of its source and nothing else in it; UFS2Tool's own check (`fsck_ufs`)
+calls the image clean. On a made-up game folder the same passes on Windows
+and, for the read-back of the Windows-made image, on Linux; one changed byte
+in an image is found. Writing an image on Linux or macOS has not been tried
+(the tool was not run there). No console has mounted one of these images.
 
 Not on a console yet: the trophy pop-ups and the performance read-out (the
 overlay is drawn by the Direct3D 12 presenter only), the launcher's pages
