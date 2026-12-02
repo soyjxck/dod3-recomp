@@ -1,0 +1,88 @@
+#!/bin/bash
+# Build the PlayStation 4 title: the folder the installer packs together with
+# the game, and a package of the title alone.
+#
+#   bash tools/package_ps4.sh [build folder] [out folder]
+#
+# The build folder (default build-ps4-game) is configured here with
+# ps3recomp/cmake/toolchains/ps4.cmake and built two jobs at a time (a lifted
+# unit takes about 2.5 GB of memory and four to eight minutes): the game's
+# code linked by ps4-kit's recipe with the runtime and the Vulkan driver, and
+# eboot.bin made of it. What comes out:
+#
+#   <out>/title/                         the title, nothing from the game:
+#     eboot.bin, sce_sys/, sce_module/     the program, its icon, its modules
+#     dod3.ini                             the settings (src/os/console/dod3.ini)
+#     shaders/override/                    the port's own post-processing shader
+#     LICENSE*.txt, THIRD_PARTY_NOTICES.md
+#   <out>/IV0000-<title id>_00-DOD3NOGAME000000.pkg
+#                                        the same as a package: it installs and
+#                                        starts, finds no game and says so in
+#                                        its log. For trying the program on a
+#                                        console before 32 GB are packed.
+#
+# The package to play is made from <out>/title and an installed game by the
+# installer (dod3_console_package, src/install/package_ps4.cpp), on the
+# computer the game is on: docs/CONSOLES.md. <build folder>/dod3 is the
+# linked program: keep it, a crash log's addresses are named against it.
+#
+# The toolchain is ps3recomp/tools/ps4/setup.sh's (ps3recomp/docs/PS4.md).
+# Start-up code and link stubs come from the OpenOrbis toolchain (GPL-3.0):
+# this script makes a title for a console of your own.
+#
+#   RECOMP_DIR, SPU_DIR    the lifted code, as any other build (docs/BUILDING.md)
+#   DOD3_PS4_TITLE_ID      the title id (default DRAK30001)
+#   DOD3_PS4_VERSION       the package's version, XX.YY (default 00.01)
+#   JOBS_GAME              parallel jobs (default 2)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root=$PWD
+source "$root/ps3recomp/tools/ps4/env.sh"
+build=${1:-build-ps4-game}
+out=${2:-dist/ps4}
+jobs=${JOBS_GAME:-2}
+title_id=${DOD3_PS4_TITLE_ID:-DRAK30001}
+version=${DOD3_PS4_VERSION:-00.01}
+mkdir -p "$build" "$out"
+build=$(cd "$build" && pwd)
+out=$(cd "$out" && pwd)
+# the compiler's and the package tool's temporary files beside the build, not in the system's folder
+export TMPDIR="$build/tmp"
+mkdir -p "$TMPDIR"
+
+python=python3
+[ -x "$root/.venv/bin/python" ] && python="$root/.venv/bin/python"
+"$python" -I "$root/tools/ps4_icon.py" "$build/icon0.png" > /dev/null
+
+args=(-DCMAKE_TOOLCHAIN_FILE="$root/ps3recomp/cmake/toolchains/ps4.cmake" -DCMAKE_BUILD_TYPE=Release
+      -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DDOD3_PS4_ICON="$build/icon0.png"
+      -DDOD3_PS4_TITLE_ID="$title_id" -DDOD3_PS4_VERSION="$version")
+[ -n "${RECOMP_DIR:-}" ] && args+=(-DRECOMP_DIR="$RECOMP_DIR")
+[ -n "${SPU_DIR:-}" ] && args+=(-DSPU_DIR="$SPU_DIR")
+env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS -u LIBS \
+    cmake -S "$root" -B "$build" -G Ninja "${args[@]}" > "$build/configure.log" 2>&1 ||
+    { grep -B2 -A12 "CMake Error" "$build/configure.log" | head -60 >&2; exit 1; }
+
+ninja -C "$build" -j "$jobs" dod3_eboot > "$build/build.log" 2>&1 ||
+    { grep -E "^FAILED|rror:|undefined symbol|check-oelf" "$build/build.log" | cut -c1-300 | head -40 >&2
+      echo "the build failed ($build/build.log)" >&2; exit 1; }
+grep -h "check-oelf" "$build/build.log" | sed 's/^-- //' | cut -c1-200
+
+# What the game reads from beside itself.
+beside="$build/beside"
+rm -rf "$beside"
+mkdir -p "$beside/shaders"
+cp "$root/src/os/console/dod3.ini" "$beside/dod3.ini"
+cp -r "$root/shaders/override" "$beside/shaders/override"
+cp "$root/LICENSE" "$beside/LICENSE.txt"
+cp "$root/THIRD_PARTY_NOTICES.md" "$beside/THIRD_PARTY_NOTICES.md"
+cp "$root/ps3recomp/LICENSE" "$beside/LICENSE-ps3recomp.txt"
+
+# (the package tool is a .NET program, which does not start with its
+# temporary folder on a Windows drive seen through WSL)
+unset TMPDIR
+bash "$root/ps3recomp/tools/ps4/title/package.sh" --eboot "$build/dod3_eboot/eboot.bin" \
+    --title-id "$title_id" --name "Drakengard 3 Recompiled" --version "$version" --label DOD3NOGAME \
+    --icon "$build/icon0.png" --add "$beside" --work "$build/pkgwork" --out "$out" --keep-title "$out/title"
+( cd "$out/title" && find . -type f | sort | sed 's|^\./||' | tr '\n' ' ' ); echo
+ls -la "$build/dod3"

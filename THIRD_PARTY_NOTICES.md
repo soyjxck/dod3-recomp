@@ -77,3 +77,17 @@ repository:
 Everything in it is under licences that let it go with the port's MIT
 licence; the download carries `LICENSE.txt`, `LICENSE-ps3recomp.txt`, these
 notices and the driver's notice in its `switch/dod3` folder.
+
+## PlayStation 4 builds
+
+A PlayStation 4 title (`tools/package_ps4.sh`) is linked with, or made by, the
+following as well. `ps3recomp/docs/PS4.md` has the versions and what each is
+for.
+
+| Component | Used for | Licence |
+|---|---|---|
+| [ps4-kit](https://github.com/iHaiDeeZ/ps4-kit) | The title's runtime on the console (memory, threads, crash log), the presenter, the build and package scripts | MIT; its dlmalloc is Doug Lea's, public domain |
+| [Mesa](https://mesa3d.org) 26.0.8 with ps4-kit's patches | The Vulkan driver (RADV), linked into the title | MIT |
+| [OpenOrbis PS4 Toolchain](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain) | Start-up code and the link stubs of the system's modules, linked into the title; `sce_module/libc.prx` and `libSceFios2.prx` in the package; `create-fself` | GPL-3.0 (see `ps3recomp/docs/PS4.md` on what that means for a title that is passed on); its C library, musl: MIT |
+| LLVM `libc++`, `libc++abi`, `libunwind`, compiler-rt | The C++ library | Apache-2.0 with LLVM exceptions |
+| [LibOrbisPkg](https://github.com/maxton/LibOrbisPkg) by Maxton (PkgTool) | A program of its own that the installer runs to write the package; nothing of it is in the title. Built by `ps3recomp/tools/ps4/build-pkgtool.sh`, which leaves the licence and its two changes to the source beside the program | LGPL-3.0 |

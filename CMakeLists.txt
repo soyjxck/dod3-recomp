@@ -305,6 +305,21 @@ if(MSVC AND CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND CMAKE_SYSTEM_PROCESSOR MAT
     set(PS3RECOMP_X86_LEVEL "${_dod3_runtime_level}" CACHE STRING
         "x86-64 level (-march) for the runtime's own code; empty: SSE4.1 alone" FORCE)
 endif()
+# The PlayStation 4: ps4-kit links the title (its runtime, the Vulkan driver,
+# eboot.bin), so its CMake file comes in before the runtime is added, and the
+# Vulkan headers are the ones its driver was built with. ps3recomp's
+# docs/PS4.md has the toolchain; tools/package_ps4.sh the whole build.
+if(PS3RECOMP_CONSOLE STREQUAL "ps4")
+    if(NOT DEFINED ENV{PS4_KIT} OR NOT EXISTS "$ENV{PS4_KIT}/ps4-kit.cmake")
+        message(FATAL_ERROR "PS4_KIT must name the ps4-kit checkout (ps3recomp/tools/ps4/env.sh sets it)")
+    endif()
+    set(PS4_KIT_NETFS OFF CACHE BOOL "ps4-kit's SMB/NFS file layer (needs libsmb2 and libnfs)")
+    include("$ENV{PS4_KIT}/ps4-kit.cmake")
+    if(NOT PS3RECOMP_VULKAN_INCLUDE_DIR)
+        set(PS3RECOMP_VULKAN_INCLUDE_DIR "${PS4_MESA_SRC}/include" CACHE PATH
+            "The Vulkan headers the console's driver was built with")
+    endif()
+endif()
 add_subdirectory("${PS3RECOMP_DIR}" "${CMAKE_BINARY_DIR}/ps3recomp_sdk"
                  EXCLUDE_FROM_ALL)
 # (the runtime's public PS3RECOMP_VULKAN_ENGINE_SDL says it built the engine:
@@ -825,6 +840,24 @@ else()
     add_executable(${PROJECT_NAME} ${DOD3_ALL_SOURCES})
     set(DOD3_LINKS_PROGRAM ON)
 endif()
+# The PlayStation 4 title: linked here, by ps4-kit's recipe, with the runtime
+# and the Vulkan driver; eboot.bin beside it (<build>/dod3_eboot/eboot.bin),
+# and dod3_pkg makes a package of the program alone. The program is a few
+# hundred MB, which is what BIG_IMAGE is for (ps3recomp/tools/ps4/title).
+# On the console it reads the game from its package (/app0) and writes to
+# /data/dod3, the name main.cpp gives the runtime.
+if(PS3RECOMP_CONSOLE STREQUAL "ps4")
+    set(DOD3_PS4_TITLE_ID "DRAK30001" CACHE STRING "The PlayStation 4 title id (four capitals, five digits)")
+    set(DOD3_PS4_VERSION "00.01" CACHE STRING "The PlayStation 4 package's version (XX.YY)")
+    set(DOD3_PS4_ICON "" CACHE FILEPATH "The home-screen icon, a 512x512 PNG (tools/ps4_icon.py draws the port's)")
+    include("${PS3RECOMP_DIR}/tools/ps4/title/ps4-title.cmake")
+    set(_dod3_ps4_icon)
+    if(DOD3_PS4_ICON)
+        set(_dod3_ps4_icon ICON "${DOD3_PS4_ICON}")
+    endif()
+    ps3recomp_ps4_title(${PROJECT_NAME} TITLE_ID ${DOD3_PS4_TITLE_ID} NAME "Drakengard 3 Recompiled"
+                        VERSION ${DOD3_PS4_VERSION} DATA_NAME dod3 BIG_IMAGE ${_dod3_ps4_icon})
+endif()
 
 # A console title with the game in it, as one file (src/install/console_package.h,
 # docs/CONSOLES.md): a program of its own, on the computer that has the game
@@ -855,7 +888,9 @@ if(SPU_SOURCES)
         # is a 16-iteration byte loop, 30% of the audio mixer's time on
         # Windows) and FMA so the lifted fmaf() is one instruction rather than
         # a libm call (another 10%). Every x86-64-v3 processor has both; the
-        # NoAVX2 build (above) keeps SSE4.1 alone.
+        # NoAVX2 build (above) keeps SSE4.1 alone, and so does the
+        # PlayStation 4's (Jaguar: SSE4.1, no FMA), where an FMA instruction
+        # is an illegal one.
         # With clang-cl, the build for AVX2 processors: the lifted code's whole
         # level (DOD3_X86_LEVEL), which also brings spu_helpers.h's AVX2 forms
         # (the float operations four lanes in one f64x4, the per-lane shifts),
@@ -868,7 +903,9 @@ if(SPU_SOURCES)
         # so that its output stays what it was, those multiply-adds fused.
         set(_dod3_mp3_sources "${CMAKE_CURRENT_SOURCE_DIR}/src/apu/mp3dec.c"
                               "${CMAKE_CURRENT_SOURCE_DIR}/src/apu/mp3_native.c")
-        if(DOD3_NOAVX2)
+        if(PS3RECOMP_CONSOLE STREQUAL "ps4")
+            set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2;-msse4.1")
+        elseif(DOD3_NOAVX2)
             if(DOD3_X86_LEVEL)
                 set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2;-march=${DOD3_X86_LEVEL};-msse4.1")
             else()
@@ -1301,9 +1338,12 @@ else()
     # takes the level too. The PlayStation 5's compiler targets the console's
     # own processor without being asked (Zen 2: all of x86-64-v3, and tuned
     # for it), so the level is left empty there and means that processor.
+    # The PlayStation 4's likewise: its toolchain passes -march=btver2
+    # (Jaguar: no AVX2, no FMA, no BMI2), so x86-64-v3 would not run there,
+    # and a lifted fmadd is the C library's fma(), exact and slow.
     if((DOD3_LINUX OR DOD3_HOST_CONSOLE) AND CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
         set(_dod3_x86_level "x86-64-v3")
-        if(PS3RECOMP_CONSOLE STREQUAL "ps5")
+        if(PS3RECOMP_CONSOLE MATCHES "^(ps5|ps4)$")
             set(_dod3_x86_level "")
         endif()
         set(DOD3_X86_LEVEL "${_dod3_x86_level}" CACHE STRING
