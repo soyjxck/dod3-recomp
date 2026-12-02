@@ -10,6 +10,7 @@
 #include "cpu/eboot.h"
 #include "cpu/ppu.h"
 #include "input/freecam.h"
+#include "photomode/facefx_poses.h"
 #include "photomode/internal.h"
 #include "photomode/photomode.h"
 
@@ -43,15 +44,15 @@ struct FaceCmd {
 
 struct FaceRigBones {
     bool valid = false;
-    int head = -1, neck = -1, jaw = -1;
+    int head = -1;
     int l_eye = -1, r_eye = -1;
-    int l_elid = -1, r_elid = -1, l_llid = -1, r_llid = -1;
-    int l_brow[3] = { -1, -1, -1 };
-    int r_brow[3] = { -1, -1, -1 };
-    int l_mouth = -1, r_mouth = -1;
-    int c_ulip = -1, l_ulip1 = -1, l_ulip2 = -1, r_ulip1 = -1, r_ulip2 = -1;
-    int l_cheek1 = -1, l_cheek2 = -1, r_cheek1 = -1, r_cheek2 = -1;
-    int l_nose = -1, r_nose = -1;
+    int c_ulip = -1, jaw = -1;
+    int l_brow2 = -1, r_brow2 = -1;
+    int fx_bones[kFaceFxBoneCount];
+    FaceRigBones()
+    {
+        for (int i = 0; i < kFaceFxBoneCount; i++) fx_bones[i] = -1;
+    }
 };
 
 struct FaceVec3 {
@@ -115,7 +116,10 @@ uint64_t s_face_catalog_sig = 0;
 
 bool face_params_is_active(const Dod3FaceParams& p)
 {
-    if (p.preset != DOD3_FACE_NEUTRAL && p.intensity > 0.001f) return true;
+    if ((p.preset != DOD3_FACE_NEUTRAL || p.eye_pose != DOD3_EYE_FROM_PRESET ||
+         p.mouth_pose != DOD3_MOUTH_FROM_PRESET) &&
+        p.intensity > 0.001f)
+        return true;
     if (p.wink > 0.001f || p.mouth_open > 0.001f) return true;
     if (fabsf(p.smile) > 0.001f || fabsf(p.brow) > 0.001f) return true;
     if (fabsf(p.eye_yaw) > 0.001f || fabsf(p.eye_pitch) > 0.001f) return true;
@@ -224,216 +228,179 @@ void face_apply_bone_atoms(uint32_t atoms_ea)
         set_guest_float(ea + 12u, q.w);
     };
 
-    /* Self-calibrate HEAD-local (Right, Up, Forward) basis from front-of-face bones
-     * (l_eye, r_eye, L/R_BROW2, C_ULIP1). Using C_ULIP1 instead of JAW avoids the ~51 deg
-     * pitch tilt caused by JAW's pivot sitting near the back of the head. */
-    const FaceVec3 p_leye = read_pos(b.l_eye);
-    const FaceVec3 p_reye = read_pos(b.r_eye);
-    const FaceVec3 p_jaw = read_pos(b.jaw);
-    const FaceVec3 eye_mid = fv_mul(fv_add(p_leye, p_reye), 0.5f);
-    const float raw_ed = fv_len(fv_sub(p_reye, p_leye));
-    const float ed = (raw_ed > 0.5f && raw_ed < 50.0f) ? raw_ed : 6.11f;
-    const FaceVec3 right = fv_norm(fv_sub(p_reye, p_leye), { -1.0f, 0.0f, 0.0f });
-
-    FaceVec3 up_top = eye_mid;
-    if (b.l_brow[1] >= 0 && b.l_brow[1] < num && b.r_brow[1] >= 0 && b.r_brow[1] < num)
-        up_top = fv_mul(fv_add(read_pos(b.l_brow[1]), read_pos(b.r_brow[1])), 0.5f);
-    const FaceVec3 up_bot = (b.c_ulip >= 0 && b.c_ulip < num) ? read_pos(b.c_ulip) : p_jaw;
-    const FaceVec3 up_ref = fv_sub(up_top, up_bot);
-    const FaceVec3 up = fv_norm(fv_sub(up_ref, fv_mul(right, fv_dot(up_ref, right))), { 0.0f, -1.0f, 0.0f });
-    FaceVec3 fwd = fv_norm(fv_cross(up, right), { 0.0f, 0.0f, 1.0f });
-    if (fv_dot(fwd, eye_mid) < 0.0f) fwd = fv_mul(fwd, -1.0f);
-    const float rh = (fv_dot(fv_cross(right, up), fwd) >= 0.0f) ? 1.0f : -1.0f;
-
-    /* Helper: translate a HEAD-child bone in HEAD-space (Right, Up, Forward) units of eye_dist. */
-    auto shift_bone = [&](int idx, float dr, float du, float df) {
-        if (idx < 0 || idx >= num) return;
-        if (fabsf(dr) < 1e-5f && fabsf(du) < 1e-5f && fabsf(df) < 1e-5f) return;
-        FaceVec3 pos = read_pos(idx);
-        pos = fv_add(pos, fv_mul(right, dr * ed));
-        pos = fv_add(pos, fv_mul(up, du * ed));
-        pos = fv_add(pos, fv_mul(fwd, df * ed));
-        write_pos(idx, pos);
-    };
-    /* Helper: rotate a HEAD-child bone around HEAD-space axes (left-multiply). */
-    auto rot_child = [&](int idx, float pitch_down_deg, float yaw_right_deg, float roll_right_deg) {
-        if (idx < 0 || idx >= num) return;
-        if (fabsf(pitch_down_deg) < 0.01f && fabsf(yaw_right_deg) < 0.01f && fabsf(roll_right_deg) < 0.01f) return;
-        FaceQuat qd = { 0.0f, 0.0f, 0.0f, 1.0f };
-        if (fabsf(yaw_right_deg) >= 0.01f)
-            qd = fq_mul(qd, fq_axis_angle(up, -yaw_right_deg * kRadian * rh));
-        if (fabsf(pitch_down_deg) >= 0.01f)
-            qd = fq_mul(qd, fq_axis_angle(right, +pitch_down_deg * kRadian * rh));
-        if (fabsf(roll_right_deg) >= 0.01f)
-            qd = fq_mul(qd, fq_axis_angle(fwd, -roll_right_deg * kRadian * rh));
-        write_rot(idx, fq_norm(fq_mul(qd, read_rot(idx))));
+    /* Accumulate authentic Access Games FaceFX bone-pose deltas (from PL_00_demo_FaceFX_Asset). */
+    FaceVec3 accum_dp[kFaceFxBoneCount] = {};
+    FaceVec3 accum_rv[kFaceFxBoneCount] = {};
+    auto add_pose = [&](FaceFxPoseId id, float weight) {
+        if (fabsf(weight) < 1e-4f || id < 0 || id >= FXPOSE_COUNT) return;
+        const FaceFxPoseRange& r = kFaceFxPoseRanges[id];
+        for (uint16_t i = 0; i < r.count; i++) {
+            const FaceFxBoneDelta& d = kFaceFxBoneDeltas[r.offset + i];
+            accum_dp[d.bone].x += d.dp[0] * weight;
+            accum_dp[d.bone].y += d.dp[1] * weight;
+            accum_dp[d.bone].z += d.dp[2] * weight;
+            accum_rv[d.bone].x += d.rv[0] * weight;
+            accum_rv[d.bone].y += d.rv[1] * weight;
+            accum_rv[d.bone].z += d.rv[2] * weight;
+        }
     };
 
-    /* Compute combined expression weights from preset * intensity + manual sliders. */
-    const float w = (p.preset != DOD3_FACE_NEUTRAL) ? p.intensity : 0.0f;
-    float smile_l = p.smile, smile_r = p.smile;
-    float jaw_open = p.mouth_open;
-    float brow_in = p.brow;   /* -1 down (angry), +1 up (sad/surprised) */
-    float brow_mid = p.brow;
-    float brow_out = p.brow;
-    float brow_pinch = (p.brow < 0.0f) ? -p.brow : 0.0f;
-    float squint = 0.0f;      /* -1 wide open, +1 squinted */
-    float cheek_lift = (p.smile > 0.0f) ? p.smile * 0.55f : 0.0f;
-    float nose_scrunch = 0.0f;
-    float ulip_raise = 0.0f;
+    const float w = p.intensity;
+    const bool has_eye_override = (p.eye_pose > DOD3_EYE_FROM_PRESET && p.eye_pose < DOD3_EYE_POSE_COUNT);
+    const bool has_mouth_override = (p.mouth_pose > DOD3_MOUTH_FROM_PRESET && p.mouth_pose < DOD3_MOUTH_POSE_COUNT);
 
-    switch (p.preset) {
-    case DOD3_FACE_SMILE:
-        smile_l += 0.75f * w;
-        smile_r += 0.75f * w;
-        cheek_lift += 0.65f * w;
-        squint += 0.25f * w;
-        brow_mid += 0.15f * w;
-        break;
-    case DOD3_FACE_SMIRK:
-        smile_r += 0.90f * w;
-        smile_l -= 0.15f * w;
-        cheek_lift += 0.40f * w;
-        brow_out += 0.45f * w;
-        brow_in -= 0.20f * w;
-        squint += 0.25f * w;
-        break;
-    case DOD3_FACE_HAPPY:
-        smile_l += 1.0f * w;
-        smile_r += 1.0f * w;
-        jaw_open += 0.40f * w;
-        cheek_lift += 0.90f * w;
-        squint += 0.45f * w;
-        brow_in += 0.20f * w;
-        brow_mid += 0.30f * w;
-        brow_out += 0.20f * w;
-        break;
-    case DOD3_FACE_ANGRY:
-        brow_in -= 1.0f * w;
-        brow_mid -= 0.75f * w;
-        brow_out += 0.15f * w;
-        brow_pinch += 0.90f * w;
-        squint += 0.55f * w;
-        smile_l -= 0.75f * w;
-        smile_r -= 0.75f * w;
-        nose_scrunch += 0.40f * w;
-        break;
-    case DOD3_FACE_SAD:
-        brow_in += 0.80f * w;
-        brow_mid += 0.15f * w;
-        brow_out -= 0.75f * w;
-        brow_pinch += 0.35f * w;
-        smile_l -= 0.80f * w;
-        smile_r -= 0.80f * w;
-        break;
-    case DOD3_FACE_SURPRISED:
-        brow_in += 0.95f * w;
-        brow_mid += 1.0f * w;
-        brow_out += 0.85f * w;
-        squint -= 0.85f * w;
-        jaw_open += 0.65f * w;
-        break;
-    case DOD3_FACE_DISGUSTED:
-        nose_scrunch += 1.0f * w;
-        ulip_raise += 0.85f * w;
-        cheek_lift += 0.65f * w;
-        brow_in -= 0.80f * w;
-        brow_mid -= 0.50f * w;
-        brow_pinch += 0.70f * w;
-        squint += 0.65f * w;
-        smile_l -= 0.55f * w;
-        smile_r -= 0.55f * w;
-        break;
-    case DOD3_FACE_SHOUT:
-        jaw_open += 1.0f * w;
-        brow_in -= 0.95f * w;
-        brow_mid -= 0.65f * w;
-        brow_pinch += 0.85f * w;
-        squint += 0.35f * w;
-        smile_l -= 0.45f * w;
-        smile_r -= 0.45f * w;
-        ulip_raise += 0.45f * w;
-        break;
-    case DOD3_FACE_SERENE:
-        smile_l += 0.50f * w;
-        smile_r += 0.50f * w;
-        cheek_lift += 0.30f * w;
-        brow_mid += 0.10f * w;
-        break;
-    default:
-        break;
-    }
-
-    smile_l = clampf(smile_l, -1.2f, 1.2f);
-    smile_r = clampf(smile_r, -1.2f, 1.2f);
-    jaw_open = clampf(jaw_open, 0.0f, 1.2f);
-    brow_in = clampf(brow_in, -1.2f, 1.2f);
-    brow_mid = clampf(brow_mid, -1.2f, 1.2f);
-    brow_out = clampf(brow_out, -1.2f, 1.2f);
-    brow_pinch = clampf(brow_pinch, 0.0f, 1.2f);
-    squint = clampf(squint, -1.0f, 1.0f);
-    cheek_lift = clampf(cheek_lift, 0.0f, 1.2f);
-    nose_scrunch = clampf(nose_scrunch, 0.0f, 1.2f);
-    ulip_raise = clampf(ulip_raise, 0.0f, 1.2f);
-
-    /* 1. Jaw open (cutscenes use 0..15 deg for speech, up to 18 deg for shout) */
-    if (jaw_open > 0.001f) rot_child(b.jaw, jaw_open * 16.0f, 0.0f, 0.0f);
-
-    /* 2. Mouth corners & upper lip (calibrated to BG00_10_M0010_E0030_SP ranges) */
-    shift_bone(b.l_mouth, -smile_l * 0.045f, smile_l * 0.060f, -smile_l * 0.035f);
-    shift_bone(b.r_mouth, +smile_r * 0.045f, smile_r * 0.060f, -smile_r * 0.035f);
-    shift_bone(b.l_ulip2, -smile_l * 0.050f, smile_l * 0.055f + ulip_raise * 0.035f, -smile_l * 0.030f);
-    shift_bone(b.r_ulip2, +smile_r * 0.050f, smile_r * 0.055f + ulip_raise * 0.035f, -smile_r * 0.030f);
-    shift_bone(b.l_ulip1, 0.0f, smile_l * 0.025f + ulip_raise * 0.055f, ulip_raise * 0.030f);
-    shift_bone(b.r_ulip1, 0.0f, smile_r * 0.025f + ulip_raise * 0.055f, ulip_raise * 0.030f);
-    shift_bone(b.c_ulip, 0.0f, ulip_raise * 0.045f + jaw_open * 0.020f, ulip_raise * 0.035f);
-    if (ulip_raise > 0.001f || jaw_open > 0.001f)
-        rot_child(b.c_ulip, -(ulip_raise * 12.0f + jaw_open * 6.0f), 0.0f, 0.0f);
-
-    /* 3. Cheeks & Nose (cutscenes: L/R_CHEEK1 dUp up to +0.058, dRight +-0.021) */
-    shift_bone(b.l_cheek1, -cheek_lift * 0.020f, cheek_lift * 0.058f, cheek_lift * 0.008f);
-    shift_bone(b.r_cheek1, +cheek_lift * 0.020f, cheek_lift * 0.058f, cheek_lift * 0.008f);
-    shift_bone(b.l_cheek2, -cheek_lift * 0.012f, cheek_lift * 0.020f, cheek_lift * 0.005f);
-    shift_bone(b.r_cheek2, +cheek_lift * 0.012f, cheek_lift * 0.020f, cheek_lift * 0.005f);
-    shift_bone(b.l_nose, +nose_scrunch * 0.010f, nose_scrunch * 0.030f, 0.0f);
-    shift_bone(b.r_nose, -nose_scrunch * 0.010f, nose_scrunch * 0.030f, 0.0f);
-
-    /* 4. Eyebrows (cutscenes: dUp down to -0.123, dFwd -0.014..-0.035, BROW2 rot ~7 deg) */
-    shift_bone(b.l_brow[0], +brow_pinch * 0.030f, brow_in * 0.095f, -brow_pinch * 0.012f);
-    shift_bone(b.r_brow[0], -brow_pinch * 0.030f, brow_in * 0.095f, -brow_pinch * 0.012f);
-    shift_bone(b.l_brow[1], +brow_pinch * 0.010f, brow_mid * 0.115f, -brow_pinch * 0.014f);
-    shift_bone(b.r_brow[1], -brow_pinch * 0.010f, brow_mid * 0.115f, -brow_pinch * 0.014f);
-    shift_bone(b.l_brow[2], 0.0f, brow_out * 0.100f, -brow_pinch * 0.020f);
-    shift_bone(b.r_brow[2], 0.0f, brow_out * 0.100f, -brow_pinch * 0.020f);
-
-    /* 5. Eyelids (cutscenes: ELID dUp [-0.161,+0.056] + pitch, LLID dUp +0.056) */
-    if (fabsf(squint) > 0.001f) {
-        if (squint > 0.0f) {
-            shift_bone(b.l_elid, 0.0f, -squint * 0.080f, -squint * 0.020f);
-            shift_bone(b.r_elid, 0.0f, -squint * 0.080f, -squint * 0.020f);
-            rot_child(b.l_elid, +squint * 18.0f, 0.0f, 0.0f);
-            rot_child(b.r_elid, +squint * 18.0f, 0.0f, 0.0f);
-            shift_bone(b.l_llid, 0.0f, +squint * 0.055f, +squint * 0.025f);
-            shift_bone(b.r_llid, 0.0f, +squint * 0.055f, +squint * 0.025f);
+    if (w > 0.001f) {
+        if (!has_eye_override && !has_mouth_override) {
+            /* Full-face authored presets. */
+            switch (p.preset) {
+            case DOD3_FACE_SMILE1:
+                add_pose(FXPOSE_SMILE_ALL1, w);
+                break;
+            case DOD3_FACE_SMILE2:
+                add_pose(FXPOSE_SMILE_ALL2, w);
+                break;
+            case DOD3_FACE_LAUGH:
+                add_pose(FXPOSE_LAUGH_ALL1, w);
+                break;
+            case DOD3_FACE_ANGRY:
+                add_pose(FXPOSE_EYE_ANGRY, w);
+                add_pose(FXPOSE_MOUTH_CLENCH, w);
+                break;
+            case DOD3_FACE_SAD:
+                add_pose(FXPOSE_SAD_ALL1, w);
+                break;
+            case DOD3_FACE_SURPRISED:
+                add_pose(FXPOSE_EYE_SURPRISE, w);
+                add_pose(FXPOSE_JAW_OPEN, 0.45f * w);
+                break;
+            case DOD3_FACE_DISGUSTED:
+                add_pose(FXPOSE_EYE_DISGUST, w);
+                add_pose(FXPOSE_MOUTH_DISGUST, w);
+                break;
+            case DOD3_FACE_SHOUT:
+                add_pose(FXPOSE_SHOUT_ALL1, w);
+                break;
+            case DOD3_FACE_SERENE:
+                add_pose(FXPOSE_EYE_HAPPY, w);
+                add_pose(FXPOSE_MOUTH_SMILE1, 0.70f * w);
+                break;
+            default:
+                break;
+            }
         } else {
-            const float wide = -squint;
-            shift_bone(b.l_elid, 0.0f, +wide * 0.055f, +wide * 0.006f);
-            shift_bone(b.r_elid, 0.0f, +wide * 0.055f, +wide * 0.006f);
-            rot_child(b.l_elid, -wide * 12.0f, 0.0f, 0.0f);
-            rot_child(b.r_elid, -wide * 12.0f, 0.0f, 0.0f);
+            /* Mix-and-match Eye + Mouth poses. */
+            static constexpr FaceFxPoseId kMouthMap[DOD3_MOUTH_POSE_COUNT] = {
+                FXPOSE_COUNT,       FXPOSE_MOUTH_SMILE1, FXPOSE_MOUTH_SMILE2, FXPOSE_MOUTH_SMILE3,
+                FXPOSE_MOUTH_LAUGH1, FXPOSE_MOUTH_LAUGH2, FXPOSE_MOUTH_SHOUT, FXPOSE_MOUTH_CLENCH,
+                FXPOSE_MOUTH_DISGUST,
+            };
+            if (has_eye_override) {
+                switch (p.eye_pose) {
+                case DOD3_EYE_ANGRY: add_pose(FXPOSE_EYE_ANGRY, w); break;
+                case DOD3_EYE_DISGUST: add_pose(FXPOSE_EYE_DISGUST, w); break;
+                case DOD3_EYE_SAD: add_pose(FXPOSE_EYE_SAD, w); break;
+                case DOD3_EYE_SURPRISE: add_pose(FXPOSE_EYE_SURPRISE, w); break;
+                case DOD3_EYE_HAPPY: add_pose(FXPOSE_EYE_HAPPY, w); break;
+                case DOD3_EYE_BLINK_BOTH:
+                    add_pose(FXPOSE_BLINK_LEFT, w);
+                    add_pose(FXPOSE_BLINK_RIGHT, w);
+                    break;
+                case DOD3_EYE_WINK_LEFT: add_pose(FXPOSE_BLINK_LEFT, w); break;
+                case DOD3_EYE_WINK_RIGHT: add_pose(FXPOSE_BLINK_RIGHT, w); break;
+                default: break;
+                }
+            } else {
+                switch (p.preset) {
+                case DOD3_FACE_SMILE1:
+                case DOD3_FACE_SMILE2:
+                case DOD3_FACE_LAUGH:
+                case DOD3_FACE_SERENE: add_pose(FXPOSE_EYE_HAPPY, w); break;
+                case DOD3_FACE_ANGRY:
+                case DOD3_FACE_SHOUT: add_pose(FXPOSE_EYE_ANGRY, w); break;
+                case DOD3_FACE_SAD: add_pose(FXPOSE_EYE_SAD, w); break;
+                case DOD3_FACE_SURPRISED: add_pose(FXPOSE_EYE_SURPRISE, w); break;
+                case DOD3_FACE_DISGUSTED: add_pose(FXPOSE_EYE_DISGUST, w); break;
+                default: break;
+                }
+            }
+            if (has_mouth_override) {
+                add_pose(kMouthMap[p.mouth_pose], w);
+            } else {
+                switch (p.preset) {
+                case DOD3_FACE_SMILE1:
+                case DOD3_FACE_SERENE: add_pose(FXPOSE_MOUTH_SMILE1, w); break;
+                case DOD3_FACE_SMILE2: add_pose(FXPOSE_MOUTH_SMILE2, w); break;
+                case DOD3_FACE_LAUGH: add_pose(FXPOSE_MOUTH_LAUGH1, w); break;
+                case DOD3_FACE_ANGRY: add_pose(FXPOSE_MOUTH_CLENCH, w); break;
+                case DOD3_FACE_SAD: add_pose(FXPOSE_FROWN_L, 0.75f * w); add_pose(FXPOSE_FROWN_R, 0.75f * w); break;
+                case DOD3_FACE_SURPRISED: add_pose(FXPOSE_JAW_OPEN, 0.45f * w); break;
+                case DOD3_FACE_DISGUSTED: add_pose(FXPOSE_MOUTH_DISGUST, w); break;
+                case DOD3_FACE_SHOUT: add_pose(FXPOSE_MOUTH_SHOUT, w); break;
+                default: break;
+                }
+            }
         }
     }
 
-    /* 6. Eye gaze (cutscenes: up to ~15.5 deg; cap at 16 deg H / 12 deg V) */
-    if (fabsf(p.eye_yaw) > 0.001f || fabsf(p.eye_pitch) > 0.001f) {
-        const float ey = p.eye_yaw * 16.0f;
-        const float ep = -p.eye_pitch * 12.0f; /* +eye_pitch = look up -> negative pitch_down */
-        rot_child(b.l_eye, ep, ey, 0.0f);
-        rot_child(b.r_eye, ep, ey, 0.0f);
+    /* Fine controls: authentic FACS Action Units & Gaze poses from FaceFX. */
+    if (p.mouth_open > 0.001f) add_pose(FXPOSE_JAW_OPEN, p.mouth_open);
+    if (p.smile > 0.001f) {
+        add_pose(FXPOSE_SMILE_L, p.smile);
+        add_pose(FXPOSE_SMILE_R, p.smile);
+    } else if (p.smile < -0.001f) {
+        add_pose(FXPOSE_FROWN_L, -p.smile);
+        add_pose(FXPOSE_FROWN_R, -p.smile);
+    }
+    if (p.brow > 0.001f) {
+        add_pose(FXPOSE_BROW_UP_L, p.brow);
+        add_pose(FXPOSE_BROW_UP_R, p.brow);
+        add_pose(FXPOSE_BROW_IN_UP_L, 0.45f * p.brow);
+        add_pose(FXPOSE_BROW_IN_UP_R, 0.45f * p.brow);
+    } else if (p.brow < -0.001f) {
+        const float f = -p.brow;
+        add_pose(FXPOSE_BROW_DN_L, f);
+        add_pose(FXPOSE_BROW_DN_R, f);
+        add_pose(FXPOSE_BROW_TWEAK_DN_L, 0.65f * f);
+        add_pose(FXPOSE_BROW_TWEAK_DN_R, 0.65f * f);
+    }
+    if (p.eye_yaw > 0.001f) add_pose(FXPOSE_GAZE_RIGHT, p.eye_yaw);
+    else if (p.eye_yaw < -0.001f) add_pose(FXPOSE_GAZE_LEFT, -p.eye_yaw);
+    if (p.eye_pitch > 0.001f) add_pose(FXPOSE_GAZE_UP, p.eye_pitch);
+    else if (p.eye_pitch < -0.001f) add_pose(FXPOSE_GAZE_DOWN, -p.eye_pitch);
+
+    /* Apply accumulated FaceFX translation & rotation deltas to LocalAtoms. */
+    for (int k = 0; k < kFaceFxBoneCount; k++) {
+        const int bi = b.fx_bones[k];
+        if (bi < 0 || bi >= num) continue;
+        const FaceVec3& dp = accum_dp[k];
+        const FaceVec3& rv = accum_rv[k];
+        if (fabsf(dp.x) > 1e-5f || fabsf(dp.y) > 1e-5f || fabsf(dp.z) > 1e-5f) {
+            write_pos(bi, fv_add(read_pos(bi), dp));
+        }
+        const float ang = fv_len(rv);
+        if (ang > 1e-5f) {
+            const FaceVec3 ax = fv_mul(rv, 1.0f / ang);
+            const FaceQuat dq = fq_axis_angle(ax, ang);
+            write_rot(bi, fq_norm(fq_mul(dq, read_rot(bi))));
+        }
     }
 
-    /* 7. Head turn / pitch / tilt (right-multiply in HEAD-local space) */
+    /* Head turn / pitch / tilt (right-multiply in HEAD-local space). */
     if (fabsf(p.head_yaw) > 0.05f || fabsf(p.head_pitch) > 0.05f || fabsf(p.head_roll) > 0.05f) {
+        const FaceVec3 p_leye = read_pos(b.l_eye);
+        const FaceVec3 p_reye = read_pos(b.r_eye);
+        const FaceVec3 eye_mid = fv_mul(fv_add(p_leye, p_reye), 0.5f);
+        const FaceVec3 right = fv_norm(fv_sub(p_reye, p_leye), { -1.0f, 0.0f, 0.0f });
+        FaceVec3 up_top = eye_mid;
+        if (b.l_brow2 >= 0 && b.l_brow2 < num && b.r_brow2 >= 0 && b.r_brow2 < num)
+            up_top = fv_mul(fv_add(read_pos(b.l_brow2), read_pos(b.r_brow2)), 0.5f);
+        const FaceVec3 up_bot = (b.c_ulip >= 0 && b.c_ulip < num) ? read_pos(b.c_ulip) : read_pos(b.jaw);
+        const FaceVec3 up_ref = fv_sub(up_top, up_bot);
+        const FaceVec3 up = fv_norm(fv_sub(up_ref, fv_mul(right, fv_dot(up_ref, right))), { 0.0f, -1.0f, 0.0f });
+        FaceVec3 fwd = fv_norm(fv_cross(up, right), { 0.0f, 0.0f, 1.0f });
+        if (fv_dot(fwd, eye_mid) < 0.0f) fwd = fv_mul(fwd, -1.0f);
+        const float rh = (fv_dot(fv_cross(right, up), fwd) >= 0.0f) ? 1.0f : -1.0f;
+
         FaceQuat qh = { 0.0f, 0.0f, 0.0f, 1.0f };
         if (fabsf(p.head_yaw) >= 0.05f)
             qh = fq_mul(qh, fq_axis_angle(up, -p.head_yaw * kRadian * rh));
@@ -634,33 +601,18 @@ void face_scan_catalog(bool force)
                 if (!bn[0]) continue;
                 const int idx = (int)bi;
                 if (str_ieq(bn, "HEAD")) bones.head = idx;
-                else if (str_ieq(bn, "NECK")) bones.neck = idx;
                 else if (str_ieq(bn, "JAW")) bones.jaw = idx;
                 else if (str_ieq(bn, "l_eye")) bones.l_eye = idx;
                 else if (str_ieq(bn, "r_eye")) bones.r_eye = idx;
-                else if (str_ieq(bn, "L_ELID")) bones.l_elid = idx;
-                else if (str_ieq(bn, "R_ELID")) bones.r_elid = idx;
-                else if (str_ieq(bn, "L_LLID")) bones.l_llid = idx;
-                else if (str_ieq(bn, "R_LLID")) bones.r_llid = idx;
-                else if (str_ieq(bn, "L_BROW1")) bones.l_brow[0] = idx;
-                else if (str_ieq(bn, "L_BROW2")) bones.l_brow[1] = idx;
-                else if (str_ieq(bn, "L_BROW3")) bones.l_brow[2] = idx;
-                else if (str_ieq(bn, "R_BROW1")) bones.r_brow[0] = idx;
-                else if (str_ieq(bn, "R_BROW2")) bones.r_brow[1] = idx;
-                else if (str_ieq(bn, "R_BROW3")) bones.r_brow[2] = idx;
-                else if (str_ieq(bn, "L_MOUTH1")) bones.l_mouth = idx;
-                else if (str_ieq(bn, "R_MOUTH1")) bones.r_mouth = idx;
                 else if (str_ieq(bn, "C_ULIP1")) bones.c_ulip = idx;
-                else if (str_ieq(bn, "L_ULIP1")) bones.l_ulip1 = idx;
-                else if (str_ieq(bn, "L_ULIP2")) bones.l_ulip2 = idx;
-                else if (str_ieq(bn, "R_ULIP1")) bones.r_ulip1 = idx;
-                else if (str_ieq(bn, "R_ULIP2")) bones.r_ulip2 = idx;
-                else if (str_ieq(bn, "L_CHEEK1")) bones.l_cheek1 = idx;
-                else if (str_ieq(bn, "L_CHEEK2")) bones.l_cheek2 = idx;
-                else if (str_ieq(bn, "R_CHEEK1")) bones.r_cheek1 = idx;
-                else if (str_ieq(bn, "R_CHEEK2")) bones.r_cheek2 = idx;
-                else if (str_ieq(bn, "L_NOSE")) bones.l_nose = idx;
-                else if (str_ieq(bn, "R_NOSE")) bones.r_nose = idx;
+                else if (str_ieq(bn, "L_BROW2")) bones.l_brow2 = idx;
+                else if (str_ieq(bn, "R_BROW2")) bones.r_brow2 = idx;
+                for (int k = 0; k < kFaceFxBoneCount; k++) {
+                    if (str_ieq(bn, kFaceFxBoneNames[k])) {
+                        bones.fx_bones[k] = idx;
+                        break;
+                    }
+                }
             }
             bones.valid = (bones.head >= 0 && bones.l_eye >= 0 && bones.r_eye >= 0 && bones.jaw >= 0);
         }
@@ -694,6 +646,8 @@ void face_apply_cmds()
     } else if (cmd.has_params) {
         Dod3FaceParams p = cmd.req_params;
         if (p.preset < 0 || p.preset >= DOD3_FACE_PRESET_COUNT) p.preset = DOD3_FACE_NEUTRAL;
+        if (p.eye_pose < 0 || p.eye_pose >= DOD3_EYE_POSE_COUNT) p.eye_pose = DOD3_EYE_FROM_PRESET;
+        if (p.mouth_pose < 0 || p.mouth_pose >= DOD3_MOUTH_POSE_COUNT) p.mouth_pose = DOD3_MOUTH_FROM_PRESET;
         p.intensity = clampf(p.intensity, 0.0f, 1.0f);
         p.wink = clampf(p.wink, 0.0f, 1.0f);
         p.mouth_open = clampf(p.mouth_open, 0.0f, 1.0f);
@@ -769,6 +723,8 @@ void dod3_photomode_face_apply_preset(int preset_id)
     std::lock_guard<std::mutex> lk(s_face_mu);
     Dod3FaceParams p = s_face_cmd.has_params ? s_face_cmd.req_params : s_face_params;
     p.preset = (preset_id >= 0 && preset_id < DOD3_FACE_PRESET_COUNT) ? preset_id : DOD3_FACE_NEUTRAL;
+    p.eye_pose = DOD3_EYE_FROM_PRESET;
+    p.mouth_pose = DOD3_MOUTH_FROM_PRESET;
     if (p.preset == DOD3_FACE_NEUTRAL) {
         p.mouth_open = 0.0f;
         p.smile = 0.0f;

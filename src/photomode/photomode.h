@@ -139,12 +139,12 @@ void dod3_photomode_pose_set_speed(float speed);
 void dod3_photomode_pose_restore();
 void dod3_photomode_pose_refresh();
 
-/* Photomode Face / Expression (morph Wink + 34-bone facial rig, EBOOT 1.01). */
+/* Photomode Face / Expression (morph Wink + Access Games FaceFX bone rig, EBOOT 1.01). */
 enum Dod3FacePreset {
     DOD3_FACE_NEUTRAL = 0,
-    DOD3_FACE_SMILE,
-    DOD3_FACE_SMIRK,
-    DOD3_FACE_HAPPY,
+    DOD3_FACE_SMILE1,
+    DOD3_FACE_SMILE2,
+    DOD3_FACE_LAUGH,
     DOD3_FACE_ANGRY,
     DOD3_FACE_SAD,
     DOD3_FACE_SURPRISED,
@@ -154,13 +154,41 @@ enum Dod3FacePreset {
     DOD3_FACE_PRESET_COUNT
 };
 
+enum Dod3FaceEyePose {
+    DOD3_EYE_FROM_PRESET = 0,
+    DOD3_EYE_ANGRY,
+    DOD3_EYE_DISGUST,
+    DOD3_EYE_SAD,
+    DOD3_EYE_SURPRISE,
+    DOD3_EYE_HAPPY,
+    DOD3_EYE_BLINK_BOTH,
+    DOD3_EYE_WINK_LEFT,
+    DOD3_EYE_WINK_RIGHT,
+    DOD3_EYE_POSE_COUNT
+};
+
+enum Dod3FaceMouthPose {
+    DOD3_MOUTH_FROM_PRESET = 0,
+    DOD3_MOUTH_SMILE1,
+    DOD3_MOUTH_SMILE2,
+    DOD3_MOUTH_SMILE3,
+    DOD3_MOUTH_LAUGH1,
+    DOD3_MOUTH_LAUGH2,
+    DOD3_MOUTH_SHOUT,
+    DOD3_MOUTH_CLENCH,
+    DOD3_MOUTH_DISGUST,
+    DOD3_MOUTH_POSE_COUNT
+};
+
 struct Dod3FaceParams {
     int preset = DOD3_FACE_NEUTRAL;
-    float intensity = 1.0f;     /* 0..1 preset strength */
+    int eye_pose = DOD3_EYE_FROM_PRESET;
+    int mouth_pose = DOD3_MOUTH_FROM_PRESET;
+    float intensity = 1.0f;     /* 0..1 preset / pose strength */
     float wink = 0.0f;          /* 0..1 native Wink/Blink morph target */
-    float mouth_open = 0.0f;    /* 0..1 jaw open */
-    float smile = 0.0f;         /* -1 (frown) .. +1 (smile) */
-    float brow = 0.0f;          /* -1 (angry) .. +1 (raised/surprised) */
+    float mouth_open = 0.0f;    /* 0..1 AU26 jaw open */
+    float smile = 0.0f;         /* -1 (AU15 frown) .. +1 (AU12 smile) */
+    float brow = 0.0f;          /* -1 (furrow) .. +1 (raised) */
     float eye_yaw = 0.0f;       /* -1..+1 horizontal eye gaze */
     float eye_pitch = 0.0f;     /* -1..+1 vertical eye gaze */
     float head_yaw = 0.0f;      /* degrees (-60..+60) */

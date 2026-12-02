@@ -572,8 +572,16 @@ void draw_photomode_panel(const Fonts& fonts, float W, float H, const Dod3Photom
                     if (ImGui::Button("Refresh##FaceEmptyRefresh")) dod3_photomode_face_refresh();
                 } else {
                     static const char* kFacePresetNames[DOD3_FACE_PRESET_COUNT] = {
-                        "Neutral", "Smile", "Smirk", "Happy", "Angry",
+                        "Neutral", "Smile 1", "Smile 2", "Laugh", "Angry",
                         "Sad", "Surprised", "Disgusted", "Shout", "Serene"
+                    };
+                    static const char* kEyePoseNames[DOD3_EYE_POSE_COUNT] = {
+                        "(From Preset)", "Angry", "Disgust", "Sad", "Surprise", "Happy",
+                        "Blink Both", "Wink Left", "Wink Right"
+                    };
+                    static const char* kMouthPoseNames[DOD3_MOUTH_POSE_COUNT] = {
+                        "(From Preset)", "Smile 1", "Smile 2", "Smile 3",
+                        "Laugh 1", "Laugh 2", "Shout", "Clench", "Disgust"
                     };
                     Dod3FaceParams fp = face.params;
                     bool face_dirty = false;
@@ -613,14 +621,28 @@ void draw_photomode_panel(const Fonts& fonts, float W, float H, const Dod3Photom
                         }
 
                         ImGui::Spacing();
+                        const bool has_pose = (fp.preset != DOD3_FACE_NEUTRAL ||
+                                               fp.eye_pose != DOD3_EYE_FROM_PRESET ||
+                                               fp.mouth_pose != DOD3_MOUTH_FROM_PRESET);
                         float intensity_pct = fp.intensity * 100.0f;
-                        ImGui::BeginDisabled(fp.preset == DOD3_FACE_NEUTRAL);
+                        ImGui::BeginDisabled(!has_pose);
                         ImGui::SetNextItemWidth(-px(95));
                         if (ImGui::SliderFloat("Intensity", &intensity_pct, 0.0f, 100.0f, "%.0f%%")) {
                             fp.intensity = intensity_pct / 100.0f;
                             face_dirty = true;
                         }
                         ImGui::EndDisabled();
+
+                        ImGui::SetNextItemWidth(-px(95));
+                        if (ImGui::Combo("Eye Pose", &fp.eye_pose, kEyePoseNames, DOD3_EYE_POSE_COUNT)) {
+                            if (fp.eye_pose != DOD3_EYE_FROM_PRESET && fp.intensity < 0.05f) fp.intensity = 1.0f;
+                            face_dirty = true;
+                        }
+                        ImGui::SetNextItemWidth(-px(95));
+                        if (ImGui::Combo("Mouth Pose", &fp.mouth_pose, kMouthPoseNames, DOD3_MOUTH_POSE_COUNT)) {
+                            if (fp.mouth_pose != DOD3_MOUTH_FROM_PRESET && fp.intensity < 0.05f) fp.intensity = 1.0f;
+                            face_dirty = true;
+                        }
                     }
 
                     if (face.has_wink) {
