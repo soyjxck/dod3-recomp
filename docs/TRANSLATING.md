@@ -6,9 +6,11 @@ letters. A translation is one text file, and you can try it with a release
 you have downloaded: nothing has to be built.
 
 Russian, Spanish and French are in the repository (`lang/ru.po`, `lang/es.po`,
-`lang/fr.po`). They are first versions and have not been read by native
-speakers: a correction is as welcome as a new language, and is made the same
-way, by editing the file.
+`lang/fr.po`). The Russian has been proofread by a native speaker,
+[ASODEX-Project](https://github.com/ASODEX-Project). The Spanish and the
+French are first versions and have not been read by native speakers: a
+correction is as welcome as a new language, and is made the same way, by
+editing the file.
 
 What this covers: every sentence of those two windows, the messages of the
 install (what a file was recognised as, what went wrong) included. What it
