@@ -1,6 +1,7 @@
 /* A console title with the game in it, as one file: the front end
  * (console_package.h). The C++ library alone. */
 #include "console_package.h"
+#include "package_ps4.h"
 
 #include <algorithm>
 #include <cctype>
@@ -575,6 +576,8 @@ const std::vector<PackageTarget>& package_targets()
         { "ps5-folder", "",
           "PlayStation 5: the title's folder with the game in it, PPSA93100, to copy to /data/homebrew/",
           ps5_title_identity, write_folder, verify_folder },
+        { "ps4", ".pkg", "PlayStation 4: a package of the title with the game in it, installed by GoldHEN's package installer",
+          ps4_title_identity, package_write_ps4, package_verify_ps4 },
     };
     return targets;
 }

@@ -867,7 +867,8 @@ if(NOT DOD3_HOST_CONSOLE)
     add_executable(dod3_console_package EXCLUDE_FROM_ALL
         src/install/console_package_main.cpp
         src/install/console_package.cpp
-        src/install/package_ps5.cpp)
+        src/install/package_ps5.cpp
+        src/install/package_ps4.cpp)
 endif()
 
 # The lifted SPU sources use bare #include "spu_context.h". Scope that include
