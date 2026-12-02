@@ -66,7 +66,8 @@ env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS -u LIBS \
 ninja -C "$build" -j "$jobs" dod3_eboot > "$build/build.log" 2>&1 ||
     { grep -E "^FAILED|rror:|undefined symbol|check-oelf" "$build/build.log" | cut -c1-300 | head -40 >&2
       echo "the build failed ($build/build.log)" >&2; exit 1; }
-grep -h "check-oelf" "$build/build.log" | sed 's/^-- //' | cut -c1-200
+# (the layout check's line; none when nothing had to be built again)
+{ grep -h "check-oelf" "$build/build.log" || true; } | sed 's/^-- //' | cut -c1-200
 
 # What the game reads from beside itself.
 beside="$build/beside"
