@@ -545,6 +545,17 @@ else()
     set(DOD3_LINKS_PROGRAM ON)
 endif()
 
+# A console title with the game in it, as one file (src/install/console_package.h,
+# docs/CONSOLES.md): a program of its own, on the computer that has the game
+# installed. Not part of the default build:
+#   cmake --build <dir> --target dod3_console_package
+if(NOT DOD3_HOST_CONSOLE)
+    add_executable(dod3_console_package EXCLUDE_FROM_ALL
+        src/install/console_package_main.cpp
+        src/install/console_package.cpp
+        src/install/package_ps5.cpp)
+endif()
+
 # The lifted SPU sources use bare #include "spu_context.h". Scope that include
 # directory (and their flags) to those TUs alone: adding it to the whole target
 # changes the compile command of every lifted PPU TU, and those are large enough
