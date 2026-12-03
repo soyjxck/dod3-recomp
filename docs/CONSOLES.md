@@ -48,6 +48,7 @@ toolchain file sets it) and in the sources by `PS3RECOMP_HOST_CONSOLE`:
   | `game/disc/`, `elf/EBOOT_101.ELF` | the installed game, as the setup lays it out on a computer |
   | `dod3.ini` | the settings the title came with |
   | `shaders/override/` | the port's own post-processing shader |
+  | `shaders/guest/` | a list of the game's pipelines, if there is one (below) |
 
   | In the data folder | |
   | --- | --- |
@@ -108,8 +109,20 @@ met, and compiled by the driver. Two caches keep that to the first time:
   PlayStation 5, RADV's), which the title puts in `radv-shader-cache` in its
   data folder.
 
-Both are in the data folder. Neither is shipped: a first visit to each place
-compiles as it goes.
+Both are in the data folder. Neither is shipped.
+
+A pipeline is built in the background (a third of the title's processors,
+`RSX_ASYNC_THREADS` sets another number) and the game does not wait for it
+beyond 8 ms a frame: what is drawn with it appears a few frames late, the
+first time. `RSX_ASYNC_SHADERS=0` builds it where it is met, as before.
+
+With a list of the game's pipelines in the content, `shaders/guest/`
+(`guest_pipelines.txt` and `guest_programs.bin`, [TECHNICAL.md](TECHNICAL.md)'s
+guest list), they are all built in the background from the start on, a
+draw's own first (`RSX_GUEST_PREWARM`). The list holds the game's own
+programs, so it is in no release and not in the repository, and
+`tools/package_ps5.sh` refuses a title with one in it: its owner copies it
+beside the installed game.
 
 ## Building
 

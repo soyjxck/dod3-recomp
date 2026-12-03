@@ -174,6 +174,11 @@ extern "C" int dod3_console_setup(void)
     /* and the Vulkan driver's cache of compiled pipelines (Mesa's; a
      * PlayStation 5's driver would put it in the content otherwise). */
     dod3_setenv("MESA_SHADER_CACHE_DIR", in_data("radv-shader-cache").c_str(), 0);
+    /* A list of the game's pipelines, if the title's content has one (the
+     * draw engine's guest list, docs/CONSOLES.md): built from the first second
+     * on, in the background, instead of as each is first drawn. */
+    if (fs::exists(content / "shaders/guest/guest_pipelines.txt", ec))
+        dod3_setenv("RSX_GUEST_PREWARM", in_content("shaders/guest").c_str(), 0);
     /* (Mesa lets that cache grow to 1 GB; a console's data folder may have a
      * fixed size, tools/package_ps5.sh: half of that) */
     dod3_setenv("MESA_SHADER_CACHE_MAX_SIZE", "512M", 0);
