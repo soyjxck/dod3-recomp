@@ -84,6 +84,7 @@ const char* dod3_settings_path();   /* main.cpp: the dod3.ini read at boot, or t
 extern "C" void rsx_present_set_screen_aspect(float aspect);    /* rsx_draw_engine.h */
 extern "C" float rsx_present_window_aspect(void);
 void dod3_hud_aspect(int phase, uint32_t canvas, bool on);       /* src/patches/hud_aspect.cpp */
+bool dod3_menu_pages();                                           /* src/patches/menu_patch.cpp */
 bool dod3_dlc_jpvoice();                                          /* src/kernel/mods.cpp */
 const char* dod3_menu_language();
 void dod3_quit();                                                 /* src/main.cpp */                                        /* src/kernel/mods.cpp */
@@ -452,6 +453,7 @@ struct Row {
 const char* const kQuitKey = "DOD3_QUIT";   /* Quit Game's row: a name only, never in dod3.ini */
 std::vector<Row> s_rows;            /* every page's */
 const int NPAGES = 5;
+const size_t MAX_ROWS = 7;    /* a page's, the layout's (tools/menu_patch.py) */
 std::vector<int> s_page_rows[NPAGES];   /* each page's, in order */
 int s_page;                         /* the page open; -1: every page (Restore Defaults) */
 bool s_init;
@@ -824,6 +826,10 @@ void init_rows()
         for (const auto& c : a.choices) r.choices.push_back({ c.first, c.second });
         r.page = a.page;
         r.apply_fn = a.apply;
+        /* a mod's script package that this version's pages could not be put into has no Quit Game
+         * page, but may have an earlier version's pages: the row is on System Settings then */
+        if (r.page == PAGE_QUIT && !dod3_menu_pages() && s_page_rows[PAGE_SYSTEM].size() < MAX_ROWS)
+            r.page = PAGE_SYSTEM;
         read_current(r, r.running);
         r.saved = r.pending = r.running;
         s_page_rows[r.page].push_back((int)s_rows.size());
@@ -891,7 +897,7 @@ void apply()
     each([&](Row& r) {
         if (r.pending == r.saved) return;
         const char* v = r.pending >= 0 ? r.choices[r.pending].value : r.other.c_str();
-        if (r.page == PAGE_QUIT) {   /* Exit to Desktop: Yes, and nothing to keep */
+        if (!strcmp(r.key, kQuitKey)) {   /* Exit to Desktop: Yes, and nothing to keep */
             r.pending = r.saved;
             if (v) dod3_quit();
             return;
