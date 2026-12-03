@@ -153,6 +153,7 @@ void dod3_ovl_register(uint32_t addr, void (*fn)(ppu_context*))
 {
     ovl_fns().push_back({ addr, fn });
 }
+extern thread_local void (*t_chk_tramp)(void*);   /* a tail call a copy leaves (the generated files define it) */
 void dod3_ovl_call(ppu_context* ctx, uint32_t code)
 {
     std::vector<OvlFn>& v = ovl_fns();
@@ -162,7 +163,15 @@ void dod3_ovl_call(ppu_context* ctx, uint32_t code)
         std::sort(v.begin(), v.end(), [](const OvlFn& a, const OvlFn& b) { return a.addr < b.addr; });
     });
     const auto it = std::lower_bound(v.begin(), v.end(), code, [](const OvlFn& a, uint32_t c) { return a.addr < c; });
-    if (it != v.end() && it->addr == code) return it->fn(ctx);
+    if (it != v.end() && it->addr == code) {
+        it->fn(ctx);
+        while (t_chk_tramp) {          /* as the copies' own calls do */
+            void (*f)(void*) = t_chk_tramp;
+            t_chk_tramp = nullptr;
+            f((void*)ctx);
+        }
+        return;
+    }
     dod3_ovl_give_up(code, "a call to");
 }
 
