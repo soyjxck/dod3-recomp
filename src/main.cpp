@@ -110,6 +110,7 @@ int dod3_setup_linux(const char* base_dir, int force);
  * folder instead of a current one, no window, no arguments, and an end that
  * is asked of the system. */
 #include "host_console.h"
+#include "console_prof.h"
 extern "C" {   /* src/os/console/setup_console.cpp */
 const char* dod3_console_content_dir(void);
 const char* dod3_console_data_dir(void);
@@ -1666,7 +1667,10 @@ static DWORD WINAPI frame_clock(LPVOID)
             static uint64_t mem_last = 0;
             if (now - mem_last >= 30000000ull) {
                 mem_last = now;
-                fprintf(stderr, "[console] guest memory committed: %zu MiB\n", ps3_console_vm_committed() >> 20);
+                size_t heap_left = 0, heap = 0;
+                ps3_console_heap_budget(&heap_left, &heap);
+                fprintf(stderr, "[console] guest memory committed: %zu MiB; heap: %zu of %zu MiB left\n",
+                        ps3_console_vm_committed() >> 20, heap_left >> 20, heap >> 20);
             }
         }
 #endif

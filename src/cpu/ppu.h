@@ -7,7 +7,13 @@
 #include "ppu_recomp.h"
 
 extern "C" uint8_t* vm_base;
+#ifdef PS3RECOMP_CTX_TRAMPOLINE      /* the context's, as in the lifted code */
+#ifndef g_trampoline_fn
+#define g_trampoline_fn (ctx->trampoline_fn)
+#endif
+#else
 extern "C" PPU_THREAD_LOCAL void (*g_trampoline_fn)(void*);
+#endif
 
 /* Finish any tail call a lifted body left in the trampoline (its caller
  * would run it next), so a call into lifted code returns when it is done. */
