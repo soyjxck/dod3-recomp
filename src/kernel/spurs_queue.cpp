@@ -283,8 +283,8 @@ static void queue_changed()
 {
     s_wait_gen.fetch_add(1, std::memory_order_release);
     if (s_waiters.load(std::memory_order_acquire)) {
-        std::lock_guard<std::mutex> lk(s_wait_mu);
-        s_wait_cv.notify_all();
+        { std::lock_guard<std::mutex> lk(s_wait_mu); }   /* a waiter between its look and its sleep */
+        s_wait_cv.notify_all();   /* with the lock free: the woken thread takes it first */
     }
 }
 
