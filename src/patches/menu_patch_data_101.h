@@ -1270,3 +1270,182 @@ static const unsigned char k_menu_patch_ops[] = {
     0x00,0xe3,0x00,0xae,0x02,0x00,0x00,0x02,0x00,0x00,0x00,0x01,0x01,0x00,0x00,0x00,
     0xe3,0x00,0xb1,0x02,0x00,0x00,0x80,0x00,0x00,0x00
 };
+/* For a mod's package (src/patches/script_package.cpp). What it has to have in
+ * common with the original for the functions' numbers to mean the same in it: the
+ * first names, imports and exports, so many of each; and the properties and structs
+ * (the exports of these classes). */
+static const unsigned k_menu_patch_tables[3] = { 30461, 1082, 53183 };
+static const char k_menu_patch_tables_sha1[] = "f45a7494d87587ceea02bf3e670b61a2b5548948";
+static const int k_menu_patch_props[] = { -183, -182, -180, -178, -176, -175, -173, -170, -168, -167, -165, -164, -163 };
+static const char k_menu_patch_props_sha1[] = "17678e79f6f0c9f0c1334809663f5e6afec0bde0";
+/* the groups: what each is; in whole or not at all; the group it is of no use without (or -1) */
+static const struct {
+    const char* what;
+    bool whole;
+    int needs;
+} k_menu_patch_groups[] = {
+    { "the Settings pages", true, -1 },
+    { "the Aspect Ratio setting's wider view", true, -1 },
+    { "the full-screen layers in a wider view", false, 1 },
+    { "the Field of View setting", false, -1 },
+    { "the mouse on the camera, and the stick's speed at any frame rate", true, -1 },
+    { "Skip Intro", false, -1 },
+    { "the view left clear behind the Graphics page", false, -1 },
+    { "the DLC chapters' Japanese voices", false, -1 },
+    { "the question before quitting", false, -1 },
+    { "Quit Game on the title menu", true, 8 },
+    { "Quit to Desktop on the Select menu", true, 8 },
+};
+static const int k_menu_patch_menu_group = 0;   /* the Settings pages */
+/* per function, as the ops have them: its name, its group, where its body is in the
+ * original, and the SHA-1s of that body and of the new one */
+static const struct {
+    const char* name;
+    int group;
+    unsigned at;
+    const char* orig;
+    const char* now;
+} k_menu_patch_fns[] = {
+    { "Sqex03GameCamera.UpdateViewTarget", 3, 5734247,
+      "43c09810d3b74e6e9c6f15cb39538e95bb094749", "96f191ad89655d242c8ff2f9ba6a13e221d57a29" },
+    { "Sqex03GameCamera.DoUpdateCamera", 1, 5736589,
+      "1737e3df8e06816ecd86fb23151b71e5edfc94fc", "ea1241ae3bc742287e55f839e75ea592ab638672" },
+    { "Sqex03GameHUDCommonSelect.DrawYesNo", 8, 5774875,
+      "0806fadff4d94681c98c546e79aed1e2aaefcaf5", "bb62d86c46f567e6208471368b55d356ded88dc8" },
+    { "Sqex03GameHUDNowLoading.DrawFilter", 2, 5786202,
+      "25a6ef02a345ef7eef885b0a631e5bc1ee587e4a", "e3efcaae99fe2df81ac8d37a6615f3a8042a2e2f" },
+    { "Sqex03UtilFade.Draw", 2, 5803807,
+      "d5f8ed7604ca24752647d16977b860afe0b79f07", "b210c3f834492aba193ec88614ab0f442cc3533b" },
+    { "Sqex03GameHUD.DrawHUD", 1, 5818671,
+      "0bee3500e3e38c9b799c9c4419be766ebb4ec2cf", "4819c5e1579ce8c33ed06e3e1971944a930bb301" },
+    { "Sqex03GameHUD.FilterDraw", 2, 5841433,
+      "31c60643f9b1622b4229bdf912f1638ca9dd8181", "f1c169e1b4a9e14cfad8f0ac7a3484c0859dc99a" },
+    { "Sqex03GameHUDBattle.Draw", 2, 5878573,
+      "61bbcb75ae5cd599778df0bd34daf8d3fa06a24e", "e3648f3b29a7e7b7a92bcc2bf0a3d7f19230ddef" },
+    { "Sqex03GameHUDBook.UpdateFadeOut", 7, 5907078,
+      "12aeba865846feef99ff83fa6909efc564b6f387", "2789c50fbc8c11d665fd0aad4d28e26aeb25b265" },
+    { "Sqex03GameHUDBook.Draw", 2, 5907775,
+      "50d30c88b6787a1d16e5c74272474d5a541ca0aa", "5c7e58b560f32e3c31bacf105009d78249c13351" },
+    { "Sqex03GameHUDCommon.DrawPause_Battle", 2, 5991589,
+      "b0600bdf72163923ee614e597fac7a310fa641d3", "e8d09143747843912db0219db8a62ff31cd3ba11" },
+    { "Sqex03GameHUDQuestFailed.Draw", 2, 6012613,
+      "6995d160127bff23a28651e288fdd057eccdc587", "5228c16381b46787054defcd3ee2d336be14471f" },
+    { "Sqex03GameHUDContinue.Draw", 2, 6020908,
+      "802cac85477dc3a8f89092759a1c9f982a4d3069", "0e58ca9141e43fb4d5d4ec59d463b8a2aa4a05cf" },
+    { "Sqex03GameHUDDebugTitle.Draw", 2, 6039505,
+      "add16bf114ad7889074808a56fb26965c9af6b2b", "06e0f77e530de0fad6b81d0dd57a17cc894f6a30" },
+    { "Sqex03GameHUDDying.Draw", 2, 6096196,
+      "95de1ddbc588d7918f2dd1436e34d75dfcb92d00", "05db59c0596d799f3452f11521de89e8232dc473" },
+    { "Sqex03GameHUDMap.Draw", 1, 6127060,
+      "80adbc54722c45eb1bec40bb4cd331e7a2ef4609", "c4f29b4540a1c4c60209b9fff0129a3d3457599b" },
+    { "Sqex03GameHUDOption.Initialize", 0, 6161850,
+      "91606656d6c18cfbcdb3222e4bed7ccb74ae1f47", "1e2f6a869c2cc6ae72c19c5bbacb0c37928a8531" },
+    { "Sqex03GameHUDOption.Update", 0, 6162558,
+      "9d73b1d7f96f1c0637a65a4525730ace34f152e9", "b1322306155ddd3e4a2100064b7f7e2971a15ecf" },
+    { "Sqex03GameHUDOption.Draw", 0, 6163140,
+      "f93e018bf0202be158df419783c983c04a7494cc", "85f8c83cb2243edb2307482e4f7196e5ccbdf753" },
+    { "Sqex03GameHUDOptionDisplay.UpdateSelect", 0, 6202847,
+      "8912244a193d3cddad87104b4dd994d2786390eb", "e359852992dfe1b34626bae0bec9d41fbc49f51e" },
+    { "Sqex03GameHUDOptionDisplay.InitValue", 0, 6203625,
+      "34a24e655713efcbc448b4a583f6a7a4894288bf", "7502d581e7384db10893757abcf57293faf6ef9c" },
+    { "Sqex03GameHUDOptionDisplay.ResetValue", 0, 6203759,
+      "28be28eda10169275b14be17427fcca757cda2de", "eac8663c9887400e3bf077833e983de0a6e3ebd6" },
+    { "Sqex03GameHUDOptionDisplay.ReflectValue", 0, 6203823,
+      "2936308e447bc02e6236e9386f4079d22e10a38c", "264c00bbf17908465d22788eda416bdf5eff271e" },
+    { "Sqex03GameHUDOptionDisplay.IsChangeValue", 0, 6204021,
+      "678e1f730b5f6298e5203a2ff959c493f6d4d27e", "6d0cef869d041e7a3df3cbcb64cb56ed0b3dd4ab" },
+    { "Sqex03GameHUDOptionDisplay.OperateValue", 0, 6204279,
+      "ce9009eb7048d39174d000e94cabc85381249286", "c7250c265d5ca714292e45ef8e9ab9dccbc79e28" },
+    { "Sqex03GameHUDOptionDisplay.Draw", 0, 6204652,
+      "7a8c3d592fc3bb40fc8b18ac922786c439464d6a", "bc7bab6a14947958e9b26d1578451ac6384a70f1" },
+    { "Sqex03GameHUDOptionDisplay.DrawDetail", 0, 6207048,
+      "052105222f96461d9b66e64fd2b1e9fae86432ba", "deef7cafd8d76412a23643edeb2dae02ca24476a" },
+    { "Sqex03GameHUDOptionRoot.UpdateSelect", 0, 6209906,
+      "019f399d7bfdb1a0bfe1fca2ec95bf5c6b4e58ec", "610a6980e1465484c09d21d89c032b1e592a4143" },
+    { "Sqex03GameHUDOptionRoot.Draw", 0, 6210632,
+      "d26a4f67ac938498c7cc0fd5932c8e4c0fc8a3ae", "52e9e29b11a039f83c90aabdf2753c5ad9f80b59" },
+    { "Sqex03GameHUDOptionRoot.DrawDetail", 0, 6211017,
+      "ccf64df5c88793b12fc06553c6197f5f64ea095e", "2df58285bbeb6aec1d3b689f02085908d3f694a9" },
+    { "Sqex03GameHUDPauseMenu_Log.Draw", 2, 6291633,
+      "7e05759f91a6691b7ab7e1ea605902e133defb4f", "bbba6a851b59729a43fa18ea5bcb6f9708d70b56" },
+    { "Sqex03GameHUDPauseMenu_Map.Draw", 2, 6292077,
+      "f85314a5e4908b8090192715f34734e171f8b4cf", "26333b1199502e191719280804b0eea0eca048da" },
+    { "Sqex03GameHUDPauseMenu_MissionBreak.Draw", 2, 6292521,
+      "7436253c977ae3b812668e70321f31d788f2fddd", "22e7f71181f84743f0918022311d2b32c68f3522" },
+    { "Sqex03GameHUDPauseMenu_Option.Draw", 2, 6292965,
+      "b9c27004ede65723ab9cbc379345fc1dbd66b80c", "6d26cfe983111ae764dc4ad5287d3d1c3e132dc4" },
+    { "Sqex03GameHUDPauseMenu_OptionRoot.Draw", 2, 6293409,
+      "4896a06be8229b6479e145313c8925f08caa3319", "6a3e3c3955a668c0f0c75999f6a636bb2a63073e" },
+    { "Sqex03GameHUDPauseMenu_Weapon.Draw", 2, 6300258,
+      "cd41094e6abf4356287978617e7d0281121d6996", "49466845d846affd4e30a1c3aa643c1df11e632f" },
+    { "Sqex03GameHUDResultAfterInfomation.Draw", 2, 6496873,
+      "ea22cc738c2b2638c7f7c69a2e5743bca29dd70a", "09991ddcebf681246fd7bb630356c70cc2f281dd" },
+    { "Sqex03GameHUDSelectMenu.Draw", 6, 6556248,
+      "4cb95b3f4f8d4ad728edbe323aad7cbe6264538a", "827c32e3e7e95a9eef05bdc385554d4a0b9974d8" },
+    { "Sqex03GameHUDSelectMenu_Root.UpdateSelect", 10, 6570775,
+      "0f6989d16d0dcd1523576e2a5581a7fa6e945ce8", "0280d84aaee4e52bcf94836cd1d895e5d027562b" },
+    { "Sqex03GameHUDSelectMenu_Root.Draw", 10, 6572496,
+      "f7a931abb9283c741277d8891550c97b2c528a9c", "2b42f332b4564aa6c9a468efa1ae63a3eaa8ee55" },
+    { "Sqex03GameHUDSelectMenu_Root.SetIn", 10, 6576932,
+      "0c22f32b159a7f893850fd3f3129df30a62319d0", "2c1a3fb0fe21c471480c74b7d8d75bd721f44c18" },
+    { "Sqex03GameHUDStaffRoll.Draw", 2, 6583510,
+      "095b21ed76795c61f06045b69e8d6979b4eb60d6", "900d7e153277a9e62eb1095eccc7a1bfc461b421" },
+    { "Sqex03GameHUDTitle.Draw", 2, 6611847,
+      "a9bc7a6c91bbd82c317712b94403a8aa33501976", "e23288f7ff46a4886f6f48a1d388941a57c4893d" },
+    { "Sqex03GameHUDTitleBase.Draw", 2, 6613998,
+      "f87e2e4bdeeca77ca4505735a190aa58f65e90f3", "a8f8daa15c02d7c5bcc908f80b852834ba75216c" },
+    { "Sqex03GameHUDTitleAutoLoad.Draw", 2, 6616874,
+      "bc8729ee2d5f8171c46a137bf5b811b5b2e4a201", "aadb480cb1c709528137673ef8b9e785853a4b3c" },
+    { "Sqex03GameHUDTitleDataBaseDemo.Draw", 2, 6634513,
+      "47e42d844cdf20c7b788dfb503d42d1a1ffb948a", "4f87c23e30632ea7a819d406edd0518f4af38e37" },
+    { "Sqex03GameHUDTitleHddCheck.Draw", 2, 6670037,
+      "5c68ecb1e940993213ef272d2c2cbe6fddbb3a07", "a28ee12a14b7ff24e4908c90b687ab027f5a16a3" },
+    { "Sqex03GameHUDTitleInstall.Draw", 2, 6671102,
+      "30b5f90a3ce972ae8ace9cf546f12192fc2a47b8", "a1babb35f5958cef6772216805af91a0da993a21" },
+    { "Sqex03GameHUDTitleMenu.Initialize", 9, 12210601,
+      "83b2e4a4c269c98723244db870604b2c75349b35", "d051cee97d124a9e97452f99a66886b098cdbe2e" },
+    { "Sqex03GameHUDTitleMenu.SetIn", 9, 12210830,
+      "f7603b0f0591a5a9fa3b8e34553a240e7e730394", "1ddba8964febe8427be17afbec134bb2de520810" },
+    { "Sqex03GameHUDTitleMenu.UpdataDraw", 9, 12212278,
+      "1b72cdfb53e8cdb65f02179f4ad815e64d39ec28", "24a1918724d01b96d96c5ce990ad040fed768870" },
+    { "Sqex03GameHUDTitleMenu.CheckInput", 9, 12212390,
+      "8c3d970e0538757306f1fe90cc4e708c2ea24a53", "51d915b1be8daae9c23e51efea10e7caca693539" },
+    { "Sqex03GameHUDTitleMenu.CheckMessage", 9, 12212768,
+      "e659f5e64be0dc1fe0345dfdab994448b002a489", "52977e15d9374613e94b35b8b5bee96dd1340979" },
+    { "Sqex03GameHUDTitleRogo.Draw", 2, 12220530,
+      "99e94e930954a8c499e8615a448b2ccddc6d573d", "37e6d44d9e724f220ebd5dd1f3c8de37e4287a7a" },
+    { "Sqex03GameHUDTitleVersionCheck.Initialize", 5, 12223676,
+      "38934152d8556fb1637afab91d09b14f19b7ed65", "4766d154d91f0765395c20967134e3d5f4f7bf7a" },
+    { "Sqex03GamePlayerController.SendOrder", 4, 15067688,
+      "115b3dfcaa53c53c06acf6e713e01c852163b960", "ca3d58518fef1b75515daa6277b09199b30cf3a0" },
+    { "Sqex03GamePlayerController.CheckCameraMoveKey", 4, 15085720,
+      "a79b45af8900c3f0c286d59fd83d4ba8faa5dd36", "91b1f3ea51214c0efe3d78721c165c1d6cb2222c" },
+    { "Sqex03GamePlayerController.GetCameraMoveX", 4, 15085936,
+      "8330e8b16be4444d6bd46ae55d4537f00320f943", "8286e4ce17f53997c2388986b2374cf418cbb83c" },
+    { "Sqex03GamePlayerController.GetCameraMoveY", 4, 15086155,
+      "4e95869d92d33df7ea569b99b48b7923a71b1644", "8b6654c5ff7b502e26568e9f2392204ed3b4e5be" },
+    { "Sqex03GameHUDResult.Draw", 2, 15546272,
+      "f5fcfb2d590151d2827af199eacc4aeea45715ce", "f299947b99ba7c4199d88dbea24ced9ffba32768" },
+};
+/* the bodies earlier versions of the patch gave a function: its place above, the SHA-1 */
+static const struct {
+    int fn;
+    const char* sha1;
+} k_menu_patch_past[] = {
+    { /* Sqex03GameCamera.UpdateViewTarget */ 0, "be3c08cca9e3d59eb46dc8171677e8c2fb460dc1" },
+    { /* Sqex03GameHUD.DrawHUD */ 5, "b43cc1bb2631dffb5c71a296fb606b9d9bb99302" },
+    { /* Sqex03GameHUDCommon.DrawPause_Battle */ 10, "6f90c059b4daf059396200bb855e8fd0855652d4" },
+    { /* Sqex03GameHUDOption.Draw */ 18, "f7edc14d1dcd08b90d767da0a42c14fddcaefa67" },
+    { /* Sqex03GameHUDOption.Draw */ 18, "b1e63e5cec5b4a9537e9f019e571c50cd0630b13" },
+    { /* Sqex03GameHUDOption.Draw */ 18, "648060a712103c7b58f7e2ceceb91ad4336f0f7d" },
+    { /* Sqex03GameHUDOptionRoot.UpdateSelect */ 27, "7a2519a9cdb39b4e0e0e8aa6b4d2890db6fe1c1b" },
+    { /* Sqex03GameHUDOptionRoot.UpdateSelect */ 27, "a41e921327d4eba7a40d0af2620d3535aa04bf40" },
+    { /* Sqex03GameHUDOptionRoot.UpdateSelect */ 27, "ef796facfad6483d4f0df89e40625cf86c2c3fbb" },
+    { /* Sqex03GameHUDOptionRoot.Draw */ 28, "52b97797718f0d1945ef444fe23ffb01d7472968" },
+    { /* Sqex03GameHUDOptionRoot.Draw */ 28, "cc660d5b4872682276d80408e54de1bb18629bbf" },
+    { /* Sqex03GameHUDOptionRoot.Draw */ 28, "b8d46cfed9a1d674900c4e498ab38e6b183485c8" },
+    { /* Sqex03GameHUDOptionRoot.DrawDetail */ 29, "6092e0289918dc237f3d2fc9051a4e3180d220cb" },
+    { /* Sqex03GameHUDOptionRoot.DrawDetail */ 29, "fb110dbd9eda1432a4ad149cbeafbd153588219d" },
+    { /* Sqex03GameHUDOptionRoot.DrawDetail */ 29, "128bd33853abc7f6cad782d085dbbad364150df1" },
+};
+static const char k_menu_patch_mods[] = "0835913a8abbe9a9";   /* the version of the above */

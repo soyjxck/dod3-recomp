@@ -2,11 +2,18 @@
 """Generate the Graphics / System Settings (and skip-intro) patch for SQEX03GAME.XXX.
 
 menu_patch.py [<overlay dir>] [--header=src/patches/menu_patch_data.h] [--show] [--eboot=101]
+              [--past=<an older header> ...]
 
 The overlay is for testing (PS3_VFS_OVERLAY=<dir> and DOD3_SHA_OVERRIDE from
 <dir>/sha1.txt); the header is what dod3 applies to the player's own copy.
 --eboot=101 patches the 1.01 update's package instead (its PATCH folder,
 game/disc/game/BLES00000/USRDIR/PATCH; header src/patches/menu_patch_data_101.h).
+
+The header also has what it takes to put the functions into a mod's script
+package (src/patches/script_package.cpp): the functions in groups, what each
+one is in the original, and the SHA-1s of the bodies earlier versions of this
+patch gave it -- a mod may be made on one of those. A header written over
+leaves its own bodies' hashes in the new one; --past adds an older header's.
 
 Settings root: PAGES more entries, "Graphics Settings", "System Settings",
 "Advanced Graphics", "Picture Settings" and "Quit Game" (a page of one row, Exit to
@@ -86,6 +93,37 @@ PAGES = 5        # our root entries: Graphics, System, Advanced Graphics, Pictur
 CMD_BEGIN, CMD_CHANGE, CMD_ISDEF, CMD_RESET, CMD_APPLY, CMD_CHANGED, CMD_SKIPINTRO, CMD_OPEN, CMD_ROWS, CMD_FOV, \
     CMD_GRAPHICS_SHOWN, CMD_CAM_DT, CMD_CAM_ACTIVE, CMD_CAM_AXIS, CMD_CAM_VIEW, \
     CMD_ASPECT, CMD_ASPECT_FOV, CMD_HUD, CMD_DLC_JPVOICE, CMD_QUIT = range(20)
+
+# The functions that go into a mod's package (one that replaces the game's)
+# together: a key, what it is for the log, whether it goes in whole or not at
+# all (else each function by itself), and the group it is of no use without.
+GROUPS = (
+    ('menu', "the Settings pages", True, None),
+    ('hud', "the Aspect Ratio setting's wider view", True, None),
+    ('full', "the full-screen layers in a wider view", False, 'hud'),
+    ('fov', "the Field of View setting", False, None),
+    ('stick', "the mouse on the camera, and the stick's speed at any frame rate", True, None),
+    ('intro', "Skip Intro", False, None),
+    ('behind', "the view left clear behind the Graphics page", False, None),
+    ('dlc', "the DLC chapters' Japanese voices", False, None),
+    ('ask', "the question before quitting", False, None),
+    ('title', "Quit Game on the title menu", True, 'ask'),
+    ('select', "Quit to Desktop on the Select menu", True, 'ask'),
+)
+# Each function's group, by its name or its class's. The rest are 'full':
+# functions with a full-screen rectangle (FULL in main) and nothing else.
+GROUP_OF = {
+    'Sqex03GameHUDOption': 'menu', 'Sqex03GameHUDOptionRoot': 'menu', 'Sqex03GameHUDOptionDisplay': 'menu',
+    'Sqex03GameCamera.DoUpdateCamera': 'hud', 'Sqex03GameHUD.DrawHUD': 'hud', 'Sqex03GameHUDMap.Draw': 'hud',
+    'Sqex03GameCamera.UpdateViewTarget': 'fov',
+    'Sqex03GamePlayerController': 'stick',
+    'Sqex03GameHUDTitleVersionCheck.Initialize': 'intro',
+    'Sqex03GameHUDSelectMenu.Draw': 'behind',
+    'Sqex03GameHUDBook.UpdateFadeOut': 'dlc',
+    'Sqex03GameHUDCommonSelect.DrawYesNo': 'ask',
+    'Sqex03GameHUDTitleMenu': 'title',
+    'Sqex03GameHUDSelectMenu_Root': 'select',
+}
 
 GAME = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'game', 'disc')
 ROOT = os.path.join(GAME, 'PS3_GAME', 'USRDIR', 'SQEX03GAME')
@@ -353,6 +391,7 @@ def main():
             'Multiply_FloatFloat(1280f, self.m_xHUD.self.m_vWindowRate.X), 0f, 0f, 1280f, 1280f, <empty>, <empty>, <empty>)')
     FULL_IN = ("'_pack.M_ScreenSpilit_",)
     nfull = 0
+    full = set()
     for f in range(1, len(pk.exps) + 1):
         if pk.cls(f) != 'Function' or b'\x1e\x44\xa0\x00\x00' not in pk.body(f):   # FloatConst 1280f
             continue
@@ -365,6 +404,7 @@ def main():
             st[k:k + 1] = [before, st[k], gi_bridge(CMD_HUD, pk.int_(3))]
         if hits:
             new[f] = st
+            full.add(f)
             nfull += len(hits)
     assert nfull >= 30, nfull
     # The radar's map and icons mask themselves to a circle at a fixed place
@@ -438,11 +478,12 @@ def main():
     # ---- write ----
     u2 = u
     bodies = []
+    exps = [dict(e) for e in pk.exps]
     for f in sorted(new):
         old = pk.body(f)
         body = pk.rebuild(f, new[f])
         bodies.append((f, old, body))
-        u2 = pkgpatch.replace_export(u2, pk.exps, f, body)
+        u2 = pkgpatch.replace_export(u2, exps, f, body)
     sha = hashlib.sha1(u2).hexdigest()
     if out and v101:
         ov = out + '/game/BLES00000/USRDIR/PATCH/SQEX03GAME'   # patch files have no TOC
@@ -456,15 +497,103 @@ def main():
         pkgpatch.mirror_fios(out, 'SQEX03GAME.XXX')
         open(out + '/sha1.txt', 'w').write(sha)
     if header:
-        write_header(header, bodies, len(u2), sha)
+        past = [x[7:] for x in sys.argv[1:] if x.startswith('--past=')]
+        write_header(header, pk, bodies, len(u2), sha, full, past)
     print('patched %d functions; %d bytes, sha1 %s' % (len(new), len(u2), sha))
 
 
-def write_header(path, bodies, size, sha):
-    """The patch as src/patches/menu_patch.cpp applies it to the player's own
-    package: per function, its export index and its new body as copies from
-    the original body plus the bytes that are new -- none of the title's
-    bytecode is in the file, only offsets into it."""
+def sha1(b):
+    return hashlib.sha1(b).hexdigest()
+
+
+def header_bodies(text, pk):
+    """The new bodies a header (its text) holds, made from the package `pk`:
+    {export: body}; none if the header is for the other version's package."""
+    import re, struct
+    if re.search(r'k_menu_patch_orig_sha1\[\] = "(\w+)"', text).group(1) != sha1(pk.u):
+        return {}
+    d = text[text.index('k_menu_patch_ops[]'):]
+    d = bytes(int(x, 16) for x in re.findall(r'\b0x([0-9a-f]{2})\b', d[:d.index('};')]))
+    out, p = {}, 0
+    while p < len(d):
+        f, olds, news, nops = struct.unpack_from('<IIII', d, p); p += 16
+        old, body = pk.body(f), b''
+        assert len(old) == olds
+        for _ in range(nops):
+            if d[p] == 0:
+                at, n = struct.unpack_from('<II', d, p + 1); p += 9
+                body += old[at:at + n]
+            else:
+                n = struct.unpack_from('<I', d, p + 1)[0]; p += 5
+                body += d[p:p + n]; p += n
+        assert len(body) == news
+        out[f] = body
+    return out
+
+
+def past_bodies(path, pk, past, names, now):
+    """The SHA-1s of the bodies earlier versions gave each function now
+    patched: {export: [sha1 ...]}, of the header at `path` (its own list, and
+    the bodies it holds) and the `past` ones."""
+    import re
+    got = {f: [] for f in names}
+    by_name = {n: f for f, n in names.items()}
+    def add(f, h):
+        if f in got and h not in got[f] and h not in now[f]:
+            got[f].append(h)
+    for p in past + [path]:
+        if not os.path.exists(p):
+            continue
+        text = open(p, encoding='utf-8').read()
+        for f, body in header_bodies(text, pk).items():
+            add(f, sha1(body))
+        if p == path:
+            for n, h in re.findall(r'\{ /\* (\S+) \*/ \d+, "(\w{40})" \}', text):
+                add(by_name.get(n), h)
+    return got
+
+
+def tables_sha1(u):
+    """SHA-1 of what the numbers in a function's body mean in a package: the
+    version, the names, the imports, and each export's class, super, outer,
+    name and archetype. (script_package.cpp makes the same of a mod's.)"""
+    import struct
+    s = upk.summary(u)
+    h = hashlib.sha1(u[4:8])
+    p = s['name_off']
+    for _ in range(s['name_n']):
+        n = struct.unpack_from('>i', u, p)[0]
+        n = 4 + (n if n >= 0 else -2 * n)
+        h.update(u[p:p + n])
+        p += n + 8          # the name's flags
+    h.update(u[s['imp_off']:s['imp_off'] + 28 * s['imp_n']])
+    p = s['exp_off']
+    for _ in range(s['exp_n']):
+        h.update(u[p:p + 24])
+        p += 48 + 4 * struct.unpack_from('>I', u, p + 44)[0] + 20
+    return h.hexdigest()
+
+
+def props_sha1(pk):
+    """SHA-1 of every property and struct (its size, then its body), and the
+    import numbers of their classes."""
+    import struct
+    classes = sorted({e['cls'] for e in pk.exps if e['cls'] < 0 and
+                      (pk.oname(e['cls']).endswith('Property') or pk.oname(e['cls']) == 'ScriptStruct')})
+    h = hashlib.sha1()
+    for i, e in enumerate(pk.exps):
+        if e['cls'] in classes:
+            h.update(struct.pack('>I', e['size']) + pk.body(i + 1))
+    return classes, h.hexdigest()
+
+
+def write_header(path, pk, bodies, size, sha, full, past):
+    """The patch as src/patches/script_package.cpp applies it to the player's
+    own package: per function, its export index and its new body as copies
+    from the original body plus the bytes that are new -- none of the title's
+    bytecode is in the file, only offsets into it. And for a mod's package:
+    the functions in groups, their original and earlier bodies' SHA-1s, and
+    the package's tables'."""
     import difflib, struct
     stream = bytearray()
     for f, old, new in bodies:
@@ -479,9 +608,54 @@ def write_header(path, bodies, size, sha):
                 continue
             nops += 1
         stream += struct.pack('<IIII', f, len(old), len(new), nops) + ops
-    ver = hashlib.sha1(bytes(stream)).hexdigest()[:16]
+    ver = sha1(bytes(stream))[:16]
     def arr(b):
         return ',\n'.join('    ' + ','.join('0x%02x' % x for x in b[i:i + 16]) for i in range(0, len(b), 16))
+
+    # ---- for a mod's package ----
+    names = {f: '%s.%s' % (pk.outer(f), pk.exps[f - 1]['name']) for f, _, _ in bodies}
+    keys = [g[0] for g in GROUPS]
+    group = {}
+    for f, n in names.items():
+        g = GROUP_OF.get(n) or GROUP_OF.get(n.split('.')[0])
+        assert (g is None) == (f in full and g is None), n
+        assert g or f in full, '%s is in no group' % n
+        group[f] = g or 'full'
+    off = {f: pk.exps[f - 1]['off'] for f in names}
+    now = {f: (sha1(old), sha1(new)) for f, old, new in bodies}
+    older = past_bodies(path, pk, past, names, now)
+    s = pk.s
+    classes, psha = props_sha1(pk)
+    mods = ''
+    mods += '/* For a mod\'s package (src/patches/script_package.cpp). What it has to have in\n'
+    mods += ' * common with the original for the functions\' numbers to mean the same in it: the\n'
+    mods += ' * first names, imports and exports, so many of each; and the properties and structs\n'
+    mods += ' * (the exports of these classes). */\n'
+    mods += 'static const unsigned k_menu_patch_tables[3] = { %d, %d, %d };\n' % (s['name_n'], s['imp_n'], s['exp_n'])
+    mods += 'static const char k_menu_patch_tables_sha1[] = "%s";\n' % tables_sha1(pk.u)
+    mods += 'static const int k_menu_patch_props[] = { %s };\n' % ', '.join('%d' % c for c in classes)
+    mods += 'static const char k_menu_patch_props_sha1[] = "%s";\n' % psha
+    mods += '/* the groups: what each is; in whole or not at all; the group it is of no use without (or -1) */\n'
+    mods += 'static const struct {\n    const char* what;\n    bool whole;\n    int needs;\n} k_menu_patch_groups[] = {\n'
+    for k, what, whole, needs in GROUPS:
+        mods += '    { "%s", %s, %d },\n' % (what, 'true' if whole else 'false', keys.index(needs) if needs else -1)
+    mods += '};\n'
+    mods += 'static const int k_menu_patch_menu_group = %d;   /* the Settings pages */\n' % keys.index('menu')
+    mods += '/* per function, as the ops have them: its name, its group, where its body is in the\n'
+    mods += ' * original, and the SHA-1s of that body and of the new one */\n'
+    mods += 'static const struct {\n    const char* name;\n    int group;\n    unsigned at;\n'
+    mods += '    const char* orig;\n    const char* now;\n} k_menu_patch_fns[] = {\n'
+    for f, _, _ in bodies:
+        mods += '    { "%s", %d, %d,\n      "%s", "%s" },\n' % (names[f], keys.index(group[f]), off[f], *now[f])
+    mods += '};\n'
+    mods += '/* the bodies earlier versions of the patch gave a function: its place above, the SHA-1 */\n'
+    mods += 'static const struct {\n    int fn;\n    const char* sha1;\n} k_menu_patch_past[] = {\n'
+    for i, (f, _, _) in enumerate(bodies):
+        for h in older[f]:
+            mods += '    { /* %s */ %d, "%s" },\n' % (names[f], i, h)
+    mods += '};\n'
+    mods += 'static const char k_menu_patch_mods[] = "%s";   /* the version of the above */\n' % sha1(mods.encode())[:16]
+
     with open(path, 'w', newline='\n') as h:
         h.write('/* Generated by tools/menu_patch.py -- do not edit. The Graphics Settings\n'
                 ' * patch to SQEX03GAME.XXX (see src/patches/menu_patch.cpp). */\n')
@@ -493,7 +667,9 @@ def write_header(path, bodies, size, sha):
         h.write('static const unsigned k_menu_patch_count = %d;\n' % len(bodies))
         h.write('/* per function: u32 export, old size, new size, op count (LE); ops: 0 copy(off, len) | 1 insert(len, bytes) */\n')
         h.write('static const unsigned char k_menu_patch_ops[] = {\n%s\n};\n' % arr(stream))
-    print('wrote %s (%d bytes of ops, version %s)' % (path, len(stream), ver))
+        h.write(mods)
+    print('wrote %s (%d bytes of ops, version %s; %d earlier bodies known)'
+          % (path, len(stream), ver, sum(len(x) for x in older.values())))
 
 
 def quit_entries(pk, new, bridge):
