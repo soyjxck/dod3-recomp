@@ -26,12 +26,14 @@ executable when it has no console; the previous run is `dod3.prev.log`.
 - `DOD3_AB=<switch>[,<seconds>]`: an A/B test inside one run. It flips one
   run-time switch every few seconds, counts the frames in each window and
   reports the paired difference with its standard error, and (Windows) each
-  thread's CPU time per frame in either state. Switches: `stores`, `icall`,
+  thread's CPU time per frame in either state, with the pairs' difference and
+  its error. On a busy machine windows of one second (`<switch>,1`) give a
+  third of the error of four. Switches: `stores`, `icall`,
   `labelwake`, `querysync`, `jcpar`, `bufpool`, `kickbusy`, `msdsp`,
   `texwatch`, `patchhook`, `lzfmemo`, `vcwatch`, `snapincr`, `aniso`,
   `collnative`, `fifofast` (the walker's bulk constant/program uploads),
   `engslow` (the draw engine's old per-draw paths; on means slow),
-  `icallflat`, `usleepspin`, `pumpsleep`, `kickhr`, `hleindex`, `texreads`
+  `usleepspin`, `pumpsleep`, `kickhr`, `hleindex`, `texreads`
   (only the texture units a fragment program samples bound), `earlysubmit`
   (the frame to the GPU every `RSX_SUBMIT_EVERY` records; on Linux's Vulkan
   engine every `RSX_VK_SUBMIT_EVERY`), `slack` (Linux: every thread's timer
@@ -153,7 +155,8 @@ executable when it has no console; the previous run is `dod3.prev.log`.
   on the empty render-command ring, 0x008B0D18 its fence poll).
 - Linux: `perf` (SteamOS ships it) profiles the running game with no special
   build: the executable keeps its symbols, PPU threads carry the guest's
-  names and SPU task threads `spu img <n>`, and `perf record --sample-cpu
+  names and SPU task threads `spu task` (`spu img <n>` with
+  `SPU_TASK_NAMES=1`), and `perf record --sample-cpu
   --switch-events -p <pid> -- sleep 15` gives each thread's on-CPU intervals
   (the gaps in a hand-off chain) at `perf_event_paranoid` 2. The process is
   `dod3`: the walker runs on the main thread there and keeps its name.

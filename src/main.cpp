@@ -368,8 +368,8 @@ static uint32_t s_fast_poll_lr = DOD3_A_FAST_POLL_LR;
 static void drain_wake(void)
 {
     if (s_drain_waiters.load()) {
-        std::lock_guard<std::mutex> lk(s_drain_mu);
-        s_drain_cv.notify_all();
+        { std::lock_guard<std::mutex> lk(s_drain_mu); }   /* a waiter between its look and its sleep */
+        s_drain_cv.notify_all();   /* with the lock free: the woken thread takes it first */
     }
 }
 /* DOD3_TRACE_HITCH=1 (with RSX_HITCH_LOG): a ring of what the guest threads
@@ -1181,8 +1181,6 @@ static void* cpu_watch(void*)
  *            every word through both, as before
  *   engslow  the draw engine's per-draw paths as before its caches and
  *            indexes / as now (RSX_ENGINE_SLOW; note the inverted sense)
- *   icallflat  indirect calls into the title's code through a flat table /
- *            through the 4096-entry cache
  *   usleepspin  (Windows) guest sleeps of 0.5-1 ms on a timer with a short
  *            spin at the end / spun for their whole length
  *   pumpsleep  GCM callbacks delivered at guest sleeps too / at HLE calls
@@ -1265,8 +1263,6 @@ extern "C" int g_gcm_fifo_fast;             /* cellGcmSys.c */
 static void ab_fifofast(int on) { g_gcm_fifo_fast = on; }
 extern "C" int g_rsx_eng_slow;              /* rsx_draw_engine.c */
 static void ab_engslow(int on) { g_rsx_eng_slow = on; }
-extern "C" int g_ppu_icall_flat;            /* ppu_loader.cpp */
-static void ab_icallflat(int on) { g_ppu_icall_flat = on; }
 extern "C" int g_ppu_pump_at_sleep;         /* ppu_loader.cpp */
 static void ab_pumpsleep(int on) { g_ppu_pump_at_sleep = on; }
 extern "C" int g_ppu_hle_index;             /* ppu_hle.cpp */
@@ -1298,7 +1294,7 @@ static const struct {
     { "kickbusy", ab_kickbusy },   { "msdsp", ab_msdsp },     { "texwatch", ab_texwatch },
     { "patchhook", ab_patchhook }, { "lzfmemo", ab_lzfmemo }, { "vcwatch", ab_vcwatch },
     { "collnative", ab_collnative }, { "fifofast", ab_fifofast }, { "engslow", ab_engslow },
-    { "icallflat", ab_icallflat }, { "pumpsleep", ab_pumpsleep }, { "hleindex", ab_hleindex },
+    { "pumpsleep", ab_pumpsleep }, { "hleindex", ab_hleindex },
     { "texreads", ab_texreads },
 #ifdef _WIN32
     { "snapincr", ab_snapincr }, { "mstwin", ab_mstwin }, { "usleepspin", ab_usleepspin },
@@ -1324,6 +1320,8 @@ struct AbThread {
     uint64_t last = 0;
     bool seen = false;
     double cyc[2] = { 0, 0 };
+    double off = -1, sum_d = 0, sum_d2 = 0;   /* cycles a frame: the off window's, and on minus off over the pairs */
+    int pairs = 0;
     std::string name;
 };
 static std::map<DWORD, AbThread> s_ab_threads;
@@ -1333,9 +1331,10 @@ static void ab_cpu_sample(int state, unsigned frames, bool count)
 {
     /* The snapshot lists every thread in the system and takes tens of
      * milliseconds -- on the thread that walks the RSX FIFO, so each one is a
-     * long frame. Take it on every 16th window; in between, the handles. */
+     * long frame. Take it on every 17th window (an odd number: off and on
+     * windows in turn); in between, the handles. */
     static unsigned calls = 0;
-    if (calls++ % 16 == 0) {
+    if (calls++ % 17 == 0) {
         HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
         if (snap != INVALID_HANDLE_VALUE) {
             const DWORD pid = GetCurrentProcessId();
@@ -1353,7 +1352,17 @@ static void ab_cpu_sample(int state, unsigned frames, bool count)
         AbThread& t = kv.second;
         ULONG64 c = 0;
         if (!t.h || !QueryThreadCycleTime(t.h, &c)) continue;
-        if (t.seen && count) t.cyc[state] += (double)(c - t.last);
+        if (t.seen && count) {
+            t.cyc[state] += (double)(c - t.last);
+            const double a_frame = frames ? (double)(c - t.last) / frames : -1;
+            if (state == 0) t.off = a_frame;
+            else if (t.off >= 0 && a_frame >= 0) {
+                const double d = a_frame - t.off;
+                t.sum_d += d;
+                t.sum_d2 += d * d;
+                t.pairs++;
+            }
+        }
         t.last = c;
         t.seen = true;
         if (t.name.empty() || t.name.compare(0, 4, "tid ") == 0) {
@@ -1387,13 +1396,17 @@ static void ab_cpu_report(const char* name)
     std::sort(v.begin(), v.end(),
               [](const AbThread* a, const AbThread* b) { return a->cyc[0] + a->cyc[1] > b->cyc[0] + b->cyc[1]; });
     std::string line;
-    char buf[160];
-    for (size_t i = 0; i < v.size() && i < 7; i++) {
-        snprintf(buf, sizeof buf, "%s%s %.2f / %.2f", i ? "; " : "", v[i]->name.c_str(),
-                 v[i]->cyc[1] / hz * 1e3 / s_ab_frames[1], v[i]->cyc[0] / hz * 1e3 / s_ab_frames[0]);
+    char buf[200];
+    for (size_t i = 0; i < v.size() && i < 9; i++) {
+        const AbThread& t = *v[i];
+        const double n = t.pairs, mean = n ? t.sum_d / n : 0;
+        const double var = n > 1 ? (t.sum_d2 - n * mean * mean) / (n - 1) : 0;
+        snprintf(buf, sizeof buf, "%s%s %.3f / %.3f (%+.3f +/- %.3f)", i ? "; " : "", t.name.c_str(),
+                 t.cyc[1] / hz * 1e3 / s_ab_frames[1], t.cyc[0] / hz * 1e3 / s_ab_frames[0], mean / hz * 1e3,
+                 n > 1 ? sqrt(var > 0 ? var / n : 0) / hz * 1e3 : 0.0);
         line += buf;
     }
-    fprintf(stderr, "[ab] %s: CPU ms per frame, on / off: %s\n", name, line.c_str());
+    fprintf(stderr, "[ab] %s: CPU ms per frame, on / off (the pairs' difference): %s\n", name, line.c_str());
 }
 /* DOD3_FRAME_CPU=<ms>: at every present, each thread's CPU time since the
  * present before; a frame longer than <ms> prints the threads that used the
