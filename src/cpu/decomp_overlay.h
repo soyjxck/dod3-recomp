@@ -153,7 +153,13 @@ void dod3_ovl_register(uint32_t addr, void (*fn)(ppu_context*))
 {
     ovl_fns().push_back({ addr, fn });
 }
-extern thread_local void (*t_chk_tramp)(void*);   /* a tail call a copy leaves (the generated files define it) */
+/* A tail call a copy leaves (the generated files define it). A console has no
+ * copies; its compiler wants no C++ thread-local, which it could not link. */
+#ifdef PS3RECOMP_HOST_CONSOLE
+extern PPU_THREAD_LOCAL void (*t_chk_tramp)(void*);
+#else
+extern thread_local void (*t_chk_tramp)(void*);
+#endif
 void dod3_ovl_call(ppu_context* ctx, uint32_t code)
 {
     std::vector<OvlFn>& v = ovl_fns();
