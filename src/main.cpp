@@ -1281,6 +1281,12 @@ void dod3_decomp_init();
 void dod3_decomp_ab(int on);
 static void ab_decomp(int on) { dod3_decomp_ab(on); }
 #endif
+extern "C" int g_gcm_fifo_packets;          /* cellGcmSys.c: GCM_FIFO_PACKETS */
+static void ab_fifopackets(int on) { g_gcm_fifo_packets = on; }
+#ifdef _WIN32
+extern "C" int g_rsx_encode_thread;         /* rsx_d3d12_engine.c: RSX_ENCODE_THREAD */
+static void ab_encthread(int on) { g_rsx_encode_thread = on; }
+#endif
 static void ab_none(int) {}
 static const struct {
     const char* name;
@@ -1295,10 +1301,12 @@ static const struct {
     { "patchhook", ab_patchhook }, { "lzfmemo", ab_lzfmemo }, { "vcwatch", ab_vcwatch },
     { "collnative", ab_collnative }, { "fifofast", ab_fifofast }, { "engslow", ab_engslow },
     { "pumpsleep", ab_pumpsleep }, { "hleindex", ab_hleindex },
+    { "fifopackets", ab_fifopackets },
     { "texreads", ab_texreads },
 #ifdef _WIN32
     { "snapincr", ab_snapincr }, { "mstwin", ab_mstwin }, { "usleepspin", ab_usleepspin },
     { "kickhr", ab_kickhr },
+    { "encthread", ab_encthread },
 #endif
 #if defined(_WIN32) || defined(PS3RECOMP_VULKAN_ENGINE_SDL) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
     { "earlysubmit", ab_earlysubmit },
