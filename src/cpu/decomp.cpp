@@ -1,0 +1,332 @@
+/*
+ * The harness of the native bodies in the game (src/cpu/decomp.h): which
+ * body runs, the check, the clock, the recorder.
+ *
+ *   DOD3_DECOMP=<what>       native (default), lifted, check, time or record:
+ *                            for every hooked function
+ *   DOD3_DECOMP=<name>=<what>[,...]   for some (a name or an address, as in
+ *                            the table); the rest stay native
+ *   DOD3_DECOMP_EVERY=<n>    check: one call in n (1)
+ *   DOD3_DECOMP_FROM=<s>     check, time, record: nothing before that many
+ *                            seconds
+ *   DOD3_DECOMP_REC=<file>   record: the file the calls go into
+ *   DOD3_DECOMP_REC_MAX=<n>  record: calls kept a function (1500)
+ *   DOD3_AB=decomp           (main.cpp) the functions chosen by
+ *                            DOD3_DECOMP_AB=<name>[,...], or all, switched
+ *                            between native and lifted in one run
+ *
+ * check compares each call (see decomp.h). time runs the two bodies by
+ * turns, 64 calls each, and reports the cycles a call of either takes, with
+ * what they call. record runs the lifted copy over an overlay that notes
+ * what it reads, and keeps the call -- registers, memory read, memory
+ * written -- for the replay program: of each path through the function a
+ * few, so the file holds the rare ones too. A `[decomp]` line per function
+ * every 10 s.
+ */
+#include "util.h"
+extern "C" uint8_t* vm_base;
+#define D3_OVL_BACKING(block, out) (memcpy((out), vm_base + (block), 16), true)
+#include "cpu/decomp_overlay.h"
+#include "cpu/cycles.h"
+#include <stdio.h>
+#include <math.h>
+#include <atomic>
+#include <mutex>
+#include <string>
+#include <unordered_map>
+#if defined(__x86_64__) || defined(_M_X64)
+#include <xmmintrin.h>
+#endif
+
+enum { kMaxFns = 1024 };
+extern "C" unsigned char g_decomp_mode[kMaxFns];
+unsigned char g_decomp_mode[kMaxFns];
+
+namespace {
+
+struct Check {
+    OvlState s;
+    OvlBlocks o[3], reads;
+    ppu_context saved, a, b, c;
+    bool busy = false;
+};
+thread_local Check* t_check;
+Check& check_state()
+{
+    if (!t_check) t_check = new Check;
+    return *t_check;
+}
+
+struct Stat {
+    std::atomic<uint64_t> calls{0}, checked{0}, differ{0}, rerun{0}, given_up{0}, shown{0};
+    std::atomic<uint64_t> cyc[2]{}, n[2]{};
+    uint64_t last_calls = 0, last_us = 0;
+    uint32_t last_give_up = 0;
+    const char* last_why = nullptr;
+    std::atomic<uint64_t> rec_next_us{0}, rec_runs{0}, rec_kept{0}, rec_bytes{0};
+    std::unordered_map<uint64_t, int> sigs;
+};
+Stat s_stat[kMaxFns];
+unsigned char s_chosen[kMaxFns];
+int s_every = 1, s_rec_max = 1500;
+uint64_t s_from_us, s_start_us;
+std::atomic<bool> s_started{false};
+std::mutex s_rec_lock;
+FILE* s_rec;
+
+bool names(const DecompFn& f, const char* p, size_t n)
+{
+    char hex[12];
+    snprintf(hex, sizeof hex, "%08X", f.addr);
+    return (strlen(f.name) == n && !strncmp(f.name, p, n)) || (n == 8 && !strncmp(hex, p, 8));
+}
+
+unsigned char mode_of(const char* p, size_t n)
+{
+    if (n == 6 && !strncmp(p, "lifted", 6)) return DECOMP_LIFTED;
+    if (n == 5 && !strncmp(p, "check", 5)) return DECOMP_CHECK;
+    if (n == 4 && !strncmp(p, "time", 4)) return DECOMP_TIME;
+    if (n == 6 && !strncmp(p, "record", 6)) return DECOMP_RECORD;
+    return DECOMP_NATIVE;
+}
+
+void run_lifted(const DecompFn& f, ppu_context* ctx)
+{
+    f.lifted(ctx);
+    dod3_drain(ctx);
+}
+
+void check(int index, ppu_context* ctx)
+{
+    const DecompFn& f = g_decomp_fns[index];
+    Stat& s = s_stat[index];
+    Check& k = check_state();
+    if (k.busy || !f.lifted_check || !f.native_check) return run_lifted(f, ctx);
+    k.busy = true;
+    memcpy(&k.saved, ctx, sizeof *ctx);
+    k.a = k.saved;
+    k.b = k.saved;
+    const uint32_t sp = (uint32_t)k.saved.gpr[1];
+    if (!ovl_run(k.s, k.o[0], nullptr, f.lifted_check, &k.a) || !ovl_run(k.s, k.o[1], nullptr, f.native_check, &k.b)) {
+        s.given_up++;
+        s.last_give_up = k.s.gave_up_at;
+        s.last_why = k.s.why;
+    } else {
+        s.checked++;
+        uint32_t at = 0;
+        const char* what = "memory";
+        const bool mem = ovl_same_memory(k.s, k.o[0], k.o[1], sp, &at);
+        if (!mem || !ovl_same_regs(f.ret, k.a, k.b, &what)) {
+            /* the lifted one again: where it differs from its own first run, the memory changed under the pair */
+            k.c = k.saved;
+            uint32_t at2 = 0;
+            const char* what2 = nullptr;
+            const bool again = ovl_run(k.s, k.o[2], nullptr, f.lifted_check, &k.c) &&
+                               !(ovl_same_memory(k.s, k.o[0], k.o[2], sp, &at2) && ovl_same_regs(f.ret, k.a, k.c, &what2));
+            s.differ++;
+            if (again) s.rerun++;
+            if (s.shown++ < 12) {
+                char line[400];
+                int p = snprintf(line, sizeof line, "[decomp] %s: call %llu differs%s in %s", f.name,
+                                 (unsigned long long)s.checked.load(), again ? " (and the lifted one from itself)" : "", what);
+                if (!mem) p += snprintf(line + p, sizeof line - p, " at %08X (sp%+d)", at, (int)(at - sp));
+                else p += snprintf(line + p, sizeof line - p, ": r3 %llX/%llX f1 %.9g/%.9g", (unsigned long long)k.a.gpr[3],
+                                   (unsigned long long)k.b.gpr[3], k.a.fpr[1], k.b.fpr[1]);
+                fprintf(stderr, "%s; in r3 %08X r4 %08X r5 %08X r6 %08X\n", line, (uint32_t)k.saved.gpr[3],
+                        (uint32_t)k.saved.gpr[4], (uint32_t)k.saved.gpr[5], (uint32_t)k.saved.gpr[6]);
+            }
+        }
+    }
+    k.busy = false;
+    run_lifted(f, ctx);
+}
+
+/* Most recorder runs of a function a second, and calls kept of one path. */
+enum { kRunsPerSecond = 150, kPerPath = 12 };
+void record(int index, ppu_context* ctx)
+{
+    const DecompFn& f = g_decomp_fns[index];
+    Stat& s = s_stat[index];
+    const uint64_t now = dod3_now_us();
+    Check& k = check_state();
+    if (k.busy || !f.lifted_check || now < s.rec_next_us || (int)s.rec_kept >= s_rec_max || s.rec_bytes > (64u << 20)) return;
+    s.rec_next_us = now + 1000000 / kRunsPerSecond;
+    s.rec_runs++;
+    k.busy = true;
+    memcpy(&k.saved, ctx, sizeof *ctx);
+    k.a = k.saved;
+    if (!ovl_run(k.s, k.o[0], &k.reads, f.lifted_check, &k.a)) {
+        s.given_up++;
+        s.last_give_up = k.s.gave_up_at;
+        s.last_why = k.s.why;
+        std::lock_guard<std::mutex> g(s_rec_lock);
+        static std::unordered_map<uint32_t, int> missed;      /* each target said once: what to copy next time */
+        if (!missed[k.s.gave_up_at]++) fprintf(stderr, "[decomp-miss] %s %08X, in %08X\n", k.s.why, k.s.gave_up_at, f.addr);
+    } else {
+        uint64_t sig = 1469598103934665603ull;
+        for (uint64_t p : k.s.path) sig = (sig ^ p) * 1099511628211ull;
+        std::lock_guard<std::mutex> g(s_rec_lock);
+        int& seen = s.sigs[sig];
+        if (seen < kPerPath && s_rec) {
+            seen++;
+            OvlRecord h = {};
+            h.magic = kOvlMagic;
+            h.addr = f.addr;
+            h.ret = f.ret;
+#if defined(__x86_64__) || defined(_M_X64)
+            h.mxcsr = _mm_getcsr() & ~0x3Fu;
+#endif
+            /* What the written blocks held before, so that a store of what is there already can be told; the
+             * function's own frame is nobody's. */
+            const uint32_t sp = (uint32_t)k.saved.gpr[1];
+            std::vector<const OvlBlocks::Block*> writes;
+            for (int i = 0; i < k.o[0].n; i++) {
+                const OvlBlocks::Block& b = k.o[0].at(i);
+                if (b.ea < sp && b.ea >= sp - 0x10000) continue;
+                writes.push_back(&b);
+                if (OvlBlocks::Block* r = k.reads.find(b.ea, true))
+                    if (!r->mask) {
+                        memcpy(r->b, vm_base + b.ea, 16);
+                        r->mask = 0xFFFF;
+                    }
+            }
+            h.nread = (uint32_t)k.reads.n;
+            h.nwrite = (uint32_t)writes.size();
+            h.ctx_size = sizeof(ppu_context);
+            h.sig = sig;
+            h.size = (uint32_t)(sizeof h + 2 * sizeof(ppu_context) + h.nread * sizeof(OvlRecRead) + h.nwrite * sizeof(OvlRecWrite));
+            fwrite(&h, sizeof h, 1, s_rec);
+            fwrite(&k.saved, sizeof(ppu_context), 1, s_rec);
+            fwrite(&k.a, sizeof(ppu_context), 1, s_rec);
+            for (int i = 0; i < k.reads.n; i++) {
+                OvlRecRead r;
+                r.ea = k.reads.at(i).ea;
+                memcpy(r.b, k.reads.at(i).b, 16);
+                fwrite(&r, sizeof r, 1, s_rec);
+            }
+            for (const OvlBlocks::Block* b : writes) {
+                OvlRecWrite w;
+                w.ea = b->ea;
+                w.mask = b->mask;
+                memcpy(w.b, b->b, 16);
+                fwrite(&w, sizeof w, 1, s_rec);
+            }
+            fflush(s_rec);
+            s.rec_kept++;
+            s.rec_bytes += h.size;
+        }
+    }
+    k.busy = false;
+}
+
+void report(int index)
+{
+    const DecompFn& f = g_decomp_fns[index];
+    Stat& s = s_stat[index];
+    const uint64_t now = dod3_now_us();
+    if (!s.last_us) {
+        s.last_us = now;
+        return;
+    }
+    if (now - s.last_us < 10000000) return;
+    const double secs = (now - s.last_us) / 1e6;
+    const uint64_t calls = s.calls;
+    const double rate = (calls - s.last_calls) / secs;
+    s.last_us = now;
+    s.last_calls = calls;
+    char up[120] = "";
+    if (s.given_up)
+        snprintf(up, sizeof up, ", %llu given up (last: %s %08X)", (unsigned long long)s.given_up.load(), s.last_why ? s.last_why : "?",
+                 s.last_give_up);
+    if (g_decomp_mode[index] == DECOMP_CHECK) {
+        fprintf(stderr, "[decomp] %08X %s: %.0f calls/s; %llu checked, %llu differ (%llu of them the lifted one's from itself)%s\n", f.addr,
+                f.name, rate, (unsigned long long)s.checked.load(), (unsigned long long)s.differ.load(),
+                (unsigned long long)s.rerun.load(), up);
+    } else if (g_decomp_mode[index] == DECOMP_TIME && s.n[0] && s.n[1]) {
+        const double l = (double)s.cyc[0] / (double)s.n[0], n = (double)s.cyc[1] / (double)s.n[1];
+        fprintf(stderr, "[decomp] %08X %s: %.0f calls/s; lifted %.0f cycles a call, native %.0f (%.2fx), %.2f Mcycles/s saved\n", f.addr,
+                f.name, rate, l, n, l / n, (l - n) * rate / 1e6);
+    } else if (g_decomp_mode[index] == DECOMP_RECORD) {
+        fprintf(stderr, "[decomp] %08X %s: %.0f calls/s; recorded %llu of %llu tried, %zu paths, %.1f KB%s\n", f.addr, f.name, rate,
+                (unsigned long long)s.rec_kept.load(), (unsigned long long)s.rec_runs.load(), s.sigs.size(), s.rec_bytes / 1024.0, up);
+    }
+}
+
+}  // namespace
+
+void dod3_decomp_slow(int index, ppu_context* ctx)
+{
+    const DecompFn& f = g_decomp_fns[index];
+    const unsigned char mode = g_decomp_mode[index];
+    if (mode == DECOMP_LIFTED) return run_lifted(f, ctx);
+    Stat& s = s_stat[index];
+    const uint64_t c = s.calls++;
+    if (!s_started) {
+        if (dod3_now_us() - s_start_us >= s_from_us) s_started = true;
+    } else if (mode == DECOMP_CHECK) {
+        if ((c & 0xFF) == 0) report(index);
+        if (c % (uint64_t)s_every == 0) return check(index, ctx);
+    } else if (mode == DECOMP_RECORD) {
+        if ((c & 0x3F) == 0) report(index);
+        record(index, ctx);
+    } else if (mode == DECOMP_TIME && f.native) {
+        static thread_local int depth[kMaxFns];
+        if (!depth[index]) {
+            const int which = (int)(c >> 6 & 1);
+            depth[index]++;
+            const uint64_t c0 = dod3_cycles();
+            if (which) f.native(ctx);
+            else run_lifted(f, ctx);
+            const uint64_t c1 = dod3_cycles();
+            depth[index]--;
+            if (c1 - c0 < 2000000) {      /* not a call the system took the processor away in */
+                s.cyc[which] += c1 - c0;
+                s.n[which]++;
+            }
+            if ((c & 0xFF) == 0) report(index);
+            return;
+        }
+    }
+    if (mode == DECOMP_NATIVE && f.native) f.native(ctx);
+    else run_lifted(f, ctx);
+}
+
+void dod3_decomp_ab(int on)
+{
+    for (int i = 0; i < g_decomp_count; i++)
+        if (s_chosen[i] && g_decomp_fns[i].native) g_decomp_mode[i] = on ? DECOMP_NATIVE : DECOMP_LIFTED;
+}
+
+void dod3_decomp_init()
+{
+    s_start_us = dod3_now_us();
+    if (const char* e = getenv("DOD3_DECOMP_EVERY")) s_every = atoi(e) > 0 ? atoi(e) : 1;
+    if (const char* e = getenv("DOD3_DECOMP_FROM")) s_from_us = (uint64_t)atoi(e) * 1000000ull;
+    if (const char* e = getenv("DOD3_DECOMP_REC_MAX")) s_rec_max = atoi(e);
+    if (const char* e = getenv("DOD3_DECOMP_REC")) s_rec = fopen(e, "wb");
+    const char* e = getenv("DOD3_DECOMP");
+    const char* ab = getenv("DOD3_DECOMP_AB");
+    int n_native = 0;
+    for (int i = 0; i < g_decomp_count && i < kMaxFns; i++) {
+        unsigned char m = DECOMP_NATIVE;
+        if (e && !strchr(e, '=')) m = mode_of(e, strlen(e));
+        for (const char* p = e && strchr(e, '=') ? e : nullptr; p && *p;) {
+            const char* c = strchr(p, ',');
+            const size_t len = c ? (size_t)(c - p) : strlen(p);
+            const char* q = (const char*)memchr(p, '=', len);
+            if (q && names(g_decomp_fns[i], p, (size_t)(q - p))) m = mode_of(q + 1, len - (size_t)(q + 1 - p));
+            p = c ? c + 1 : nullptr;
+        }
+        if (m == DECOMP_NATIVE && !g_decomp_fns[i].native) m = DECOMP_LIFTED;
+        g_decomp_mode[i] = m;
+        n_native += m == DECOMP_NATIVE;
+        s_chosen[i] = !ab;
+        for (const char* p = ab; p && *p;) {
+            const char* c = strchr(p, ',');
+            const size_t len = c ? (size_t)(c - p) : strlen(p);
+            if (names(g_decomp_fns[i], p, len)) s_chosen[i] = 1;
+            p = c ? c + 1 : nullptr;
+        }
+    }
+    if (g_decomp_count) fprintf(stderr, "[decomp] %d hooked functions, %d of them native\n", g_decomp_count, n_native);
+}

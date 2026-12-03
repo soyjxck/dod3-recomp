@@ -1280,6 +1280,11 @@ static void ab_kickhr(int on) { g_dod3_kick_hr = on; }
 extern "C" int g_usleep_spin_below;         /* sys_timer.c */
 static void ab_usleepspin(int on) { g_usleep_spin_below = on ? 500 : 1000; }
 #endif
+#ifdef DOD3_DECOMP   /* DOD3_DECOMP_DIR: native bodies for hooked lifted functions (src/cpu/decomp.h) */
+void dod3_decomp_init();
+void dod3_decomp_ab(int on);
+static void ab_decomp(int on) { dod3_decomp_ab(on); }
+#endif
 static void ab_none(int) {}
 static const struct {
     const char* name;
@@ -1307,6 +1312,9 @@ static const struct {
 #endif
 #if defined(_WIN32) || defined(__APPLE__)
     { "aniso", ab_aniso },
+#endif
+#ifdef DOD3_DECOMP
+    { "decomp", ab_decomp },
 #endif
     { "none", ab_none },
 };
@@ -2558,6 +2566,9 @@ int main(int argc, char** argv)
     ppu_recomp_register();   /* lifted function table -> address map */
     dod3_boot_mark("the function table registered");
     dod3_load_log_start();   /* DOD3_LOAD_LOG: patches/load_idle.cpp */
+#ifdef DOD3_DECOMP
+    dod3_decomp_init();
+#endif
     dod3_settings_menu_install();   /* the Graphics Settings page's two natives */
     dod3_sysset_install();          /* the tree detail row's hook */
     dod3_hud_aspect_install();      /* the HUD's markers in a view of another shape */

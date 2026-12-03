@@ -7,6 +7,12 @@
  *                         DOD3_PROF_REPORT seconds (default 5), each busy
  *                         thread's CPU share and its hottest functions, plus
  *                         the hottest functions of the whole process.
+ *   DOD3_PROF_FOLDED=<f>  with DOD3_PROF_TREE: sample only the threads it names
+ *                         and append their whole stacks to <f>, a window per
+ *                         report, for tools that rank functions by self and
+ *                         inclusive time ("W t_ms secs passes frames", "S id
+ *                         name", then "T thread on-CPU-or-wait count ids",
+ *                         the leaf first).
  *   DOD3_STALL_MS=<n>     when no frame has been presented for n ms (default
  *                         300 when DOD3_STALL_SAMPLE is set), dump every
  *                         thread's stack once, at most DOD3_STALL_MAX times
@@ -290,15 +296,28 @@ static const char* s_callers_of;                           /* DOD3_PROF_CALLERS 
  * list only names the leaves. "tid " matches the threads without a name:
  * the game's main thread and the RSX walker. */
 static const char* s_tree_of;
+static FILE* s_folded;                                     /* DOD3_PROF_FOLDED */
+static std::map<std::string, uint64_t> s_folded_counts;    /* "thread\tC|W\tids" -> samples */
+static std::unordered_map<uint64_t, unsigned> s_folded_ids;   /* function base -> id */
+static unsigned folded_id(uint64_t addr)
+{
+    const Sym& sy = symbolize(addr);
+    auto it = s_folded_ids.find(sy.base);
+    if (it != s_folded_ids.end()) return it->second;
+    const unsigned id = (unsigned)s_folded_ids.size();
+    s_folded_ids.emplace(sy.base, id);
+    fprintf(s_folded, "S\t%u\t%s\n", id, sy.name.c_str());
+    return id;
+}
 /* A comma-separated list of name parts: "tid,Rendering" is the game's main
- * thread, the RSX walker and the title's render thread. */
+ * thread, the RSX walker and the title's render thread; "*" is every thread. */
 static bool tree_match(const char* name)
 {
     const char* p = s_tree_of;
     while (p && *p) {
         const char* c = strchr(p, ',');
         const size_t n = c ? (size_t)(c - p) : strlen(p);
-        if (n && strstr(name, std::string(p, n).c_str())) return true;
+        if (n && (*p == '*' || strstr(name, std::string(p, n).c_str()))) return true;
         p = c ? c + 1 : NULL;
     }
     return false;
@@ -310,6 +329,16 @@ static uint64_t s_passes;            /* sampling passes this report window */
 
 static void report(double secs, long interval_ms)
 {
+    if (s_folded) {
+        static uint32_t last_frame;
+        const uint32_t f = g_rsx_engine_frame;
+        fprintf(s_folded, "W\t%llu\t%.3f\t%llu\t%u\n", (unsigned long long)(dod3_now_us() / 1000), secs,
+                (unsigned long long)s_passes, f - last_frame);
+        last_frame = f;
+        for (auto& kv : s_folded_counts) fprintf(s_folded, "T\t%s\t%llu\n", kv.first.c_str(), (unsigned long long)kv.second);
+        s_folded_counts.clear();
+        fflush(s_folded);
+    }
     std::vector<std::pair<uint64_t, DWORD>> busy;
     uint64_t cpu_total = 0;
     for (auto& kv : s_stats) { busy.push_back({ kv.second.samples, kv.first }); }
@@ -478,10 +507,18 @@ static DWORD WINAPI prof_thread(LPVOID arg)
             if (t.tid == self) continue;
             ThreadStat& st = s_stats[t.tid];
             if (st.name.empty() || st.name.compare(0, 4, "tid ") == 0) st.name = thread_name(t.h, t.tid);
-            uint64_t fr[64];
+            uint64_t fr[96];
             const bool deep = s_tree_of && tree_match(st.name.c_str());
-            const int n = walk(t.h, fr, deep ? 64 : 16);
+            if (s_folded && !deep) continue;
+            const int n = walk(t.h, fr, s_folded ? 96 : deep ? 64 : 16);
             if (!n) continue;
+            if (s_folded) {
+                char key[1024];
+                int k = snprintf(key, sizeof key, "%s\t%c\t", st.name.c_str(), is_wait_leaf(symbolize(fr[0])) ? 'W' : 'C');
+                for (int i = 0; i < n && k < (int)sizeof key - 12; i++)
+                    k += snprintf(key + k, sizeof key - k, i ? ",%x" : "%x", folded_id(fr[i]));
+                s_folded_counts[key]++;
+            }
             if (deep) {
                 if (st.ring.empty()) st.ring.resize(4096);
                 ThreadStat::Sample& smp = st.ring[st.ring_pos++ % st.ring.size()];
@@ -779,6 +816,8 @@ extern "C" void win_prof_start(void)
     if (!prof && !stall_dir && !stall_ms) return;
     s_callers_of = getenv("DOD3_PROF_CALLERS");
     s_tree_of = getenv("DOD3_PROF_TREE");
+    if (const char* f = getenv("DOD3_PROF_FOLDED"))
+        if (s_tree_of) s_folded = fopen(f, "w");
     if (prof) {
         long ms = atol(prof);
         if (ms < 1) ms = 2;
