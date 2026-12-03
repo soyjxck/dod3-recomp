@@ -829,6 +829,24 @@ endif()
 if(_native_fp_opts)
     set_property(SOURCE src/patches/collision_native.cpp APPEND PROPERTY COMPILE_OPTIONS "${_native_fp_opts}")
 endif()
+# DOD3_DECOMP_DIR: a folder of native bodies for hooked lifted functions
+# (src/cpu/decomp.h), kept outside this repository: its fn/*.cpp, compiled with
+# the lifted code's floating-point options, and its gen/*.cpp (the hooks, the
+# table, and the lifted copies the check mode compares with). The lift must
+# have those functions hooked. Empty: none, and nothing of it in the build.
+set(DOD3_DECOMP_DIR "" CACHE PATH "Folder of native bodies for hooked lifted functions (empty: none)")
+if(DOD3_DECOMP_DIR)
+    file(GLOB DOD3_DECOMP_SOURCES CONFIGURE_DEPENDS "${DOD3_DECOMP_DIR}/fn/*.cpp")
+    file(GLOB DOD3_DECOMP_GEN CONFIGURE_DEPENDS "${DOD3_DECOMP_DIR}/gen/*.cpp")
+    target_sources(${PROJECT_NAME} PRIVATE src/cpu/decomp.cpp ${DOD3_DECOMP_SOURCES} ${DOD3_DECOMP_GEN})
+    set_property(SOURCE src/cpu/decomp.cpp ${DOD3_DECOMP_SOURCES} ${DOD3_DECOMP_GEN} APPEND PROPERTY INCLUDE_DIRECTORIES
+                 "${CMAKE_CURRENT_SOURCE_DIR}/src;${DOD3_DECOMP_DIR};${PS3RECOMP_DIR}/runtime/ppu")
+    set_property(SOURCE ${DOD3_DECOMP_SOURCES} ${DOD3_DECOMP_GEN} APPEND PROPERTY COMPILE_OPTIONS "${_native_fp_opts}")
+    set_property(SOURCE ${DOD3_DECOMP_GEN} APPEND PROPERTY COMPILE_OPTIONS "-w")
+    set_property(SOURCE src/main.cpp APPEND PROPERTY COMPILE_DEFINITIONS DOD3_DECOMP)
+    list(LENGTH DOD3_DECOMP_SOURCES _n_decomp)
+    message(STATUS "Native bodies:   ${_n_decomp} file(s) in ${DOD3_DECOMP_DIR}")
+endif()
 # PPU_INLINE_VM: the lifted code's loads and stores inline the runtime's fast
 # path (ps3recomp/runtime/ppu/ppu_vm_fast.h) instead of calling vm_read*/
 # vm_write*. The render thread spent ~60% of its time in those calls. The
