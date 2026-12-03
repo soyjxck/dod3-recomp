@@ -116,8 +116,8 @@ msgstr[1] "{1} файла из него здесь не используются
 msgstr[2] "{1} файлов из него здесь не используются и не устанавливаются (системные файлы или папка, которую игра не читает)."
 
 #: src/install/install.cpp
-msgid "It has a script package of its own (SQEX03GAME.XXX). If that is not the update's, the port's additions to the Settings menu are not there while the mod is on: the Graphics Settings, System Settings, Advanced Graphics and Picture Settings pages, Quit Game, and what works through them (the wider field of view, the Aspect Ratio setting's wider view, skipping the intro)."
-msgstr "В нём есть собственный пакет скриптов (SQEX03GAME.XXX). Если это не пакет из обновления, то, пока мод включён, в игровом меню настроек не будет дополнений порта: страниц «Graphics Settings», «System Settings», «Advanced Graphics» и «Picture Settings», пункта «Quit Game» и связанных с ними функций (расширенное поле зрения, широкий обзор в настройке «Aspect Ratio», пропуск заставки)."
+msgid "It has a script package of its own (SQEX03GAME.XXX). The port adds its menu pages and entries to it (the Settings pages, Quit Game, Quit to Desktop) and what works through them, but leaves out any that need a part the mod has changed itself; dod3.log says which."
+msgstr "В нём есть собственный пакет скриптов (SQEX03GAME.XXX). Порт добавляет в него свои страницы и пункты меню (страницы настроек, «Quit Game», «Quit to Desktop») и связанные с ними функции, кроме тех, которым нужна часть, изменённая самим модом; какие именно, указано в dod3.log."
 
 #: src/install/install.cpp
 msgid "this mod was installed without a list of its files; install it again to switch it on and off"

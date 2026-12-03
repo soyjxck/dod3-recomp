@@ -364,7 +364,8 @@ const char kTocName[] = "PS3TOC.TXT";
 bool is_toc(const fs::path& rel) { return upper(utf8(rel.filename())) == kTocName; }
 
 /* The script package, where a mod's would go (mod_layout): the port's
- * Settings pages are made to the update's own (src/patches/menu_patch.cpp). */
+ * Settings pages are made to the update's own, and put into a mod's as far
+ * as that has the same functions (src/patches/menu_patch.cpp). */
 const char kScriptPackage[] = "patch/SQEX03GAME/COOKEDPS3/SQEX03GAME.XXX";
 /* A movie archive's movies, in place of the disc's. */
 const char kMoviesDir[] = "PS3_GAME/USRDIR/SQEX03GAME/MOVIES";
@@ -1380,11 +1381,10 @@ std::vector<std::string> mod_notes(const ModInfo& m)
                                    "the game does not read).",
                                    m.skipped));
     if (m.script)
-        notes.push_back(dod3::tr("It has a script package of its own (SQEX03GAME.XXX). If that is not the update's, "
-                                 "the port's additions to the Settings menu are not there while the mod is on: the "
-                                 "Graphics Settings, System Settings, Advanced Graphics and Picture Settings pages, "
-                                 "Quit Game, and what works through them (the wider field of view, the Aspect Ratio "
-                                 "setting's wider view, skipping the intro)."));
+        notes.push_back(dod3::tr("It has a script package of its own (SQEX03GAME.XXX). The port adds its menu pages "
+                                 "and entries to it (the Settings pages, Quit Game, Quit to Desktop) and what works "
+                                 "through them, but leaves out any that need a part the mod has changed itself; "
+                                 "dod3.log says which."));
     return notes;
 }
 

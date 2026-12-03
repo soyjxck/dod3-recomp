@@ -120,8 +120,8 @@ msgstr[0] "{1} archivo que contiene no sirve aquí y se omite (archivos del sist
 msgstr[1] "{1} archivos que contiene no sirven aquí y se omiten (archivos del sistema o una carpeta que el juego no lee)."
 
 #: src/install/install.cpp
-msgid "It has a script package of its own (SQEX03GAME.XXX). If that is not the update's, the port's additions to the Settings menu are not there while the mod is on: the Graphics Settings, System Settings, Advanced Graphics and Picture Settings pages, Quit Game, and what works through them (the wider field of view, the Aspect Ratio setting's wider view, skipping the intro)."
-msgstr "Tiene su propio paquete de scripts (SQEX03GAME.XXX). Si no es el de la actualización, lo que el port añade al menú de ajustes no aparece mientras el mod esté activado: las páginas Ajustes gráficos, Ajustes del sistema, Gráficos avanzados y Ajustes de imagen, Salir del juego y lo que funciona a través de ellas (el campo de visión más amplio, la vista más ancha del ajuste Relación de aspecto, saltar la introducción)."
+msgid "It has a script package of its own (SQEX03GAME.XXX). The port adds its menu pages and entries to it (the Settings pages, Quit Game, Quit to Desktop) and what works through them, but leaves out any that need a part the mod has changed itself; dod3.log says which."
+msgstr "Tiene su propio paquete de scripts (SQEX03GAME.XXX). El port le añade sus páginas y entradas de menú (las páginas de ajustes, Salir del juego, Salir al escritorio) y lo que funciona a través de ellas, salvo las que necesiten una parte que el propio mod haya cambiado; dod3.log dice cuáles."
 
 #: src/install/install.cpp
 msgid "this mod was installed without a list of its files; install it again to switch it on and off"

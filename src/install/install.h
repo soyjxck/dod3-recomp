@@ -204,8 +204,8 @@ std::string mod_conflict(const fs::path& base, const std::string& id);
 ModInfo mod_info(const fs::path& base, const std::string& id);
 
 /* What the player is told about a mod package, a sentence each: that its
- * EBOOT.BIN is not used, how many of its files were left out, and that the
- * port's Settings pages are off with a script package of its own. */
+ * EBOOT.BIN is not used, how many of its files were left out, and what
+ * becomes of the port's menu pages with a script package of its own. */
 std::vector<std::string> mod_notes(const ModInfo& m);
 
 /* The encrypted executable: from the plan's update (1.01) or disc (1.00) if

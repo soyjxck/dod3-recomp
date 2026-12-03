@@ -438,9 +438,18 @@ file list a mod may bring along (PS3TOC.TXT, as the Spanish translation
 does) is the exception: the launcher puts one together from those of
 every mod that is on.
 
-A mod with its own script package (SQEX03GAME.XXX) takes the port's
-additions to the Settings menu away while it is on, as described below
-for a mod copied in by hand; the card says when a mod has one.
+A mod may bring a script package of its own (SQEX03GAME.XXX), as some
+translations do; the card says when one does. The port's additions are made
+to that package, so the port puts them into the mod's: the Graphics
+Settings, System Settings, Advanced Graphics and Picture Settings pages,
+Quit Game and Quit to Desktop, and what works through them (the wider field
+of view, the Aspect Ratio setting's wider view, skipping the intro). The
+mod's own changes stay. Where the mod has changed one of the parts an
+addition needs, that addition is left out, and dod3.log says which (the
+lines that start with "[menu]"). A package that is too different is played
+as it is. If the Settings pages of this version cannot go in but the mod's
+package has those of an earlier one, System Settings there has a row Exit
+to Desktop.
 
 To play without a mod for a while -- the game in English again, say --
 turn the switch on its card in the launcher's Mods page to Off: its files
@@ -455,16 +464,11 @@ has no such list: removing it asks for the update package, which puts the
 update's files back, and takes out all the mods; it has no switch either.)
 
 A mod copied into the update's folder by hand
-(game/disc/game/BLES00000/USRDIR/PATCH next to dod3.exe) is played as it
-is. If it replaces the game's script package (SQEX03GAME.XXX), the port's
-additions to the Settings menu are not there, because they are made to
-that package: the Graphics Settings, System Settings, Advanced Graphics and
-Picture Settings pages, Quit Game, and what works through them (the wider
-field of view, the Aspect Ratio setting's wider view, skipping the
-intro). dod3.ini still sets the
-resolution, the display mode, the frame rate and the anti-aliasing.
-Running the setup again with the update package puts the update's own
-files back.
+(game/disc/game/BLES00000/USRDIR/PATCH next to dod3.exe) is played too, a
+script package of its own in the same way. Without the port's Settings
+pages, dod3.ini still sets the resolution, the display mode, the frame rate
+and the anti-aliasing. Running the setup again with the update package puts
+the update's own files back.
 
 
 ## Your saves, and updating

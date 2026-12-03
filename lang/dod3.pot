@@ -120,7 +120,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/install/install.cpp
-msgid "It has a script package of its own (SQEX03GAME.XXX). If that is not the update's, the port's additions to the Settings menu are not there while the mod is on: the Graphics Settings, System Settings, Advanced Graphics and Picture Settings pages, Quit Game, and what works through them (the wider field of view, the Aspect Ratio setting's wider view, skipping the intro)."
+msgid "It has a script package of its own (SQEX03GAME.XXX). The port adds its menu pages and entries to it (the Settings pages, Quit Game, Quit to Desktop) and what works through them, but leaves out any that need a part the mod has changed itself; dod3.log says which."
 msgstr ""
 
 #: src/install/install.cpp

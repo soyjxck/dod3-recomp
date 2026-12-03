@@ -253,9 +253,20 @@ French (`DOD3_LANGUAGE = fr`: the title is told the console's language
 is French and reads the disc's `_FRA` packages), in French, in the
 game's own words (`dod3_menu_language`, `src/kernel/mods.cpp`).
 
-A script package that is not the update's -- a mod's -- is not patched:
-its own hash goes into the table instead, so it plays as it is, without
-the pages. The table's other files (the start-up and script packages, the
+A script package that is not the update's -- a mod's -- gets the functions
+it left as they were (`patch_mod`, `src/patches/script_package.cpp`), if the
+numbers in their bodies mean the same in it: its names, imports and exports
+have to begin with the original's (a hash), and its properties and structs
+to be the original's. A mod may also be made on a package this patch was
+already in, so a body an earlier version of the patch made, known by its
+hash, is replaced too; the new body is always made from the original one,
+which such a package still holds, unused, or else from the update's own
+package, which the setup keeps while the mod is on
+(`game/modfiles/<mod>/orig`). A function the mod changed itself stays the
+mod's; the functions are in groups, and one that is of use only whole is
+left out whole. The rest of the mod's package stays byte for byte, and its
+hash goes into the table -- also when nothing can go in and it plays as it
+is. The table's other files (the start-up and script packages, the
 two COALESCED files) get their own hash too when a mod that is on has put
 one in the update's folder (`dod3_table_hash_file`): a package's is of its
 contents inflated, any other file's of the file as it is.
