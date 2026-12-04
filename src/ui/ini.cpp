@@ -52,7 +52,10 @@ bool sets_key(const std::string& line, const std::string& key, bool* commented)
 }  // namespace
 
 /* # and ; start a comment, also after a value. A key set twice keeps its
- * first value, as the game takes it (main.cpp) and ini_write edits it. */
+ * first value, as the game takes it (main.cpp) and ini_write edits it. A key
+ * with no value ("DOD3_FPS =") is not set, as if its line were commented
+ * out: a launcher's settings page writes the default that way
+ * (recomplauncher.json). */
 std::map<std::string, std::string> ini_read(const std::filesystem::path& path)
 {
     std::map<std::string, std::string> kv;
@@ -65,7 +68,8 @@ std::map<std::string, std::string> ini_read(const std::filesystem::path& path)
         std::string v = t.substr(eq + 1);
         const size_t c = v.find_first_of("#;");
         if (c != std::string::npos) v.resize(c);
-        if (!key.empty()) kv.emplace(key, trim(v));
+        v = trim(v);
+        if (!key.empty() && !v.empty()) kv.emplace(key, v);
     }
     return kv;
 }

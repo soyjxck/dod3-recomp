@@ -2005,6 +2005,29 @@ static void find_settings_file()
     s_settings_path = beside.empty() ? "dod3.ini" : beside;
 }
 
+/* A release ships its default settings as dod3.default.ini, not dod3.ini: an
+ * update unpacked over the folder (a launcher's, or the player's) then never
+ * replaces the player's settings. With no dod3.ini beside the executable,
+ * the defaults are copied to it. True when it was made now. */
+static bool settings_from_defaults()
+{
+    namespace fs = std::filesystem;
+#ifdef _WIN32
+    wchar_t exe[MAX_PATH] = L"";
+    GetModuleFileNameW(NULL, exe, MAX_PATH);
+    const fs::path dir = fs::path(exe).parent_path();
+#else
+    const size_t slash = s_exe_path.find_last_of("/\\");
+    if (slash == std::string::npos) return false;
+    const fs::path dir = fs::u8path(s_exe_path.substr(0, slash + 1));
+#endif
+    std::error_code ec;
+    if (fs::exists(dir / "dod3.ini", ec) || !fs::exists(dir / "dod3.default.ini", ec)) return false;
+    fs::copy_file(dir / "dod3.default.ini", dir / "dod3.ini", ec);
+    if (ec) fprintf(stderr, "[settings] could not make dod3.ini from dod3.default.ini: %s\n", ec.message().c_str());
+    return !ec;
+}
+
 /* The launcher's (src/ui/launcher.cpp), before the game has read the file:
  * the one the game will read. */
 const char* dod3_settings_path_now()
@@ -2255,6 +2278,35 @@ int main(int argc, char** argv)
         dod3::lang_init(std::filesystem::path(slash == std::string::npos ? std::string() : s_exe_path.substr(0, slash)),
                         std::filesystem::path(dod3_settings_path_now()));
     };
+    /* --prepare --game=<file> --update=<file> [--dlc<N>=<file>]...: the setup
+     * with no window, for a launcher (src/install/install.h, prepare_cli;
+     * recomplauncher.json). Into the release layout, as --install. */
+#if defined(_WIN32) || defined(DOD3_LINUX_DESKTOP)
+    if (argc >= 2 && !strcmp(argv[1], "--prepare")) {
+#ifdef _WIN32
+        wchar_t dir[MAX_PATH] = L"";
+        GetModuleFileNameW(NULL, dir, MAX_PATH);
+        if (wchar_t* sl = wcsrchr(dir, L'\\')) *sl = 0;
+        s_exe_path = dod3::utf8(std::filesystem::path(dir) / "dod3.exe"); /* the real folder, whatever argv[0] says */
+        std::filesystem::path base(dir);
+#else
+        const char* data = dod3_linux_data_dir();
+        if (!data) return 1;
+        std::filesystem::path base(data);
+#endif
+        /* DOD3_INSTALL_BASE: somewhere else (tests) */
+        if (const char* tb = getenv("DOD3_INSTALL_BASE"); tb && *tb) base = std::filesystem::u8path(tb);
+        /* A new install's settings: the defaults, and Play goes straight to the
+         * game, the launcher that ran this being the one the player uses
+         * (Settings > System > Launcher at Start turns ours back on). */
+        if (settings_from_defaults()) {
+            const char* ini = dod3_settings_path_now();
+            dod3::ini_write(std::filesystem::u8path(ini), { { "DOD3_LAUNCHER", "0" } });
+        }
+        init_ui_language();
+        return dod3setup::prepare_cli(base, cli_paths(argc, argv, 2));
+    }
+#endif
     if (argc < 2 || force_setup) {
 #ifdef _WIN32
         wchar_t dir[MAX_PATH] = L"";
@@ -2264,6 +2316,7 @@ int main(int argc, char** argv)
         if (const wchar_t* tb = _wgetenv(L"DOD3_INSTALL_BASE"))
             if (*tb) wcsncpy_s(dir, tb, _TRUNCATE);
         SetCurrentDirectoryW(dir);
+        settings_from_defaults();
         init_ui_language();
         if (dod3_setup_win(dir, force_setup ? 1 : 0) != 0) return 1;
 #elif defined(__APPLE__)

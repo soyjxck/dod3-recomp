@@ -66,6 +66,12 @@ bool version_newer(const std::string& a, const std::string& b);
 bool pick_release(const std::string& json, const std::string& current, const char* asset_end, Release* out,
                   std::string* err);
 
+/* Another launcher installs and updates the game: started by RecompLauncher
+ * or Quiver Launcher, which set RECOMPLAUNCHER=1 for the games they start.
+ * The check is then not made and the launcher shows no Update row, so this
+ * updater never replaces files that launcher put there. */
+bool updates_by_other_launcher();
+
 /* This build's version as the check compares it (DOD3_UPDATE_AS, else the
  * label from CMakeLists.txt). */
 std::string update_current_version();
