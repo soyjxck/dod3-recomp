@@ -209,16 +209,18 @@ SPIR-V). What this game needed from the engine:
   and the display's peak by `rsx_hdr_display.c`; Vulkan: the same, with the
   surface's HDR formats; Metal: the screen's EDR headroom -- the swap chain
   is scRGB FP16 (Vulkan falls back to HDR10 where the driver has no scRGB;
-  Metal is extended linear sRGB) and the present pass (`kPresentHdrHLSL`)
-  decodes the frame with a 2.2 power before its area average and scales it
-  to the paper white. The highlights come from the override above: its
-  second output writes a host-only FP16 plane (what it drew, and how many
-  times brighter the pixel was before the title clipped it), which a
-  pipeline gets as a second target only while HDR is on; the present
-  brightens a pixel by it where the frame still shows what the plane says
-  (so the HUD drawn over it stays at white) and rolls the light off toward
-  the display's peak above a knee at half of it. The display is checked
-  again as the game runs (HDR switched in Windows, the window moved).
+  Metal is extended linear sRGB) and the present pass (`kPresentHdrHLSL`; on
+  Metal its MSL in `rsx_metal_backend.m`) decodes the frame with a 2.2 power
+  before its area average and scales it to the paper white. The highlights
+  come from the override above: its second output writes a host-only FP16
+  plane (what it drew, and how many times brighter the pixel was before the
+  title clipped it), which a pipeline gets as a second target only while HDR
+  is on (Metal binds attachments per pass, so there those draws get a pass
+  of their own); the present brightens a pixel by it where the frame still
+  shows what the plane says (so the HUD drawn over it stays at white) and
+  rolls the light off toward the display's peak above a knee at half of it.
+  The display is checked again as the game runs (HDR switched in Windows,
+  the window moved).
 - **A host overlay** (`rsx_overlay_set`): the port's own layer over each
   presented frame, drawn with the backend's objects after the frame is in
   the window (D3D12 so far): the trophy pop-ups. With an HDR back buffer it
