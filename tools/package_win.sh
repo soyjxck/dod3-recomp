@@ -5,8 +5,9 @@
 #
 # Contents: dod3.exe and the DLLs it needs that Windows 10/11 does not ship
 # (zlib1.dll from the build; the Visual C++ runtime, app-local, as
-# Microsoft's redistribution terms allow), the default dod3.ini, the player
-# guide as README.txt, and the licences. Nothing from the game: players
+# Microsoft's redistribution terms allow), the default settings
+# (dod3.default.ini), recomplauncher.json, the player guide as README.txt,
+# and the licences. Nothing from the game: players
 # install their own files with dod3.exe's setup.
 #
 # Build first (tools\build_win.bat) and check build/dod3.exe is the one you
@@ -24,8 +25,14 @@ cp "$build/dod3.exe" "$build/zlib1.dll" "$build/SDL2.dll" "$out/"
 crt=$(ls -d /c/Program\ Files*/Microsoft\ Visual\ Studio/*/*/VC/Redist/MSVC/*/x64/Microsoft.VC143.CRT 2>/dev/null | sort | tail -1)
 [ -n "$crt" ] || { echo "package_win: the Visual C++ redistributable folder was not found"; exit 1; }
 for dll in msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do cp "$crt/$dll" "$out/"; done
-# the default settings as committed (a local dod3.ini may hold your own)
-git show HEAD:dod3.ini > "$out/dod3.ini"
+# The default settings as committed (a local dod3.ini may hold your own), as
+# dod3.default.ini: dod3.exe copies them to dod3.ini when there is none, so a
+# release unpacked over an older one -- by hand, or by a launcher's update --
+# keeps the player's dod3.ini.
+git show HEAD:dod3.ini > "$out/dod3.default.ini"
+# RecompLauncher's (and Quiver Launcher's) description of the game: how it is
+# set up, started and configured. At the top of the zip, beside dod3.exe.
+git show HEAD:recomplauncher.json > "$out/recomplauncher.json"
 # The shader cache a release ships (shaders/dxbc: the bytecode of a sweep of
 # the whole game, keyed on the shader text this build generates, and the
 # pipeline list the game builds ahead at start-up): most shaders are never
