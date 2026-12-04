@@ -578,21 +578,26 @@ const std::vector<PackageTarget>& package_targets()
           ps5_title_identity, write_folder, verify_folder },
         { "ps4", ".pkg", "PlayStation 4: a package of the title with the game in it, installed by GoldHEN's package installer",
           ps4_title_identity, package_write_ps4, package_verify_ps4 },
+        { "ps4-folder", "",
+          "PlayStation 4: the game alone, as a folder dod3, to copy to /data/ (the port is its own package)",
+          ps4_title_identity, write_folder, verify_folder },
     };
     return targets;
 }
 
 namespace {
 
-/* The command line for a folder target (ps5-folder): write <out>/<TITLE ID>
+/* The command line for a folder target: write <out>/<TITLE ID> (ps5-folder)
+ * or <out>/dod3 (ps4-folder: the game alone, for the console's /data/dod3)
  * and read it back, or (--check <that folder>) only read it back. */
 int folder_cli(const PackageTarget& target, const std::vector<PackageFile>& files, const PackageTitle& title,
                const fs::path& title_dir, const fs::path& game, const fs::path& out_parent, const fs::path& check,
                bool verify)
 {
+    const bool ps4 = !strcmp(target.name, "ps4-folder");
     std::string err;
     fs::path out = check;
-    if (out.empty() && !title_folder_out(game, title_dir, out_parent, title.id, &out, &err)) {
+    if (out.empty() && !title_folder_out(game, title_dir, out_parent, ps4 ? std::string("dod3") : title.id, &out, &err)) {
         fprintf(stderr, "dod3_console_package: %s\n", err.c_str());
         return 1;
     }
@@ -635,8 +640,13 @@ int folder_cli(const PackageTarget& target, const std::vector<PackageFile>& file
                files.size(), (unsigned long long)count.linked, (unsigned long long)count.copied,
                count.bytes_copied / 1e9, std::chrono::duration<double>(clock::now() - v0).count());
     }
-    printf("copy %s to /data/homebrew/ on the console (target %s); a new version of the port is copied over it\n",
-           utf8(out).c_str(), target.name);
+    if (ps4)
+        printf("copy %s to /data/ on the console, as /data/dod3 (target %s); the port is a package of its own, and a "
+               "new version of it leaves this folder alone\n",
+               utf8(out).c_str(), target.name);
+    else
+        printf("copy %s to /data/homebrew/ on the console (target %s); a new version of the port is copied over it\n",
+               utf8(out).c_str(), target.name);
     return 0;
 }
 
@@ -691,6 +701,13 @@ int console_package_cli(int argc, char** argv)
         fprintf(stderr, "dod3_console_package: %s\n", err.c_str());
         return 1;
     }
+    /* ps4-folder: the game's files alone (the port is its package, /app0) */
+    if (!strcmp(target->name, "ps4-folder"))
+        files.erase(std::remove_if(files.begin(), files.end(),
+                                   [](const PackageFile& f) {
+                                       return f.path.rfind("game/", 0) != 0 && f.path.rfind("elf/", 0) != 0;
+                                   }),
+                    files.end());
     PackageTitle title;
     if (!target->identity(title_dir, &title)) {
         fprintf(stderr, "dod3_console_package: %s does not say what title it is (the console's description of it in sce_sys)\n",

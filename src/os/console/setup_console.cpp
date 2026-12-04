@@ -35,7 +35,9 @@
  *
  * They are one folder where the console lets a title write beside its files
  * (a PlayStation 5 title run from a folder) and two where it does not; the
- * code below is the same for both.
+ * code below is the same for both. Where they are two, the game may also be
+ * in the data folder instead of the content (a PlayStation 4: the package
+ * holds the port alone, and the game is copied to /data/dod3 once).
  *
  * The game-data install. On first boot the game copies COOKEDSOUND and
  * COOKEDPS3 (5 GB) from the disc to /dev_hdd0/game/BLES00000DATA, and a
@@ -187,21 +189,42 @@ extern "C" int dod3_console_setup(void)
     fprintf(stderr, "[setup] the title's content: %s\n", s_content.c_str());
     fprintf(stderr, "[setup] the title's data:    %s%s\n", s_data.c_str(), one ? " (the same folder)" : "");
 
-    const Status have = installed(content);
+    /* Where the game is: in the content (a folder with the game copied in, or a
+     * package with the game packed in), or else in the data folder (a
+     * PlayStation 4's package holds the port alone, and the game is copied to
+     * /data/dod3 beside what the title writes: an update of the port is then a
+     * small package). */
+    Status have = installed(content);
+    fs::path game_dir = content;
+    std::string game_s = s_content;
+    if (!have.ready() && !one) {
+        const Status in_data_folder = installed(data);
+        if (in_data_folder.ready()) {
+            have = in_data_folder;
+            game_dir = data;
+            game_s = s_data;
+        }
+    }
+    const auto in_game = [&](const char* rel) { return game_s + "/" + rel; };
     if (!have.ready()) {
         fprintf(stderr,
-                "[setup] the game is not in the title's content. It is installed on a computer (the Windows, macOS\n"
-                "[setup] or Linux release's setup) and its files copied or packed in; nothing is installed on the\n"
-                "[setup] console:\n"
+                "[setup] the game is not in the title's content%s. It is installed on a computer (the Windows,\n"
+                "[setup] macOS or Linux release's setup) and its files copied or packed in; nothing is installed on\n"
+                "[setup] the console:\n"
                 "[setup]   %s   %s\n"
                 "[setup]   %s   %s\n"
                 "[setup]   %s   %s\n",
+                one ? "" : " nor in its data folder",
                 in_content("game/disc/PS3_GAME").c_str(), have.disc ? "found" : "MISSING (the disc's files)",
                 in_content("game/disc/game/BLES00000").c_str(),
                 have.update || !update_required() ? "found" : "MISSING (the 1.01 update)",
                 in_content(eboot_path()).c_str(), have.eboot ? "found" : "MISSING (the game's executable)");
+        if (!one)
+            fprintf(stderr, "[setup] (or the same under %s)\n", s_data.c_str());
         return 1;
     }
+    if (game_dir != content)
+        fprintf(stderr, "[setup] the game: in the data folder, %s\n", game_s.c_str());
 
     /* the data folder's layout; each of these is small */
     const fs::path gamedata_install = data / "game/disc/game/BLES00000DATA";
@@ -218,10 +241,10 @@ extern "C" int dod3_console_setup(void)
         }
     }
     if (!fs::exists(gamedata_install / "ICON0.PNG", ec))
-        fs::copy_file(content / "game/disc/PS3_GAME/ICON0.PNG", gamedata_install / "ICON0.PNG", ec);
+        fs::copy_file(game_dir / "game/disc/PS3_GAME/ICON0.PNG", gamedata_install / "ICON0.PNG", ec);
 
-    /* the game is read from the content... */
-    dod3_setenv("PS3_VFS_ROOT", in_content("game/disc").c_str(), 0);
+    /* the game is read from where it is (above)... */
+    dod3_setenv("PS3_VFS_ROOT", in_game("game/disc").c_str(), 0);
     /* ...and what it writes goes to the data: the saves (<this>/dev_hdd0/home/
      * 00000001/savedata) and the trophies, */
     dod3_setenv("PS3_GAMEDATA_ROOT", in_data("gamedata").c_str(), 0);
@@ -239,6 +262,8 @@ extern "C" int dod3_console_setup(void)
      * on, in the background, instead of as each is first drawn. */
     if (fs::exists(content / "shaders/guest/guest_pipelines.txt", ec))
         dod3_setenv("RSX_GUEST_PREWARM", in_content("shaders/guest").c_str(), 0);
+    else if (fs::exists(game_dir / "shaders/guest/guest_pipelines.txt", ec))
+        dod3_setenv("RSX_GUEST_PREWARM", in_game("shaders/guest").c_str(), 0);
     /* (Mesa lets that cache grow to 1 GB; a console's data folder may have a
      * fixed size, tools/package_ps5.sh: half of that) */
     dod3_setenv("MESA_SHADER_CACHE_MAX_SIZE", "512M", 0);

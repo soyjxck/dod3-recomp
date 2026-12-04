@@ -30,7 +30,11 @@
  * (.ffpkg), which a PlayStation 5's loader mounts as the title's /app0
  * (src/install/package_ps5.cpp says what writes it and how it is read back).
  * "ps5-folder" is the same files as a plain folder, PPSA93100, which is
- * copied to /data/homebrew/ on the console (package_write_folder, below). */
+ * copied to /data/homebrew/ on the console (package_write_folder, below).
+ * "ps4" is a package of the title with the game packed in
+ * (src/install/package_ps4.cpp); "ps4-folder" is the game alone as a folder,
+ * dod3, copied once to /data/ on the console, beside a package of the port
+ * alone (tools/package_ps4.sh), which then finds the game there. */
 #pragma once
 
 #include <cstdint>

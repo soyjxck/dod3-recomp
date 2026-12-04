@@ -12,18 +12,22 @@
 #
 #   <out>/title/                         the title, nothing from the game:
 #     eboot.bin, sce_sys/, sce_module/     the program, its icon, its modules
-#     dod3.ini                             the settings (src/os/console/dod3.ini)
+#     dod3.default.ini                     the settings it starts with
+#                                          (src/os/console/dod3.ini); the first
+#                                          start makes /data/dod3/dod3.ini of it
 #     shaders/override/                    the port's own post-processing shader
 #     LICENSE*.txt, THIRD_PARTY_NOTICES.md
 #   <out>/IV0000-<title id>_00-DOD3NOGAME000000.pkg
-#                                        the same as a package: it installs and
-#                                        starts, finds no game and says so in
-#                                        its log. For trying the program on a
-#                                        console before 32 GB are packed.
+#                                        the same as a package: the port alone.
+#                                        It reads the game from /data/dod3 (put
+#                                        there once: dod3_console_package
+#                                        ps4-folder), and a newer one installs
+#                                        over it without touching the game, the
+#                                        settings or the saves.
 #
-# The package to play is made from <out>/title and an installed game by the
-# installer (dod3_console_package, src/install/package_ps4.cpp), on the
-# computer the game is on: docs/CONSOLES.md. <build folder>/dod3 is the
+# The other way: one package with the game packed in, made from <out>/title
+# and an installed game by the installer (dod3_console_package ps4,
+# src/install/package_ps4.cpp): docs/CONSOLES.md. <build folder>/dod3 is the
 # linked program: keep it, a crash log's addresses are named against it.
 #
 # The toolchain is ps3recomp/tools/ps4/setup.sh's (ps3recomp/docs/PS4.md).
@@ -84,7 +88,10 @@ tail -1 "$build/check_isa.log"
 beside="$build/beside"
 rm -rf "$beside"
 mkdir -p "$beside/shaders"
-cp "$root/src/os/console/dod3.ini" "$beside/dod3.ini"
+# The settings ship as dod3.default.ini: the first start makes dod3.ini from
+# it in /data/dod3, and a new package never brings a dod3.ini that would
+# stand for the player's own.
+cp "$root/src/os/console/dod3.ini" "$beside/dod3.default.ini"
 cp -r "$root/shaders/override" "$beside/shaders/override"
 cp "$root/LICENSE" "$beside/LICENSE.txt"
 cp "$root/THIRD_PARTY_NOTICES.md" "$beside/THIRD_PARTY_NOTICES.md"
@@ -97,4 +104,11 @@ bash "$root/ps3recomp/tools/ps4/title/package.sh" --eboot "$build/dod3_eboot/ebo
     --title-id "$title_id" --name "Drakengard 3 Recompiled" --version "$version" --label DOD3NOGAME \
     --icon "$build/icon0.png" --add "$beside" --work "$build/pkgwork" --out "$out" --keep-title "$out/title"
 ( cd "$out/title" && find . -type f | sort | sed 's|^\./||' | tr '\n' ' ' ); echo
+# The port alone: nothing the player keeps (settings, saves) and nothing of
+# the game, so that a new package of the port is safe to install over the old.
+for bad in dod3.ini gamedata savedata game elf EBOOT_101.ELF guest_programs.bin; do
+    if find "$out/title" -iname "$bad" | grep -q .; then
+        echo "package_ps4: $bad in the title; the package must hold the port alone" >&2; exit 1
+    fi
+done
 ls -la "$build/dod3"
