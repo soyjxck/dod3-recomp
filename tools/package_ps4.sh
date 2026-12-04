@@ -31,6 +31,9 @@
 # this script makes a title for a console of your own.
 #
 #   RECOMP_DIR, SPU_DIR    the lifted code, as any other build (docs/BUILDING.md)
+#   DOD3_DECOMP_DIR        native bodies for hooked lifted functions (CMakeLists.txt)
+#   DOD3_PS4_FLEXIBLE_MB   the title's flexible memory in MiB, asked for in the
+#                          program (default: the system's; docs/CONSOLES.md)
 #   DOD3_PS4_TITLE_ID      the title id (default DRAK30001)
 #   DOD3_PS4_VERSION       the package's version, XX.YY (default 00.01)
 #   JOBS_GAME              parallel jobs (default 2)
@@ -59,6 +62,9 @@ args=(-DCMAKE_TOOLCHAIN_FILE="$root/ps3recomp/cmake/toolchains/ps4.cmake" -DCMAK
       -DDOD3_PS4_TITLE_ID="$title_id" -DDOD3_PS4_VERSION="$version")
 [ -n "${RECOMP_DIR:-}" ] && args+=(-DRECOMP_DIR="$RECOMP_DIR")
 [ -n "${SPU_DIR:-}" ] && args+=(-DSPU_DIR="$SPU_DIR")
+[ -n "${DOD3_DECOMP_DIR:-}" ] && args+=(-DDOD3_DECOMP_DIR="$DOD3_DECOMP_DIR")
+# (always passed, so that a run without it takes back an earlier run's)
+args+=(-DDOD3_PS4_FLEXIBLE_MB="${DOD3_PS4_FLEXIBLE_MB:-}")
 env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS -u LIBS \
     cmake -S "$root" -B "$build" -G Ninja "${args[@]}" > "$build/configure.log" 2>&1 ||
     { grep -B2 -A12 "CMake Error" "$build/configure.log" | head -60 >&2; exit 1; }
@@ -68,6 +74,11 @@ ninja -C "$build" -j "$jobs" dod3_eboot > "$build/build.log" 2>&1 ||
       echo "the build failed ($build/build.log)" >&2; exit 1; }
 # (the layout check's line; none when nothing had to be built again)
 { grep -h "check-oelf" "$build/build.log" || true; } | sed 's/^-- //' | cut -c1-200
+# No instruction the console's processor lacks (FMA, AVX2, BMI2, AVX-512, XOP):
+# one would stop the title the first time it is reached.
+bash "$root/ps3recomp/tools/ps4/check_isa.sh" "$build/dod3" > "$build/check_isa.log" 2>&1 ||
+    { cat "$build/check_isa.log" >&2; exit 1; }
+tail -1 "$build/check_isa.log"
 
 # What the game reads from beside itself.
 beside="$build/beside"

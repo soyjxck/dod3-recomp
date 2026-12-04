@@ -850,13 +850,20 @@ if(PS3RECOMP_CONSOLE STREQUAL "ps4")
     set(DOD3_PS4_TITLE_ID "DRAK30001" CACHE STRING "The PlayStation 4 title id (four capitals, five digits)")
     set(DOD3_PS4_VERSION "00.01" CACHE STRING "The PlayStation 4 package's version (XX.YY)")
     set(DOD3_PS4_ICON "" CACHE FILEPATH "The home-screen icon, a 512x512 PNG (tools/ps4_icon.py draws the port's)")
+    # The program's image is loaded into the title's flexible memory (on a
+    # PlayStation 5 it left too little for the display to open: docs/CONSOLES.md).
+    set(DOD3_PS4_FLEXIBLE_MB "" CACHE STRING "The title's flexible memory in MiB, asked for in the program (empty: the system's default)")
     include("${PS3RECOMP_DIR}/tools/ps4/title/ps4-title.cmake")
     set(_dod3_ps4_icon)
     if(DOD3_PS4_ICON)
         set(_dod3_ps4_icon ICON "${DOD3_PS4_ICON}")
     endif()
+    set(_dod3_ps4_flexible)
+    if(DOD3_PS4_FLEXIBLE_MB)
+        set(_dod3_ps4_flexible FLEXIBLE_MB "${DOD3_PS4_FLEXIBLE_MB}")
+    endif()
     ps3recomp_ps4_title(${PROJECT_NAME} TITLE_ID ${DOD3_PS4_TITLE_ID} NAME "Drakengard 3 Recompiled"
-                        VERSION ${DOD3_PS4_VERSION} DATA_NAME dod3 BIG_IMAGE ${_dod3_ps4_icon})
+                        VERSION ${DOD3_PS4_VERSION} DATA_NAME dod3 BIG_IMAGE ${_dod3_ps4_icon} ${_dod3_ps4_flexible})
 endif()
 
 # A console title with the game in it, as one file (src/install/console_package.h,
@@ -939,7 +946,11 @@ if(SPU_SOURCES)
         # SPU_REGIONS_NEON): FPCR's rounding toward zero and flush to zero for
         # MXCSR's. Not in the Switch emulator's build (its SPU helpers are
         # plain C); PS3_SPU_REGIONS=0 turns them off in a run.
-        if(SPU_REGIONS AND DOD3_NOAVX2)
+        # The NoAVX2 build and the PlayStation 4 (Jaguar: neither AVX2 nor FMA,
+        # and a program of it must hold no such instruction at all) build them
+        # as the stubs spu_region.h has for that case: each hook says no and
+        # the lifted code runs.
+        if(SPU_REGIONS AND (DOD3_NOAVX2 OR PS3RECOMP_CONSOLE STREQUAL "ps4"))
             set_source_files_properties(${SPU_REGIONS} PROPERTIES
                 COMPILE_DEFINITIONS "SPU_USE_DISPATCH_MT;PS3RECOMP_NO_SPU_REGIONS")
         elseif(SPU_REGIONS AND CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
