@@ -240,7 +240,10 @@ if(PORT_ENABLE_SPU)
         # here, by clang, or the tail call degrades to a plain call and a guest
         # loop that branches indirectly walks the thread stack off its guard
         # page a few thousand iterations in.
-        list(APPEND SPU_SOURCES ${SPU_LIFTED}
+        # The images compiled by whole functions (spu_regions.py), for the
+        # hooks their lifted code has for it.
+        file(GLOB SPU_REGIONS CONFIGURE_DEPENDS "${SPU_DIR}/*/spu_regions.c")
+        list(APPEND SPU_SOURCES ${SPU_LIFTED} ${SPU_REGIONS}
              "${PS3RECOMP_DIR}/runtime/spu/spu_dispatch_mt.c"
              "${CMAKE_CURRENT_SOURCE_DIR}/src/patches/spu_hooks.c"     # --native-hook targets
              "${CMAKE_CURRENT_SOURCE_DIR}/src/apu/msdsp_hooks.c"
@@ -578,6 +581,16 @@ if(SPU_SOURCES)
             set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2;-msse4.1;-mfma")
         else()
             set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2")
+        endif()
+        # The compiled functions run with the rounding mode changed: with
+        # -frounding-math nothing is folded or moved across the change. They
+        # ask the processor for AVX2 and FMA before they run.
+        if(SPU_REGIONS AND CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
+            if(MSVC)
+                set_source_files_properties(${SPU_REGIONS} PROPERTIES COMPILE_OPTIONS "-O2;-mavx2;-mfma;/clang:-frounding-math")
+            else()
+                set_source_files_properties(${SPU_REGIONS} PROPERTIES COMPILE_OPTIONS "-O2;-mavx2;-mfma;-frounding-math")
+            endif()
         endif()
     endif()
 endif()

@@ -73,6 +73,17 @@ seed spu_0000_at_01782D80 0x505C
 # to the next lifted address: 15 times a second in a battle. The other three
 # are named by words in its data and have not been seen called.
 seed spu_0020_at_018A7B80 0x31B8,0x31C8,0xDF90,0xED58
+# PhysX's spu_0014 reaches these through pointers too; as functions they are
+# in its compiled form (below).
+seed spu_0014_at_0182D180 0xBDC8,0xC240,0xE588,0x12AF8,0x12DBC
+# The physics tasks a second time, whole functions at once with the registers
+# in locals (tools/spu_regions.py): 2 to 5 times as fast. Built by
+# CMakeLists.txt with AVX2, FMA and -frounding-math; a processor without them
+# runs the lifted code. They follow the SPU's calling rules (:abi).
+for image in spu_0014_at_0182D180 spu_0015_at_01842000 spu_0017_at_01862C00 \
+             spu_0018_at_0186C400 spu_0020_at_018A7B80 spu_0022_at_018E5200; do
+    EXTRA="$EXTRA --regions $image:abi"
+done
 # Native fast paths (src/patches/spu_hooks.c): ShaderPatching's LZF copy loops.
 EXTRA="$EXTRA --native-hook spurs_job_01787480=0x528:dod3_spu_lzf_literal_hook"
 EXTRA="$EXTRA --native-hook spurs_job_01787480=0x638:dod3_spu_lzf_match_hook"
