@@ -24,7 +24,11 @@ endif()
 # Linux: the renderer is the draw engine over Vulkan (the runtime's
 # rsx_vulkan_engine.c, the one Windows runs with RSX_BACKEND=vulkan) in an
 # SDL2 window, and the setup's window is SDL2 too (src/ui/ui_linux.cpp).
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT DOD3_HOST_CONSOLE)
+# Android builds the same way (it is __linux__ too): SDL2's activity, window,
+# input and audio, the Vulkan engine, and the Linux layer's data folder with
+# Android's own (src/os/linux/setup_linux.cpp). The NDK's toolchain file and
+# tools/build_android_deps.sh's prefix make the build (docs/ANDROID.md).
+if((CMAKE_SYSTEM_NAME STREQUAL "Linux" OR ANDROID) AND NOT DOD3_HOST_CONSOLE)
     set(DOD3_LINUX ON)
 else()
     set(DOD3_LINUX OFF)
@@ -554,6 +558,12 @@ if(DOD3_HOST_CONSOLE AND DOD3_TITLE_OBJECTS)
     file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/dod3.objects"
          CONTENT "$<JOIN:$<TARGET_OBJECTS:${PROJECT_NAME}>,\n>\n")
     set(DOD3_LINKS_PROGRAM OFF)
+elseif(ANDROID)
+    # An app's code is a library its activity loads: SDL's loads libmain.so
+    # and calls SDL_main (main() under SDL.h) on a thread of its own.
+    add_library(${PROJECT_NAME} SHARED ${DOD3_ALL_SOURCES})
+    set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME main)
+    set(DOD3_LINKS_PROGRAM ON)
 else()
     add_executable(${PROJECT_NAME} ${DOD3_ALL_SOURCES})
     set(DOD3_LINKS_PROGRAM ON)
@@ -611,6 +621,8 @@ if(SPU_SOURCES)
             endif()
         elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
             set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2;-msse4.1;-mfma")
+        elseif(ANDROID)
+            set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2;-g0;-fno-stack-protector")
         else()
             set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2")
         endif()
@@ -733,8 +745,8 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 # rcheevos and cJSON under MIT), for RecompLauncher's achievements
 # (src/kernel/achievements.cpp). Built here rather than with the SDK's own
 # CMakeLists, so its include folder reaches that one file and not the whole
-# target: the lifted code's command lines stay as they are. Windows and
-# Linux, where RecompLauncher runs the game; not on a console.
+# target: the lifted code's command lines stay as they are. Windows, Linux
+# and Android, where RecompLauncher runs the game; not on a console.
 if(WIN32 OR DOD3_LINUX)
     set(RL_ACH_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/rl_achievements/sdk")
     file(GLOB _rl_ach_rc "${RL_ACH_DIR}/third_party/rcheevos/src/runtime/*.c"
@@ -770,6 +782,9 @@ if(DOD3_LINUX)
     find_package(SDL2 REQUIRED)
     find_package(Threads REQUIRED)
     target_link_libraries(${PROJECT_NAME} PRIVATE SDL2::SDL2 Threads::Threads ${CMAKE_DL_LIBS})
+    if(ANDROID)
+        target_link_libraries(${PROJECT_NAME} PRIVATE log android)   # __android_log_print
+    endif()
     # <SDL2/SDL.h>: SDL2::SDL2 exports <prefix>/include/SDL2
     get_target_property(_sdl2_incs SDL2::SDL2 INTERFACE_INCLUDE_DIRECTORIES)
     foreach(_inc IN LISTS _sdl2_incs)
@@ -943,6 +958,14 @@ if(MSVC)
         COMPILE_OPTIONS "${_recomp_opts}")
 else()
     set(_recomp_opts "-w;-ffp-contract=off")
+    # Android: the NDK's toolchain file builds everything with -g and
+    # -fstack-protector-strong. For the lifted code the debug info alone was
+    # more than this machine's memory (ten compiles swapping for half an
+    # hour), and a stack check in every lifted function is a cost with
+    # nothing to find. The port's own code keeps both.
+    if(ANDROID)
+        list(APPEND _recomp_opts "-g0" "-fno-stack-protector")
+    endif()
     # Linux on x86-64: the Windows build's level (DOD3_X86_LEVEL, above), for
     # the same reasons -- fused fmadd, sqrt and trunc as instructions, lzcnt,
     # pshufb. The Steam Deck's Zen 2 has all of x86-64-v3.
