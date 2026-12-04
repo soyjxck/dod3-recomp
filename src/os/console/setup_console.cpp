@@ -11,7 +11,7 @@
  * put beside it before it ran. It may be a package or a mounted image, and
  * nothing is ever written under it.
  *
- *   dod3.ini                        the settings the title came with
+ *   dod3.default.ini                the settings the title comes with
  *   shaders/override/               the port's own post-processing shader
  *   game/disc/                      the installed game, as the setup lays it
  *   elf/EBOOT_101.ELF               out on a computer (src/install/install.h),
@@ -48,10 +48,12 @@
  * the data folder.
  *
  * The settings. There is no launcher to write dod3.ini, so:
- *   - the title comes with one (src/os/console/dod3.ini, which
- *     tools/package_ps5.sh puts beside the executable), every line a setting
- *     that means something on a console; it is copied to the data folder at
- *     the first start, when the two folders are not one;
+ *   - the title comes with dod3.default.ini (src/os/console/dod3.ini, which
+ *     tools/package_ps5.sh puts beside the executable under that name), every
+ *     line a setting that means something on a console. When the data folder
+ *     has no dod3.ini, the first start makes it from that file. The title
+ *     never ships a dod3.ini itself: a new version is copied over the old
+ *     folder, and must not overwrite the player's settings;
  *   - the game's own Settings menu (Graphics, System, Advanced Graphics and
  *     Picture Settings: src/ui/settings_menu.cpp) writes the data folder's
  *     file, and makes it when it is missing;
@@ -153,11 +155,18 @@ extern "C" int dod3_console_setup(void)
     }
     if (!fs::exists(gamedata_install / "ICON0.PNG", ec))
         fs::copy_file(content / "game/disc/PS3_GAME/ICON0.PNG", gamedata_install / "ICON0.PNG", ec);
-    /* the settings the title came with, the first time */
-    if (!one && !fs::exists(data / "dod3.ini", ec) && fs::exists(content / "dod3.ini", ec)) {
-        fs::copy_file(content / "dod3.ini", data / "dod3.ini", ec);
-        fprintf(stderr, "[setup] dod3.ini: %s\n", ec ? "the title's own could not be copied to the data folder"
-                                                     : "the title's own, copied to the data folder");
+    /* The settings the title comes with, the first time: dod3.ini is made from
+     * dod3.default.ini. (A title packed before that name has a dod3.ini of its
+     * own, which is used when it is not the data folder's file.) */
+    if (!fs::exists(data / "dod3.ini", ec)) {
+        fs::path from;
+        if (fs::exists(content / "dod3.default.ini", ec)) from = content / "dod3.default.ini";
+        else if (!one && fs::exists(content / "dod3.ini", ec)) from = content / "dod3.ini";
+        if (!from.empty()) {
+            fs::copy_file(from, data / "dod3.ini", ec);
+            fprintf(stderr, "[setup] dod3.ini: %s %s\n", ec ? "could not be made from" : "made from",
+                    dod3::utf8(from).c_str());
+        }
     }
 
     /* the game is read from the content... */

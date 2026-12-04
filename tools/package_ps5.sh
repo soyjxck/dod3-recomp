@@ -12,13 +12,17 @@
 # docs/PS5.md). This script adds what the game reads from beside itself:
 #
 #   PPSA93100/eboot.bin, sce_module/, sce_sys/   the title (link-title.sh)
-#   PPSA93100/dod3.ini                           the settings (src/os/console/dod3.ini)
+#   PPSA93100/dod3.default.ini                   the starting settings (src/os/console/dod3.ini)
 #   PPSA93100/shaders/override/                  the port's own post-processing shader
 #   PPSA93100/LICENSE*.txt, THIRD_PARTY_NOTICES.md
+#   PPSA93100/README.txt                         how to put it on the console and update it
 #   PPSA93100.elf                                the linked program, for a crash's addresses
 #
 # Nothing from the game: the installed game (game/disc, elf/EBOOT_101.ELF) is
-# copied into the title's folder on the console by its owner.
+# copied into the title's folder on the console by its owner (the setup's
+# "Prepare for PS5" makes the whole folder). Nothing the title writes either:
+# no dod3.ini, no saves. A new version is copied over the old folder, so
+# every file here replaces the player's copy of it.
 #
 # A title links the payload SDK's platform layer and PS5_Vulkan's start-up
 # code, both GPL-3.0: one that is handed to anyone else is under the GPL as a
@@ -89,19 +93,66 @@ bash ps3recomp/tools/ps5/link-title.sh --out "$out" --title-id "$title_id" --nam
 app="$out/$title_id"
 grep -qF "\"titleName\": \"$name\"" "$app/sce_sys/param.json" ||
   { echo "package_ps5: $app/sce_sys/param.json does not carry the title's name"; exit 1; }
-cp src/os/console/dod3.ini "$app/dod3.ini"
+# (dod3.ini is the player's: the title makes it from this one at its first start)
+rm -f "$app/dod3.ini"
+cp src/os/console/dod3.ini "$app/dod3.default.ini"
 mkdir -p "$app/shaders/override"
 cp shaders/override/*.hlsl "$app/shaders/override/"
 cp LICENSE "$app/LICENSE.txt"
 cp THIRD_PARTY_NOTICES.md "$app/THIRD_PARTY_NOTICES.md"
 cp ps3recomp/LICENSE "$app/LICENSE-ps3recomp.txt"
+# how to put it on the console and update it, in plain words (CRLF: it is
+# read on a Windows computer too)
+sed 's/$/\r/' > "$app/README.txt" << 'TXT'
+Drakengard 3 Recompiled on a PlayStation 5 (homebrew title PPSA93100)
+=====================================================================
 
-# Nothing the player supplies, and no build leftovers. (The game's own
-# EBOOT.BIN is not looked for by name: the title's executable is eboot.bin.)
-for bad in EBOOT.ELF EBOOT_101.ELF flashMP3.pic PARAM.SFO keys.txt guest_programs.bin libsre.prx; do
+Everything goes in one folder on the console: /data/homebrew/PPSA93100.
+It holds the port (this folder), your game files, and what the game
+writes: your settings (dod3.ini), your saves (gamedata), the log
+(dod3.log) and its caches.
+
+The first time
+--------------
+1. On your computer, install the game with the port's setup (Windows,
+   macOS or Linux release).
+2. In the setup (Game Files in the launcher, or dod3.exe --setup), press
+   "Prepare for PS5" and choose this folder as the port. It writes a
+   folder named PPSA93100 with the port and your game in it, about 31 GB
+   with the DLC, and checks it.
+3. Copy that PPSA93100 folder to /data/homebrew/ on the console: with an
+   FTP program, or to a USB drive first and then with a file manager on
+   the console.
+4. Start "Drakengard 3 Recompiled" from the home screen.
+
+Updating to a new version
+-------------------------
+Copy the new version's PPSA93100 folder OVER the one on the console,
+letting it replace the files it has. Do not delete the old folder first:
+your game files, settings and saves are in it, and the new version does
+not bring any of them. It has no dod3.ini, only dod3.default.ini (the
+starting settings), so your dod3.ini stays as it is.
+
+Settings
+--------
+Use Settings in the game's title menu, or edit dod3.ini in the folder (a
+text file: fetch it with FTP, change it, send it back). With no dod3.ini,
+the game makes one from dod3.default.ini at its next start.
+
+The one-file form
+-----------------
+The image (PPSA93100.ffpkg, with the game inside) still works as before.
+It keeps its settings and saves in the console's own place for the
+title's data (/download0).
+TXT
+
+# Nothing the player supplies or the title writes, and no build leftovers.
+# (The game's own EBOOT.BIN is not looked for by name: the title's
+# executable is eboot.bin.)
+for bad in EBOOT.ELF EBOOT_101.ELF flashMP3.pic PARAM.SFO keys.txt guest_programs.bin libsre.prx dod3.ini gamedata; do
   if find "$app" -iname "$bad" | grep -q .; then echo "package_ps5: $bad in the title's folder"; exit 1; fi
 done
 
 find "$app" -type f -printf '%12s  %P\n' | sort -k2
 (cd "$app" && sha256sum eboot.bin)
-echo "package_ps5: $app (copy it to /data/homebrew/$title_id/ on the console, and the installed game into it: docs/CONSOLES.md)"
+echo "package_ps5: $app (the setup's Prepare for PS5 adds the installed game; copy the result to /data/homebrew/ on the console: $app/README.txt)"
