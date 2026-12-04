@@ -650,6 +650,17 @@ if(NOT APPLE)
         VERBATIM)
 endif()
 
+# The photo mode's placeholder logo (src/res/photomode_logo.png), beside the
+# executable where dod3.ini is: the player replaces it with their own. The
+# photo mode is Windows-only (its panel is the Direct3D 12 presenter's).
+if(WIN32)
+    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CMAKE_CURRENT_SOURCE_DIR}/src/res/photomode_logo.png"
+                "$<TARGET_FILE_DIR:${PROJECT_NAME}>/photomode_logo.png"
+        VERBATIM)
+endif()
+
 # The runtime is C++, and on Apple also Objective-C. Letting CMake infer the
 # link language from the generated C would leave the C++ standard library out.
 set_target_properties(${PROJECT_NAME} PROPERTIES LINKER_LANGUAGE CXX)

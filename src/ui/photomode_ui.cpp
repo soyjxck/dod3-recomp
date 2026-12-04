@@ -938,13 +938,17 @@ void draw_photomode_panel(const Fonts& fonts, float W, float H, const Dod3Photom
 
             /* ---- Logo --------------------------------------------------- */
             if (ImGui::BeginTabItem("Logo", nullptr, tab_flags("Logo"))) {
+                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.68f, 0.68f, 0.72f, 1.0f));
                 if (!logo_ready()) {
-                    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.68f, 0.68f, 0.72f, 1.0f));
-                    ImGui::TextWrapped("No logo. Put a PNG of your own beside dod3.ini and name it there:\n"
-                                       "DOD3_PHOTOMODE_LOGO = mylogo.png");
-                    ImGui::PopStyleColor();
+                    ImGui::TextWrapped("No logo found. Put a PNG named photomode_logo.png beside dod3.ini, "
+                                       "or name your own there: DOD3_PHOTOMODE_LOGO = mylogo.png");
                     pfx.logo_enabled = false;
+                } else {
+                    ImGui::TextWrapped("The game comes with a placeholder. To use your own logo, replace "
+                                       "photomode_logo.png beside dod3.ini with your own PNG (keep the name), "
+                                       "or name another file there: DOD3_PHOTOMODE_LOGO = mylogo.png");
                 }
+                ImGui::PopStyleColor();
                 ImGui::BeginDisabled(!logo_ready());
                 if (ImGui::Checkbox("Show Logo", &pfx.logo_enabled)) pfx_dirty = true;
                 ImGui::EndDisabled();

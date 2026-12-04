@@ -53,6 +53,9 @@ const char* const kBindDefault[kKeyCount] = { "F6", "Tab" };
 bool s_enabled = true;
 bool s_auto_freeze = true;
 std::string s_logo_path;
+/* The logo when dod3.ini names none: a placeholder that says how to replace it,
+ * beside dod3.ini. An update never writes over it (src/install/update.cpp). */
+constexpr const char* kLogoDefault = "photomode_logo.png";
 const char* s_test_file;
 
 std::atomic<bool> s_active{ false };
@@ -202,8 +205,9 @@ void dod3_photomode_install()
         const char* e = getenv(kBindName[b]);
         s_nkeys[b] = dod3_kbm_keys(e && *e ? e : kBindDefault[b], s_keys[b], 4);
     }
-    if (const char* e = getenv("DOD3_PHOTOMODE_LOGO"); e && *e) {
-        std::filesystem::path p = std::filesystem::u8path(e);
+    {   /* the player's own file, or the placeholder that comes with the game (src/res/photomode_logo.png) */
+        const char* e = getenv("DOD3_PHOTOMODE_LOGO");
+        std::filesystem::path p = std::filesystem::u8path(e && *e ? e : kLogoDefault);
         if (p.is_relative()) {
             const char* ini = dod3_settings_path();
             if (ini && *ini) p = std::filesystem::u8path(ini).parent_path() / p;

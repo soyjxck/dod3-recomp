@@ -56,10 +56,12 @@ and press Triangle to switch the photo mode on and off.
 - **Color**: your own colour grading in place of the area's (how much of
   the area's own grade to keep, exposure, contrast, shadows, saturation,
   temperature, tint), and motion blur.
-- **Logo**: a picture of your own over the image, placed by nine presets or
-  by hand (position, size, angle, opacity). Put a PNG beside dod3.ini and
-  name it there: `DOD3_PHOTOMODE_LOGO = mylogo.png` (or a full path). No
-  logo comes with the game.
+- **Logo**: a picture over the image, placed by nine presets or by hand
+  (position, size, angle, opacity). The game comes with a placeholder,
+  `photomode_logo.png` beside dod3.ini, that says "YOUR LOGO HERE": replace
+  that file with your own PNG (keep the name; an update leaves it alone), or
+  name another file in dod3.ini: `DOD3_PHOTOMODE_LOGO = mylogo.png` (or a
+  full path).
 
 Nothing is saved: each time the photo mode starts, it starts from the
 game's own look.

@@ -98,7 +98,7 @@ void dod3_photomode_apply_logo_preset(int preset_id);
 bool dod3_photomode_scene_snapshot(Dod3PhotoSceneSnapshot* out);
 bool dod3_photomode_focus_character(float* out_dist);
 /* The logo's file as dod3.ini names it (DOD3_PHOTOMODE_LOGO), made absolute
- * beside dod3.ini; empty for none. */
+ * beside dod3.ini; photomode_logo.png beside dod3.ini when it names none. */
 const std::string& dod3_photomode_logo_path();
 
 /* Read by src/patches/sysset.cpp. */
