@@ -39,6 +39,8 @@ mkdir -p "$out/shaders/override"
 cp shaders/override/*.hlsl "$out/shaders/override/"
 # The controller mappings the pad code reads from beside the executable.
 cp third_party/gamecontrollerdb/gamecontrollerdb.txt "$out/"
+# The photo mode's placeholder logo, for the player to replace with their own.
+cp src/res/photomode_logo.png "$out/"
 # Windows line endings, for Notepad.
 sed 's/$/\r/' docs/PLAYING.md > "$out/README.txt"
 sed 's/$/\r/' LICENSE > "$out/LICENSE.txt"

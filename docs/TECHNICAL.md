@@ -492,6 +492,25 @@ that mod's own list has for it or, failing that, with the file's size. An
 install from before this (a mod's list among its files) is converted the
 first time a mod is added, switched or removed.
 
+## Face poses for the photo mode
+
+The photo mode's face expressions move Zero's face bones the way the game's
+own FaceFX data says. None of that data is in the repository:
+`src/photomode/facefx_reader.cpp` reads it from the player's files the
+first time it is needed, in about a millisecond. It is in `PL_ALL_SF.XXX`,
+whose first export is the FaceFX asset of Zero's cutscene face (the disc
+and the PSN release have the same file). The reader inflates only the zlib
+chunk that holds it, finds the bone list and the face graph inside FaceFX's
+own data, and turns each bone's posed position and rotation into a move
+from its rest pose, in the engine's axes. The top of the reader describes
+the file layout. If the file is missing or not the one it knows, the reader
+says why and returns nothing, and the photo mode carries on without face
+poses.
+
+`tools/facefx_check.cpp` runs the reader on a game folder without the game.
+It shows where the data is and how long reading it takes, and, given a pose
+table like the one in pull request #46, compares every value with it.
+
 ## Audio
 
 MultiStream runs on the SPUs as on the console; the mixer feeds WASAPI on

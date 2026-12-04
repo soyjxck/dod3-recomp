@@ -55,7 +55,9 @@
 #include <string>
 #include <vector>
 #include "input/camera.h"
+#include "input/freecam.h"
 #include "input/kbm.h"
+#include "photomode/photomode.h"
 #include "rsx_host_mouse.h"
 #include "util.h"
 
@@ -357,9 +359,23 @@ void note_stale()
         }
 }
 
+bool mouse_button(int vk)
+{
+#ifdef _WIN32
+    return vk == VK_LBUTTON || vk == VK_RBUTTON || vk == VK_MBUTTON || vk == VK_XBUTTON1 || vk == VK_XBUTTON2;
+#else
+    return vk >= kMouseButton && vk < kMouseButton + 5;
+#endif
+}
+
+/* The photo mode's own keys, and the mouse's buttons while its panel has the
+ * mouse: not the game's, also with Player Control on. */
+bool taken(int vk) { return dod3_photomode_owns_key(vk) || (mouse_button(vk) && dod3_freecam_cursor_free()); }
+
 bool down(int b, uint64_t now)
 {
     for (const Key& k : s_keys[b]) {
+        if (taken(k.vk)) continue;
         if (k.vk == kWheelUp) {
             if (now < s_wheel_until[0]) return true;
         } else if (k.vk == kWheelDown) {
@@ -382,15 +398,17 @@ void stick(bool up, bool dn, bool lf, bool rt, uint8_t& x, uint8_t& y)
 int host_input(void*, int focused, CellPadHostInput* out)
 {
     const uint64_t now = dod3_now_us();
-    const int wheel = rsx_host_mouse_take_wheel();
     if (!focused) {   /* keys held while another window is in front are not ours */
         s_front = false;
+        rsx_host_mouse_take_wheel();   /* and neither are its notches */
         return 0;
     }
     if (!s_front) {
         s_front = true;
         note_stale();
     }
+    if (dod3_freecam_has_input()) return 0;   /* the free camera's keys and wheel: none reach the game */
+    const int wheel = dod3_freecam_cursor_free() ? 0 : rsx_host_mouse_take_wheel();   /* the photo panel's */
     if (wheel > 0) s_wheel_until[0] = now + 70000;
     if (wheel < 0) s_wheel_until[1] = now + 70000;
 
@@ -479,6 +497,33 @@ bool dod3_kbm_bound(Dod3Bind b, const char* key)
     return false;
 }
 
+int dod3_kbm_keys(const char* list, int* keys, int max)
+{
+    int n = 0;
+    std::string word;
+    for (const char* p = list;; p++) {
+        if (*p && *p != ',' && *p != ' ' && *p != '\t') {
+            word += *p;
+            continue;
+        }
+        if (!word.empty()) {
+            Key k;
+            if (!_stricmp(word.c_str(), "none")) {
+                /* no key */
+            } else if (!lookup(word, k) || k.vk == kNoSuchKey || k.vk == kWheelUp || k.vk == kWheelDown) {
+                fprintf(stderr, "[keyboard] \"%s\" is not a key that can be held here\n", word.c_str());
+            } else if (n < max) {
+                keys[n++] = k.vk;
+            }
+            word.clear();
+        }
+        if (!*p) break;
+    }
+    return n;
+}
+
+bool dod3_kbm_key_held(int key) { return key_held(key); }
+
 #else /* no keyboard and mouse of the port's own on this platform yet */
 
 void dod3_kbm_install() {}
@@ -486,5 +531,21 @@ bool dod3_kbm_present() { return false; }
 bool dod3_kbm_mouse_look() { return false; }
 const char* dod3_kbm_key(Dod3Bind) { return nullptr; }
 bool dod3_kbm_bound(Dod3Bind, const char*) { return false; }
+int dod3_kbm_keys(const char*, int*, int) { return 0; }
+bool dod3_kbm_key_held(int) { return false; }
 
 #endif
+
+bool dod3_kbm_window_focused()
+{
+#ifdef _WIN32
+    /* GetAsyncKeyState answers for the whole system: the window in front must be one of ours */
+    HWND fg = GetForegroundWindow();
+    if (!fg) return false;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(fg, &pid);
+    return pid == GetCurrentProcessId();
+#else
+    return true;   /* the keys are the game window's own events: held only while it is in front */
+#endif
+}

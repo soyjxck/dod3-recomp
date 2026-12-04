@@ -9,6 +9,7 @@
  */
 
 #include "ppu_recomp.h"
+#include "input/freecam.h"   /* the pad's read, for the free camera */
 #include "ps3emu/nid.h"
 
 #include <stdint.h>
@@ -52,4 +53,8 @@ extern "C" void ps3_load_prx_modules(void)
     dod3_register_spurs_lfqueue();
     dod3_register_spurs_queue();
     ps3_hle_register_ctx(ps3_compute_nid("cellFsGetFreeSize"), "cellFsGetFreeSize", fs_get_free_size);
+    /* The free camera reads the pad after the toolkit and, while it flies,
+     * holds the game's copy neutral (src/input/freecam.cpp). */
+    if (dod3_freecam_enabled())
+        ps3_hle_register_ctx(ps3_compute_nid("cellPadGetData"), "cellPadGetData", dod3_freecam_pad_hle);
 }

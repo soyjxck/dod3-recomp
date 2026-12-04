@@ -290,14 +290,15 @@ bool safe_path(const std::string& p)
     }
 }
 
-/* Paths an update never writes: the installed game, the saves, and the player's settings when there are some. */
+/* Paths an update never writes: the installed game, the saves, and the player's settings and photo mode logo
+ * when there are some (the logo that comes with the game is a placeholder for the player's own). */
 bool kept(const std::string& rel, const fs::path& dir)
 {
     std::string l = rel;
     for (char& c : l) c = (char)tolower((unsigned char)c);
     if (!l.compare(0, 5, "game/") || !l.compare(0, 9, "gamedata/") || !l.compare(0, 8, ".update/")) return true;
     std::error_code ec;
-    return l == "dod3.ini" && fs::exists(dir / "dod3.ini", ec);
+    return (l == "dod3.ini" || l == "photomode_logo.png") && fs::exists(dir / l, ec);
 }
 
 /* ---- HTTPS ---------------------------------------------------------------------- */

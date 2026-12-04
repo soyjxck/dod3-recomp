@@ -9,6 +9,8 @@
  * the top right of the window: slid in, held, slid out; a platinum the
  * unlock completes follows its trophy.
  *
+ * It also draws the photo mode's panel (src/ui/photomode_ui.cpp).
+ *
  * DOD3_TROPHY_POPUPS=0 (dod3.ini) leaves the pop-ups out; the trophies are
  * still kept. Tests: PS3_TROPHY_PREVIEW=<id>[,<id>] shows those pop-ups
  * at boot without unlocking anything; RSX_OVERLAY=0 turns the layer off.
@@ -22,3 +24,6 @@
 /* main.cpp, before the game starts: the layer, the trophy listener, and the
  * sync's client name. */
 void dod3_overlay_install();
+/* The layer could draw in the last second (Direct3D 12, and it started).
+ * False on Vulkan and Metal, which have no layer yet. Any thread. */
+bool dod3_overlay_live();

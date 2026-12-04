@@ -68,12 +68,14 @@
 #define DOD3_FN_PAWN_RATE              func_00959B28 /* one of a pawn's rates (r4) */
 #define DOD3_FN_GAUGE_CHANGE           func_0095BA40 /* a pawn's gauge (r4) changed by f1 */
 #define DOD3_FN_PAWN_FRAME_MOVE        func_00955740 /* a pawn's frame move, with the push away from its camera (patches/camera_push.cpp) */
+#define DOD3_FN_PAWN_TICK              func_005275D4 /* APawn::Tick (vtable +0x194, all 70 pawn classes; input/freecam.cpp's freeze) */
 #define DOD3_FN_TEXT_REVEAL            func_009FCB78 /* a text's letters uncovered, one call a frame (patches/text_reveal.cpp) */
 #define DOD3_FN_SHOOTING_CURSOR_ON     func_0096B9A8 /* ASqex03GamePawn::IsEnableShootingCursor */
 #define DOD3_FN_UBER_CREATE_PROXY      func_00306728 /* UUberPostProcessEffect::CreateSceneProxy (patches/sysset.cpp) */
 #define DOD3_FN_DOFBLOOM_CREATE_PROXY  func_001B1B64 /* UDOFAndBloomEffect::CreateSceneProxy */
 #define DOD3_FN_HUD_BLOOD_DRAW         func_009E5150 /* USqex03GameHUDBlood::Draw (patches/sysset.cpp) */
 #define DOD3_FN_HUD_DYING_UPDATE       func_009E8028 /* USqex03GameHUDDying::Update */
+#define DOD3_FN_LUT_PUSH               func_0019B658 /* FLUTBlender::PushLUT(UTexture*, float) (photomode/postfx.cpp) */
 /* code addresses */
 #define DOD3_A_EXEC_GETSTRING    0x0145E274u
 #define DOD3_A_EXEC_BRIDGE       0x013F43A0u
@@ -91,6 +93,7 @@
 #define DOD3_A_SHA_TABLE_HI         0x019AD480u
 #define DOD3_A_GNATIVES             0x019BF2F0u
 #define DOD3_A_GWORLD               0x0199B880u
+#define DOD3_A_GNAMES               0x019C81E8u /* FName::Names, a TArray of FNameEntry* (photomode/) */
 #define DOD3_A_GOBJOBJECTS          0x01A0C234u /* TArray<UObject*>: data, num */
 #define DOD3_A_GOBJ_FIRST_GC_INDEX  0x01A0C2BCu
 #define DOD3_A_GC_VISIT_COUNTER     0x019C80ECu
@@ -115,6 +118,30 @@
 #define DOD3_A_HUD_DYING_UPDATE     0x009E8028u
 #define DOD3_O_HUD_DYING_ALPHA      0xB4u   /* USqex03GameHUDDying: m_fFrameColor */
 #define DOD3_O_DOF_PROXY_BLUR_NEAR  0x14u   /* FDOFPostProcessSceneProxy: MaxNearBlurAmount (MaxFar at +0x1C) */
+/* the photo mode's post-processing (photomode/postfx.cpp): FDOFAndBloomPostProcessSceneProxy
+ * (its constructor func_001B1770, 0x70 bytes) ... */
+#define DOD3_O_DOF_PROXY_FALLOFF       0x08u /* float FalloffExponent */
+#define DOD3_O_DOF_PROXY_BLUR_KERNEL   0x0Cu /* float BlurKernelSize */
+#define DOD3_O_DOF_PROXY_BLOOM_KERNEL  0x10u /* float BlurBloomKernelSize */
+#define DOD3_O_DOF_PROXY_BLUR_MIN      0x18u /* float MinBlurAmount */
+#define DOD3_O_DOF_PROXY_BLUR_FAR      0x1Cu /* float MaxFarBlurAmount */
+#define DOD3_O_DOF_PROXY_FOCUS_TYPE    0x20u /* u8 FocusType (0 distance, 1 position) */
+#define DOD3_O_DOF_PROXY_FOCUS_RADIUS  0x24u /* float FocusInnerRadius */
+#define DOD3_O_DOF_PROXY_FOCUS_DIST    0x28u /* float FocusDistance */
+#define DOD3_O_DOF_PROXY_BLOOM_SCALE   0x38u /* float BloomScale */
+#define DOD3_O_DOF_PROXY_BLOOM_THRESH  0x3Cu /* float BloomThreshold */
+#define DOD3_O_DOF_PROXY_BLOOM_TINT    0x40u /* FLinearColor BloomTint */
+/* ... and FUberPostProcessSceneProxy (CreateSceneProxy func_00306728, 0x124 bytes) */
+#define DOD3_O_UBER_PROXY_SHADOWS      0x70u  /* FVector SceneShadows (0,0,0 is none) */
+#define DOD3_O_UBER_PROXY_HIGHLIGHTS   0x7Cu  /* FVector SceneHighLights (1,1,1 is none; never 0) */
+#define DOD3_O_UBER_PROXY_MIDTONES     0x88u  /* FVector SceneMidTones (1,1,1 is none; never 0) */
+#define DOD3_O_UBER_PROXY_DESAT        0x94u  /* float SceneDesaturation */
+#define DOD3_O_UBER_PROXY_COLORIZE     0x98u  /* FVector SceneColorize (1,1,1 is none) */
+#define DOD3_O_UBER_PROXY_LUT_TEX_DATA 0xBCu  /* FLUTBlender::LUTTextures.Data */
+#define DOD3_O_UBER_PROXY_LUT_CHANGED  0xD4u  /* FLUTBlender::bHasChanged (the word's top bit) */
+#define DOD3_O_UBER_PROXY_BLOOM_SCALES 0x104u /* float[3] the bloom's small, medium, large sizes */
+#define DOD3_O_UBER_PROXY_MOTION_BLUR  0x110u /* u32 bEnableMotionBlur */
+#define DOD3_O_UBER_PROXY_SCENE_EFFECT 0x118u /* u32 bEnableSceneEffect */
 #define DOD3_A_ARCHIVE_ASYNC_SERIALIZE 0x00141420u
 #define DOD3_A_LINKER_SERIALIZE       0x0014A32Cu
 #define DOD3_A_LINKER_NAME            0x0014A62Cu
@@ -128,6 +155,7 @@
 #define DOD3_A_PAWN_RATE              0x00959B28u
 #define DOD3_A_GAUGE_CHANGE           0x0095BA40u
 #define DOD3_A_PAWN_FRAME_MOVE        0x00955740u
+#define DOD3_A_PAWN_TICK              0x005275D4u
 #define DOD3_A_TEXT_REVEAL            0x009FCB78u
 #define DOD3_A_PLAYER_CONTROLLER_VTABLE 0x0173ADA0u /* the player's controller (patches/cheats.cpp) */
 #define DOD3_O_PAWN_CONTROLLER        0x1E8u /* APawn::Controller */

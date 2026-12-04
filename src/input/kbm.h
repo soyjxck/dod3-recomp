@@ -43,3 +43,14 @@ const char* dod3_kbm_key(Dod3Bind b);
 bool dod3_kbm_bound(Dod3Bind b, const char* key);
 /* Is the mouse the camera (so the right stick's prompt is the mouse)? */
 bool dod3_kbm_mouse_look();
+
+/* For the free camera's own keys (src/input/freecam.cpp), whether or not the
+ * port's keyboard is on: a list of key names as dod3.ini writes them -> this
+ * platform's keys, as many as fit; the count. A wheel's notch or a key this
+ * platform cannot read is left out. */
+int dod3_kbm_keys(const char* list, int* keys, int max);
+/* Is a key that dod3_kbm_keys returned held now? (On Windows: anywhere in the
+ * system; ask dod3_kbm_window_focused too.) */
+bool dod3_kbm_key_held(int key);
+/* Is one of the game's windows in front? */
+bool dod3_kbm_window_focused();

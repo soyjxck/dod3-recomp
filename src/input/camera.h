@@ -12,6 +12,9 @@ void dod3_camera_view(int pitch, int yaw, int gameplay); /* 14: the view's rotat
 unsigned long long dod3_camera_mouse_time();
 /* DOD3_MOUSE_SENS may have changed (the settings page). */
 void dod3_camera_reload();
+/* The mouse's counts since the last call, DOD3_MOUSE_TEST_FILE's added: the
+ * free camera's look while it flies (src/input/freecam.cpp). */
+void dod3_camera_take_mouse(int* dx, int* dy);
 
 /* The dragon's shooting cursor (src/patches/dragon_cursor.cpp), once a frame
  * while it is on screen: the mouse's motion since the last frame as a move of
