@@ -371,6 +371,18 @@ frame rate uncapped, an empty save folder, started from an empty folder):
   read-only) and an empty data folder elsewhere, the game went from the
   title screen through a new game into the first battle (330 s), wrote
   nothing under the content, and left 21 MB in the data folder.
+- One folder for everything, as a PlayStation 5 has it (2026-12-04): a
+  title folder with the port's files (`dod3.default.ini`, no `dod3.ini`) and
+  the game. The first start made `dod3.ini` from `dod3.default.ini`, and a
+  new game reached the first battle. Then a newer port was copied over the
+  folder: `dod3.ini` and every save file stayed byte for byte the same, the
+  new `dod3.default.ini` arrived, and the next start kept the player's
+  settings.
+- Prepare for PS5 on Windows (2026-12-04): the full install with the DLC and
+  a PS5 build became one `PPSA93100` folder of 19,409 files (31.09 GB) in 34
+  s. The game's files were hard links and the port's were copies, and the
+  read-back found every file correct. On another drive, everything was
+  copied and read back, and one changed byte was caught.
 - Seen and not explained: in 4 of some 60 frames of the first battle, three
   overlapping black squares 9 pixels wide in the sky above the far gate,
   fixed in the scene. Not looked for on the desktop Linux build or on
