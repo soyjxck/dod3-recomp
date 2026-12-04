@@ -38,6 +38,9 @@
  *     src/input/camera.cpp
  *     15 to 17: the view's aspect ratio, its FOV and the HUD (DOD3_ASPECT)
  *     18 entering a DLC mission (1.01): keep the Japanese voices?
+ *     19 quit the game
+ *     20 to 23: the free camera (src/input/freecam.cpp): every view's POV,
+ *     and the location, rotation and FOV to put in its place
  *   (tools/menu_patch.py has the same numbers, as CMD_*; Cmd below)
  *
  * Both natives' exec thunks are replaced in the function registry the
@@ -65,6 +68,7 @@
 #include "cpu/eboot.h"       /* the EBOOT version's addresses */
 #include "cpu/uscript.h"     /* the script VM, for the two thunks */
 #include "input/camera.h"    /* bridge 11 to 14: the camera's stick and the mouse */
+#include "input/freecam.h"   /* bridge 20 to 23: the free camera's view */
 #include "patches/prompts.h"     /* DOD3_PROMPTS: the button prompts' glyphs */
 #include "patches/sysset.h"      /* the Advanced Graphics page's rows */
 #include "lang.h"                /* TR_NOOP: the rows' text, for the launcher's translations */
@@ -128,6 +132,10 @@ enum Cmd {
     CMD_HUD,
     CMD_DLC_JPVOICE,
     CMD_QUIT,
+    CMD_FREECAM_POV,
+    CMD_FREECAM_LOC,
+    CMD_FREECAM_ROT,
+    CMD_FREECAM_FOV,
 };
 
 /* The script passes floats as their bits in an int. */
@@ -910,7 +918,8 @@ std::chrono::steady_clock::time_point s_page_drawn;   /* the page's last is-defa
 
 int bridge(int cmd, int a, int b)
 {
-    if (cmd < CMD_CAM_DT || cmd > CMD_CAM_VIEW) init_rows();   /* the camera's come every frame and need no rows */
+    if ((cmd < CMD_CAM_DT || cmd > CMD_CAM_VIEW) && cmd < CMD_FREECAM_POV)
+        init_rows();   /* the cameras' come every frame and need no rows */
     switch (cmd) {
     case CMD_BEGIN: /* edit the saved values */ each([](Row& r) { r.pending = r.saved; }); return 0;
     case CMD_CHANGE: { /* row a, a step in direction b */
@@ -1007,6 +1016,10 @@ int bridge(int cmd, int a, int b)
     case CMD_QUIT: /* Yes to the title menu's or the Select menu's question */
         dod3_quit();
         return 0;
+    /* the free camera (src/input/freecam.cpp; CMD_FREECAM_POV takes a TPOV: hook_bridge) */
+    case CMD_FREECAM_LOC: return dod3_freecam_loc(a);
+    case CMD_FREECAM_ROT: return dod3_freecam_rot(a);
+    case CMD_FREECAM_FOV: return dod3_freecam_fov_bits();
     }
     return 0;
 }
@@ -1058,8 +1071,10 @@ void hook_bridge(ppu_context* ctx)
         ctx->lr = lr;
         return;
     }
-    int args[3] = { 0, 0, 0 }, rot_yaw = 0;
-    for (int k = 0; k < 3 && !uscript::at_end(stack); k++) {
+    int args[4] = { 0, 0, 0, 0 }, rot_yaw = 0;
+    Dod3FreeCamPov pov{};
+    bool have_pov = false;
+    for (int k = 0; k < 4 && !uscript::at_end(stack); k++) {
         if (k == 1 && args[0] == CMD_CAM_VIEW) {   /* a Rotator -- Pitch, Yaw, Roll: the first two */
             const uint64_t sp = ctx->gpr[1];
             const uint32_t nsp = ((uint32_t)sp - 0xA0u) & ~0xFu;
@@ -1071,6 +1086,21 @@ void hook_bridge(ppu_context* ctx)
             rot_yaw = (int)vm_read32(nsp + 0x84);
             continue;
         }
+        if (k == 2 && args[0] == CMD_FREECAM_POV) {   /* a TPOV -- Location, Rotation, FOV: 28 bytes */
+            const uint64_t sp = ctx->gpr[1];
+            const uint32_t nsp = ((uint32_t)sp - 0xC0u) & ~0xFu;
+            vm_write64(nsp, sp);
+            ctx->gpr[1] = nsp;
+            uscript::step(ctx, stack, nsp + 0x80);
+            ctx->gpr[1] = sp;
+            for (uint32_t i = 0; i < 3; i++) {
+                pov.location[i] = as_float((int)vm_read32(nsp + 0x80 + i * 4));
+                pov.rotation[i] = (int32_t)vm_read32(nsp + 0x8C + i * 4);
+            }
+            pov.fov = as_float((int)vm_read32(nsp + 0x98));
+            have_pov = true;
+            continue;
+        }
         args[k] = eval_int(ctx, stack);
     }
     while (!uscript::at_end(stack))   /* extra arguments: evaluate, drop */
@@ -1079,6 +1109,8 @@ void hook_bridge(ppu_context* ctx)
     int v = 0;
     if (args[0] == CMD_CAM_VIEW)
         dod3_camera_view(args[1], rot_yaw, args[2]);   /* the view's rotation; is it the gameplay camera's */
+    else if (args[0] == CMD_FREECAM_POV)               /* is it the play camera's view; its POV; its pawn */
+        v = have_pov ? dod3_freecam_pov(args[1], (uint32_t)args[3], &pov) : 0;
     else
         v = bridge(args[0], args[1], args[2]);
     if (result) vm_write32(result, (uint32_t)v);

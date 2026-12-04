@@ -353,6 +353,17 @@ is yours again. On a Mac the keys are places on the keyboard, the same on
 every layout; Alt is the Option key, and CapsLock cannot be used. On Linux
 too the keys are places on the keyboard, whatever the layout.
 
+### Free camera
+
+Press F5 in play or in a cutscene to fly the camera anywhere, for a
+picture or a look around; F5 again gives the view back to the game. While
+it flies, W A S D move it, E and Q take it up and down, the mouse turns it
+and the wheel sets its speed; F8 holds the world still. Nothing you press
+reaches the game meanwhile. The pad flies it too (sticks, R2 and L2 for up
+and down). To switch it on and off from the pad, set DOD3_FREECAM_PAD = 1
+in dod3.ini, then hold Select and press Start. All its keys and settings
+are in dod3.ini and in docs/FREECAM.md.
+
 
 ## Japanese voices
 

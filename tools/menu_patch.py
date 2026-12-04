@@ -37,11 +37,17 @@ it?) -> the one to use, 16 the view's FOV -> the one to use, 17 the HUD's
 drawing (1 begin, with its canvas; 0 end; 2 and 3 around a full-screen
 rectangle; 4 and 5 around the radar; 7 and 8 around the pause screen),
 18 (1.01) entering a DLC mission: keep the Japanese voices?, 19 quit the
-game (Yes to the title menu's or the Select menu's question).
+game (Yes to the title menu's or the Select menu's question), 20 the free
+camera: the view's POV (and: is it the gameplay camera's? the view's pawn)
+-> does the free camera have the view?, 21 to 23 the free camera's
+location, rotation (an axis each) and FOV.
 
 Also: Sqex03GameCamera.UpdateViewTarget hands every view's final FOV to the
 port (bridge(9, FOV, the gameplay camera made it)) and takes back the one to
-use -- the Field of View setting, applied to the gameplay camera only.
+use -- the Field of View setting, applied to the gameplay camera only. Then
+it hands the port the whole POV (bridge 20), and while the free camera has
+the view (src/input/freecam.cpp) writes the free camera's location,
+rotation and FOV into it, before the engine fills its camera cache.
 
 Also: Sqex03GameCamera.DoUpdateCamera hands the port the camera's aspect
 ratio, whether the view is constrained to it, and the view's FOV before it
@@ -85,7 +91,8 @@ MAX_ROWS = 7     # the layout's
 PAGES = 5        # our root entries: Graphics, System, Advanced Graphics, Picture, Quit Game
 CMD_BEGIN, CMD_CHANGE, CMD_ISDEF, CMD_RESET, CMD_APPLY, CMD_CHANGED, CMD_SKIPINTRO, CMD_OPEN, CMD_ROWS, CMD_FOV, \
     CMD_GRAPHICS_SHOWN, CMD_CAM_DT, CMD_CAM_ACTIVE, CMD_CAM_AXIS, CMD_CAM_VIEW, \
-    CMD_ASPECT, CMD_ASPECT_FOV, CMD_HUD, CMD_DLC_JPVOICE, CMD_QUIT = range(20)
+    CMD_ASPECT, CMD_ASPECT_FOV, CMD_HUD, CMD_DLC_JPVOICE, CMD_QUIT, \
+    CMD_FREECAM_POV, CMD_FREECAM_LOC, CMD_FREECAM_ROT, CMD_FREECAM_FOV = range(24)
 
 GAME = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'game', 'disc')
 ROOT = os.path.join(GAME, 'PS3_GAME', 'USRDIR', 'SQEX03GAME')
@@ -117,9 +124,9 @@ def main():
     OPT, ROOTC, DISP = 'Sqex03GameHUDOption', 'Sqex03GameHUDOptionRoot', 'Sqex03GameHUDOptionDisplay'
     bridge = graphics_page(pk, new, show)
 
-    def bridge_via(gi, cmd, a=None, b=None):
+    def bridge_via(gi, cmd, a=None, b=None, *extra):
         # the bridge reached through `gi`: the function's own way to the GameInfo
-        c = bridge(cmd, a, b)
+        c = bridge(cmd, a, b, *extra)
         subst(c, lambda n: pk.text(n) == 'self.m_xGameInfo', lambda n: clone(gi))
         return c
 
@@ -288,6 +295,34 @@ def main():
     rot = st[pk.find(st, 'self.m_rMatineeInterpRotation = out OutVT.POV.Rotation')].parts[1][1]
     view = bridge_via(gi, CMD_CAM_VIEW, clone(rot), clone(third))
     st.insert(i + 2, view)
+    # ... and the free camera (src/input/freecam.cpp): the port gets the
+    # view's POV and pawn (bridge 20); while the free camera has the view,
+    # its location, rotation and FOV go into OutVT.POV (21 to 23), before the
+    # rest of the function and the engine's camera cache use it.
+    pov = st[pk.find(st, 'out OutVT.POV = self.m_xBfrOutVT.POV')].parts[0][1]
+    loc_lhs = st[pk.find(st, 'out OutVT.POV.Location = self.m_vDebugCameraLocation')].parts[0][1]
+    rot_lhs = st[pk.find(st, 'out OutVT.POV.Rotation = self.m_rDebugCameraRotation')].parts[0][1]
+    def struct_imp(sname):
+        hits = [-k for k, imp in enumerate(pk.imps, 1) if imp[3] == sname and imp[1] == 'ScriptStruct']
+        assert len(hits) == 1, (sname, hits)
+        return hits[0]
+    def field_imp(sname, fname):
+        hits = [-k for k, imp in enumerate(pk.imps, 1) if imp[3] == fname and pk.oname(imp[2]) == sname]
+        assert len(hits) == 1, (sname, fname, hits)
+        return hits[0]
+    def member(base_lhs, sidx, fidx):   # base.field, written to
+        return Node(0x35, [('obj', fidx), ('obj', sidx), ('u8', 0), ('u8', 1), ('e', clone(base_lhs))])
+    vec_s, rot_s = struct_imp('Vector'), struct_imp('Rotator')
+    fc_call = bridge_via(gi, CMD_FREECAM_POV, clone(third), clone(pov), pk.local(f, 'xGamePawn'))
+    fc = [Node(0x07, [('jmp', st[i + 3].mem), ('e', pk.native('NotEqual_IntInt', fc_call, pk.int_(0)))])]
+    for axis, name in enumerate(('X', 'Y', 'Z')):
+        fc.append(pk.let(member(loc_lhs, vec_s, field_imp('Vector', name)),
+                         bridge_via(gi, CMD_FREECAM_LOC, pk.int_(axis))))
+    for axis, name in enumerate(('Pitch', 'Yaw', 'Roll')):
+        fc.append(pk.let(member(rot_lhs, rot_s, field_imp('Rotator', name)),
+                         bridge_via(gi, CMD_FREECAM_ROT, pk.int_(axis))))
+    fc.append(pk.let(clone(fov), bridge_via(gi, CMD_FREECAM_FOV)))
+    st[i + 3:i + 3] = fc
     new[f] = st
 
     # ---- the aspect ratio: through the port ----
@@ -686,10 +721,10 @@ def graphics_page(pk, new, show):
     i = pk.find(st, 'self.m_xGameInfo.self.m_xOption.UpdateDisplayParam()')
     call_tpl = st[i]
     ret = st[-2:]      # return nothing; <end>
-    def bridge(cmd, a=None, b=None):
+    def bridge(cmd, a=None, b=None, *extra):
         n = clone(call_tpl)
         c = inner_call(n)   # the innermost call node: its arguments go in
-        args = [pk.int_(cmd), a if a is not None else pk.int_(0), b if b is not None else pk.int_(0)]
+        args = [pk.int_(cmd), a if a is not None else pk.int_(0), b if b is not None else pk.int_(0)] + list(extra)
         c.parts = c.parts[:1] + [('e', x) for x in args] + [('u8', 0x16)]
         return n
 
