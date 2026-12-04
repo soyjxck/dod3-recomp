@@ -62,6 +62,15 @@
  *                             a cutscene, a new world, a gap in the views
  *   DOD3_FREECAM_TEST_FILE=<path>  key names in the file count as held, the
  *                             window's focus not needed (for scripted tests)
+ *
+ * The photo mode (F6, src/photomode/) is this camera with a panel. The camera
+ * is then flown in the photo mode's name: the photo mode's tick runs inside
+ * this one, its panel's requests (the field of view, the freeze, Player
+ * Control, a look by dragging the mouse) are carried out here, and when the
+ * camera lets go for any reason the photo mode ends first. With the panel
+ * open the mouse is the panel's (no mouse look); with Player Control on the
+ * world runs and the keys and the pad are the game's again, all but the
+ * photo mode's own (F6, its panel's key, Triangle, clicks on the panel).
  */
 #include <math.h>
 #include <stdint.h>
@@ -75,6 +84,7 @@
 #include "input/camera.h"
 #include "input/freecam.h"
 #include "input/kbm.h"
+#include "photomode/photomode.h"
 #include "ppu_vm_page.h"
 #include "rsx_host_mouse.h"
 #include "util.h"
@@ -99,7 +109,8 @@ constexpr uint32_t kPadLeftX = kPadEntry + 6 * 2, kPadLeftY = kPadEntry + 7 * 2;
 constexpr int kPadLastNeutral = 19;   /* the sensors after it are left as they are */
 /* The two digital words as one: DIGITAL1 low, DIGITAL2 high (the PAD_FILE masks). */
 constexpr uint16_t kSelect = 0x0001, kStart = 0x0008, kUp = 0x0010, kRight = 0x0020, kDown = 0x0040, kLeft = 0x0080,
-                   kL2 = 0x0100, kR2 = 0x0200, kL1 = 0x0400, kR1 = 0x0800, kCircle = 0x2000, kSquare = 0x8000;
+                   kL2 = 0x0100, kR2 = 0x0200, kL1 = 0x0400, kR1 = 0x0800, kTriangle = 0x1000, kCircle = 0x2000,
+                   kSquare = 0x8000;
 constexpr int kStickCentre = 128;
 
 /* GWorld -> PersistentLevel (+0x50) -> Actors.Data (+0x3C) -> Actors[0], the
@@ -112,6 +123,7 @@ constexpr uint32_t kWorldInfoFlags = 0x330;
 constexpr uint32_t kPlayersOnly = 0x00400000u;        /* bit 9 of the word, big-endian numbering */
 constexpr uint32_t kPlayersOnlyPending = 0x00200000u; /* bit 10 */
 constexpr uint32_t kPawnMesh = 0x384;                 /* APawn::Mesh, a USkeletalMeshComponent* */
+constexpr uint32_t kPawnLocation = 0x54;              /* AActor::Location, an FVector */
 constexpr uint32_t kComponentTickSlot = 0x13C;        /* UActorComponent::Tick in the vtable */
 
 constexpr float kRadian = 3.14159265358979f / 180.0f;
@@ -196,8 +208,37 @@ struct Chord {
 std::mutex s_chord_mu;
 Chord s_chord;
 
+/* ---- the photo mode's (src/photomode/) ---- */
+bool s_core = true;                            /* the camera runs: F5's, or the photo mode's */
+std::atomic<bool> s_photo{ false };            /* flown in the photo mode's name */
+std::atomic<bool> s_player_control{ false };   /* the world runs and the input is the game's */
+std::atomic<bool> s_cursor_free{ false };      /* the panel has the mouse */
+std::atomic<uint64_t> s_pad_photo_toggle{ 0 }; /* when Select, then Triangle, was last pressed */
+std::atomic<int> s_ui_wheel{ 0 };              /* the wheel's notches while the panel has the mouse */
+bool s_cursor_applied = false;
+bool s_cutscene = false;                       /* the view taken was a cutscene's */
+float s_pawn_dist = 0.0f;
+
+/* The panel's requests (its thread), carried out at the next view. */
+struct UiCmd {
+    bool has_params = false;
+    float fov = 65.0f, roll = 0.0f, speed = 600.0f;
+    bool has_freeze = false, freeze = false;
+    bool has_player = false, player = false;
+    bool reset = false;
+    float drag_dx = 0.0f, drag_dy = 0.0f;
+};
+std::mutex s_ui_mu;
+UiCmd s_ui;
+int s_photo_req = 0;   /* +1 on, -1 off: the photo mode's tick, on the game thread */
+
+/* What the panel shows, a copy under a lock. */
+std::mutex s_state_mu;
+Dod3FreeCamState s_state{};
+
 /* ---- the game thread's ---- */
 bool s_wanted = false;          /* switched on, waiting for a view to take */
+bool s_wanted_photo = false;    /* ... in the photo mode's name */
 uint64_t s_wanted_until = 0;
 uint64_t s_tick_time = 0;
 uint32_t s_tick_frame = 0;      /* g_rsx_engine_frame at the last tick */
@@ -285,15 +326,18 @@ void world_now(uint32_t* world, uint32_t* info)
  * pawn instead, which makes TickActors (func_01125130) skip its Tick and its
  * components; and USkeletalMeshComponent::Tick, which the global component
  * list ticks apart from its actor, does nothing, so an attack or a jump stops
- * on the frame it was in. Both are in the function table only while the
- * world is frozen: with the free camera off, or flying with time running,
- * the game calls the lifted functions as ever. A native replacement of
- * APawn::Tick goes in by DOD3_FN_PAWN_TICK, which the freeze puts back. */
+ * on the frame it was in. The photo mode's Pose plays its animation through
+ * the same mesh Tick, and holds the pawn the same way while it shows one.
+ * Both are in the function table only while the world is frozen or a pose
+ * needs them: with the free camera off, or flying with time running, the
+ * game calls the lifted functions as ever. A native replacement of
+ * APawn::Tick goes in by DOD3_FN_PAWN_TICK, which is what is put back. */
 #ifdef DOD3_FN_PAWN_TICK
 void hook_pawn_tick(ppu_context* ctx)
 {
     const uint32_t actor = (uint32_t)ctx->gpr[3];
-    if (s_frozen.load(std::memory_order_relaxed) && actor && actor == s_pawn.load(std::memory_order_relaxed)) {
+    const bool hold = s_frozen.load(std::memory_order_relaxed) || dod3_photomode_pose_holding_pawn();
+    if (hold && actor && actor == s_pawn.load(std::memory_order_relaxed)) {
         ctx->gpr[3] = 0;   /* false: neither its Tick nor its components */
         return;
     }
@@ -310,7 +354,19 @@ int s_mesh_ticks = 0;
 
 template <int N> void hook_mesh_tick(ppu_context* ctx)
 {
-    if (s_frozen.load(std::memory_order_relaxed)) return;   /* void */
+    const uint32_t mesh = (uint32_t)ctx->gpr[3], pawn = s_pawn.load(std::memory_order_relaxed);
+    const bool players = mesh && pawn && readable(pawn + kPawnMesh, 4) && vm_read32(pawn + kPawnMesh) == mesh;
+    if (players && dod3_photomode_pose_on_skel_tick(ctx, mesh, s_mesh_tick_lifted[N])) return;
+    if (s_frozen.load(std::memory_order_relaxed)) {
+        if (players && dod3_photomode_face_consume_dirty()) {   /* a new face shows while frozen: a tick of no time */
+            const double dt = ctx->fpr[1];
+            ctx->fpr[1] = 0.0;
+            s_mesh_tick_lifted[N](ctx);
+            dod3_drain(ctx);
+            ctx->fpr[1] = dt;
+        }
+        return;   /* void */
+    }
     s_mesh_tick_lifted[N](ctx);
     dod3_drain(ctx);
 }
@@ -339,13 +395,26 @@ void learn_mesh_tick(uint32_t pawn)
         }
 }
 
+bool s_hooks_on = false;
+
 void tick_hooks(bool on)
 {
+    if (on) learn_mesh_tick(s_pawn.load());   /* a mesh class not seen before */
+    if (on == s_hooks_on && !on) return;
 #ifdef DOD3_FN_PAWN_TICK
     ppu_register_function(DOD3_A_PAWN_TICK, on ? hook_pawn_tick : DOD3_FN_PAWN_TICK);
 #endif
     for (int i = 0; i < s_mesh_ticks; i++)
         ppu_register_function(s_mesh_tick_addr[i], on ? kMeshTickHooks[i] : s_mesh_tick_lifted[i]);
+    s_hooks_on = on;
+}
+
+/* The hooks are wanted while the world is frozen or a pose needs them (one
+ * that is being put back too); asked once a frame. */
+void sync_hooks()
+{
+    const bool want = s_frozen.load() || dod3_photomode_pose_busy();
+    if (want != s_hooks_on || (want && s_mesh_ticks == 0)) tick_hooks(want);
 }
 
 void freeze(bool on)
@@ -361,13 +430,12 @@ void freeze(bool on)
         const uint32_t flags = vm_read32(info + kWorldInfoFlags);
         s_frozen_bits = flags & (kPlayersOnly | kPlayersOnlyPending);
         vm_write32(info + kWorldInfoFlags, flags | kPlayersOnly);
-        learn_mesh_tick(s_pawn.load());
         s_frozen.store(true);
-        tick_hooks(true);
+        sync_hooks();
         fprintf(stderr, "[freecam] world held still (WorldInfo %08X)\n", info);
     } else {
-        tick_hooks(false);
         s_frozen.store(false);
+        sync_hooks();
         uint32_t world, info;
         world_now(&world, &info);
         /* only on the level it was put on: another level's is not ours to touch */
@@ -464,28 +532,48 @@ bool take_view(const Dod3FreeCamPov* in)
     return true;
 }
 
-void start(const char* how, bool focused)
+/* The mouse: held in the window for the look while flying, the panel's when
+ * it has it, as the port's keyboard has it otherwise. */
+void apply_cursor()
+{
+    const bool flying = s_flying.load();
+    const bool want = flying && !s_cursor_free.load() ? s_mouse_look : dod3_kbm_mouse_look();
+    if (want == s_cursor_applied) return;
+    s_cursor_applied = want;
+    rsx_host_mouse_capture(want ? 1 : 0);
+    drain_mouse();
+}
+
+void start(const char* how, bool focused, bool photo)
 {
     world_now(&s_world, &s_world_info);
     s_wanted = false;
     for (int b = 0; b < kKeyCount; b++)
         if (b != kToggle) s_held[b] = any_held(b, focused);   /* a key already down is no press */
     s_pad_last = s_pad_buttons.load();
-    if (s_mouse_look) rsx_host_mouse_capture(1);
+    s_cursor_applied = dod3_kbm_mouse_look();
     drain_mouse();
     s_flying.store(true);
+    s_photo.store(photo);
+    apply_cursor();
     fprintf(stderr, "[freecam] on (%s): (%.0f, %.0f, %.0f), pitch %.1f yaw %.1f, FOV %.1f\n", how, (double)s_loc[0],
             (double)s_loc[1], (double)s_loc[2], (double)s_pitch, (double)s_yaw, (double)s_fov);
+    if (photo) dod3_photomode_on_camera_acquired();
 }
 
-void stop(const char* why)
+/* `level_gone`: the level the camera started in is gone (nothing of it is
+ * touched). */
+void stop(const char* why, bool level_gone = false)
 {
     s_wanted = false;
     if (!s_flying.load()) return;
+    if (s_photo.exchange(false)) dod3_photomode_exit(true, level_gone);
+    s_player_control.store(false);
+    s_cursor_free.store(false);
     freeze(false);
     s_flying.store(false);
-    if (s_mouse_look) rsx_host_mouse_capture(dod3_kbm_mouse_look() ? 1 : 0);
-    drain_mouse();
+    apply_cursor();
+    sync_hooks();   /* a pose still being put back keeps them a little longer */
     fprintf(stderr, "[freecam] off (%s): the play camera's view again\n", why);
 }
 
@@ -506,14 +594,18 @@ void reset_view()
 float stick(int v) { return (float)(v - kStickCentre) / 127.0f; }
 float dead(float v) { return fabsf(v) > kPadDeadZone ? v : 0.0f; }
 
-void look(float dt, bool focused, uint16_t buttons)
+void look(float dt, bool focused, uint16_t buttons, float drag_dx, float drag_dy)
 {
-    if (s_mouse_look) {
+    const bool panel = s_cursor_free.load();
+    if (s_mouse_look && !panel) {
         int dx = 0, dy = 0;
         dod3_camera_take_mouse(&dx, &dy);   /* only counted while the window has the mouse */
         s_target_yaw = wrap_degrees(s_target_yaw + (float)dx * s_sens * kDegreesPerCount);
         s_target_pitch = clampf(s_target_pitch - (float)dy * s_sens * kDegreesPerCount, -kPitchLimit, kPitchLimit);
     }
+    /* the panel's right-button drag, in its pixels */
+    s_target_yaw = wrap_degrees(s_target_yaw + drag_dx * s_sens * kDegreesPerCount * 1.4f);
+    s_target_pitch = clampf(s_target_pitch - drag_dy * s_sens * kDegreesPerCount * 1.4f, -kPitchLimit, kPitchLimit);
     const float rx = dead(stick(s_pad_rx.load(std::memory_order_relaxed)));
     const float ry = dead(stick(s_pad_ry.load(std::memory_order_relaxed)));
     s_target_yaw = wrap_degrees(s_target_yaw + rx * kPadLookRate * dt * s_sens);
@@ -534,12 +626,12 @@ void look(float dt, bool focused, uint16_t buttons)
     const int fov_pad = ((buttons & kDown) ? 1 : 0) - ((buttons & kUp) ? 1 : 0);
     if (fov_pad) s_fov = clampf(s_fov + (float)fov_pad * kPadFovRate * dt, kFovMin, kFovMax);
 
-    if (focused) {
-        const int wheel = rsx_host_mouse_take_wheel();
-        if (wheel) s_speed = clampf(s_speed * powf(1.15f, (float)wheel), kSpeedMin, kSpeedMax);
-    } else {
-        rsx_host_mouse_take_wheel();   /* not ours while another window is in front */
-    }
+    const int wheel = rsx_host_mouse_take_wheel();
+    if (focused && panel)
+        s_ui_wheel.fetch_add(wheel);   /* the panel's, for its lists */
+    else if (focused && wheel)
+        s_speed = clampf(s_speed * powf(1.15f, (float)wheel), kSpeedMin, kSpeedMax);
+    /* (not ours while another window is in front) */
 }
 
 void move(float dt, bool focused, uint16_t buttons)
@@ -580,6 +672,69 @@ void log_view(uint64_t now)
             (double)s_fov, (double)s_speed, s_frozen.load() ? "frozen" : "running");
 }
 
+/* How far the camera is from the player's pawn (its chest), for the photo
+ * mode's focus; 0 if not known. */
+float pawn_distance()
+{
+    const uint32_t pawn = s_pawn.load();
+    if (!pawn || !readable(pawn + kPawnLocation, 12)) return 0.0f;
+    float p[3];
+    for (uint32_t i = 0; i < 3; i++) {
+        const uint32_t w = vm_read32(pawn + kPawnLocation + 4 * i);
+        memcpy(&p[i], &w, 4);
+    }
+    p[2] += 35.0f;
+    const float dx = p[0] - s_loc[0], dy = p[1] - s_loc[1], dz = p[2] - s_loc[2];
+    const float d = sqrtf(dx * dx + dy * dy + dz * dz);
+    return isfinite(d) ? clampf(d, 10.0f, 15000.0f) : 0.0f;
+}
+
+void publish_state()
+{
+    std::lock_guard<std::mutex> lk(s_state_mu);
+    s_state.active = s_flying.load();
+    s_state.photo = s_photo.load();
+    s_state.frozen = s_frozen.load();
+    s_state.player_control = s_player_control.load();
+    s_state.cutscene = s_cutscene;
+    s_state.pawn_distance = s_pawn_dist;
+    for (int i = 0; i < 3; i++) s_state.loc[i] = s_loc[i];
+    s_state.pitch = s_pitch;
+    s_state.yaw = s_yaw;
+    s_state.roll = s_roll;
+    s_state.fov = s_fov;
+    s_state.speed = s_speed;
+}
+
+/* The panel's requests, while flying; the drag's pixels for the look. */
+void apply_ui(float* drag_dx, float* drag_dy)
+{
+    UiCmd c;
+    {
+        std::lock_guard<std::mutex> lk(s_ui_mu);
+        c = s_ui;
+        s_ui = UiCmd{};
+    }
+    *drag_dx = c.drag_dx;
+    *drag_dy = c.drag_dy;
+    if (c.has_params) {
+        s_fov = clampf(c.fov, kFovMin, kFovMax);
+        s_roll = wrap_degrees(c.roll);
+        s_speed = clampf(c.speed, kSpeedMin, kSpeedMax);
+    }
+    if (c.reset) reset_view();
+    if (c.has_player && c.player != s_player_control.load()) {
+        s_player_control.store(c.player);
+        if (c.player) {   /* the world runs and Zero is the player's again */
+            freeze(false);
+            dod3_photomode_on_player_control();
+        }
+        for (int i = 0; i < 3; i++) s_vel[i] = 0.0f;
+        fprintf(stderr, "[freecam] Player Control %s\n", c.player ? "on" : "off");
+    }
+    if (c.has_freeze) freeze(c.freeze && !s_player_control.load());
+}
+
 /* Once a frame, from the first view of it. */
 void tick(uint64_t now, uint64_t last_view, int gameplay, const Dod3FreeCamPov* in)
 {
@@ -609,7 +764,7 @@ void tick(uint64_t now, uint64_t last_view, int gameplay, const Dod3FreeCamPov* 
         uint32_t world, info;
         world_now(&world, &info);
         if (world != s_world || info != s_world_info)
-            stop("the level changed");
+            stop("the level changed", true);
         else if (last_view && now - last_view > kViewGap && frames > kViewGapFrames)
             stop("frames came without a view: a load, a movie or a menu");
     }
@@ -628,56 +783,103 @@ void tick(uint64_t now, uint64_t last_view, int gameplay, const Dod3FreeCamPov* 
                 focused ? "" : "not ");
     }
 
-    int toggles = edge(kToggle, focused) ? 1 : 0;
+    /* F5 (or Select, then Start): the plain free camera on and off. From the
+     * photo mode it leaves the panel and flies on. */
+    int toggles = s_enabled && edge(kToggle, focused) ? 1 : 0;
     const uint64_t pad = s_pad_toggle.exchange(0);
-    if (pad && now - pad < kWantedFor) toggles++;   /* an old one (pressed in a menu) is dropped */
+    if (s_enabled && pad && now - pad < kWantedFor) toggles++;   /* an old one (pressed in a menu) is dropped */
     for (; toggles > 0; toggles--) {
-        if (s_flying.load()) {
+        if (s_flying.load() && s_photo.load()) {
+            s_photo.store(false);
+            dod3_photomode_exit(false, false);
+            s_player_control.store(false);
+            s_cursor_free.store(false);
+        } else if (s_flying.load()) {
             stop("switched off");
         } else if (s_wanted) {
             s_wanted = false;
         } else {
             s_wanted = true;
+            s_wanted_photo = false;
             s_wanted_until = now + kWantedFor;
         }
     }
+
+    /* The photo mode's tick (its F6 and its panel's key), then its requests. */
+    const uint16_t buttons = s_pad_buttons.load(std::memory_order_relaxed);
+    const uint16_t pressed = buttons & ~s_pad_last;
+    s_pad_last = buttons;
+    s_photo_req = 0;
+    dod3_photomode_tick(focused, s_photo.load() ? pressed : 0);
+    if (s_photo_req > 0 && !s_photo.load()) {
+        if (s_flying.load()) {   /* from the plain free camera: where it is */
+            s_photo.store(true);
+            dod3_photomode_on_camera_acquired();
+        } else {
+            s_wanted = s_wanted_photo = true;
+            s_wanted_until = now + kWantedFor;
+        }
+    } else if (s_photo_req < 0) {
+        if (s_photo.load()) stop("the photo mode ended");
+        s_wanted = false;
+    }
+
     if (s_wanted && !s_flying.load()) {
         if ((gameplay || s_cutscenes) && take_view(in)) {
-            start(gameplay ? "play" : "cutscene", dod3_kbm_window_focused());
+            s_cutscene = !gameplay;
+            start(gameplay ? "play" : "cutscene", dod3_kbm_window_focused(), s_wanted_photo);
         } else if (now > s_wanted_until) {
             s_wanted = false;
             fprintf(stderr, "[freecam] not on: no view %s came\n", s_cutscenes ? "that could be taken" : "of play");
         }
     }
-    if (!s_flying.load()) return;
+    if (!s_flying.load()) {
+        sync_hooks();   /* a pose put back after the camera let go */
+        return;
+    }
     focused = dod3_kbm_window_focused();
-    const uint16_t buttons = s_pad_buttons.load(std::memory_order_relaxed);
-    const uint16_t pressed = buttons & ~s_pad_last;
-    s_pad_last = buttons;
-    if (edge(kFreeze, focused) || (pressed & kSquare)) freeze(!s_frozen.load());
-    if (edge(kReset, focused) || (pressed & kCircle)) reset_view();
-    look(dt, focused, buttons);
-    move(dt, focused, buttons);
+    float drag_dx = 0.0f, drag_dy = 0.0f;
+    apply_ui(&drag_dx, &drag_dy);
+    apply_cursor();
+    if (!s_player_control.load()) {   /* with Player Control the keys and the pad are the game's */
+        if (edge(kFreeze, focused) || (pressed & kSquare)) freeze(!s_frozen.load());
+        if (edge(kReset, focused) || (pressed & kCircle)) reset_view();
+        look(dt, focused, buttons, drag_dx, drag_dy);
+        move(dt, focused, buttons);
+    } else {   /* only the panel's drag turns the camera */
+        int dx = 0, dy = 0;
+        dod3_camera_take_mouse(&dx, &dy);   /* the mouse's own motion is nobody's: dropped */
+        if (s_cursor_free.load()) s_ui_wheel.fetch_add(rsx_host_mouse_take_wheel());   /* else the game's */
+        s_yaw = s_target_yaw = wrap_degrees(s_target_yaw + drag_dx * s_sens * kDegreesPerCount * 1.4f);
+        s_pitch = s_target_pitch =
+            clampf(s_target_pitch - drag_dy * s_sens * kDegreesPerCount * 1.4f, -kPitchLimit, kPitchLimit);
+        for (int i = 0; i < 3; i++) s_vel[i] = 0.0f;
+    }
     hold_world();
+    sync_hooks();
+    s_pawn_dist = s_photo.load() ? pawn_distance() : 0.0f;
+    publish_state();
     log_view(now);
 }
 
-/* The shortcut at a fresh read (under s_chord_mu): the buttons to keep from
- * the game and to show it, and whether it was pressed. */
-bool chord(uint16_t b, uint64_t now, bool flying, uint16_t* hide, uint16_t* show)
+/* The shortcuts at a fresh read (under s_chord_mu): Select, then Start (the
+ * free camera, 1) or Triangle (the photo mode, 2); 0 for neither. The
+ * buttons to keep from the game and to show it come back in *hide, *show. */
+int chord(uint16_t b, uint64_t now, bool flying, uint16_t* hide, uint16_t* show)
 {
     Chord& c = s_chord;
     const uint16_t pressed = b & ~c.last;
     c.last = b;
     c.swallow &= b;   /* let go: the game's again */
-    bool hit = false;
-    const bool both = (b & (kSelect | kStart)) == (kSelect | kStart);
+    int hit = 0;
+    const uint16_t second = (b & kStart) ? kStart : (b & kTriangle) ? kTriangle : 0;
+    const bool both = (b & kSelect) && second;
     if (flying) {
         /* everything is kept from the game; both down, in either order */
         c.held_back = 0;
         c.passed = false;
         c.replay_until = 0;
-        if (both && (pressed & (kSelect | kStart)) && !(c.swallow & (kSelect | kStart))) hit = true;
+        if (both && (pressed & (kSelect | second)) && !(c.swallow & (kSelect | second))) hit = second == kStart ? 1 : 2;
     } else {
         if (c.replay_until) {
             if (now < c.replay_until)
@@ -690,9 +892,9 @@ bool chord(uint16_t b, uint64_t now, bool flying, uint16_t* hide, uint16_t* show
                 c.held_back = 0;
                 c.replay_until = now + kChordReplay;
                 *show |= kSelect;
-            } else if (pressed & kStart) {              /* Select, then Start */
+            } else if (pressed & (kStart | kTriangle)) {   /* Select, then Start or Triangle */
                 c.held_back = 0;
-                hit = true;
+                hit = (pressed & kStart) ? 1 : 2;
             } else if (now - c.held_back >= kChordWait) {
                 c.held_back = 0;
                 c.passed = true;                        /* a long Select: the game's */
@@ -702,15 +904,15 @@ bool chord(uint16_t b, uint64_t now, bool flying, uint16_t* hide, uint16_t* show
         } else if (c.passed) {
             if (!(b & kSelect)) c.passed = false;
         } else if (pressed & kSelect) {
-            if (both && (pressed & kStart)) {
-                hit = true;                             /* both at once */
-            } else if (!(b & kStart)) {
-                c.held_back = now;                      /* Start held first: no shortcut */
+            if (both && (pressed & second)) {
+                hit = second == kStart ? 1 : 2;         /* both at once */
+            } else if (!second) {
+                c.held_back = now;                      /* Start or Triangle held first: no shortcut */
                 *hide |= kSelect;
             }
         }
     }
-    if (hit) c.swallow |= kSelect | kStart;
+    if (hit) c.swallow |= kSelect | (hit == 1 ? kStart : kTriangle);
     *hide |= c.swallow;
     *show &= (uint16_t)~c.swallow;
     return hit;
@@ -721,7 +923,8 @@ bool chord(uint16_t b, uint64_t now, bool flying, uint16_t* hide, uint16_t* show
 void dod3_freecam_install()
 {
     s_enabled = flag("DOD3_FREECAM", true);
-    if (!s_enabled) return;
+    s_core = s_enabled || dod3_photomode_enabled();   /* the photo mode flies this camera too */
+    if (!s_core) return;
     s_pad_shortcut = flag("DOD3_FREECAM_PAD", false);
     s_mouse_look = flag("DOD3_FREECAM_MOUSE", true);
     s_cutscenes = flag("DOD3_FREECAM_CUTSCENES", true);
@@ -745,11 +948,12 @@ void dod3_freecam_install()
         s_nkeys[b] = dod3_kbm_keys(e && *e ? e : kBindDefault[b], s_keys[b], kMaxKeys);
     }
     const char* key = getenv(kBindName[kToggle]);
-    fprintf(stderr, "[freecam] %s flies (DOD3_FREECAM=0 leaves the free camera out)%s\n", key && *key ? key : "F5",
-            s_pad_shortcut ? "; on the pad, hold Select and press Start" : "");
+    if (s_enabled)
+        fprintf(stderr, "[freecam] %s flies (DOD3_FREECAM=0 leaves the free camera out)%s\n", key && *key ? key : "F5",
+                s_pad_shortcut ? "; on the pad, hold Select and press Start" : "");
 }
 
-bool dod3_freecam_enabled() { return s_enabled; }
+bool dod3_freecam_enabled() { return s_core; }
 
 void dod3_freecam_pad_hle(ppu_context* ctx)
 {
@@ -772,8 +976,11 @@ void dod3_freecam_pad_hle(ppu_context* ctx)
     uint16_t hide = 0, show = 0;
     if (s_pad_shortcut) {
         std::lock_guard<std::mutex> lk(s_chord_mu);
-        if (chord(buttons, now, flying, &hide, &show)) s_pad_toggle.store(now);
+        const int hit = chord(buttons, now, flying, &hide, &show);
+        if (hit == 1) s_pad_toggle.store(now);
+        if (hit == 2) s_pad_photo_toggle.store(now);
     }
+    if (s_photo.load()) hide |= kTriangle;   /* the photo mode's panel button, never the game's */
     if (flying && dod3_freecam_has_input()) {
         /* nothing held and both sticks centred: no walk, no attack, no camera
          * turn, from a pad or from the keys */
@@ -786,12 +993,14 @@ void dod3_freecam_pad_hle(ppu_context* ctx)
         const uint16_t out = (uint16_t)((buttons & ~hide) | show);
         vm_write16(data + kPadDigital1, (uint16_t)(out & 0xFF));
         vm_write16(data + kPadDigital2, (uint16_t)(out >> 8));
+        if ((hide & kTriangle) && len > 8 + 4)   /* and its pressure, with the pressure-sensitive pad */
+            vm_write16(data + kPadEntry + 12u * 2, 0);
     }
 }
 
 int dod3_freecam_pov(int gameplay, uint32_t pawn, const Dod3FreeCamPov* in)
 {
-    if (!s_enabled || !in) return 0;
+    if (!s_core || !in) return 0;
     const uint64_t now = dod3_now_us();
     const uint64_t last = s_view_time.exchange(now);
     s_view_frame.store(__atomic_load_n(&g_rsx_engine_frame, __ATOMIC_RELAXED), std::memory_order_relaxed);
@@ -830,7 +1039,81 @@ bool dod3_freecam_active() { return s_flying.load(std::memory_order_relaxed); }
 
 bool dod3_freecam_has_input()
 {
-    if (!s_flying.load(std::memory_order_relaxed)) return false;
+    if (!s_flying.load(std::memory_order_relaxed) || s_player_control.load(std::memory_order_relaxed)) return false;
     const uint32_t frame = __atomic_load_n(&g_rsx_engine_frame, __ATOMIC_RELAXED);
     return frame - s_view_frame.load(std::memory_order_relaxed) <= kInputFrames;
+}
+
+/* ---- for the photo mode ---- */
+
+bool dod3_freecam_get_state(Dod3FreeCamState* out)
+{
+    if (!s_core || !out) return false;
+    std::lock_guard<std::mutex> lk(s_state_mu);
+    *out = s_state;
+    return true;
+}
+
+uint32_t dod3_freecam_current_pawn() { return s_pawn.load(std::memory_order_relaxed); }
+bool dod3_freecam_frozen() { return s_frozen.load(std::memory_order_relaxed); }
+bool dod3_freecam_player_control() { return s_player_control.load(std::memory_order_relaxed); }
+bool dod3_freecam_cursor_free() { return s_cursor_free.load(std::memory_order_relaxed); }
+
+void dod3_freecam_request_photomode(bool on) { s_photo_req = on ? 1 : -1; }   /* from its tick, in ours */
+
+void dod3_freecam_set_cursor_free(bool free) { s_cursor_free.store(free); }
+
+void dod3_freecam_set_camera_params(float fov, float roll, float speed)
+{
+    std::lock_guard<std::mutex> lk(s_ui_mu);
+    s_ui.has_params = true;
+    s_ui.fov = fov;
+    s_ui.roll = roll;
+    s_ui.speed = speed;
+}
+
+void dod3_freecam_set_frozen(bool frozen)
+{
+    std::lock_guard<std::mutex> lk(s_ui_mu);
+    s_ui.has_freeze = true;
+    s_ui.freeze = frozen;
+}
+
+void dod3_freecam_set_player_control(bool on)
+{
+    std::lock_guard<std::mutex> lk(s_ui_mu);
+    s_ui.has_player = true;
+    s_ui.player = on;
+}
+
+void dod3_freecam_reset_camera()
+{
+    std::lock_guard<std::mutex> lk(s_ui_mu);
+    s_ui.reset = true;
+}
+
+void dod3_freecam_add_drag_look(float dx_px, float dy_px)
+{
+    std::lock_guard<std::mutex> lk(s_ui_mu);
+    s_ui.drag_dx += dx_px;
+    s_ui.drag_dy += dy_px;
+}
+
+int dod3_freecam_take_ui_wheel() { return s_ui_wheel.exchange(0); }
+
+bool dod3_freecam_keys_down(const int* keys, int n)
+{
+    for (int i = 0; i < n; i++) {
+        /* the window's focus is asked only when the key is down: a frame of play costs the key's read */
+        if (dod3_kbm_key_held(keys[i]) && dod3_kbm_window_focused()) return true;
+        for (int j = 0; j < s_ntest_keys; j++)
+            if (s_test_keys[j] == keys[i]) return true;
+    }
+    return false;
+}
+
+bool dod3_freecam_take_pad_photo_toggle()
+{
+    const uint64_t at = s_pad_photo_toggle.exchange(0);
+    return at && dod3_now_us() - at < kWantedFor;
 }

@@ -57,6 +57,7 @@
 #include "input/camera.h"
 #include "input/freecam.h"
 #include "input/kbm.h"
+#include "photomode/photomode.h"
 #include "rsx_host_mouse.h"
 #include "util.h"
 
@@ -358,9 +359,23 @@ void note_stale()
         }
 }
 
+bool mouse_button(int vk)
+{
+#ifdef _WIN32
+    return vk == VK_LBUTTON || vk == VK_RBUTTON || vk == VK_MBUTTON || vk == VK_XBUTTON1 || vk == VK_XBUTTON2;
+#else
+    return vk >= kMouseButton && vk < kMouseButton + 5;
+#endif
+}
+
+/* The photo mode's own keys, and the mouse's buttons while its panel has the
+ * mouse: not the game's, also with Player Control on. */
+bool taken(int vk) { return dod3_photomode_owns_key(vk) || (mouse_button(vk) && dod3_freecam_cursor_free()); }
+
 bool down(int b, uint64_t now)
 {
     for (const Key& k : s_keys[b]) {
+        if (taken(k.vk)) continue;
         if (k.vk == kWheelUp) {
             if (now < s_wheel_until[0]) return true;
         } else if (k.vk == kWheelDown) {
@@ -393,7 +408,7 @@ int host_input(void*, int focused, CellPadHostInput* out)
         note_stale();
     }
     if (dod3_freecam_has_input()) return 0;   /* the free camera's keys and wheel: none reach the game */
-    const int wheel = rsx_host_mouse_take_wheel();
+    const int wheel = dod3_freecam_cursor_free() ? 0 : rsx_host_mouse_take_wheel();   /* the photo panel's */
     if (wheel > 0) s_wheel_until[0] = now + 70000;
     if (wheel < 0) s_wheel_until[1] = now + 70000;
 

@@ -3,9 +3,11 @@
 #define NOMINMAX   /* windows.h (through the renderer's headers) would make max() a macro */
 #endif
 #include "ui/overlay.h"
+#include "photomode/photomode.h"
 
 #include "trophy_host.h"   /* ps3recomp: the unlocks, as the game makes them */
 
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -16,11 +18,14 @@
 
 #ifdef _WIN32
 #include "ui/look.h"
+#include "ui/photomode_ui.h"
 #include "backends/imgui_impl_dx12.h"
 #include "rsx_draw_engine.h"   /* rsx_overlay_set */
+#include "util.h"
 
 #include <d3d12.h>
 #include <algorithm>
+#include <cfloat>
 #include <chrono>
 #include <map>
 
@@ -252,13 +257,23 @@ void draw_toast(ImDrawList* dl, float W, float H, float in)
     if (!detail.empty()) dl->AddText(g_fonts.regular, px(13), ImVec2(tx, ty), alpha(kDim, a), detail.c_str(), nullptr, tx_w);
 }
 
+std::atomic<uint64_t> g_live_at{ 0 };   /* the last frame the layer could have drawn on */
+bool g_popups = true;
+
 void overlay_frame(const rsx_overlay_frame* f, void*)
 {
     if (f->api != RSX_OVERLAY_D3D12 || !f->width || !f->height) return;
-    /* nothing showing and nothing waiting: no frame of ours at all */
-    if (!g_showing) {
+    if (!g_failed) g_live_at.store(dod3_now_us(), std::memory_order_relaxed);
+    const bool photo = dod3_photomode_ui_prepare();
+    bool toast = g_showing;
+    if (!toast) {
         std::lock_guard<std::mutex> lk(g_mu);
-        if (g_queue.empty()) return;
+        toast = !g_queue.empty();
+    }
+    /* nothing showing and nothing waiting: no frame of ours at all */
+    if (!toast && !photo) {
+        dod3_photomode_ui_idle(g_ctx);
+        return;
     }
     if (!layer_ready(f)) return;
     ImGuiIO& io = ImGui::GetIO();
@@ -269,29 +284,37 @@ void overlay_frame(const rsx_overlay_frame* f, void*)
     g_clock += dt;
     io.DeltaTime = dt;
     io.DisplaySize = ImVec2((float)f->width, (float)f->height);
+    dod3_photomode_ui_begin_frame(f, io);
 
     if (!g_showing) {
         std::lock_guard<std::mutex> lk(g_mu);
-        g_cur = std::move(g_queue.front());
-        g_queue.pop_front();
-        g_showing = true;
-        g_cur_at = g_clock;
-        g_cur_tex = nullptr;
+        if (!g_queue.empty()) {
+            g_cur = std::move(g_queue.front());
+            g_queue.pop_front();
+            g_showing = true;
+            g_cur_at = g_clock;
+            g_cur_tex = nullptr;
+        }
     }
     ImGui_ImplDX12_NewFrame();
     ImGui::NewFrame();
-    if (!g_cur.rgba.empty() && !g_cur_tex) {
-        auto it = g_icons.find(g_cur.key);
-        if (it == g_icons.end() && g_icons.size() < (size_t)kSrvHeapSize - 8)
-            it = g_icons.emplace(g_cur.key, art_texture(g_cur.rgba, g_cur.w, g_cur.h)).first;
-        if (it != g_icons.end()) g_cur_tex = it->second;
+    /* the photo mode's letterbox, grid and logo under everything else */
+    dod3_photomode_ui_draw_background(ImGui::GetBackgroundDrawList(), io.DisplaySize.x, io.DisplaySize.y);
+    if (g_showing) {
+        if (!g_cur.rgba.empty() && !g_cur_tex) {
+            auto it = g_icons.find(g_cur.key);
+            if (it == g_icons.end() && g_icons.size() < (size_t)kSrvHeapSize - 8)
+                it = g_icons.emplace(g_cur.key, art_texture(g_cur.rgba, g_cur.w, g_cur.h)).first;
+            if (it != g_icons.end()) g_cur_tex = it->second;
+        }
+        const float t = (float)(g_clock - g_cur_at);
+        float in = 1.0f;
+        if (t < kIn) in = ease_out(t / kIn);
+        else if (t > kIn + kHold) in = 1.0f - ease_out((t - kIn - kHold) / kOut);
+        draw_toast(ImGui::GetForegroundDrawList(), io.DisplaySize.x, io.DisplaySize.y, std::clamp(in, 0.0f, 1.0f));
+        if (t >= kIn + kHold + kOut) g_showing = false;   /* the next one, if any, from the next frame */
     }
-    const float t = (float)(g_clock - g_cur_at);
-    float in = 1.0f;
-    if (t < kIn) in = ease_out(t / kIn);
-    else if (t > kIn + kHold) in = 1.0f - ease_out((t - kIn - kHold) / kOut);
-    draw_toast(ImGui::GetForegroundDrawList(), io.DisplaySize.x, io.DisplaySize.y, std::clamp(in, 0.0f, 1.0f));
-    if (t >= kIn + kHold + kOut) g_showing = false;   /* the next one, if any, from the next frame */
+    dod3_photomode_ui_draw_panel(g_fonts, io.DisplaySize.x, io.DisplaySize.y);
 
     ImGui::Render();
     ID3D12GraphicsCommandList* list = (ID3D12GraphicsCommandList*)f->list;
@@ -308,6 +331,16 @@ void dod3_overlay_install()
     const bool popups = !(e && e[0] == '0');
     trophy_host_set_listener(on_unlock, popups ? (void*)1 : nullptr);
 #ifdef _WIN32
-    if (popups) rsx_overlay_set(overlay_frame, nullptr);
+    if (popups || dod3_photomode_enabled()) rsx_overlay_set(overlay_frame, nullptr);
+#endif
+}
+
+bool dod3_overlay_live()
+{
+#ifdef _WIN32
+    const uint64_t at = g_live_at.load(std::memory_order_relaxed);
+    return at && dod3_now_us() - at < 1000000;
+#else
+    return false;
 #endif
 }

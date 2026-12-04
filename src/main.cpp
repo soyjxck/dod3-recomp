@@ -45,6 +45,7 @@
 #include "cpu/eboot.h"              /* the EBOOT version's addresses */
 #include "apu/mp3_standin.h"        /* our flashMP3.pic (tools/make_spu_overlays.py standin) */
 #include "input/freecam.h"              /* the free camera (F5) */
+#include "photomode/photomode.h"        /* the photo mode (F6) */
 #include "input/kbm.h"                  /* the keyboard and mouse as the pad */
 #include "patches/prompts.h"            /* the button prompts in the pad's own glyphs */
 #include "patches/sysset.h"             /* the engine's graphics switches */
@@ -2239,7 +2240,9 @@ int main(int argc, char** argv)
     if (!getenv("PS3_DEV_FLASH") && dod3_mp3_standin_wanted() && dod3_mp3_standin_install("gamedata/dev_flash"))
         dod3_setenv("PS3_DEV_FLASH", "gamedata/dev_flash", 1);
     dod3_setenv("PS3_DEV_FLASH", "fw/dev_flash", 0);
-    /* The trophies: the pop-ups over the game (src/ui/overlay.cpp). */
+    /* The photo mode (F6), then the in-game layer that draws its panel and
+     * the trophies' pop-ups (src/ui/overlay.cpp). */
+    dod3_photomode_install();
     dod3_overlay_install();
     /* The PhysX taskset (memory-manager and physics tasks sharing request
      * blocks) runs as hardware runs it: up to its maxContention (3) tasks at

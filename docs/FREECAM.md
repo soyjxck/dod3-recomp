@@ -10,6 +10,9 @@ free camera is (it replaces the point of view that the game's own camera
 script, `Sqex03GameCamera.UpdateViewTarget`, hands the engine). It works the
 same on every renderer.
 
+F6 is the photo mode: this camera with a panel for the look of the picture,
+Zero's pose and face, and more ([PHOTOMODE.md](PHOTOMODE.md)).
+
 ## Keys
 
 | Key | What it does |
