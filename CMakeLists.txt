@@ -364,6 +364,9 @@ if(WIN32)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/setup_shared.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/png.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/ui_win.cpp"
+        # the game as a folder for a console (the setup's "Prepare for PS5")
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/install/console_package.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/install/package_ps5.cpp"
         # the launcher's updates from GitHub (WinHTTP; the Mac's app is replaced another way)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/install/update.cpp"
         ${IMGUI_SOURCES})
@@ -381,6 +384,9 @@ elseif(APPLE)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/setup_shared.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/png.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/ui_mac.mm"
+        # the game as a folder for a console (the setup's "Prepare for PS5")
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/install/console_package.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/install/package_ps5.cpp"
         ${IMGUI_SOURCES})
     set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/ui_mac.mm"
                         "${IMGUI_DIR}/backends/imgui_impl_osx.mm"
@@ -400,6 +406,9 @@ elseif(DOD3_LINUX)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/setup_shared.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/png.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/ui_linux.cpp"
+        # the game as a folder for a console (the setup's "Prepare for PS5")
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/install/console_package.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/install/package_ps5.cpp"
         ${IMGUI_SOURCES})
 endif()
 # The retail PKG key, read from the submodule's tools/pkg_extract.py

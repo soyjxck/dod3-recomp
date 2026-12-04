@@ -124,6 +124,40 @@ bool link_folder(const fs::path& target, const fs::path& link)
 #endif
 }
 
+/* The installed game's part of the list (console_title_files), added to `files`. */
+bool add_game(const fs::path& game_base, bool dlc, std::vector<PackageFile>* files, std::string* err)
+{
+    std::error_code ec;
+    const fs::path disc = game_base / "game" / "disc";
+    if (!fs::is_regular_file(disc / "PS3_GAME" / "PARAM.SFO", ec) || !fs::is_directory(game_base / "elf", ec)) {
+        *err = utf8(game_base) +
+               " does not hold the installed game (game/disc/PS3_GAME and elf, as the setup on a computer makes them)";
+        return false;
+    }
+    if (!add_tree(disc / "PS3_GAME", "game/disc/PS3_GAME", files, err)) return false;
+    if (fs::is_regular_file(disc / "PS3_DISC.SFB", ec))
+        files->push_back({ "game/disc/PS3_DISC.SFB", disc / "PS3_DISC.SFB", (uint64_t)fs::file_size(disc / "PS3_DISC.SFB", ec) });
+    if (fs::is_directory(disc / "game" / "BLES00000", ec) &&
+        !add_tree(disc / "game" / "BLES00000", "game/disc/game/BLES00000", files, err))
+        return false;
+    if (dlc && fs::is_directory(disc / "game" / "NPUB31251", ec) &&
+        !add_tree(disc / "game" / "NPUB31251", "game/disc/game/NPUB31251", files, err))
+        return false;
+    return add_tree(game_base / "elf", "elf", files, err);
+}
+
+/* Sorted by path, and no two paths that differ only in case. */
+bool sorted_list(std::vector<PackageFile>* files, std::string* err)
+{
+    std::sort(files->begin(), files->end(), [](const PackageFile& a, const PackageFile& b) { return a.path < b.path; });
+    for (size_t i = 1; i < files->size(); i++)
+        if (lower((*files)[i].path) == lower((*files)[i - 1].path)) {
+            *err = "two files would be " + (*files)[i].path + " in the title";
+            return false;
+        }
+    return true;
+}
+
 }  // namespace
 
 bool console_title_files(const fs::path& title_dir, const fs::path& game_base, bool dlc, std::vector<PackageFile>* files,
@@ -135,30 +169,7 @@ bool console_title_files(const fs::path& title_dir, const fs::path& game_base, b
         *err = utf8(title_dir) + " is not a console title's folder (no eboot.bin in it)";
         return false;
     }
-    const fs::path disc = game_base / "game" / "disc";
-    if (!fs::is_regular_file(disc / "PS3_GAME" / "PARAM.SFO", ec) || !fs::is_directory(game_base / "elf", ec)) {
-        *err = utf8(game_base) +
-               " does not hold the installed game (game/disc/PS3_GAME and elf, as the setup on a computer makes them)";
-        return false;
-    }
-    if (!add_tree(title_dir, "", files, err)) return false;
-    if (!add_tree(disc / "PS3_GAME", "game/disc/PS3_GAME", files, err)) return false;
-    if (fs::is_regular_file(disc / "PS3_DISC.SFB", ec))
-        files->push_back({ "game/disc/PS3_DISC.SFB", disc / "PS3_DISC.SFB", (uint64_t)fs::file_size(disc / "PS3_DISC.SFB", ec) });
-    if (fs::is_directory(disc / "game" / "BLES00000", ec) &&
-        !add_tree(disc / "game" / "BLES00000", "game/disc/game/BLES00000", files, err))
-        return false;
-    if (dlc && fs::is_directory(disc / "game" / "NPUB31251", ec) &&
-        !add_tree(disc / "game" / "NPUB31251", "game/disc/game/NPUB31251", files, err))
-        return false;
-    if (!add_tree(game_base / "elf", "elf", files, err)) return false;
-    std::sort(files->begin(), files->end(), [](const PackageFile& a, const PackageFile& b) { return a.path < b.path; });
-    for (size_t i = 1; i < files->size(); i++)
-        if (lower((*files)[i].path) == lower((*files)[i - 1].path)) {
-            *err = "two files would be " + (*files)[i].path + " in the title";
-            return false;
-        }
-    return true;
+    return add_tree(title_dir, "", files, err) && add_game(game_base, dlc, files, err) && sorted_list(files, err);
 }
 
 bool package_stage(const std::vector<PackageFile>& files, const fs::path& dir, std::vector<fs::path>* links,
@@ -268,14 +279,365 @@ bool package_run(const std::vector<std::string>& command, std::string* err)
     return true;
 }
 
+/* ---- a title as a plain folder (ps5-folder: PPSA93100 for /data/homebrew) ---- */
+
+namespace {
+
+const char kPart[] = ".dod3-part";   /* a copy being written; renamed when it is whole */
+const size_t kPiece = 4u << 20;
+
+/* `from` copied to `to` a piece at a time, through a file beside `to` that
+ * takes its name when it is whole. `done` counts the bytes. */
+bool copy_in_pieces(const fs::path& from, const fs::path& to, uint64_t* done, uint64_t total,
+                    const PackageProgress& progress, const std::string& what, std::string* err)
+{
+    std::error_code ec;
+    fs::path part = to;
+    part += kPart;
+    {
+        std::ifstream in(from, std::ios::binary);
+        std::ofstream out(part, std::ios::binary | std::ios::trunc);
+        if (!in || !out) {
+            *err = "could not " + std::string(!in ? "read " + utf8(from) : "write " + utf8(part));
+            return false;
+        }
+        std::vector<char> buf(kPiece);
+        for (;;) {
+            in.read(buf.data(), (std::streamsize)buf.size());
+            const std::streamsize n = in.gcount();
+            if (n > 0) {
+                out.write(buf.data(), n);
+                if (!out) {
+                    out.close();
+                    fs::remove(part, ec);
+                    *err = "could not write " + utf8(to) + " (is the drive full?)";
+                    return false;
+                }
+                *done += (uint64_t)n;
+                if (progress && !progress(*done, total, what)) {
+                    out.close();
+                    fs::remove(part, ec);
+                    *err = "stopped";
+                    return false;
+                }
+            }
+            if (!in) break;
+        }
+        if (in.bad()) {
+            out.close();
+            fs::remove(part, ec);
+            *err = "could not read " + utf8(from);
+            return false;
+        }
+        out.close();
+        if (!out) {
+            fs::remove(part, ec);
+            *err = "could not write " + utf8(to) + " (is the drive full?)";
+            return false;
+        }
+    }
+    fs::rename(part, to, ec);
+    if (ec) {
+        fs::remove(part, ec);
+        *err = "could not name " + utf8(to);
+        return false;
+    }
+    return true;
+}
+
+/* The two files have the same bytes; `done` counts them. */
+bool same_bytes(const fs::path& a, const fs::path& b, uint64_t* done, uint64_t total, const PackageProgress& progress,
+                std::string* err)
+{
+    std::ifstream fa(a, std::ios::binary), fb(b, std::ios::binary);
+    if (!fa || !fb) {
+        *err = "could not read " + utf8(!fa ? a : b);
+        return false;
+    }
+    std::vector<char> ba(kPiece), bb(kPiece);
+    for (;;) {
+        fa.read(ba.data(), (std::streamsize)ba.size());
+        fb.read(bb.data(), (std::streamsize)bb.size());
+        const std::streamsize n = fa.gcount();
+        if (n != fb.gcount() || memcmp(ba.data(), bb.data(), (size_t)n) != 0) {
+            *err = utf8(b) + " does not have the bytes of " + utf8(a);
+            return false;
+        }
+        *done += (uint64_t)n;
+        if (progress && !progress(*done, total, "reading back")) {
+            *err = "stopped";
+            return false;
+        }
+        if (!fa || !fb) break;
+    }
+    if (fa.bad() || fb.bad()) {
+        *err = "could not read " + utf8(fa.bad() ? a : b);
+        return false;
+    }
+    return true;
+}
+
+/* `p` made whole and plain, for comparing two paths. */
+std::string plain(const fs::path& p)
+{
+    std::error_code ec;
+    fs::path w = fs::weakly_canonical(fs::absolute(p, ec), ec);
+    std::string s = utf8(w.lexically_normal());
+    while (s.size() > 1 && s.back() == '/') s.pop_back();
+#ifdef _WIN32
+    s = lower(s);   /* a Windows drive does not tell case apart */
+#endif
+    return s;
+}
+
+/* `p` is `dir` or inside it. */
+bool within(const std::string& p, const std::string& dir)
+{
+    return p == dir || (p.size() > dir.size() && p.compare(0, dir.size(), dir) == 0 && p[dir.size()] == '/');
+}
+
+}  // namespace
+
+bool title_folder_out(const fs::path& game_base, const fs::path& title_dir, const fs::path& parent,
+                      const std::string& id, fs::path* out, std::string* err)
+{
+    *out = parent / from_utf8(id);
+    const std::string o = plain(*out), base = plain(game_base), title = plain(title_dir);
+    if (o == base || within(o, base + "/game") || within(o, base + "/elf")) {
+        *err = utf8(*out) + " would be the installed game itself, or inside it: choose another folder";
+        return false;
+    }
+    if (within(o, title) || within(title, o)) {
+        *err = utf8(*out) + " would be the port's own folder: choose another folder";
+        return false;
+    }
+    return true;
+}
+
+bool folder_links(const std::vector<PackageFile>& files, const fs::path& dir)
+{
+    if (files.empty()) return false;
+    /* one of the game's files: the port's may be on another drive (a download folder) */
+    const PackageFile* sample = &files.front();
+    for (const PackageFile& f : files)
+        if (f.path.rfind("game/", 0) == 0) {
+            sample = &f;
+            break;
+        }
+    std::error_code ec;
+    fs::path at = fs::absolute(dir, ec);   /* the nearest folder there is: nothing is made to ask */
+    while (!at.empty() && !fs::is_directory(at, ec) && at != at.parent_path()) at = at.parent_path();
+    const fs::path probe = at / ".dod3-link-probe";
+    fs::remove(probe, ec);
+    fs::create_hard_link(sample->source, probe, ec);
+    const bool links = !ec;
+    fs::remove(probe, ec);
+    return links;
+}
+
+bool package_write_folder(const std::vector<PackageFile>& files, const fs::path& out, const PackageProgress& progress,
+                               FolderCount* count, std::string* err)
+{
+    std::error_code ec;
+    *count = FolderCount();
+    fs::create_directories(out, ec);
+    if (!fs::is_directory(out, ec)) {
+        *err = "could not make the folder " + utf8(out);
+        return false;
+    }
+    count->links = folder_links(files, out);
+    /* Only the game's files are linked. The port's own (eboot.bin, sce_sys,
+     * ...) are always copied, fresh: a port folder that is later updated in
+     * place must not change the prepared one through a shared file. */
+    const auto linkable = [](const PackageFile& f) {
+        return f.path.rfind("game/", 0) == 0 || f.path.rfind("elf/", 0) == 0;
+    };
+    uint64_t total = 0, to_copy = 0;
+    for (const PackageFile& f : files) {
+        total += f.size;
+        const fs::path to = out / from_utf8(f.path);
+        std::error_code e2;
+        if (linkable(f) && fs::exists(to, e2) &&
+            (fs::equivalent(to, f.source, e2) || (!count->links && fs::file_size(to, e2) == f.size)))
+            continue;   /* there already (below) */
+        if (!linkable(f) || !count->links) to_copy += f.size;
+    }
+    {
+        const fs::space_info room = fs::space(out, ec);
+        if (!ec && room.available < to_copy + (64u << 20)) {
+            *err = "not enough room on the drive of " + utf8(out) + ": " + std::to_string((to_copy >> 20) + 64) +
+                   " MB needed, " + std::to_string(room.available >> 20) + " MB free";
+            return false;
+        }
+    }
+    uint64_t done = 0;
+    for (const PackageFile& f : files) {
+        const fs::path to = out / from_utf8(f.path);
+        const bool link = linkable(f) && count->links;
+        fs::create_directories(to.parent_path(), ec);
+        fs::remove(fs::path(to) += kPart, ec);   /* what a stopped run left */
+        if (fs::exists(fs::symlink_status(to, ec))) {
+            std::error_code e2;
+            const bool same_file = fs::equivalent(to, f.source, e2);
+            /* a game file there already: the link made before, or (copying) a
+             * copy of the same size, whose bytes the read-back checks */
+            if (linkable(f) && (same_file || (!count->links && fs::is_regular_file(to, e2) &&
+                                              fs::file_size(to, e2) == f.size))) {
+                count->kept++;
+                done += f.size;
+                if (progress && !progress(done, total, link ? "linking" : "copying")) {
+                    *err = "stopped";
+                    return false;
+                }
+                continue;
+            }
+            if (!fs::is_regular_file(fs::symlink_status(to, e2)) || !fs::remove(to, e2)) {
+                *err = utf8(to) + " is there already and is not a file that can be replaced";
+                return false;
+            }
+        }
+        if (link) {
+            fs::create_hard_link(f.source, to, ec);
+            if (!ec) {
+                count->linked++;
+                done += f.size;
+                if (progress && !progress(done, total, "linking")) {
+                    *err = "stopped";
+                    return false;
+                }
+                continue;
+            }
+        }
+        if (!copy_in_pieces(f.source, to, &done, total, progress, "copying", err)) return false;
+        count->copied++;
+        count->bytes_copied += f.size;
+    }
+    return true;
+}
+
+bool package_verify_folder(const std::vector<PackageFile>& files, const fs::path& out, const PackageProgress& progress,
+                                FolderCount* count, std::string* err)
+{
+    *count = FolderCount();
+    uint64_t total = 0, done = 0;
+    for (const PackageFile& f : files) total += f.size;
+    for (const PackageFile& f : files) {
+        std::error_code ec;
+        const fs::path to = out / from_utf8(f.path);
+        if (!fs::is_regular_file(to, ec)) {
+            *err = utf8(to) + " is missing";
+            return false;
+        }
+        const uint64_t size = fs::file_size(to, ec), source = fs::file_size(f.source, ec);
+        if (size != f.size || source != f.size) {
+            *err = utf8(to) + " has " + std::to_string(size) + " bytes, its source " + std::to_string(source);
+            return false;
+        }
+        if (fs::equivalent(to, f.source, ec)) {   /* a link: the same file, under two names */
+            count->linked++;
+            done += f.size;
+            if (progress && !progress(done, total, "reading back")) {
+                *err = "stopped";
+                return false;
+            }
+            continue;
+        }
+        if (!same_bytes(f.source, to, &done, total, progress, err)) return false;
+        count->copied++;
+        count->bytes_copied += f.size;
+    }
+    return true;
+}
+
+namespace {
+
+/* The two above as a target's functions (the command line calls them itself, for the counts). */
+bool write_folder(const std::vector<PackageFile>& files, const PackageTitle&, const fs::path& out,
+                       const PackageProgress& progress, std::string* err)
+{
+    FolderCount count;
+    return package_write_folder(files, out, progress, &count, err);
+}
+bool verify_folder(const std::vector<PackageFile>& files, const PackageTitle&, const fs::path& out,
+                        const PackageProgress& progress, std::string* err)
+{
+    FolderCount count;
+    return package_verify_folder(files, out, progress, &count, err);
+}
+
+}  // namespace
+
 const std::vector<PackageTarget>& package_targets()
 {
     static const std::vector<PackageTarget> targets = {
         { "ps5", ".ffpkg", "PlayStation 5: an image of the title's folder (UFS2), mounted by the console's loader",
           ps5_title_identity, package_write_ps5_image, package_verify_ps5_image },
+        { "ps5-folder", "",
+          "PlayStation 5: the title's folder with the game in it, PPSA93100, to copy to /data/homebrew/",
+          ps5_title_identity, write_folder, verify_folder },
     };
     return targets;
 }
+
+namespace {
+
+/* The command line for a folder target (ps5-folder): write <out>/<TITLE ID>
+ * and read it back, or (--check <that folder>) only read it back. */
+int folder_cli(const PackageTarget& target, const std::vector<PackageFile>& files, const PackageTitle& title,
+               const fs::path& title_dir, const fs::path& game, const fs::path& out_parent, const fs::path& check,
+               bool verify)
+{
+    std::string err;
+    fs::path out = check;
+    if (out.empty() && !title_folder_out(game, title_dir, out_parent, title.id, &out, &err)) {
+        fprintf(stderr, "dod3_console_package: %s\n", err.c_str());
+        return 1;
+    }
+    using clock = std::chrono::steady_clock;
+    const auto t0 = clock::now();
+    auto last = t0;
+    const PackageProgress progress = [&](uint64_t done, uint64_t all, const std::string& what) {
+        const auto now = clock::now();
+        if (now - last >= std::chrono::seconds(10) || done == all) {
+            last = now;
+            printf("  %s: %.1f of %.1f GB, %.0f s\n", what.c_str(), done / 1e9, all / 1e9,
+                   std::chrono::duration<double>(now - t0).count());
+            fflush(stdout);
+        }
+        return true;
+    };
+    FolderCount count;
+    if (check.empty()) {
+        if (!package_write_folder(files, out, progress, &count, &err)) {
+            fprintf(stderr, "dod3_console_package: %s (what was written is left; a new run goes on from there)\n",
+                    err.c_str());
+            return 1;
+        }
+        printf("%s: %llu files linked, %llu copied (%.2f GB), %llu there already; %.0f s\n", utf8(out).c_str(),
+               (unsigned long long)count.linked, (unsigned long long)count.copied, count.bytes_copied / 1e9,
+               (unsigned long long)count.kept, std::chrono::duration<double>(clock::now() - t0).count());
+        printf("%s\n", count.links ? "hard links where the files' drive allows: they take no more room, and removing "
+                                     "the folder leaves the install as it is"
+                                   : "copies: this drive cannot link to the game's files");
+    }
+    if (verify || !check.empty()) {
+        const auto v0 = clock::now();
+        if (!package_verify_folder(files, out, progress, &count, &err)) {
+            fprintf(stderr, "dod3_console_package: %s does not read back as its sources: %s\n", utf8(out).c_str(),
+                    err.c_str());
+            return 1;
+        }
+        printf("read back: all %zu files there with their sizes; %llu are links to their sources, %llu copies "
+               "with the same bytes (%.2f GB compared) (%.0f s)\n",
+               files.size(), (unsigned long long)count.linked, (unsigned long long)count.copied,
+               count.bytes_copied / 1e9, std::chrono::duration<double>(clock::now() - v0).count());
+    }
+    printf("copy %s to /data/homebrew/ on the console (target %s); a new version of the port is copied over it\n",
+           utf8(out).c_str(), target.name);
+    return 0;
+}
+
+}  // namespace
 
 int console_package_cli(int argc, char** argv)
 {
@@ -285,13 +647,17 @@ int console_package_cli(int argc, char** argv)
                 "                            [--no-dlc] [--work <folder>] [--no-verify] [--list] [--check <file>]\n"
                 "  --title   the folder a console build of the port made (eboot.bin, sce_sys, ...)\n"
                 "  --game    the folder the setup on a computer filled (the one holding game and elf)\n"
-                "  --out     the file to write, or a folder to write <TITLE ID><extension> in\n"
+                "  --out     the file to write, or a folder to write <TITLE ID><extension> in; for\n"
+                "            ps5-folder, the folder to write the <TITLE ID> folder in (hard links where\n"
+                "            the drive can make them, copies elsewhere)\n"
                 "  --no-dlc  leave the DLC out\n"
                 "  --work    a folder for the staging tree (default: beside the output)\n"
                 "  --list    say what would go in, and write nothing\n"
                 "  --check   read an output written before back against the title and the game, and write nothing\n"
                 "targets:\n");
-        for (const PackageTarget& t : package_targets()) fprintf(stderr, "  %-6s %s (%s)\n", t.name, t.what, t.extension);
+        for (const PackageTarget& t : package_targets())
+            fprintf(stderr, "  %-8s %s%s%s%s\n", t.name, t.what, *t.extension ? " (" : "", t.extension,
+                    *t.extension ? ")" : "");
         return 2;
     };
     if (argc < 2) return usage();
@@ -352,6 +718,8 @@ int console_package_cli(int argc, char** argv)
         for (const auto& [name, t] : top) printf("  %10.1f MB  %6llu files  %s\n", t.second / 1e6, (unsigned long long)t.first, name.c_str());
         return 0;
     }
+    /* a folder target: <out>/<TITLE ID> */
+    if (!*target->extension) return folder_cli(*target, files, title, title_dir, game, out, check, verify);
     std::error_code ec;
     if (fs::is_directory(out, ec)) out /= title.id + target->extension;
     title.work = work.empty() ? out.parent_path() / (title.id + ".work") : work;

@@ -9,6 +9,12 @@
  *   -> Keys (only while the executable is still to be made and no keys are
  *   built in) -> Install (space check) -> Installing -> Done / Failed
  *
+ * With the game installed, the Welcome page also offers Prepare for PS5: the
+ * port's PS5 folder and the installed game written as one folder, PPSA93100,
+ * which is copied to /data/homebrew/ on a PlayStation 5
+ * (install/console_package.h; hard links where the drive allows, copies
+ * elsewhere), and read back.
+ *
  * It looks as the launcher does (ui/look.h): the title and the steps on the
  * left, the page in a panel on the right, over the game's key art -- the
  * install's, or on a first install the game's own as soon as it is added
@@ -18,24 +24,34 @@
  * DOD3_SETUP_AUTO=<n> presses the primary button of the next n pages; with
  * DOD3_SETUP_GRAB=<prefix>, every page is saved as <prefix>_<n>.ppm (the
  * platform's grab: <prefix>.req -> <prefix>.ppm), DOD3_SETUP_GRAB_AT=<n>
- * frames after it opens (40). The first start's language page
+ * frames after it opens (40). DOD3_SETUP_PAGE=ps5 opens on Prepare for PS5;
+ * DOD3_SETUP_PS5_PORT=<folder> is the port's PS5 folder (by default the
+ * install's PPSA93100, if there is one) and DOD3_SETUP_PS5_DIR=<folder> the
+ * folder it writes PPSA93100 in (by default the install's ps5 folder). The
+ * first start's language page
  * (ui/setup_shared.h) counts as a page; it is not shown with
  * DOD3_UI_LANGUAGE in the environment. */
 #include "ui/ui.h"
 #include "ui/look.h"
 #include "ui/setup_shared.h"   /* the files added and the install, on their own threads */
 #include "install/install.h"
+#include "install/console_package.h"   /* Prepare for PS5: the game as a folder for the console */
 #include "install/crypto.h"    /* to_hex */
 #include "lang.h"              /* tr: the text in the player's language */
 #include "util.h"
 #include "app_version.h"       /* generated: the port's version label */
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <future>
 #include <map>
+#include <memory>
+#include <mutex>
+#include <thread>
 #include <utility>
 
 const char* dod3_settings_path_now();   /* main.cpp: the dod3.ini the game will read */
@@ -51,7 +67,80 @@ using dod3::trnf;
 using dod3::utf8;
 using namespace look;
 
-enum class Page { Welcome, GameFiles, Dlc, Mods, Keys, Confirm, Installing, Done, Failed };
+enum class Page { Welcome, GameFiles, Dlc, Mods, Keys, Confirm, Installing, Done, Failed, Ps5 };
+
+/* Prepare for PS5 (console_package.h): the port's PS5 folder and the
+ * installed game written as one folder, PPSA93100, for the console's
+ * /data/homebrew, on a thread of its own. */
+struct Ps5Job {
+    struct State {
+        std::atomic<bool> cancel{ false }, finished{ false };
+        std::atomic<uint64_t> done{ 0 }, total{ 1 };
+        std::atomic<int> step{ 0 };   /* 0 listing, 1 writing, 2 reading back */
+        bool ok = false;
+        std::string error;
+        FolderCount wrote, checked;
+        size_t files = 0;
+    };
+    std::shared_ptr<State> st;
+    std::thread thread;
+    std::chrono::steady_clock::time_point started;
+
+    bool running() const { return thread.joinable(); }
+    void start(const fs::path& base, const fs::path& port, const fs::path& out, bool dlc)
+    {
+        st = std::make_shared<State>();
+        started = std::chrono::steady_clock::now();
+        std::shared_ptr<State> s = st;
+        thread = std::thread([s, base, port, out, dlc] {
+            std::vector<PackageFile> files;
+            const PackageProgress progress = [s](uint64_t done, uint64_t total, const std::string&) {
+                s->done = done;
+                s->total = total ? total : 1;
+                return !s->cancel.load();
+            };
+            s->ok = console_title_files(port, base, dlc, &files, &s->error);
+            s->files = files.size();
+            if (s->ok) {
+                s->step = 1;
+                s->ok = package_write_folder(files, out, progress, &s->wrote, &s->error);
+            }
+            if (s->ok) {
+                s->step = 2;
+                s->done = 0;
+                s->ok = package_verify_folder(files, out, progress, &s->checked, &s->error);
+            }
+            s->finished = true;
+        });
+    }
+    /* true once, the frame it has finished */
+    bool collect()
+    {
+        if (!running() || !st->finished) return false;
+        thread.join();
+        return true;
+    }
+    void stop()
+    {
+        if (!running()) return;
+        st->cancel = true;
+        thread.join();
+    }
+    double seconds() const
+    { return std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count(); }
+    ~Ps5Job() { stop(); }
+};
+
+/* What Prepare for PS5 would write: where, how big, and whether the chosen
+ * drive takes hard links. Read on a thread when the page opens or a folder
+ * changes. */
+struct Ps5Look {
+    bool ok = false, links = false;
+    fs::path out;   /* <the chosen folder>/PPSA93100 */
+    size_t files = 0;
+    uint64_t bytes = 0, dlc_bytes = 0;
+    std::string error;
+};
 
 /* the Keys page's check of the keys: not yet, they open the executable, they
  * do not, or something else went wrong (key_msg) */
@@ -77,6 +166,17 @@ struct Wizard : Kit {
     std::vector<std::string> notes;   /* what the last files added came to */
     InstallJob job;
     LanguagePage ask;   /* the first start: which language */
+
+    /* Prepare for PS5: the port's PS5 folder, the folder chosen to write
+     * PPSA93100 in, what would be written, and the job */
+    fs::path ps5_port, ps5_parent;
+    bool ps5_dlc = true;
+    Ps5Look ps5_look;
+    std::future<Ps5Look> ps5_look_job;
+    bool ps5_looking = false;
+    fs::path ps5_looked_port, ps5_looked_at;   /* the folders ps5_look is for */
+    Ps5Job ps5;
+    enum class Ps5End { None, Ready, Failed, Stopped } ps5_end = Ps5End::None;
 
     /* the Keys page: a field per key; a check (decrypting the executable)
      * runs whenever all of them are well-formed and have changed since */
@@ -660,6 +760,136 @@ struct Wizard : Kit {
                                      "stay."));
     }
 
+    /* ---- Prepare for PS5 ---- */
+
+    /* What the chosen folders would give: started when the page opens or a folder changes. */
+    void poll_ps5_look()
+    {
+        if (ps5_looking && ps5_look_job.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+            ps5_look = ps5_look_job.get();
+            ps5_looking = false;
+        }
+        if (page != Page::Ps5 || ps5_looking || ps5.running() ||
+            (ps5_looked_at == ps5_parent && ps5_looked_port == ps5_port))
+            return;
+        ps5_looked_at = ps5_parent;
+        ps5_looked_port = ps5_port;
+        ps5_looking = true;
+        const fs::path b = base, port = ps5_port, parent = ps5_parent;
+        ps5_look_job = std::async(std::launch::async, [b, port, parent] {
+            Ps5Look l;
+            if (port.empty()) {
+                l.error = tr("Choose the port's PS5 folder (PPSA93100, from the PS5 release) with Choose Port.");
+                return l;
+            }
+            PackageTitle title;
+            std::vector<PackageFile> files;
+            if (!ps5_title_identity(port, &title)) {
+                l.error = trf("{1} is not the port's PS5 folder: it has no sce_sys/param.json.", utf8(port));
+                return l;
+            }
+            l.ok = title_folder_out(b, port, parent, title.id, &l.out, &l.error) &&
+                   console_title_files(port, b, true, &files, &l.error);
+            if (!l.ok) return l;
+            l.files = files.size();
+            for (const PackageFile& f : files) {
+                l.bytes += f.size;
+                if (f.path.rfind("game/disc/game/NPUB31251/", 0) == 0) l.dlc_bytes += f.size;
+            }
+            l.links = folder_links(files, l.out);
+            return l;
+        });
+    }
+
+    void start_ps5()
+    {
+        ps5_end = Ps5End::None;
+        ps5.start(base, ps5_port, ps5_look.out, ps5_dlc && ps5_look.dlc_bytes);
+    }
+
+    void page_ps5()
+    {
+        const bool running = ps5.running();
+        card_begin();
+        para(F.regular, 14, alpha(kText, 0.82f),
+             tr("This makes the folder PPSA93100 for a PlayStation 5 that runs homebrew: the port's PS5 folder "
+                "with your installed game added."));
+        ImGui::Dummy(ImVec2(0, px(6)));
+        auto point = [&](const char* t) {   /* a dot, and the text wrapped beside it */
+            const ImVec2 c = ImGui::GetCursorScreenPos();
+            ImGui::PushFont(F.regular, 14);
+            const float mid = ImGui::GetTextLineHeight() / 2;
+            ImGui::PopFont();
+            dot(ImGui::GetWindowDrawList(), ImVec2(c.x + px(6), c.y + mid), kDim);
+            ImGui::Indent(px(22));
+            para(F.regular, 14, kText, t);
+            ImGui::Unindent(px(22));
+            ImGui::Dummy(ImVec2(0, px(2)));
+        };
+        point(tr("Copy the PPSA93100 folder to /data/homebrew/ on the console: with an FTP program, or to a USB "
+                 "drive first and then with a file manager on the console."));
+        point(tr("Your settings and saves are kept in that folder too. To update the port later, copy its new "
+                 "PPSA93100 folder over the old one."));
+        card_end();
+
+        path_line(F.regular, 13, kFaint, tr("Port: "), ps5_port);
+        if (ps5_look.ok || !ps5_look.out.empty()) path_line(F.regular, 13, kFaint, tr("To "), ps5_look.out);
+        if (ps5_looking && !running) {
+            para(F.regular, 13, kDim, tr("Looking at the installed game..."));
+        } else if (!ps5_look.ok) {
+            para(F.medium, 14, kErr, ps5_look.error.c_str());
+        } else if (!running && ps5_end == Ps5End::None) {
+            const uint64_t bytes = ps5_look.bytes - (ps5_dlc ? 0 : ps5_look.dlc_bytes);
+            para(F.regular, 14, kDim,
+                 ps5_look.links
+                     ? trf("{1} in all. On this drive the game's files are hard links: they take no extra space, "
+                           "and deleting the folder does not touch your install.",
+                           size_text(bytes))
+                           .c_str()
+                     : trf("{1} in all. This drive cannot link to the game's files, so they are copied: {2} free "
+                           "here.",
+                           size_text(bytes), size_text(free_bytes(ps5_parent)))
+                           .c_str());
+            if (ps5_look.dlc_bytes) {
+                ImGui::Dummy(ImVec2(0, px(4)));
+                const ImVec2 at = ImGui::GetCursorScreenPos();
+                if (toggle("##ps5dlc", ps5_dlc)) ps5_dlc = !ps5_dlc;
+                const ImVec2 ts = text_size(F.medium, 14, tr("Include the DLC"));
+                ImGui::GetWindowDrawList()->AddText(
+                    F.medium, px(14), ImVec2(at.x + toggle_size().x + px(12), at.y + (toggle_size().y - ts.y) / 2),
+                    kText, tr("Include the DLC"));
+            }
+        }
+
+        if (running) {
+            ImGui::Dummy(ImVec2(0, px(8)));
+            const int step = ps5.st->step;
+            const char* what = step == 0   ? tr("Listing the game's files")
+                               : step == 1 ? (ps5_look.links ? tr("Linking the files") : tr("Copying the files"))
+                                           : tr("Reading the folder back");
+            install_progress(what, ps5.st->done, ps5.st->total);
+            if (ps5.st->cancel) para(F.regular, 13, kWarn, tr("Cancelling..."));
+        } else if (ps5_end == Ps5End::Ready) {
+            ImGui::Dummy(ImVec2(0, px(8)));
+            const FolderCount& c = ps5.st->checked;
+            list_row(kTickMark, kOk, tr("The PPSA93100 folder is ready."), kText, nullptr, kFaint, F.medium, 15);
+            para(F.regular, 13, kDim,
+                 trf("All {1} files were read back: {2} are links to their sources, {3} are copies with the same "
+                     "bytes.",
+                     ps5.st->files, c.linked, c.copied)
+                     .c_str());
+            ImGui::Dummy(ImVec2(0, px(4)));
+            para(F.regular, 14, alpha(kText, 0.82f),
+                 tr("Now copy the PPSA93100 folder to /data/homebrew/ on the console."));
+        } else if (ps5_end == Ps5End::Stopped) {
+            ImGui::Dummy(ImVec2(0, px(8)));
+            para(F.medium, 14, kWarn, tr("Stopped. What was written stays; Prepare carries on from there."));
+        } else if (ps5_end == Ps5End::Failed) {
+            ImGui::Dummy(ImVec2(0, px(8)));
+            para(F.medium, 14, kErr, ps5.st->error.c_str());
+        }
+    }
+
     void start_install()
     {
         plan.keys = builtin_keys().complete() ? builtin_keys() : keys_from_boxes();
@@ -821,6 +1051,25 @@ struct Wizard : Kit {
             if (button(tr("Add DLC Packages..."), 0)) add_files(true);
         } else if (page == Page::Done) {
             if (button(tr("Add More"), 0)) go(Page::Dlc);
+        } else if (page == Page::Welcome && have.ready()) {
+            if (button(tr("Prepare for PS5..."), 0)) go(Page::Ps5);
+        } else if (page == Page::Ps5) {
+            if (button(tr("Choose Port..."), 0, ps5_port.empty() ? ButtonKind::Main : ButtonKind::Quiet,
+                       !ps5.running())) {
+                const fs::path p = ui_pick_folder(tr("The port's PS5 folder (PPSA93100, from the PS5 release)"));
+                if (!p.empty()) {
+                    ps5_port = p;
+                    ps5_end = Ps5End::None;
+                }
+            }
+            ImGui::SameLine(0, px(10));
+            if (button(tr("Choose Folder..."), 0, ButtonKind::Quiet, !ps5.running())) {
+                const fs::path p = ui_pick_folder(tr("Where to make the PPSA93100 folder (a USB drive, for example)"));
+                if (!p.empty()) {
+                    ps5_parent = p;
+                    ps5_end = Ps5End::None;
+                }
+            }
         }
         /* from the launcher (an install there already), closing goes back to it */
         const char* close = have.ready() ? tr("Close") : tr("Quit");
@@ -917,6 +1166,25 @@ struct Wizard : Kit {
             case 1: go(Page::Confirm); break;
             }
             break;
+        case Page::Ps5:
+            if (ps5.running()) {
+                if (nav(y, right,
+                        { { .label = ps5.st->cancel ? tr("Cancelling...") : tr("Cancel"), .enabled = !ps5.st->cancel } }) ==
+                    0)
+                    ps5.st->cancel = true;
+            } else if (ps5_end == Ps5End::Ready) {
+                if (nav(y, right, { { .label = tr("Back"), .primary = true, .back = true } }) == 0) go(Page::Welcome);
+            } else {
+                switch (nav(y, right, { { .label = tr("Back"), .back = true },
+                                        { .label = tr("Prepare"),
+                                          .primary = true,
+                                          .enabled = !ps5_looking && ps5_look.ok && ps5_looked_at == ps5_parent &&
+                                                     ps5_looked_port == ps5_port } })) {
+                case 0: go(Page::Welcome); break;
+                case 1: start_ps5(); break;
+                }
+            }
+            break;
         }
         return result;
     }
@@ -949,6 +1217,7 @@ struct Wizard : Kit {
         case Page::Failed:
             return job.cancel ? std::make_pair(tr("Cancelled"), tr("Nothing more was installed."))
                               : std::make_pair(tr("Installation Failed"), tr("Something went wrong while installing."));
+        case Page::Ps5: return { tr("Prepare for PS5"), tr("The port and your installed game, as one folder for a PlayStation 5.") };
         }
         return { "", nullptr };
     }
@@ -963,6 +1232,11 @@ struct Wizard : Kit {
         poll_checks();
         poll_keys();
         poll_art();
+        poll_ps5_look();
+        if (ps5.collect()) {
+            ps5_end = ps5.st->ok ? Ps5End::Ready : ps5.st->cancel ? Ps5End::Stopped : Ps5End::Failed;
+            if (page == Page::Ps5) go(Page::Ps5);   /* its buttons changed: the primary one takes the focus again */
+        }
         if (job.collect()) {
             have = installed(base);
             abouts.clear();
@@ -1004,6 +1278,7 @@ struct Wizard : Kit {
         case Page::Installing: page_installing(); break;
         case Page::Done: page_done(); break;
         case Page::Failed: page_failed(); break;
+        case Page::Ps5: page_ps5(); break;
         }
         ImGui::Dummy(ImVec2(0, px(4)));
         ImGui::EndChild();
@@ -1024,6 +1299,14 @@ int run_installer(const fs::path& base)
     Wizard w;
     look::load_fonts(w.F);
     w.base = base;
+    w.ps5_parent = base / "ps5";   /* the install's own drive: hard links */
+    if (const char* p = getenv("DOD3_SETUP_PS5_DIR")) w.ps5_parent = fs::u8path(p);
+    {   /* the port's PS5 folder, if it was unpacked into the install */
+        std::error_code ec;
+        if (fs::exists(base / "PPSA93100" / "eboot.bin", ec)) w.ps5_port = base / "PPSA93100";
+    }
+    if (const char* p = getenv("DOD3_SETUP_PS5_PORT")) w.ps5_port = fs::u8path(p);
+    if (const char* p = getenv("DOD3_SETUP_PAGE"); p && !strcmp(p, "ps5")) w.go(Page::Ps5);
     w.art = look::load_art(base);
     if (const char* a = getenv("DOD3_SETUP_AUTO")) w.tests.auto_left = atoi(a);
     if (const char* g = getenv("DOD3_SETUP_GRAB")) w.tests.grab = g;
@@ -1049,9 +1332,11 @@ int run_installer(const fs::path& base)
         }
     }
     w.job.stop();   /* the window was closed mid-install: the install stops first */
+    w.ps5.stop();   /* ...and Prepare for PS5, which leaves what it wrote */
     w.checks.wait();
     if (w.running_gen >= 0) w.key_check.wait();
     if (w.art_loading) w.art_job.wait();
+    if (w.ps5_looking) w.ps5_look_job.wait();
     ui_shutdown();   /* the backend lets go of the picture's texture */
     delete w.art;
     return result == kPlay && installed(base).ready() ? kPlay : kQuit;

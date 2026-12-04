@@ -2314,6 +2314,78 @@ msgid "From now on the game opens on its launcher: Play, and the mods, the DLC a
 msgstr "A partir de ahora, el juego se abre en su lanzador: Jugar, además de los mods, el DLC y los ajustes."
 
 #: src/ui/wizard.cpp
+msgid "Choose the port's PS5 folder (PPSA93100, from the PS5 release) with Choose Port."
+msgstr "Elige la carpeta PS5 del port (PPSA93100, de la versión para PS5) con Elegir port."
+
+#: src/ui/wizard.cpp
+msgid "{1} is not the port's PS5 folder: it has no sce_sys/param.json."
+msgstr "{1} no es la carpeta PS5 del port: no tiene sce_sys/param.json."
+
+#: src/ui/wizard.cpp
+msgid "This makes the folder PPSA93100 for a PlayStation 5 that runs homebrew: the port's PS5 folder with your installed game added."
+msgstr "Esto crea la carpeta PPSA93100 para una PlayStation 5 que ejecuta homebrew: la carpeta PS5 del port con tu juego instalado añadido."
+
+#: src/ui/wizard.cpp
+msgid "Copy the PPSA93100 folder to /data/homebrew/ on the console: with an FTP program, or to a USB drive first and then with a file manager on the console."
+msgstr "Copia la carpeta PPSA93100 a /data/homebrew/ en la consola: con un programa de FTP, o primero a una memoria USB y luego con un gestor de archivos en la consola."
+
+#: src/ui/wizard.cpp
+msgid "Your settings and saves are kept in that folder too. To update the port later, copy its new PPSA93100 folder over the old one."
+msgstr "Tus ajustes y partidas guardadas también se guardan en esa carpeta. Para actualizar el port más adelante, copia su nueva carpeta PPSA93100 encima de la antigua."
+
+#: src/ui/wizard.cpp
+msgid "Port: "
+msgstr "Port: "
+
+#: src/ui/wizard.cpp
+msgid "Looking at the installed game..."
+msgstr "Examinando el juego instalado..."
+
+#: src/ui/wizard.cpp
+msgid "{1} in all. On this drive the game's files are hard links: they take no extra space, and deleting the folder does not touch your install."
+msgstr "{1} en total. En esta unidad los archivos del juego son enlaces duros: no ocupan espacio extra, y borrar la carpeta no afecta a tu instalación."
+
+#: src/ui/wizard.cpp
+msgid "{1} in all. This drive cannot link to the game's files, so they are copied: {2} free here."
+msgstr "{1} en total. Esta unidad no puede enlazar los archivos del juego, así que se copian: {2} libres aquí."
+
+#: src/ui/wizard.cpp
+msgid "Include the DLC"
+msgstr "Incluir los DLC"
+
+#: src/ui/wizard.cpp
+msgid "Listing the game's files"
+msgstr "Listando los archivos del juego"
+
+#: src/ui/wizard.cpp
+msgid "Linking the files"
+msgstr "Enlazando los archivos"
+
+#: src/ui/wizard.cpp
+msgid "Copying the files"
+msgstr "Copiando los archivos"
+
+#: src/ui/wizard.cpp
+msgid "Reading the folder back"
+msgstr "Comprobando la carpeta"
+
+#: src/ui/wizard.cpp
+msgid "The PPSA93100 folder is ready."
+msgstr "La carpeta PPSA93100 está lista."
+
+#: src/ui/wizard.cpp
+msgid "All {1} files were read back: {2} are links to their sources, {3} are copies with the same bytes."
+msgstr "Se comprobaron los {1} archivos: {2} son enlaces a sus originales y {3} son copias con los mismos bytes."
+
+#: src/ui/wizard.cpp
+msgid "Now copy the PPSA93100 folder to /data/homebrew/ on the console."
+msgstr "Ahora copia la carpeta PPSA93100 a /data/homebrew/ en la consola."
+
+#: src/ui/wizard.cpp
+msgid "Stopped. What was written stays; Prepare carries on from there."
+msgstr "Detenido. Lo que ya se escribió se conserva; Preparar sigue desde ahí."
+
+#: src/ui/wizard.cpp
 msgid "The game is needed"
 msgstr "Falta el juego"
 
@@ -2359,6 +2431,26 @@ msgid "Add More"
 msgstr "Añadir más"
 
 #: src/ui/wizard.cpp
+msgid "Prepare for PS5..."
+msgstr "Preparar para PS5..."
+
+#: src/ui/wizard.cpp
+msgid "Choose Port..."
+msgstr "Elegir port..."
+
+#: src/ui/wizard.cpp
+msgid "The port's PS5 folder (PPSA93100, from the PS5 release)"
+msgstr "La carpeta PS5 del port (PPSA93100, de la versión para PS5)"
+
+#: src/ui/wizard.cpp
+msgid "Choose Folder..."
+msgstr "Elegir carpeta..."
+
+#: src/ui/wizard.cpp
+msgid "Where to make the PPSA93100 folder (a USB drive, for example)"
+msgstr "Dónde crear la carpeta PPSA93100 (una memoria USB, por ejemplo)"
+
+#: src/ui/wizard.cpp
 msgid "Close"
 msgstr "Cerrar"
 
@@ -2373,6 +2465,10 @@ msgstr "Atrás"
 #: src/ui/wizard.cpp
 msgid "Skip"
 msgstr "Omitir"
+
+#: src/ui/wizard.cpp
+msgid "Prepare"
+msgstr "Preparar"
 
 #: src/ui/wizard.cpp
 msgid "Drakengard 3 is installed. Add DLC here, or replace any of the game's files."
@@ -2429,6 +2525,14 @@ msgstr "Error de instalación"
 #: src/ui/wizard.cpp
 msgid "Something went wrong while installing."
 msgstr "Algo salió mal durante la instalación."
+
+#: src/ui/wizard.cpp
+msgid "Prepare for PS5"
+msgstr "Preparar para PS5"
+
+#: src/ui/wizard.cpp
+msgid "The port and your installed game, as one folder for a PlayStation 5."
+msgstr "El port y tu juego instalado, en una sola carpeta para una PlayStation 5."
 
 #~ msgid "All"
 #~ msgstr "Todos"

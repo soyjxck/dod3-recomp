@@ -54,13 +54,13 @@ toolchain file sets it) and in the sources by `PS3RECOMP_HOST_CONSOLE`:
   | In the content folder | |
   | --- | --- |
   | `game/disc/`, `elf/EBOOT_101.ELF` | the installed game, as the setup lays it out on a computer |
-  | `dod3.ini` | the settings the title came with |
+  | `dod3.default.ini` | the settings the title comes with (`dod3.ini` is made from it) |
   | `shaders/override/` | the port's own post-processing shader |
   | `shaders/guest/` | a list of the game's pipelines, if there is one (below) |
 
   | In the data folder | |
   | --- | --- |
-  | `dod3.ini` | the settings (the content's, copied at the first start) |
+  | `dod3.ini` | the settings (made from `dod3.default.ini` at the first start) |
   | `dod3.log` | the log (PlayStation 5: both of the game's output streams; `dod3.before.log` is the run before) |
   | `gamedata/dev_hdd0/home/00000001/savedata/` | the saves |
   | `gamedata/trophies/` | the trophies earned |
@@ -87,9 +87,12 @@ toolchain file sets it) and in the sources by `PS3RECOMP_HOST_CONSOLE`:
 
 There is no launcher to write `dod3.ini`:
 
-- the title comes with one (`src/os/console/dod3.ini`: the settings that
-  mean something on a console, most of them commented out), which is copied
-  to the data folder at the first start when the two folders are not one;
+- the title comes with `dod3.default.ini` (`src/os/console/dod3.ini`: the
+  settings that mean something on a console, most of them commented out).
+  When the data folder has no `dod3.ini`, the first start makes it from that
+  file. The title never ships a `dod3.ini` of its own: a new version is
+  copied over the old folder (below), and must not overwrite the player's
+  settings;
 - the game's own Settings menu writes the data folder's file (Graphics
   Settings, System Settings, Advanced Graphics, Picture Settings), and makes
   it when it is missing. On a console the Graphics page has the display's
@@ -201,7 +204,8 @@ folder (2048).
 | --- | --- |
 | `PPSA93100/eboot.bin` | the title, 422 MB (the lifted code is most of it) |
 | `PPSA93100/sce_sys/`, `sce_module/` | its name, icon and C library |
-| `PPSA93100/dod3.ini`, `shaders/override/` | the settings and the port's shader |
+| `PPSA93100/dod3.default.ini`, `shaders/override/` | the starting settings and the port's shader |
+| `PPSA93100/README.txt` | how to put it on the console and update it |
 | `PPSA93100.elf` | the linked program before conversion, for a crash's addresses |
 
 The lifted code is compiled for the console's own processor, which the
@@ -277,16 +281,51 @@ GPL-3.0), none of which is used or was run here. A package would be another
 target beside the image. Once installed it is read-only like the image, and
 the title writes to `/download0` in the same way.
 
-### A folder
+### A folder (the usual way)
 
-1. Copy the title's folder to `/data/homebrew/PPSA93100/` (FTP).
-2. Copy the installed game into it, from the computer: `game/disc/PS3_GAME`
-   (15 GB), `game/disc/PS3_DISC.SFB`, `game/disc/game/BLES00000` (the 1.01
-   update, 155 MB), with the DLC `game/disc/game/NPUB31251` (14 GB), and
-   `elf`. Leave out `game/disc/game/BLES00000DATA`, which on a computer is
-   links onto the disc that an FTP program would send as 5 GB of copies: a
-   console does not need it (above).
+Everything is in one folder on the console, `/data/homebrew/PPSA93100`: the
+port, the game, and what the title writes (settings, saves, log, caches).
+This is how the GTA IV PS5 port does it too.
+
+1. On the computer, open the setup (Game Files in the launcher, or
+   `dod3.exe --setup`), press **Prepare for PS5**, and choose the port's PS5
+   folder (the `PPSA93100` folder of a PS5 build). The setup writes a new
+   `PPSA93100` folder with the port and the installed game in it:
+   `game/disc/PS3_GAME` (15 GB), `game/disc/PS3_DISC.SFB`,
+   `game/disc/game/BLES00000` (the 1.01 update, 155 MB), the DLC
+   `game/disc/game/NPUB31251` (14 GB; a switch leaves it out) and `elf`.
+2. Copy that folder to `/data/homebrew/` on the console: with an FTP
+   program, or to a USB drive first and then with a file manager on the
+   console.
 3. Start the title from the home screen.
+
+The folder the setup writes:
+
+- **On the install's drive** (NTFS; by default the install's `ps5`
+  folder), the game's files are hard links to the installed ones. They take
+  no extra space, and deleting the folder does not touch the install.
+- **On another drive** (an exFAT USB drive, for example), they are copies.
+  Each is written under a temporary name and renamed when complete, and a
+  run that was stopped carries on where it left off.
+- It leaves out `game/disc/game/BLES00000DATA` (on a computer it is links
+  onto the disc that an FTP program would send as 5 GB of copies; a console
+  does not need it: above), the game's cache, mods, and the computer's
+  saves and settings.
+- It is read back: every file must be there with its size; a link must be
+  its source file itself, and a copy must have the same bytes.
+
+The same from the command line:
+
+```sh
+dod3_console_package ps5-folder --title dist/ps5/PPSA93100 --game <the folder with game and elf> --out <folder>
+dod3_console_package ps5-folder --title dist/ps5/PPSA93100 --game <the folder with game and elf> --check <folder>/PPSA93100
+```
+
+**Updating.** A new version of the port is copied **over** the old folder on
+the console, replacing the files it brings. The port's own folder holds
+nothing the player keeps: no `dod3.ini` (only `dod3.default.ini`), no saves,
+no game files (`tools/package_ps5.sh` refuses a title folder with them). So
+the settings, the saves and the game stay. The folder is not deleted first.
 
 The loader mounts such a folder writable, so the title's data is the same
 folder: the log is `/data/homebrew/PPSA93100/dod3.log`, the saves are under

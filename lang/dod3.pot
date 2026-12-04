@@ -2314,6 +2314,78 @@ msgid "From now on the game opens on its launcher: Play, and the mods, the DLC a
 msgstr ""
 
 #: src/ui/wizard.cpp
+msgid "Choose the port's PS5 folder (PPSA93100, from the PS5 release) with Choose Port."
+msgstr ""
+
+#: src/ui/wizard.cpp
+msgid "{1} is not the port's PS5 folder: it has no sce_sys/param.json."
+msgstr ""
+
+#: src/ui/wizard.cpp
+msgid "This makes the folder PPSA93100 for a PlayStation 5 that runs homebrew: the port's PS5 folder with your installed game added."
+msgstr ""
+
+#: src/ui/wizard.cpp
+msgid "Copy the PPSA93100 folder to /data/homebrew/ on the console: with an FTP program, or to a USB drive first and then with a file manager on the console."
+msgstr ""
+
+#: src/ui/wizard.cpp
+msgid "Your settings and saves are kept in that folder too. To update the port later, copy its new PPSA93100 folder over the old one."
+msgstr ""
+
+#: src/ui/wizard.cpp
+msgid "Port: "
+msgstr ""
+
+#: src/ui/wizard.cpp
+msgid "Looking at the installed game..."
+msgstr ""
+
+#: src/ui/wizard.cpp
+msgid "{1} in all. On this drive the game's files are hard links: they take no extra space, and deleting the folder does not touch your install."
+msgstr ""
+
+#: src/ui/wizard.cpp
+msgid "{1} in all. This drive cannot link to the game's files, so they are copied: {2} free here."
+msgstr ""
+
+#: src/ui/wizard.cpp
+msgid "Include the DLC"
+msgstr ""
+
+#: src/ui/wizard.cpp
+msgid "Listing the game's files"
+msgstr ""
+
+#: src/ui/wizard.cpp
+msgid "Linking the files"
+msgstr ""
+
+#: src/ui/wizard.cpp
+msgid "Copying the files"
+msgstr ""
+
+#: src/ui/wizard.cpp
+msgid "Reading the folder back"
+msgstr ""
+
+#: src/ui/wizard.cpp
+msgid "The PPSA93100 folder is ready."
+msgstr ""
+
+#: src/ui/wizard.cpp
+msgid "All {1} files were read back: {2} are links to their sources, {3} are copies with the same bytes."
+msgstr ""
+
+#: src/ui/wizard.cpp
+msgid "Now copy the PPSA93100 folder to /data/homebrew/ on the console."
+msgstr ""
+
+#: src/ui/wizard.cpp
+msgid "Stopped. What was written stays; Prepare carries on from there."
+msgstr ""
+
+#: src/ui/wizard.cpp
 msgid "The game is needed"
 msgstr ""
 
@@ -2359,6 +2431,26 @@ msgid "Add More"
 msgstr ""
 
 #: src/ui/wizard.cpp
+msgid "Prepare for PS5..."
+msgstr ""
+
+#: src/ui/wizard.cpp
+msgid "Choose Port..."
+msgstr ""
+
+#: src/ui/wizard.cpp
+msgid "The port's PS5 folder (PPSA93100, from the PS5 release)"
+msgstr ""
+
+#: src/ui/wizard.cpp
+msgid "Choose Folder..."
+msgstr ""
+
+#: src/ui/wizard.cpp
+msgid "Where to make the PPSA93100 folder (a USB drive, for example)"
+msgstr ""
+
+#: src/ui/wizard.cpp
 msgid "Close"
 msgstr ""
 
@@ -2372,6 +2464,10 @@ msgstr ""
 
 #: src/ui/wizard.cpp
 msgid "Skip"
+msgstr ""
+
+#: src/ui/wizard.cpp
+msgid "Prepare"
 msgstr ""
 
 #: src/ui/wizard.cpp
@@ -2428,4 +2524,12 @@ msgstr ""
 
 #: src/ui/wizard.cpp
 msgid "Something went wrong while installing."
+msgstr ""
+
+#: src/ui/wizard.cpp
+msgid "Prepare for PS5"
+msgstr ""
+
+#: src/ui/wizard.cpp
+msgid "The port and your installed game, as one folder for a PlayStation 5."
 msgstr ""

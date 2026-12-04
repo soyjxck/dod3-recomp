@@ -28,7 +28,9 @@
  *
  * Targets: "ps5" is an image of the title folder as a UFS2 file system
  * (.ffpkg), which a PlayStation 5's loader mounts as the title's /app0
- * (src/install/package_ps5.cpp says what writes it and how it is read back). */
+ * (src/install/package_ps5.cpp says what writes it and how it is read back).
+ * "ps5-folder" is the same files as a plain folder, PPSA93100, which is
+ * copied to /data/homebrew/ on the console (package_write_folder, below). */
 #pragma once
 
 #include <cstdint>
@@ -61,7 +63,7 @@ using PackageProgress = std::function<bool(uint64_t done, uint64_t total, const 
 
 /* The files of a console title with the game in it, sorted by path:
  *   - everything under `title_dir`, the folder a console build made
- *     (eboot.bin, sce_sys/, sce_module/, dod3.ini, shaders/);
+ *     (eboot.bin, sce_sys/, sce_module/, dod3.default.ini, shaders/);
  *   - the installed game under `game_base`, the folder a computer's setup
  *     fills (the one holding game/ and elf/): game/disc/PS3_GAME,
  *     game/disc/PS3_DISC.SFB, the update, the DLC if `dlc` and it is there,
@@ -72,6 +74,51 @@ using PackageProgress = std::function<bool(uint64_t done, uint64_t total, const 
  * False with `err` when the title or the game is not there. */
 bool console_title_files(const fs::path& title_dir, const fs::path& game_base, bool dlc,
                          std::vector<PackageFile>* files, std::string* err);
+
+/* A folder target: the list as a plain folder, <parent>/<TITLE ID>, which is
+ * copied to the console as it is (on a PlayStation 5, to /data/homebrew/). A
+ * new version of the port is later copied over it, so the port's folder must
+ * hold nothing the player keeps (tools/package_ps5.sh checks).
+ *
+ *   title_folder_out    where it goes when `parent` is chosen. False with
+ *                       `err` when that would be the installed game itself,
+ *                       inside its game or elf folder, or the port's folder.
+ *   folder_links        whether the game's files can be hard links in `dir`
+ *                       (the same NTFS, or other linking, drive). Tried with
+ *                       one of them in the nearest folder of `dir` there is;
+ *                       the link is removed again.
+ *   package_write_folder
+ *                       the list as files under `out`. The game's files are
+ *                       hard links where the drive can make them (no more
+ *                       room is taken, and removing the folder leaves the
+ *                       install as it is), else copies (another drive, an
+ *                       exFAT USB drive). The port's own files are always
+ *                       copied, so that a port folder later updated in place
+ *                       does not change this one. Each copy is written under
+ *                       a temporary name and renamed when whole. A game file
+ *                       there already is kept when it is the same file, or,
+ *                       for a copy, a file of the same size (the read-back
+ *                       checks its bytes); anything else in the folder is left
+ *                       alone. On a failure or a stop what was written stays,
+ *                       so the next run goes on from there.
+ *   package_verify_folder
+ *                       every file of the list is under `out` with its size; a
+ *                       link must be the source file itself, a copy must have
+ *                       its bytes. */
+struct FolderCount {
+    bool links = false;          /* (write) hard links were made */
+    uint64_t linked = 0;         /* files that are links to their sources */
+    uint64_t copied = 0;         /* files copied (write), or compared byte for byte (read-back) */
+    uint64_t kept = 0;           /* (write) files there already */
+    uint64_t bytes_copied = 0;   /* the bytes of those copied, or compared */
+};
+bool title_folder_out(const fs::path& game_base, const fs::path& title_dir, const fs::path& parent,
+                      const std::string& id, fs::path* out, std::string* err);
+bool folder_links(const std::vector<PackageFile>& files, const fs::path& dir);
+bool package_write_folder(const std::vector<PackageFile>& files, const fs::path& out, const PackageProgress& progress,
+                          FolderCount* count, std::string* err);
+bool package_verify_folder(const std::vector<PackageFile>& files, const fs::path& out, const PackageProgress& progress,
+                           FolderCount* count, std::string* err);
 
 /* The list as a folder tree at `dir` (made new), for a tool that takes a
  * folder. A folder of the title whose files are all of one folder on this
