@@ -44,6 +44,17 @@ bin="$build/dod3"
 if otool -L "$bin" | grep -E "/opt/homebrew|/usr/local" ; then echo "package_mac: links Homebrew"; exit 1; fi
 minos=$(otool -l "$bin" | awk '/LC_BUILD_VERSION/{f=1} f&&/minos/{print $2; exit}')
 [ "$minos" = "$target" ] || { echo "package_mac: built for macOS $minos, not $target"; exit 1; }
+# No firmware code in the program: the console's own MP3 decoder is lifted
+# only for a developer's comparisons (DOD3_FW_MP3=1, tools/lift_spu.sh), and
+# a build that holds it registers it by this name.
+if grep -qa 'spu_ovl_mp3_1A900' "$bin"; then
+    echo "package_mac: this build holds the firmware's MP3 decoder; run tools/lift_spu.sh without DOD3_FW_MP3 and build again"; exit 1
+fi
+# ... nor libsre's queue routines, which a build made with -DDOD3_FW_LIBSRE=ON
+# holds beside the port's own to compare them; it says so in these words.
+if grep -qaF "holds libsre's own queue routines" "$bin"; then
+    echo "package_mac: this build holds libsre's queue routines; configure with -DDOD3_FW_LIBSRE=OFF and build again"; exit 1
+fi
 
 # ---- the app ---------------------------------------------------------------------
 rm -rf "$out" "dist/$name.zip"
@@ -80,6 +91,9 @@ fi
 # Quality, High: src/main.cpp finds them in Contents/Resources).
 mkdir -p "$app/Contents/Resources/shaders/override"
 cp shaders/override/*.hlsl "$app/Contents/Resources/shaders/override/"
+# The community's controller mappings: the pad code reads them from SDL's
+# base path, which in an app is Contents/Resources.
+cp third_party/gamecontrollerdb/gamecontrollerdb.txt "$app/Contents/Resources/"
 
 # The icon: tools/make_icon.py's drawing (an original), at every size an
 # .icns holds.
@@ -137,7 +151,9 @@ cp LICENSE "$out/LICENSE.txt"
 cp THIRD_PARTY_NOTICES.md "$out/THIRD_PARTY_NOTICES.txt"
 cp ps3recomp/LICENSE "$out/LICENSE-ps3recomp.txt"
 cp third_party/imgui/LICENSE.txt "$out/LICENSE-imgui.txt"
+cp third_party/gamecontrollerdb/LICENSE.txt "$out/LICENSE-gamecontrollerdb.txt"
 cp third_party/fonts/inter/LICENSE.txt "$out/LICENSE-inter.txt"
+cp src/res/icons/LICENSE-octicons.txt "$out/LICENSE-octicons.txt"
 {
   printf 'The libraries built into the app (tools/build_mac_deps.sh):\n'
   printf '\n\nSDL 2 (libSDL2-2.0.0.dylib, controllers and audio): zlib License\n\n'
@@ -151,7 +167,7 @@ cp third_party/fonts/inter/LICENSE.txt "$out/LICENSE-inter.txt"
 } > "$out/LICENSE-libraries.txt"
 
 # Nothing the player supplies, and no build leftovers.
-for bad in EBOOT.ELF EBOOT_101.ELF EBOOT.BIN flashMP3.pic PARAM.SFO keys.txt; do
+for bad in EBOOT.ELF EBOOT_101.ELF EBOOT.BIN flashMP3.pic PARAM.SFO keys.txt guest_programs.bin libsre.prx; do
   if find "$out" -iname "$bad" | grep -q .; then echo "package_mac: $bad in the package"; exit 1; fi
 done
 
