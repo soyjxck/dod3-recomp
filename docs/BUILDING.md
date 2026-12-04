@@ -213,7 +213,12 @@ in the environment wins over it.
 ## Releases
 
 - Windows: `bash tools/package_win.sh v0.1.0` zips `build/dod3.exe` with the
-  DLLs it needs, `dod3.ini`, the player guide and the licences into `dist/`.
+  DLLs it needs, the default settings as `dod3.default.ini` (`dod3.exe` copies
+  them to `dod3.ini` when there is none, so a release unpacked over an older
+  one keeps the player's settings), `recomplauncher.json`, the player guide
+  and the licences into `dist/`. The zip's name ends in `-win64.zip`: the
+  built-in updater of 0.5.0 and later looks for that ending, and RecompLauncher
+  and Quiver Launcher read `win64` as Windows on x64.
   The upscalers' libraries go in with their licence texts when they are
   there: AMD's and Intel's from the build folder (or `DOD3_UPSCALER_DLLS`),
   NVIDIA's from the SDK the build was configured with (`DOD3_SHIP_DLSS=0`

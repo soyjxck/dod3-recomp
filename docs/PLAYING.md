@@ -135,12 +135,38 @@ launcher, or run dod3.exe --setup from a command prompt on Windows
 (./dod3 --setup on Linux).
 Everything already installed stays.
 
+### RecompLauncher and Quiver Launcher
+
+RecompLauncher (recomplauncher.com) and Quiver Launcher (quiverlauncher.com)
+can install, set up, update and start the game for you (Windows). Both read
+recomplauncher.json, which comes with each release:
+
+- Their setup asks for the same files as ours: the game (the disc image, the
+  disc's folder or the PSN package), the 1.01 update package and any DLC
+  packages (Quiver Launcher asks for the first two only). It runs
+  `dod3.exe --prepare`, which installs them with no window, and on later
+  runs leaves what is installed already alone.
+- Their Settings tab changes the main settings in dod3.ini: resolution,
+  display mode, frame rate, v-sync, aspect ratio, upscaling and frame
+  generation, HDR, anti-aliasing, texture filtering, field of view,
+  renderer, language and Skip Intro.
+- Play starts the game straight away. Our launcher, with its Mods, DLC and
+  Trophies pages, opens first when "Game's Own Launcher" is On in their
+  Settings tab, or when you hold Shift as the game starts.
+- They bring each new release themselves, so our launcher does not check for
+  updates while one of them started it (they set RECOMPLAUNCHER=1). Your
+  game, saves and dod3.ini stay as they are.
+- Their Saves page backs up gamedata/dev_hdd0/home/00000001/savedata (the
+  saves) and gamedata/trophies.
+
 If the setup cannot open its window, it can run from a command prompt:
 
     dod3.exe --install <disc .iso or folder> <update .pkg> [DLC .pkg ...]
 
 and `dod3.exe --check <file>...` says what the setup makes of each file
-without installing anything.
+without installing anything. `dod3.exe --prepare --game=<file>
+--update=<file> [--dlc1=<file> ...]` is the same install for other
+launchers: it prints its progress as `progress <0 to 1> <step>` lines.
 
 
 ## Settings
@@ -506,10 +532,11 @@ replaced (another program has it open), every file is put back as it was.
 To update by hand, unzip the new release into a new folder and move these
 into it from the old one: game (the installed game), gamedata (saves) and
 dod3.ini (your settings). Leave cache behind: a Windows release brings its
-own compiled shaders, newer than the old folder's. Unzipping it over
-the old folder works too, but the release's dod3.ini (the default
-settings) then replaces yours: keep a copy and put it back. To uninstall,
-delete the folder.
+own compiled shaders, newer than the old folder's. Unzipping it over the
+old folder works too. From the release after 0.7.0, a Windows release has
+its default settings as dod3.default.ini, which the game copies to dod3.ini only when there is
+none, so yours stays (from an older release, the zip's dod3.ini replaces
+yours: keep a copy and put it back). To uninstall, delete the folder.
 
 
 ## If something goes wrong
