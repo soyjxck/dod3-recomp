@@ -1288,6 +1288,11 @@ static void ab_fifopackets(int on) { g_gcm_fifo_packets = on; }
 #ifdef _WIN32
 extern "C" int g_rsx_encode_thread;         /* rsx_d3d12_engine.c: RSX_ENCODE_THREAD */
 static void ab_encthread(int on) { g_rsx_encode_thread = on; }
+/* The C runtime's fma()/fmaf() take the processor's FMA3 instruction when it
+ * has one, else a software routine. In a build below x86-64-v3 every lifted
+ * fmadd is such a call: off here is what a processor without FMA3 runs
+ * (DOD3_CRT_FMA3=0 does the same from the start). */
+static void ab_crtfma3(int on) { _set_FMA3_enable(on); }
 #endif
 static void ab_none(int) {}
 static const struct {
@@ -1308,7 +1313,7 @@ static const struct {
 #ifdef _WIN32
     { "snapincr", ab_snapincr }, { "mstwin", ab_mstwin }, { "usleepspin", ab_usleepspin },
     { "kickhr", ab_kickhr },
-    { "encthread", ab_encthread },
+    { "encthread", ab_encthread }, { "crtfma3", ab_crtfma3 },
 #endif
 #if defined(_WIN32) || defined(PS3RECOMP_VULKAN_ENGINE_SDL) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
     { "earlysubmit", ab_earlysubmit },
@@ -1970,6 +1975,26 @@ __attribute__((target("xsave"))) static bool x86_v3_cpu(void)
            (r7[1] & (1 << 5)) /* AVX2 */ && (r7[1] & (1 << 3)) && (r7[1] & (1 << 8)) /* BMI1, BMI2 */;
 }
 #endif
+#if defined(DOD3_X86_V2) && (defined(_WIN32) || defined(__linux__))
+#ifdef __linux__
+#include <cpuid.h>
+#endif
+/* The lifted code is built for x86-64-v2 (CMake DOD3_X86_LEVEL): SSSE3,
+ * SSE4.1, SSE4.2, POPCNT and CMPXCHG16B. */
+static bool x86_v2_cpu(void)
+{
+#ifdef _WIN32
+    int r1[4];
+    __cpuidex(r1, 1, 0);
+    const unsigned c1 = (unsigned)r1[2];
+#else
+    unsigned a, b, c1, d;
+    if (!__get_cpuid(1, &a, &b, &c1, &d)) return false;
+#endif
+    return (c1 & (1u << 9)) /* SSSE3 */ && (c1 & (1u << 19)) /* SSE4.1 */ && (c1 & (1u << 20)) /* SSE4.2 */ &&
+           (c1 & (1u << 23)) /* POPCNT */ && (c1 & (1u << 13)) /* CMPXCHG16B */;
+}
+#endif
 
 /* dod3.ini: the player's settings, as KEY = VALUE lines (# and ; start a
  * comment). Every key is one of the environment switches the runtime already
@@ -2188,6 +2213,27 @@ int main(int argc, char** argv)
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Drakengard 3 Recompiled", msg, NULL);
 #endif
         return 1;
+    }
+#endif
+#if defined(DOD3_X86_V2) && (defined(_WIN32) || defined(__linux__))
+    if (!x86_v2_cpu()) {
+        static const char msg[] =
+            "This build needs a CPU with SSE4.2 and POPCNT (x86-64-v2: Intel Nehalem "
+            "or AMD Bulldozer and newer).";
+        fprintf(stderr, "%s\n", msg);
+#ifdef _WIN32
+        MessageBoxA(NULL, msg, "Drakengard 3 Recompiled", MB_OK | MB_ICONERROR);
+#elif defined(DOD3_LINUX_DESKTOP)
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Drakengard 3 Recompiled", msg, NULL);
+#endif
+        return 1;
+    }
+#endif
+#ifdef _WIN32
+    /* DOD3_CRT_FMA3=0: the C runtime's fma() without the FMA3 instruction, as
+     * on a processor that lacks it (see ab_crtfma3). */
+    if (const char* e = getenv("DOD3_CRT_FMA3")) {
+        if (e[0] == '0' && !e[1]) _set_FMA3_enable(0);
     }
 #endif
     /* No arguments -- a double-click, a shortcut -- or --setup: the release

@@ -582,11 +582,29 @@ if(SPU_SOURCES)
         INCLUDE_DIRECTORIES "${PS3RECOMP_DIR}/runtime/spu"
         COMPILE_DEFINITIONS SPU_USE_DISPATCH_MT)
     if(NOT MSVC OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        # A desktop build for processors older than x86-64-v3 (DOD3_X86_LEVEL,
+        # below, set to x86-64-v2 or empty): no FMA instruction and no AVX2
+        # anywhere in the SPU code. The SPU sources keep SSE4.1 (the lowest
+        # level such a build runs on, as the lifted PPU code needs it too) and
+        # the C runtime's fmaf(), which uses FMA3 where the processor has it.
+        # The SPU regions are built as their stubs (spu_region.h): every hook
+        # says no and the lifted SPU code runs, as on the PlayStation 4.
+        set(_dod3_spu_old_x86 OFF)
+        if(NOT DOD3_HOST_CONSOLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64"
+           AND DEFINED DOD3_X86_LEVEL AND NOT DOD3_X86_LEVEL MATCHES "v3|v4|haswell|skylake|znver")
+            set(_dod3_spu_old_x86 ON)
+        endif()
         # x86: SSE4.1 for spu_helpers.h's pshufb shuffle (without __SSSE3__ it
         # is a 16-iteration byte loop, 30% of the audio mixer's time on
         # Windows) and FMA so the lifted fmaf() is one instruction rather than
-        # a libm call (another 10%). Every x86 this runs on has both.
-        if(CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
+        # a libm call (another 10%). Every x86-64-v3 processor has both.
+        if(_dod3_spu_old_x86)
+            if(DOD3_X86_LEVEL)
+                set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2;-march=${DOD3_X86_LEVEL};-msse4.1")
+            else()
+                set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2;-msse4.1")
+            endif()
+        elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
             set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2;-msse4.1;-mfma")
         else()
             set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2")
@@ -594,7 +612,10 @@ if(SPU_SOURCES)
         # The compiled functions run with the rounding mode changed: with
         # -frounding-math nothing is folded or moved across the change. They
         # ask the processor for AVX2 and FMA before they run.
-        if(SPU_REGIONS AND CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
+        if(SPU_REGIONS AND _dod3_spu_old_x86)
+            set_source_files_properties(${SPU_REGIONS} PROPERTIES
+                COMPILE_DEFINITIONS "SPU_USE_DISPATCH_MT;PS3RECOMP_NO_SPU_REGIONS")
+        elseif(SPU_REGIONS AND CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
             if(MSVC)
                 set_source_files_properties(${SPU_REGIONS} PROPERTIES COMPILE_OPTIONS "-O2;-mavx2;-mfma;/clang:-frounding-math;/clang:-ffp-contract=off")
             else()
@@ -805,8 +826,12 @@ endif()
 #     branch around it, and the AltiVec byte shuffles have no pshufb. With the
 #     level raised contraction has to be switched off by name, as it is on
 #     arm64, and -fno-math-errno lets sqrt be the instruction. main.cpp checks
-#     the CPU at start (DOD3_X86_V3). Set DOD3_X86_LEVEL to an empty string
-#     for a build that runs on anything.
+#     the CPU at start (DOD3_X86_V3). Set DOD3_X86_LEVEL to x86-64-v2 for a
+#     build for processors without AVX2 and FMA (SSE4.2 and POPCNT: Intel
+#     since Nehalem, AMD since Bulldozer); main.cpp checks for that level
+#     instead (DOD3_X86_V2). The SPU code follows the same choice (above).
+#     An empty string is no level at all, but the lifted AltiVec helpers
+#     still need SSSE3 and SSE4.1.
 #   - no on-demand guards on thread-local reads (clang-cl). The lifted code
 #     reads one thread-local, the tail-call trampoline, after every call that
 #     may leave it set; as a C++ extern thread-local each read first tests
@@ -863,6 +888,8 @@ if(MSVC)
                  "/clang:-ffp-contract=off" "/clang:-fno-math-errno")
             if(DOD3_X86_LEVEL MATCHES "v3|v4|haswell|skylake|znver")
                 set_property(SOURCE src/main.cpp APPEND PROPERTY COMPILE_DEFINITIONS DOD3_X86_V3)
+            elseif(DOD3_X86_LEVEL MATCHES "v2")
+                set_property(SOURCE src/main.cpp APPEND PROPERTY COMPILE_DEFINITIONS DOD3_X86_V2)
             endif()
         endif()
     endif()
@@ -890,6 +917,8 @@ else()
             list(APPEND _recomp_opts "-march=${DOD3_X86_LEVEL}" "-fno-math-errno")
             if(DOD3_X86_LEVEL MATCHES "v3|v4|haswell|skylake|znver")
                 set_property(SOURCE src/main.cpp APPEND PROPERTY COMPILE_DEFINITIONS DOD3_X86_V3)
+            elseif(DOD3_X86_LEVEL MATCHES "v2" AND NOT DOD3_HOST_CONSOLE)
+                set_property(SOURCE src/main.cpp APPEND PROPERTY COMPILE_DEFINITIONS DOD3_X86_V2)
             endif()
         elseif(DOD3_HOST_CONSOLE)
             list(APPEND _recomp_opts "-fno-math-errno")
