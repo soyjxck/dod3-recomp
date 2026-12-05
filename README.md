@@ -182,8 +182,8 @@ the game's executable, so you need your own copy of the game first.
 1. **Toolchain.** Windows: Visual Studio 2022 or newer (the Build Tools are
    enough, with "Desktop development with C++" and the Windows SDK), LLVM
    with clang-cl, CMake 3.20 or later, Ninja, Python 3.11 or later, Git for
-   Windows, and vcpkg with `zlib:x64-windows` and `sdl3:x64-windows`
-   (`VCPKG_ROOT`, or `C:\vcpkg`). macOS: Xcode's command-line tools and,
+   Windows, and vcpkg (`VCPKG_ROOT`, or `C:cpkg`; the build takes zlib
+   and SDL3 from it as `vcpkg.json` pins them). macOS: Xcode's command-line tools and,
    from Homebrew, `cmake ninja python zlib sdl3 glslang spirv-cross`.
    Linux: Clang, CMake, Ninja, Python and the SDL3, zlib, Vulkan and glslang
    development files (Ubuntu 24.04 package names, and the Steam Deck's
