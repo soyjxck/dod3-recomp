@@ -23,6 +23,11 @@
  * keeps the call -- registers, memory read, memory written -- for the replay
  * program: of each path through the function a few, so the file holds the
  * rare ones too. A `[decomp]` line per function every 10 s.
+ *
+ * A run that checks says every 60 s, and when the process ends by itself,
+ * how many functions have a native body, were called, were compared, are
+ * clean, differ or are unsettled only, and the calls of each kind (`[decomp]
+ * check:`).
  */
 #include "util.h"
 extern "C" uint8_t* vm_base;
@@ -75,6 +80,8 @@ uint64_t s_from_us, s_start_us;
 std::atomic<bool> s_started{false};
 std::mutex s_rec_lock;
 FILE* s_rec;
+bool s_checking;                                            /* some function is in the check */
+std::atomic<uint64_t> s_summary_next_us{0};
 
 bool names(const DecompFn& f, const char* p, size_t n)
 {
@@ -323,6 +330,57 @@ void report(int index)
     }
 }
 
+/* The run's counts of functions, and of calls, as one line of text. */
+void summary(char* out, size_t size)
+{
+    int bodies = 0, in_check = 0, called = 0, compared = 0, differing = 0, unsettled_only = 0;
+    uint64_t calls = 0, checked = 0, differ = 0, unsettled = 0, given_up = 0, moved = 0;
+    for (int i = 0; i < g_decomp_count && i < kMaxFns; i++) {
+        if (!g_decomp_fns[i].native) continue;
+        bodies++;
+        if (g_decomp_mode[i] != DECOMP_CHECK) continue;
+        const Stat& s = s_stat[i];
+        in_check++;
+        called += s.calls != 0;
+        compared += s.checked != 0;
+        differing += s.differ != 0;
+        unsettled_only += s.unsettled != 0 && s.differ == 0;
+        calls += s.calls;
+        checked += s.checked;
+        differ += s.differ;
+        unsettled += s.unsettled;
+        given_up += s.given_up;
+        moved += s.moved;
+    }
+    snprintf(out, size,
+             "%d native bodies, %d of them in the check: %d called, %d compared, %d clean, %d differing, %d unsettled only; "
+             "%llu calls, %llu compared, %llu differing, %llu unsettled, %llu given up, memory moved under %llu",
+             bodies, in_check, called, compared, compared - differing - unsettled_only, differing, unsettled_only,
+             (unsigned long long)calls, (unsigned long long)checked, (unsigned long long)differ, (unsigned long long)unsettled,
+             (unsigned long long)given_up, (unsigned long long)moved);
+}
+
+/* From the hooks, now and then: the counts into the log every 60 s. */
+void tick()
+{
+    if (!s_checking) return;
+    const uint64_t now = dod3_now_us();
+    uint64_t next = s_summary_next_us;
+    if (now >= next && s_summary_next_us.compare_exchange_strong(next, now + 60000000)) {
+        char line[400];
+        summary(line, sizeof line);
+        fprintf(stderr, "[decomp] check: %s\n", line);
+    }
+}
+
+/* When the process ends by itself. */
+void at_exit()
+{
+    char line[400];
+    summary(line, sizeof line);
+    fprintf(stderr, "[decomp] check: %s\n", line);
+}
+
 }  // namespace
 
 void dod3_decomp_slow(int index, ppu_context* ctx)
@@ -332,6 +390,7 @@ void dod3_decomp_slow(int index, ppu_context* ctx)
     if (mode == DECOMP_LIFTED) return run_lifted(f, ctx);
     Stat& s = s_stat[index];
     const uint64_t c = s.calls++;
+    if ((c & 0xFF) == 0) tick();
     if (!s_started) {
         if (dod3_now_us() - s_start_us >= s_from_us) s_started = true;
     } else if (mode == DECOMP_CHECK) {
@@ -378,7 +437,7 @@ void dod3_decomp_init()
     if (const char* e = getenv("DOD3_DECOMP_REC")) s_rec = fopen(e, "wb");
     const char* e = getenv("DOD3_DECOMP");
     const char* ab = getenv("DOD3_DECOMP_AB");
-    int n_native = 0;
+    int n_bodies = 0, n_mode[5] = {}, n_no_copy = 0;
     for (int i = 0; i < g_decomp_count && i < kMaxFns; i++) {
         unsigned char m = DECOMP_NATIVE;
         if (e && !strchr(e, '=')) m = mode_of(e, strlen(e));
@@ -389,9 +448,12 @@ void dod3_decomp_init()
             if (q && names(g_decomp_fns[i], p, (size_t)(q - p))) m = mode_of(q + 1, len - (size_t)(q + 1 - p));
             p = c ? c + 1 : nullptr;
         }
-        if (m == DECOMP_NATIVE && !g_decomp_fns[i].native) m = DECOMP_LIFTED;
+        /* one with no native body has nothing to run, to compare or to time against: its lifted body runs */
+        if ((m == DECOMP_NATIVE || m == DECOMP_CHECK || m == DECOMP_TIME) && !g_decomp_fns[i].native) m = DECOMP_LIFTED;
         g_decomp_mode[i] = m;
-        n_native += m == DECOMP_NATIVE;
+        n_bodies += g_decomp_fns[i].native != nullptr;
+        n_mode[m]++;
+        n_no_copy += m == DECOMP_CHECK && !(g_decomp_fns[i].lifted_check && g_decomp_fns[i].native_check);
         s_chosen[i] = !ab;
         for (const char* p = ab; p && *p;) {
             const char* c = strchr(p, ',');
@@ -400,5 +462,21 @@ void dod3_decomp_init()
             p = c ? c + 1 : nullptr;
         }
     }
-    if (g_decomp_count) fprintf(stderr, "[decomp] %d hooked functions, %d of them native\n", g_decomp_count, n_native);
+    if (!g_decomp_count) return;
+    /* How many have a native body is the build's; what each does in this run is the mode's. (The count used to be
+     * of the functions running native, so a run that checks them all said "0 of them native".) */
+    char run[200];
+    int p = snprintf(run, sizeof run, "%d run native, %d lifted", n_mode[DECOMP_NATIVE], n_mode[DECOMP_LIFTED]);
+    if (n_mode[DECOMP_CHECK]) {
+        p += snprintf(run + p, sizeof run - p, ", %d are checked against the lifted code", n_mode[DECOMP_CHECK]);
+        if (n_no_copy) p += snprintf(run + p, sizeof run - p, " (%d of them cannot be: no copy to compare)", n_no_copy);
+    }
+    if (n_mode[DECOMP_TIME]) p += snprintf(run + p, sizeof run - p, ", %d are timed", n_mode[DECOMP_TIME]);
+    if (n_mode[DECOMP_RECORD]) p += snprintf(run + p, sizeof run - p, ", %d are recorded", n_mode[DECOMP_RECORD]);
+    fprintf(stderr, "[decomp] %d hooked functions, %d of them with a native body; in this run %s\n", g_decomp_count, n_bodies, run);
+    if (n_mode[DECOMP_CHECK]) {
+        s_checking = true;
+        s_summary_next_us = dod3_now_us() + 60000000;
+        atexit(at_exit);
+    }
 }
