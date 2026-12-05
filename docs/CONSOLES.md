@@ -6,10 +6,18 @@ same game, with what a console does not have left out and what it does
 differently behind one switch. This page is what the game's side of that is,
 how it is built, and what has and has not been run.
 
+The console builds are work in progress and no release has one. This page
+describes the code on `main`. Newer console work is on development branches
+that are not merged into `main`, or published, yet: the PlayStation 5 title
+as it is run today (one folder for the port, the game and the saves, a
+"Prepare for PS5" step in the setup, and the fixes its runs on the console
+needed), a PlayStation 4 build and a Nintendo Switch build. None of that is
+described below.
+
 | Console | `PS3RECOMP_CONSOLE` | State |
 | --- | --- | --- |
 | a console's rules on Linux | `hosttest` | builds and runs: see [State](#state) |
-| PlayStation 5 (homebrew) | `ps5` | builds and links, as a folder or as one image file with the game in it; **not yet run on a console** |
+| PlayStation 5 (homebrew) | `ps5` | builds and links, as a folder or as one image file with the game in it. The game has run on a console (firmware 13.60) since 2026-12-03, at about 60 frames a second at 1080p, in builds of a development branch ahead of `main`: see [State](#state) |
 
 `hosttest` is not a release: it is where the console code paths are run and
 debugged on a computer (memory committed 64 KiB at a time on first touch,
@@ -182,6 +190,13 @@ shader in the title's folder. The link needs about 7 GB of memory and takes
 two minutes; it refuses a title that imports a function no module of the
 console exports (such a call would jump to address 0 there).
 
+`DOD3_PS5_FLEXIBLE_MB=1024` in the environment of `tools/package_ps5.sh` asks
+the console for 1 GiB of flexible memory for the title, in place of its
+default of 448 MiB. The title needs it: on the console the program's own
+image is charged to that memory, and with the default too little was left to
+open the display. `DOD3_PS5_DOWNLOAD_MB` is the room for the title's data
+folder (2048).
+
 | | |
 | --- | --- |
 | `PPSA93100/eboot.bin` | the title, 422 MB (the lifted code is most of it) |
@@ -324,7 +339,19 @@ frame rate uncapped, an empty save folder, started from an empty folder):
 
 **PlayStation 5**: the title builds, links (no import without a module that
 exports it) and is signed: `eboot.bin`, 422 MB, 370 MiB of it code.
-**Nothing has been run on a console.** Unknown until it is:
+
+On a console (firmware 13.60) the game has run since 2026-12-03, copied
+there as a folder: about 60 frames a second at 1080p, and fewer at
+3840x2160, where the console's graphics chip is the limit. Those runs were
+of builds of a development branch ahead of `main`: it has the fixes the
+first runs asked for and a layout of its own (the top of this page), and
+its results are not written down here until it is merged. A sampling profiler
+for such runs is in the runtime (`ps3recomp/runtime/platform/console_prof.h`:
+a file `prof.txt` in the data folder turns it on, and
+`ps3recomp/tools/console_prof.py` names what it wrote).
+
+The list below is what was unknown before those runs, and has not been gone
+through again for `main`'s build:
 
 - whether an executable of this size loads (ps3recomp's large self-test
   title has 300 MiB of code);
@@ -346,7 +373,8 @@ bytes of its source and nothing else in it; UFS2Tool's own check (`fsck_ufs`)
 calls the image clean. On a made-up game folder the same passes on Windows
 and, for the read-back of the Windows-made image, on Linux; one changed byte
 in an image is found. Writing an image on Linux or macOS has not been tried
-(the tool was not run there). No console has mounted one of these images.
+(the tool was not run there). No console has mounted one of these images:
+the runs above were from a folder.
 
 Not on a console yet: the trophy pop-ups and the performance read-out (the
 overlay is drawn by the Direct3D 12 presenter only), the launcher's pages

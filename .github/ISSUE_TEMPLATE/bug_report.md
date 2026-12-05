@@ -12,13 +12,14 @@ about: Something does not work
 **Your setup**
 - OS and version:
 - CPU and GPU:
-- Release version, or the commit you built:
+- Release version (the launcher's bottom line; say if it is the NoAVX2 download), or the commit you built:
 - Renderer (Direct3D 12 / Vulkan / Metal):
-- Game files: the disc as an .iso or a folder; the 1.01 update; which DLC
+- Game files: the disc as an .iso or a folder, or the PSN package; the 1.01 update; which DLC; which mods
+- Started from: dod3 itself, Steam, RecompLauncher or Quiver Launcher
 
-**Settings** (dod3.ini, or what you changed in the game's Settings menu)
+**Settings** (dod3.ini, or what you changed in the launcher or the game's Settings menu)
 
 **Log**
-Attach `dod3.log` from next to dod3.exe (on a Mac: `~/Library/Application
-Support/Drakengard 3 Recompiled/dod3.log`). If the game crashed, the
-`[crash]` lines at its end are the most useful part.
+Attach `dod3.log` from next to dod3.exe (on Linux: next to dod3; on a Mac:
+`~/Library/Application Support/Drakengard 3 Recompiled/dod3.log`). If the
+game crashed, the `[crash]` lines at its end are the most useful part.

@@ -5,11 +5,13 @@
 # program is checked for instructions a processor without AVX2 lacks, with
 # tools/check_noavx2.sh)
 #
-#   bash tools/package_linux.sh v0.4.1 [build folder]
+#   bash tools/package_linux.sh <version> [build folder]     (v0.7.1-alpha, say)
 #
-# Contents: dod3, the default dod3.ini, the player guide as README.md, and
-# the licences. Nothing from the game: players install their own files with
-# dod3's setup, into the folder the archive unpacks to.
+# Contents: dod3, the default settings (dod3.default.ini), recomplauncher.json,
+# the port's own shader (shaders/override), the controller mappings, the
+# player guide as README.md, and the licences. Nothing from the game: players
+# install their own files with dod3's setup, into the folder the archive
+# unpacks to.
 #
 # glslang and SPIRV-Tools are linked in statically (Ubuntu ships them so);
 # what dod3 needs from the system is glibc, libstdc++, zlib and SDL2 (sdl2,

@@ -140,6 +140,7 @@ art (from your copy of the game):
   Trophies below)
 - Game Files, at the bottom: the setup, to install the disc or the update
   again
+- Credits, at the bottom: the projects the port is built on
 - Update to ..., at the bottom (Windows), once a newer release is out: its
   notes, and Install Update (see Your saves, and updating)
 
@@ -158,14 +159,14 @@ Everything already installed stays.
 ### RecompLauncher and Quiver Launcher
 
 RecompLauncher (recomplauncher.com) and Quiver Launcher (quiverlauncher.com)
-can install, set up, update and start the game for you (Windows). Both read
-recomplauncher.json, which comes with each release:
+can install, set up, update and start the game for you. Both read
+recomplauncher.json, which comes with each Windows and Linux release:
 
 - Their setup asks for the same files as ours: the game (the disc image, the
   disc's folder or the PSN package), the 1.01 update package and any DLC
   packages (Quiver Launcher asks for the first two only). It runs
-  `dod3.exe --prepare`, which installs them with no window, and on later
-  runs leaves what is installed already alone.
+  `dod3.exe --prepare` (`dod3 --prepare` on Linux), which installs them with
+  no window, and on later runs leaves what is installed already alone.
 - Their Settings tab changes the main settings in dod3.ini: resolution,
   display mode, frame rate, v-sync, aspect ratio, upscaling and frame
   generation, HDR, anti-aliasing, texture filtering, field of view,
@@ -230,7 +231,7 @@ folder above). It explains each setting:
 | RSX_DISPLAY | windowed, borderless (recommended for full screen) or fullscreen. With several displays (Windows): the game opens on the one the launcher is on; borderless and fullscreen cover the display the window is on, at that display's size, and a borderless window moved to another display (Win+Shift+arrow) is laid out again for it |
 | RSX_WINDOW | Window size in windowed mode, e.g. 1920x1080 |
 | RSX_VSYNC | 1 to sync to the display; 0 lets the frame rate exceed its refresh |
-| DOD3_FPS | Frame-rate cap: 60 is tested and recommended, 120 works; adaptive holds the highest rate from 120 down to 30 that the scene keeps up with; unset keeps the original 30 |
+| DOD3_FPS | Frame-rate cap: 60 is tested and recommended, 120 works; adaptive holds the highest rate from 120 down to 30 that the scene keeps up with; uncapped removes the cap; unset keeps the original 30 |
 | DOD3_FOV | Field of view: 5 to 30 degrees added to the gameplay camera's 65; cutscenes keep their framing. Unset is the original |
 | DOD3_ASPECT | Aspect ratio, your screen's shape: 16:10, 21:9, 32:9, a ratio such as 2.39, or auto (the window's). Wider shows more at the sides in play and cutscenes, 16:10 more above and below; the HUD keeps its 16:9 layout in the middle, and the title, menus and movies are 16:9 in the middle of the screen. A screen of another shape shows it with bars (a 16:9 screen set to 21:9 shows what a 21:9 one would). A wider view is 1280 game pixels wide, so raise RSX_SCALE to keep it sharp. Unset is 16:9 |
 | RSX_ANISO | Texture filtering: 1 (original) to 16 (16x anisotropic, the default) |
@@ -266,6 +267,8 @@ folder above). It explains each setting:
 | DOD3_CHEAT_TIME | 1: a mission's time limit does not count down. Settings > Cheats > Frozen Time Limits |
 | DOD3_PROMPTS | The buttons the game shows: unset follows the controller you hold; or ps3, ps4, ps5, xbox, switch, keyboard |
 | DOD3_MOUSE_SENS | How far the mouse turns the camera; 1 is the default. DOD3_MOUSE = 0 turns the mouse off |
+| DOD3_KEYBOARD | 0 turns the keys of the table below and the mouse camera off; 1 turns them on where they are off by themselves: a Steam Deck started outside Steam (see Installing) |
+| DOD3_FREECAM, DOD3_PHOTOMODE | 0 leaves out the free camera (F5) or the photo mode (F6); their keys and other settings are listed in the file (see Free camera) |
 | KEY_CROSS, KEY_MOVE_UP, ... | Windows: the keys for each pad button and stick direction (the file lists them all) |
 | DOD3_CAMERA_SPEED | original gives the camera stick the game's own speed, which falls as the frame rate rises; unset keeps it at the console's |
 | PAD_DEADZONE | A controller stick's dead zone, in percent of its travel: unset is 8; 0 reads the stick as it is |
@@ -439,13 +442,13 @@ and the wheel sets its speed; F8 holds the world still. Nothing you press
 reaches the game meanwhile. The pad flies it too (sticks, R2 and L2 for up
 and down). To switch it on and off from the pad, set DOD3_FREECAM_PAD = 1
 in dod3.ini, then hold Select and press Start. All its keys and settings
-are in dod3.ini and in docs/FREECAM.md.
+are in dod3.ini and in docs/FREECAM.md (in the project's repository).
 
 F6 is the photo mode: the same camera with a panel for the look of the
 picture (depth of field, bloom, colour, presets), Zero's pose and face,
 framing guides and a logo of your own. Tab shows and hides the panel; F6
 again puts everything back. It needs Direct3D 12 (the default on Windows).
-More in docs/PHOTOMODE.md.
+More in docs/PHOTOMODE.md (in the project's repository).
 
 
 ## Japanese voices
@@ -530,7 +533,8 @@ translations do; the card says when one does. The port's additions are made
 to that package, so the port puts them into the mod's: the Graphics
 Settings, System Settings, Advanced Graphics and Picture Settings pages,
 Quit Game and Quit to Desktop, and what works through them (the wider field
-of view, the Aspect Ratio setting's wider view, skipping the intro). The
+of view, the free camera and the photo mode, the Aspect Ratio setting's
+wider view, the mouse on the camera, skipping the intro). The
 mod's own changes stay. Where the mod has changed one of the parts an
 addition needs, that addition is left out, and dod3.log says which (the
 lines that start with "[menu]"). A package that is too different is played
@@ -576,10 +580,11 @@ To update by hand, unzip the new release into a new folder and move these
 into it from the old one: game (the installed game), gamedata (saves) and
 dod3.ini (your settings). Leave cache behind: a Windows release brings its
 own compiled shaders, newer than the old folder's. Unzipping it over the
-old folder works too. From the release after 0.7.0, a Windows release has
-its default settings as dod3.default.ini, which the game copies to dod3.ini only when there is
-none, so yours stays (from an older release, the zip's dod3.ini replaces
-yours: keep a copy and put it back). To uninstall, delete the folder.
+old folder works too. From 0.7.1, a Windows or Linux release has its default
+settings as dod3.default.ini, which the game copies to dod3.ini only when
+there is none, so yours stays (a release up to 0.7.0 brings a dod3.ini that
+replaces yours: keep a copy and put it back). To uninstall, delete the
+folder.
 
 
 ## If something goes wrong
@@ -602,7 +607,8 @@ yours: keep a copy and put it back). To uninstall, delete the folder.
   hardware are welcome.
 - Trophy pop-ups show on Windows with Direct3D 12 only so far; on Vulkan,
   macOS and Linux the trophies are earned and listed in the launcher without
-  the pop-up.
+  the pop-up. The upscalers, frame generation, the performance overlay and
+  the photo mode are Direct3D 12's too.
 - In HDR the brighter highlights come from the next start after HDR is
   switched on in the game.
 - At an aspect ratio other than 16:9 (21:9, 32:9, 16:10) the HUD keeps its

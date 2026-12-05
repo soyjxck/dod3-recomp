@@ -105,6 +105,14 @@ leaves a compiler little to do. What is done about it is in the lifter
 A lift can be made to check all of this while the game runs
 (`PPU_NV_VERIFY=1`, see [DEBUGGING.md](DEBUGGING.md)).
 
+The lifted code is compiled for x86-64-v3 (AVX2, FMA, BMI2), where a PowerPC
+`fmadd` is one fused instruction. The NoAVX2 download is the same code
+compiled for x86-64-v2: there an `fmadd` is a call to the C runtime's
+`fma()`, which gives the same result with or without the instruction, and
+the AltiVec helpers work with SSE4.1 alone
+([BUILDING.md](BUILDING.md#the-noavx2-build)). Either program checks the
+processor before anything else of it runs.
+
 ## Native fast paths
 
 Where the lifted code was the bottleneck, the function runs natively, with a
@@ -131,6 +139,18 @@ from the local store until it reaches a lifted address, some fifty to a
 hundred times slower, and `[spu-smc]` in the log names the place and counts
 the instructions. One of PhysX's contact functions (`spu_0020`, 0xDF90) ran
 that way up to 0.6.0, about fifteen times a second in a battle.
+
+Six of the SPU programs, the physics tasks, have a second form
+(`--regions` in `tools/lift_spu.sh`, `ps3recomp/tools/spu_regions.py`). The
+lifter writes one C function per branch target and keeps every SPU register
+in the context; this form compiles a whole SPU function, from a call target
+to its returns, into one C function with the registers in locals, and does
+the SPU's single-precision arithmetic in the host's own: the rounding mode is
+set to round toward zero with denormals as zero while such code runs, which
+gives the SPU's result bit for bit except at the top of the range, where the
+exact integer path is taken. It is two to five times as fast as the lifted
+form. It needs AVX2 and FMA: on a processor without them, in a NoAVX2 build
+and with `PS3_SPU_REGIONS=0` the lifted code runs instead.
 
 ## Rendering
 
@@ -172,7 +192,7 @@ SPIR-V). What this game needed from the engine:
   release ships `shaders/dxbc` as its `cache/dxbc`: the bytecode and the
   list that a sweep of the whole game recorded (every part the book opens,
   chapters, branches, requests and DLC, played and with its cutscenes run:
-  1,720 programs, 2,037 states). A player's machine then compiles no shader
+  1,717 programs, 2,033 states). A player's machine then compiles no shader
   the sweep met, and builds the states before they are needed; a player's
   sessions add what the sweep missed. `tools/shader_cache.py` builds the
   bytecode cache from shader dumps (`PS3RECOMP_SHADER_DUMP`) and checks and
@@ -211,21 +231,56 @@ SPIR-V). What this game needed from the engine:
   is scRGB FP16 (Vulkan falls back to HDR10 where the driver has no scRGB;
   Metal is extended linear sRGB) and the present pass (`kPresentHdrHLSL`; on
   Metal its MSL in `rsx_metal_backend.m`) decodes the frame with a 2.2 power
-  before its area average and scales it to the paper white. The highlights
-  come from the override above: its second output writes a host-only FP16
-  plane (what it drew, and how many times brighter the pixel was before the
-  title clipped it), which a pipeline gets as a second target only while HDR
-  is on (Metal binds attachments per pass, so there those draws get a pass
-  of their own); the present brightens a pixel by it where the frame still
-  shows what the plane says (so the HUD drawn over it stays at white) and
-  rolls the light off toward the display's peak above a knee at half of it.
+  before its area average and scales it to the paper white: 203 nits unless
+  `RSX_HDR_WHITE` says otherwise (on Metal the system's SDR white). The
+  highlights come from the override above. For each pixel it works out an
+  HDR version (`hdr_graded`, after the way Luma's Unreal Engine 3 ports
+  grade): the scene and its bloom through the title's own encode with
+  nothing clipped; up to three quarters of white that is the SDR pixel, and
+  a brighter one is scaled down into the last quarter, graded through the
+  title's colour table there and scaled back up. Its second output writes
+  that to a host-only plane, which a pipeline gets as a second target only
+  while HDR is on. On D3D12 and Vulkan the plane is two 32-bit words a pixel:
+  the HDR colour as RGB9E5 and the 8-bit colour that went to the frame. The
+  present shows the plane's colour where the frame still holds that colour
+  (so the HUD drawn over it stays at white), keeps as much of the bright
+  light's own hue as `RSX_HDR_HUE` says (the rest is the SDR picture's
+  whitening), and above a shoulder at a third of the display's peak rolls
+  the brightest channel off toward the peak on the PQ curve. On Metal the
+  plane is FP16 (the frame's colour, and how many times brighter the HDR
+  version is) and the roll-off starts at half the peak; Metal binds
+  attachments per pass, so there those draws get a pass of their own.
   The display is checked again as the game runs (HDR switched in Windows,
   the window moved).
+- **Upscaling** (`RSX_UPSCALE`, D3D12): the scene is drawn smaller than the
+  frame (`RSX_SCALE` stays the frame's size, `RSX_UPSCALE_QUALITY` the
+  fraction), and the title's composite (the first draw of a frame into the
+  display buffer: unblended, without depth, reading a target of the scene's
+  size) is where the two sizes meet: the upscaler makes the full-size
+  picture from it, and every draw after it, the title's interface, is drawn
+  at the frame's size, as a menu or a movie is. FSR 1.0 works on one frame
+  (`ps3recomp/third_party/fsr1`). The others are temporal: the draws of the
+  title's view get a sub-pixel offset that changes every frame (the port
+  tells the engine which vertex constants hold the view's matrix,
+  `rsx_view_constants_set`), and the upscaler is given the scene, its depth
+  and each pixel's motion. The title renders no motion, so the engine makes
+  the camera's from the depth and the two frames' matrices, and a moving
+  surface's own by running its vertex program on this frame's constants and
+  on the last's. The engine has an accumulation of its own (`taa`); FSR, XeSS
+  and DLSS are the vendors' libraries, loaded from beside the executable
+  when they are there (`rsx_upscalers.h`; DLSS only in a build configured
+  with NVIDIA's SDK). With HDR on they are given the HDR picture.
+- **Frame generation** (`RSX_FRAMEGEN=fsr`, D3D12): the window's swap chain
+  is the FidelityFX library's, which shows a frame of its own making between
+  each two the engine presents. It is given the frame's depth, motion and
+  view, so a temporal upscaler runs while it is on (FSR at the frame's own
+  size when none is chosen). Not in exclusive full screen.
 - **A host overlay** (`rsx_overlay_set`): the port's own layer over each
   presented frame, drawn with the backend's objects after the frame is in
-  the window (D3D12 so far): the trophy pop-ups. With an HDR back buffer it
-  draws into an RGBA8 target that is then laid over the frame at the paper
-  white, so the overlay sees one format either way.
+  the window (D3D12 so far): the trophy pop-ups, the performance read-out
+  (`DOD3_PERF_OVERLAY`) and the photo mode's panel. With an HDR back buffer
+  it draws into an RGBA8 target that is then laid over the frame at the
+  paper white, so the overlay sees one format either way.
 
 The replay tool (`rsx_replay`) replays captured command streams
 (`RSX_CAPTURE`) headlessly through the engine: the rendering regression.
@@ -234,9 +289,12 @@ The replay tool (`rsx_replay`) replays captured command streams
 
 The game's own Settings menu gains Graphics Settings, System Settings,
 Advanced Graphics and Picture Settings. The menu is UnrealScript in `SQEX03GAME.XXX`;
-`tools/menu_patch.py` rewrites 18 script functions (the root list, an unused
-page the title shipped with its layout, the title's page chain for skip
-intro, the camera for the field of view) and records them as edits of the
+`tools/menu_patch.py` rewrites 60 script functions of the 1.01 update's
+package (the root list, an unused page the title shipped with its layout,
+the title's page chain for skip intro, the camera for the field of view, the
+aspect ratio and the free camera, the camera stick, the HUD's full-screen
+layers for a wider view, the title menu's and the Select menu's Quit
+entries) and records them as edits of the
 original functions in `src/patches/menu_patch_data*.h`: ranges copied from the
 original body plus the new bytes. Nothing of the game's bytecode is in the
 repository.
@@ -401,7 +459,7 @@ writes itself from the installed files (`src/kernel/dlc.cpp`).
 ## The setup, the launcher and mods
 
 `src/ui/wizard.cpp` is the first-run setup and `src/ui/launcher.cpp` the
-launcher every later start opens (Play, Mods, DLC, Settings): Dear ImGui
+launcher every later start opens (Play, Mods, DLC, Settings, Trophies): Dear ImGui
 over a small platform layer (`ui/ui.h`: Win32 + Direct3D 12, Cocoa +
 Metal, or SDL2 on Linux). Both are drawn with the same pieces (`ui/look.*`: the Inter fonts,
 the colours, the game's key art from the player's own disc or package,
@@ -414,6 +472,7 @@ On Windows the launcher also looks for a newer release as it opens
 (`install/update.*`): it reads the repository's release list (not GitHub's
 "latest release", which leaves pre-releases out) on a thread nothing waits
 for, and offers the newest one above its own version that has a Windows zip
+of its own kind (`-win64.zip`, or `-win64-NoAVX2.zip` for a NoAVX2 build)
 with a SHA-256 digest. Install Update downloads the zip into `.update/`
 beside the program, checks its size and digest, unpacks it, and swaps each
 file in: the old one renamed to `<name>.old` (Windows lets a running
@@ -421,7 +480,16 @@ program and its loaded DLLs be renamed), the new one moved into its place;
 a failed swap puts back every file swapped so far. `game/`, `gamedata/` and
 an existing `dod3.ini` are never written. The launcher then starts the new
 `dod3.exe` and closes; the new one's first start removes the `.old` files.
-The approach follows King Kong Recompiled's updater.
+The approach follows King Kong Recompiled's updater. A Windows or Linux
+release brings its default settings as `dod3.default.ini`, which the program copies to
+`dod3.ini` only when there is none, so no update replaces the player's.
+
+Another launcher can do all of this in the port's place
+(`recomplauncher.json`, for RecompLauncher and Quiver Launcher):
+`dod3 --prepare` is the setup with no window (`prepare_cli` in
+`install/install.cpp`: the same checks and install job, progress on standard
+output), and with `RECOMPLAUNCHER=1` in the environment the port's own
+update check is left out.
 
 The launcher's Trophies page (`ui/trophies.*`) reads the disc's trophy
 pack (`PS3_GAME/TROPDIR/NPWR04682_00/TROPHY.TRP`, through the runtime's
@@ -507,7 +575,28 @@ that mod's own list has for it or, failing that, with the file's size. An
 install from before this (a mod's list among its files) is converted the
 first time a mod is added, switched or removed.
 
-## Face poses for the photo mode
+## The free camera and the photo mode
+
+The camera script, `Sqex03GameCamera.UpdateViewTarget`, works out each
+view's point of view. The script patch hands that to the port at the end of
+the function and, while the free camera flies (`src/input/freecam.cpp`, F5),
+takes its location, rotation and field of view back before the engine fills
+its camera cache. So the engine culls, lights, shadows and post-processes
+from where the free camera is, on every renderer. Holding the world still is
+the engine's own pause for everything but the player (`bPlayersOnly`), with
+the player's pawn stopped as well.
+
+The photo mode (`src/photomode/`, F6) is the free camera with a panel. Its
+look is set on the engine's post-process scene proxies, which the engine
+makes anew every frame on the game thread: `src/patches/sysset.cpp` hands
+each new proxy to the photo mode before the render thread gets it, so
+nothing has to be put back when the photo mode ends. The panel
+(`src/ui/photomode_ui.cpp`) is drawn in the host overlay, which only the
+Direct3D 12 presenter has; elsewhere F6 says so in the log and does nothing.
+[FREECAM.md](FREECAM.md) and [PHOTOMODE.md](PHOTOMODE.md) have the keys and
+the settings.
+
+### Face poses
 
 The photo mode's face expressions move Zero's face bones the way the game's
 own FaceFX data says. None of that data is in the repository:
@@ -529,7 +618,7 @@ table like the one in pull request #46, compares every value with it.
 ## Audio
 
 MultiStream runs on the SPUs as on the console; the mixer feeds WASAPI on
-Windows and CoreAudio through SDL on macOS, paced one block per 5.33 ms by
+Windows and SDL2's audio on macOS (CoreAudio) and Linux, paced one block per 5.33 ms by
 the clock (pacing on buffer room mixed in bursts and lost blocks). The
 sound-driver threads and the mixer task run at high priority.
 
