@@ -1304,6 +1304,10 @@ msgid "Decompression."
 msgstr "Descompresión."
 
 #: src/ui/launcher.cpp
+msgid "RecompLauncher's achievements."
+msgstr "Los logros de RecompLauncher."
+
+#: src/ui/launcher.cpp
 msgid "The letters of the button prompts."
 msgstr "Las letras de los iconos de botones."
 

@@ -10,6 +10,7 @@
 
 #include "ppu_recomp.h"
 #include "input/freecam.h"   /* the pad's read, for the free camera */
+#include "kernel/achievements.h"
 #include "ps3emu/nid.h"
 
 #include <stdint.h>
@@ -57,4 +58,7 @@ extern "C" void ps3_load_prx_modules(void)
      * holds the game's copy neutral (src/input/freecam.cpp). */
     if (dod3_freecam_enabled())
         ps3_hle_register_ctx(ps3_compute_nid("cellPadGetData"), "cellPadGetData", dod3_freecam_pad_hle);
+    /* RecompLauncher's achievements hear the save's load (only when it
+     * started the game: kernel/achievements.cpp). */
+    dod3_achievements_hle();
 }

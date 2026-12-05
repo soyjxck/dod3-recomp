@@ -122,6 +122,21 @@ void hook_time_limit_tick(ppu_context* ctx)
 
 extern "C" void ppu_register_function(uint64_t addr, void (*fn)(ppu_context*));
 
+/* Is any cheat of the launcher's Cheats tab on, Final Song Auto-Play
+ * (patches/song_autoplay.cpp) included? RecompLauncher's achievements count a
+ * run with one as Casual (kernel/achievements.cpp). The settings, whatever
+ * this build does with them. */
+bool dod3_cheats_any()
+{
+    static const char* const kNames[] = { "DOD3_CHEAT_HEALTH", "DOD3_CHEAT_INTONER", "DOD3_CHEAT_ITEMS", "DOD3_CHEAT_TIME",
+                                          "DOD3_SONG_AUTOPLAY" };
+    for (const char* name : kNames) {
+        const char* e = getenv(name);
+        if (e && atoi(e) == 1) return true;
+    }
+    return false;
+}
+
 void dod3_cheats_install()
 {
 #ifdef DOD3_FN_GAUGE_SET

@@ -432,6 +432,19 @@ unlocks in that file and tells the port of each through `trophy_host.h`;
 `src/ui/overlay.cpp` shows the pop-up through the renderer's host overlay,
 in an ImGui context of its own on the presenting thread.
 
+RecompLauncher's achievements (`src/kernel/achievements.cpp`, with the
+Recomp Achievements library in `third_party/rl_achievements`) start only
+when `RL_SESSION` names the launcher's pipe. The launcher holds a "native"
+PS3 list (each trophy by its id, the platinum left out), so the game sends
+just trophy ids: each one from the overlay's trophy listener as it is
+earned, and the ones already in `gamedata/trophies` once the game has
+registered its trophies (as `earlier`). It also says when the save is
+loaded (a wrapper on `cellSaveDataAutoLoad2`, the one load the game makes,
+at boot) and when a cheat of the Cheats tab is on (Final Song Auto-Play
+included). A thread reads the launcher's messages; its
+"quiet" leaves out the game's own pop-up. Built on Windows and Linux only
+(not yet on macOS, and never on a console).
+
 The Cheats tab's switches (`src/patches/cheats.cpp`), after a PS3 code list
 for the Japanese release, wrap the functions those codes patched, all
 reached by vtable, at run time with `ppu_register_function`: when the game

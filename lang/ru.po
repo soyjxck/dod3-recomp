@@ -1308,6 +1308,10 @@ msgid "Decompression."
 msgstr "Распаковка данных."
 
 #: src/ui/launcher.cpp
+msgid "RecompLauncher's achievements."
+msgstr "Достижения RecompLauncher."
+
+#: src/ui/launcher.cpp
 msgid "The letters of the button prompts."
 msgstr "Буквы на значках кнопок."
 

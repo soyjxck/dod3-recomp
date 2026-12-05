@@ -56,6 +56,7 @@
 #include "install/install.h"           /* the release layout (the installer) */
 #include "ui/ini.h"                    /* dod3.ini */
 #include "ui/overlay.h"                /* the in-game layer: the trophy pop-ups */
+#include "kernel/achievements.h"       /* RecompLauncher's achievements */
 
 /* The Win32 names -- Sleep, GetTickCount64, CreateThread, InterlockedIncrement,
  * VirtualAlloc, the scalar typedefs -- from one place. On Windows this is a
@@ -2655,6 +2656,7 @@ int main(int argc, char** argv)
      * translation it adds to a world position first is constant 5. */
     rsx_view_constants_set(0, 5);
     dod3_song_autoplay_install();   /* branch D's final song, if DOD3_SONG_AUTOPLAY=1 */
+    dod3_achievements_start();      /* RecompLauncher's achievements, when it started the game (RL_SESSION) */
     dod3_cheats_install();          /* the launcher's Cheats tab (DOD3_CHEAT_*) */
     dod3_dragon_cursor_install();   /* the mouse moves the dragon's shooting cursor */
     dod3_pawn_step_install();       /* gravity in a part step, weighted as its move is */

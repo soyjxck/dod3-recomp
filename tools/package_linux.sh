@@ -41,6 +41,9 @@ cp third_party/imgui/LICENSE.txt "$out/LICENSE-imgui.txt"
 cp third_party/gamecontrollerdb/LICENSE.txt "$out/LICENSE-gamecontrollerdb.txt"
 cp third_party/fonts/inter/LICENSE.txt "$out/LICENSE-inter.txt"
 cp src/res/icons/LICENSE-octicons.txt "$out/LICENSE-octicons.txt"
+cp third_party/rl_achievements/LICENSE "$out/LICENSE-recomp-achievements.txt"
+cp third_party/rl_achievements/sdk/third_party/rcheevos/LICENSE "$out/LICENSE-rcheevos.txt"
+cp third_party/rl_achievements/sdk/third_party/cjson/LICENSE "$out/LICENSE-cjson.txt"
 
 # What the executable links: nothing outside this list may be needed, or the
 # release only runs where that library happens to be installed.

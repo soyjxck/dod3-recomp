@@ -158,6 +158,8 @@ recomplauncher.json, which comes with each release:
   game, saves and dod3.ini stay as they are.
 - Their Saves page backs up gamedata/dev_hdd0/home/00000001/savedata (the
   saves) and gamedata/trophies.
+- RecompLauncher also counts your trophies as its achievements: see Recomp
+  Achievements under Trophies.
 
 If the setup cannot open its window, it can run from a command prompt:
 
@@ -292,7 +294,8 @@ The HUD, menus, movies and pop-ups stay at that white.
 The game's 72 trophies are earned as on the console, read from your copy's
 own trophy list, and kept in gamedata/trophies (NPWR04682.json) with your
 saves: back that folder up with them. Trophies earned with earlier versions
-of the port carry over. Nothing goes to PSN or anywhere else.
+of the port carry over. Nothing goes to PSN. Only when RecompLauncher
+starts the game are they passed on, to RecompLauncher (see below).
 
 - In the game: a pop-up at the top right as you earn one, with its icon,
   name and grade (a platinum follows the trophy that completes it). Windows
@@ -301,6 +304,26 @@ of the port carry over. Nothing goes to PSN or anywhere else.
 - In the launcher: Trophies lists them all with the date you earned each, by
   grade, filtered by earned or not; hidden trophies keep their secret until
   earned (Show Hidden reveals them).
+
+### Recomp Achievements (RecompLauncher)
+
+When RecompLauncher starts the game, your trophies also count as Recomp
+Achievements, RecompLauncher's own achievements: its pop-up, its
+Achievements tab, Beaten and Mastered, and its leaderboards. Started any
+other way, the game does none of this.
+
+- Each trophy counts as you earn it. The platinum is not in the list:
+  earning all the other trophies of the main game is "Mastered". The DLC
+  chapters' trophies are extras, as on the console: they give points but
+  are not needed for Mastered.
+- RecompLauncher then shows its own pop-up, so the game's pop-up is left
+  out (except for the platinum's).
+- Trophies you earned before (in gamedata/trophies) are sent too, marked as
+  earned earlier. RecompLauncher counts those, and the ones earned with a
+  cheat on (the launcher's Cheats tab, Final Song Auto-Play included) or
+  right after a save is loaded, as "Casual" rather than "Ranked".
+- The game only talks to RecompLauncher on your own computer, over a local
+  pipe. It never goes online itself.
 
 
 ## Controls

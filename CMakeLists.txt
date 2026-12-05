@@ -476,7 +476,8 @@ set(PORT_KERNEL_SOURCES              # the port's own HLE
     src/kernel/spurs_lfqueue.cpp
     src/kernel/spurs_queue.cpp
     src/kernel/dlc.cpp
-    src/kernel/mods.cpp)             # mods' files and the DLC chapters' voices, through the VFS's hook
+    src/kernel/mods.cpp              # mods' files and the DLC chapters' voices, through the VFS's hook
+    src/kernel/achievements.cpp)     # RecompLauncher's achievements (third_party/rl_achievements)
 set(PORT_PATCH_SOURCES               # native replacements of the game's own code
     src/patches/edgezlib.cpp
     src/patches/gc.cpp
@@ -506,8 +507,8 @@ set_property(SOURCE src/ui/overlay.cpp src/ui/photomode_ui.cpp APPEND PROPERTY I
              "${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui")
 # the trophies (trophy_pack.h, trophy_host.h): only for the
 # files that read them, so the lifted code's command lines stay as they are
-set_property(SOURCE src/ui/overlay.cpp src/ui/launcher.cpp src/ui/trophies.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
-             "${PS3RECOMP_DIR}/libs/network")
+set_property(SOURCE src/ui/overlay.cpp src/ui/launcher.cpp src/ui/trophies.cpp src/kernel/achievements.cpp
+             APPEND PROPERTY INCLUDE_DIRECTORIES "${PS3RECOMP_DIR}/libs/network")
 if(MSVC)   # the pages' Spanish text is UTF-8 in the source (clang reads it so anyway)
     set_property(SOURCE src/ui/settings_menu.cpp APPEND PROPERTY COMPILE_OPTIONS "/utf-8")
 endif()
@@ -691,6 +692,35 @@ target_include_directories(${PROJECT_NAME} PRIVATE
 target_link_libraries(${PROJECT_NAME} PRIVATE
     ps3recomp_runtime
 )
+# Recomp Achievements (third_party/rl_achievements: its own licence, with
+# rcheevos and cJSON under MIT), for RecompLauncher's achievements
+# (src/kernel/achievements.cpp). Built here rather than with the SDK's own
+# CMakeLists, so its include folder reaches that one file and not the whole
+# target: the lifted code's command lines stay as they are. Windows and
+# Linux, where RecompLauncher runs the game; not on a console.
+if(WIN32 OR DOD3_LINUX)
+    set(RL_ACH_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/rl_achievements/sdk")
+    file(GLOB _rl_ach_rc "${RL_ACH_DIR}/third_party/rcheevos/src/runtime/*.c"
+                         "${RL_ACH_DIR}/third_party/rcheevos/src/util/*.c")
+    add_library(rl_achievements STATIC
+        "${RL_ACH_DIR}/src/rl_achievements.c"
+        "${RL_ACH_DIR}/third_party/cjson/cJSON.c"
+        ${_rl_ach_rc})
+    target_include_directories(rl_achievements PRIVATE
+        "${RL_ACH_DIR}/include"
+        "${RL_ACH_DIR}/third_party/rcheevos/include"
+        "${RL_ACH_DIR}/third_party/rcheevos/src"
+        "${RL_ACH_DIR}/third_party/cjson")
+    target_compile_definitions(rl_achievements PRIVATE RC_DISABLE_LUA _CRT_SECURE_NO_WARNINGS)
+    target_compile_options(rl_achievements PRIVATE -w)   # third-party code: its warnings are not ours to act on
+    if(NOT WIN32)
+        find_package(Threads REQUIRED)
+        target_link_libraries(rl_achievements PRIVATE Threads::Threads m)
+    endif()
+    target_link_libraries(${PROJECT_NAME} PRIVATE rl_achievements)
+    set_property(SOURCE src/kernel/achievements.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${RL_ACH_DIR}/include")
+    set_property(SOURCE src/kernel/achievements.cpp APPEND PROPERTY COMPILE_DEFINITIONS DOD3_RL_ACHIEVEMENTS=1)
+endif()
 # The installer's window on the Mac (src/ui/ui_mac.mm): MetalKit's view,
 # pads for ImGui through GameController, file types for the open panels.
 if(APPLE)

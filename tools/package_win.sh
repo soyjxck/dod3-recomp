@@ -57,6 +57,10 @@ sed 's/$/\r/' third_party/imgui/LICENSE.txt > "$out/LICENSE-imgui.txt"
 sed 's/$/\r/' third_party/gamecontrollerdb/LICENSE.txt > "$out/LICENSE-gamecontrollerdb.txt"
 sed 's/$/\r/' third_party/fonts/inter/LICENSE.txt > "$out/LICENSE-inter.txt"
 sed 's/$/\r/' src/res/icons/LICENSE-octicons.txt > "$out/LICENSE-octicons.txt"
+# Recomp Achievements (RecompLauncher's achievements) and the two libraries it carries
+sed 's/\r$//; s/$/\r/' third_party/rl_achievements/LICENSE > "$out/LICENSE-recomp-achievements.txt"
+sed 's/\r$//; s/$/\r/' third_party/rl_achievements/sdk/third_party/rcheevos/LICENSE > "$out/LICENSE-rcheevos.txt"
+sed 's/\r$//; s/$/\r/' third_party/rl_achievements/sdk/third_party/cjson/LICENSE > "$out/LICENSE-cjson.txt"
 sed 's/\r$//; s/$/\r/' ps3recomp/third_party/fsr1/LICENSE.txt > "$out/LICENSE-fidelityfx-fsr.txt"
 # The upscalers' and frame generation's libraries (docs/PLAYING.md, Upscaling):
 # the vendors' own files, unmodified, loaded from beside the executable if
