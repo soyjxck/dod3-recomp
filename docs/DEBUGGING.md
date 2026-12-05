@@ -163,6 +163,8 @@ executable when it has no console; the previous run is `dod3.prev.log`.
   (the first three of each kind; `D3D12_DBG_LIMIT=<n>` for more); `=2`
   GPU-based validation as well (slow); `RSX_VK_VALIDATION=1` the Vulkan
   validation layer.
+- `RSX_VK_NO_BC=1` (Vulkan): BC textures decoded on the CPU into RGBA8, as on
+  a GPU without BC compression (Mali), on any GPU.
 - `RSX_D3D12_WARP=1`: Direct3D 12 on WARP, Windows' software adapter (the
   replay tool at 1 to 2 frames a second): a second opinion on a picture
   that only one vendor's driver gets wrong. It follows the API to the

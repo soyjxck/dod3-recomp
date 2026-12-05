@@ -10,7 +10,11 @@ at the title, with a controller (or `PAD_FILE`).
 
 ## What it needs
 
-- An arm64 device or emulator with **Vulkan 1.3**.
+- An arm64 device or emulator with **Vulkan 1.3**. A GPU without BC texture
+  compression (Arm's Mali among them) gets the game's compressed textures
+  decoded on the CPU as they load, which takes four to eight times their
+  memory. That path has run in the emulator with `RSX_VK_NO_BC=1`, not on a
+  Mali device.
 - The Android SDK with the NDK (r29), build-tools, platform-tools and the
   Android 16 (API 36) platform, and a JDK 17 or newer. On a Mac:
   `brew install openjdk@17`, Google's command-line tools in
@@ -93,5 +97,4 @@ emulator's guest then has Vulkan 1.3 with BC textures. Its data partition
 
 - The installer and the launcher on Android (picking files there, and touch).
 - Touch controls: a controller is needed.
-- GPUs without BC texture compression (Mali): the Vulkan engine needs it.
 - Releases: signing, a store or sideload package, an icon.
