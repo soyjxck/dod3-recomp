@@ -270,7 +270,9 @@ ImTextureData* outline_texture(const float* xy, const int* counts, int contours,
 void open_url(const std::string& url)
 {
     if (url.compare(0, 8, "https://") != 0) return;
-#ifdef _WIN32
+#if defined(PS3RECOMP_HOST_CONSOLE)
+    (void)url;   /* a console has no browser to open */
+#elif defined(_WIN32)
     const std::wstring w(url.begin(), url.end());   /* ASCII */
     ShellExecuteW(nullptr, L"open", w.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 #else

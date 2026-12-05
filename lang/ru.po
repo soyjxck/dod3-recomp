@@ -1033,6 +1033,10 @@ msgid "Launcher at Start"
 msgstr "Лаунчер при запуске"
 
 #: src/ui/launcher.cpp
+msgid "Open this at start. When it is off, hold R1 while the game starts to open it."
+msgstr "Открывать при запуске. Если выключено, удерживайте R1 во время запуска игры, чтобы открыть."
+
+#: src/ui/launcher.cpp
 msgid "Open this at start. Off, DOD3_LAUNCHER=1 in the environment opens it anyway."
 msgstr "Открывать лаунчер при запуске. Если выключено, его всё равно откроет переменная окружения DOD3_LAUNCHER=1."
 
@@ -1231,6 +1235,10 @@ msgstr "{1} FPS"
 msgid "Play"
 msgstr "Играть"
 
+#: src/ui/launcher.cpp
+msgid "Setup"
+msgstr "Установка"
+
 #: src/ui/launcher.cpp src/ui/wizard.cpp
 msgid "Mods"
 msgstr "Моды"
@@ -1270,6 +1278,62 @@ msgstr "Файлы игры"
 #: src/ui/launcher.cpp
 msgid "Credits"
 msgstr "Авторы"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "The game is needed"
+msgstr "Необходимо добавить игру"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "The update is needed"
+msgstr "Необходимо добавить обновление"
+
+#: src/ui/launcher.cpp
+msgid "Installed{1}{2} of {3} DLC"
+msgstr "Установлено{1}DLC: {2} из {3}"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "The game"
+msgstr "Игра"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Installed"
+msgstr "Установлено"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Needed"
+msgstr "Требуется"
+
+#: src/ui/launcher.cpp src/ui/look.cpp src/ui/wizard.cpp
+msgid "{1} of {2}"
+msgstr "{1} из {2}"
+
+#: src/ui/launcher.cpp
+msgid "The game is installed. To add DLC, put the packages in the install folder below."
+msgstr "Игра установлена. Чтобы добавить DLC, положите пакеты в папку установки ниже."
+
+#: src/ui/launcher.cpp
+msgid "Put your own copy of the game in the install folder below, then come back here."
+msgstr "Положите свою копию игры в папку установки ниже, затем вернитесь сюда."
+
+#: src/ui/launcher.cpp
+msgid "THE INSTALL FOLDER"
+msgstr "ПАПКА УСТАНОВКИ"
+
+#: src/ui/launcher.cpp
+msgid "The disc: a decrypted .iso, or the folder that holds PS3_GAME. Or the US PSN package (.pkg)."
+msgstr "Диск: расшифрованный .iso или папка с PS3_GAME. Или американский PSN-пакет (.pkg)."
+
+#: src/ui/launcher.cpp
+msgid "The 1.01 update package: UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg"
+msgstr "Пакет обновления 1.01: UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg"
+
+#: src/ui/launcher.cpp
+msgid "DLC packages you own (UP0082-NPUB31251_00-...), if you like."
+msgstr "Пакеты DLC, которые у вас есть (UP0082-NPUB31251_00-...), по желанию."
+
+#: src/ui/launcher.cpp
+msgid "Or make the whole folder on a computer instead: the setup of the Windows, macOS or Linux release has Prepare for PS5."
+msgstr "Или создайте всю папку на компьютере: в установщике версии для Windows, macOS или Linux есть «Подготовить для PS5»."
 
 #: src/ui/launcher.cpp
 msgid "This port of the game."
@@ -1464,10 +1528,6 @@ msgstr "Файлов: {1} из {2}"
 msgid "Its SHA-256 against the one GitHub lists"
 msgstr "Сверка SHA-256 со значением, указанным на GitHub"
 
-#: src/ui/launcher.cpp src/ui/look.cpp src/ui/wizard.cpp
-msgid "{1} of {2}"
-msgstr "{1} из {2}"
-
 #: src/ui/launcher.cpp
 msgid "The launcher starts again when it is done."
 msgstr "По завершении лаунчер запустится снова."
@@ -1556,6 +1616,10 @@ msgstr "Новый релиз порта со страницы проекта н
 #: src/ui/launcher.cpp
 msgid "The work this port is built on."
 msgstr "Чужая работа, на которой построен этот порт."
+
+#: src/ui/launcher.cpp
+msgid "Your game, installed on the console from your own files."
+msgstr "Ваша игра, установленная на консоли из ваших собственных файлов."
 
 #: src/ui/launcher.cpp
 msgid "Saved to dod3.ini as you change them; used at the next start."
@@ -2073,10 +2137,6 @@ msgid "Optional"
 msgstr "Необязательно"
 
 #: src/ui/wizard.cpp
-msgid "The game"
-msgstr "Игра"
-
-#: src/ui/wizard.cpp
 msgid "The disc, as a decrypted .iso or the folder holding PS3_GAME; or the US PSN package (.pkg)."
 msgstr "Диск в виде расшифрованного .iso или папки с PS3_GAME либо пакет американского издания из PSN (.pkg)."
 
@@ -2123,10 +2183,6 @@ msgstr "Установлено в "
 #: src/ui/wizard.cpp
 msgid "Installing to "
 msgstr "Установка в "
-
-#: src/ui/wizard.cpp
-msgid "Needed"
-msgstr "Требуется"
 
 #: src/ui/wizard.cpp
 msgid "Installed. Add it again to replace it."
@@ -2390,14 +2446,6 @@ msgstr "Теперь скопируйте папку PPSA93100 в /data/homebrew
 #: src/ui/wizard.cpp
 msgid "Stopped. What was written stays; Prepare carries on from there."
 msgstr "Остановлено. Записанное сохраняется; «Подготовить» продолжит с этого места."
-
-#: src/ui/wizard.cpp
-msgid "The game is needed"
-msgstr "Необходимо добавить игру"
-
-#: src/ui/wizard.cpp
-msgid "The update is needed"
-msgstr "Необходимо добавить обновление"
 
 #: src/ui/wizard.cpp
 msgid "{1} added"

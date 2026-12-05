@@ -1030,6 +1030,10 @@ msgid "Launcher at Start"
 msgstr "Lanceur au démarrage"
 
 #: src/ui/launcher.cpp
+msgid "Open this at start. When it is off, hold R1 while the game starts to open it."
+msgstr "Ouvre ceci au démarrage. S'il est désactivé, maintenez R1 pendant le démarrage du jeu pour l'ouvrir."
+
+#: src/ui/launcher.cpp
 msgid "Open this at start. Off, DOD3_LAUNCHER=1 in the environment opens it anyway."
 msgstr "Ouvre ce lanceur au démarrage. Sur Non, DOD3_LAUNCHER=1 dans l'environnement l'ouvre quand même."
 
@@ -1227,6 +1231,10 @@ msgstr "{1} ips"
 msgid "Play"
 msgstr "Jouer"
 
+#: src/ui/launcher.cpp
+msgid "Setup"
+msgstr "Installation"
+
 #: src/ui/launcher.cpp src/ui/wizard.cpp
 msgid "Mods"
 msgstr "Mods"
@@ -1266,6 +1274,62 @@ msgstr "Fichiers du jeu"
 #: src/ui/launcher.cpp
 msgid "Credits"
 msgstr "Crédits"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "The game is needed"
+msgstr "Jeu nécessaire"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "The update is needed"
+msgstr "Mise à jour nécessaire"
+
+#: src/ui/launcher.cpp
+msgid "Installed{1}{2} of {3} DLC"
+msgstr "Installé{1}{2} DLC sur {3}"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "The game"
+msgstr "Le jeu"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Installed"
+msgstr "Installé"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Needed"
+msgstr "Nécessaire"
+
+#: src/ui/launcher.cpp src/ui/look.cpp src/ui/wizard.cpp
+msgid "{1} of {2}"
+msgstr "{1} sur {2}"
+
+#: src/ui/launcher.cpp
+msgid "The game is installed. To add DLC, put the packages in the install folder below."
+msgstr "Le jeu est installé. Pour ajouter des DLC, placez les paquets dans le dossier d'installation ci-dessous."
+
+#: src/ui/launcher.cpp
+msgid "Put your own copy of the game in the install folder below, then come back here."
+msgstr "Placez votre propre copie du jeu dans le dossier d'installation ci-dessous, puis revenez ici."
+
+#: src/ui/launcher.cpp
+msgid "THE INSTALL FOLDER"
+msgstr "LE DOSSIER D'INSTALLATION"
+
+#: src/ui/launcher.cpp
+msgid "The disc: a decrypted .iso, or the folder that holds PS3_GAME. Or the US PSN package (.pkg)."
+msgstr "Le disque : un .iso déchiffré, ou le dossier qui contient PS3_GAME. Ou le paquet PSN américain (.pkg)."
+
+#: src/ui/launcher.cpp
+msgid "The 1.01 update package: UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg"
+msgstr "Le paquet de la mise à jour 1.01 : UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg"
+
+#: src/ui/launcher.cpp
+msgid "DLC packages you own (UP0082-NPUB31251_00-...), if you like."
+msgstr "Les paquets de DLC que vous possédez (UP0082-NPUB31251_00-...), si vous le souhaitez."
+
+#: src/ui/launcher.cpp
+msgid "Or make the whole folder on a computer instead: the setup of the Windows, macOS or Linux release has Prepare for PS5."
+msgstr "Ou créez le dossier entier sur un ordinateur : l'installation de la version Windows, macOS ou Linux a Préparer pour PS5."
 
 #: src/ui/launcher.cpp
 msgid "This port of the game."
@@ -1460,10 +1524,6 @@ msgstr "{1} sur {2} fichiers"
 msgid "Its SHA-256 against the one GitHub lists"
 msgstr "Comparaison de son SHA-256 avec celui indiqué par GitHub"
 
-#: src/ui/launcher.cpp src/ui/look.cpp src/ui/wizard.cpp
-msgid "{1} of {2}"
-msgstr "{1} sur {2}"
-
 #: src/ui/launcher.cpp
 msgid "The launcher starts again when it is done."
 msgstr "Le lanceur redémarre une fois l'installation terminée."
@@ -1552,6 +1612,10 @@ msgstr "Une version plus récente du portage, depuis sa page GitHub."
 #: src/ui/launcher.cpp
 msgid "The work this port is built on."
 msgstr "Le travail sur lequel ce portage est construit."
+
+#: src/ui/launcher.cpp
+msgid "Your game, installed on the console from your own files."
+msgstr "Votre jeu, installé sur la console à partir de vos propres fichiers."
 
 #: src/ui/launcher.cpp
 msgid "Saved to dod3.ini as you change them; used at the next start."
@@ -2068,10 +2132,6 @@ msgid "Optional"
 msgstr "Facultatif"
 
 #: src/ui/wizard.cpp
-msgid "The game"
-msgstr "Le jeu"
-
-#: src/ui/wizard.cpp
 msgid "The disc, as a decrypted .iso or the folder holding PS3_GAME; or the US PSN package (.pkg)."
 msgstr "Le disque, sous forme d'un .iso déchiffré ou du dossier contenant PS3_GAME ; ou le paquet PSN américain (.pkg)."
 
@@ -2118,10 +2178,6 @@ msgstr "Installé dans "
 #: src/ui/wizard.cpp
 msgid "Installing to "
 msgstr "Installation dans "
-
-#: src/ui/wizard.cpp
-msgid "Needed"
-msgstr "Nécessaire"
 
 #: src/ui/wizard.cpp
 msgid "Installed. Add it again to replace it."
@@ -2384,14 +2440,6 @@ msgstr "Copiez maintenant le dossier PPSA93100 dans /data/homebrew/ sur la conso
 #: src/ui/wizard.cpp
 msgid "Stopped. What was written stays; Prepare carries on from there."
 msgstr "Arrêté. Ce qui a été écrit est conservé ; Préparer reprend à partir de là."
-
-#: src/ui/wizard.cpp
-msgid "The game is needed"
-msgstr "Jeu nécessaire"
-
-#: src/ui/wizard.cpp
-msgid "The update is needed"
-msgstr "Mise à jour nécessaire"
 
 #: src/ui/wizard.cpp
 msgid "{1} added"

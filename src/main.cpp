@@ -121,6 +121,8 @@ void dod3_android_env(void);
 extern "C" {   /* src/os/console/setup_console.cpp */
 const char* dod3_console_content_dir(void);
 const char* dod3_console_data_dir(void);
+void dod3_console_settings(void);
+int dod3_console_launcher(void);
 int dod3_console_setup(void);
 }
 #endif
@@ -2469,9 +2471,12 @@ int main(int argc, char** argv)
          * it; no current folder is relied on, every path is a whole one
          * (src/os/console/setup_console.cpp, which also says how the settings
          * get there with no launcher to write them). */
-        if (dod3_console_setup() != 0) ps3_console_exit(1);
         s_exe_path = data_path("dod3");   /* dod3.ini is the title's folder's */
+        dod3_console_settings();          /* dod3.ini from dod3.default.ini, the first time */
         init_ui_language();
+        /* the launcher, with its Setup page when there is no game yet */
+        if (dod3_console_launcher() != 0) ps3_console_exit(0);
+        if (dod3_console_setup() != 0) ps3_console_exit(1);
 #elif defined(__linux__)
         /* The executable's folder, as on Windows, unless it cannot be written
          * to: then ~/.local/share/dod3-recomp (src/os/linux/setup_linux.cpp). */

@@ -64,6 +64,7 @@
  * frame has been shown yet) and ends.
  */
 #include "install/install.h"
+#include "ui/ui.h"             /* the launcher */
 #include "util.h"
 
 #include "host_console.h"
@@ -107,6 +108,45 @@ extern "C" const char* dod3_console_data_dir(void)
 {
     if (s_data.empty()) s_data = trimmed(ps3_console_data_dir());
     return s_data.c_str();
+}
+
+/* The settings the title comes with, the first time: dod3.ini is made from
+ * dod3.default.ini. (A title packed before that name has a dod3.ini of its
+ * own, which is used when it is not the data folder's file.) Before the
+ * launcher, which shows and writes the file. */
+extern "C" void dod3_console_settings(void)
+{
+    using namespace dod3setup;
+    std::error_code ec;
+    const fs::path content = fs::u8path(dod3_console_content_dir());
+    const fs::path data = fs::u8path(dod3_console_data_dir());
+    if (fs::exists(data / "dod3.ini", ec)) return;
+    fs::path from;
+    if (fs::exists(content / "dod3.default.ini", ec)) from = content / "dod3.default.ini";
+    else if (s_content != s_data && fs::exists(content / "dod3.ini", ec)) from = content / "dod3.ini";
+    if (from.empty()) return;
+    fs::copy_file(from, data / "dod3.ini", ec);
+    fprintf(stderr, "[setup] dod3.ini: %s %s\n", ec ? "could not be made from" : "made from", dod3::utf8(from).c_str());
+}
+
+/* The launcher (src/ui/launcher.cpp on the console's display: ui_console.cpp),
+ * before the game: at every start unless dod3.ini says DOD3_LAUNCHER = 0,
+ * and then too when R1 is held as the title starts, or when there is no game
+ * to start yet (its Setup page says what to install). 0 to start the game,
+ * nonzero to end the title. Its Vulkan objects are all gone again when it
+ * returns, before the game's renderer makes its own. */
+extern "C" int dod3_console_launcher(void)
+{
+    using namespace dod3setup;
+    const fs::path content = fs::u8path(dod3_console_content_dir());
+    ps3_console_pad pad;
+    const bool r1 = ps3_console_pad_read(0, &pad) && (pad.buttons & PS3_CONSOLE_PAD_R1);
+    const bool ready = installed(content).ready();
+    if (ready && !launcher_wanted(r1)) return 0;
+    fprintf(stderr, "[setup] the launcher%s\n", ready ? "" : " (the game is not installed yet)");
+    const int r = run_launcher_loop(content);
+    fprintf(stderr, "[setup] the launcher: %s\n", r == 0 ? "Play" : "Quit");
+    return r == 0 ? 0 : 1;   /* (ui/setup_shared.h: kPlay is 0) */
 }
 
 /* 0 to start the game: it is in the content folder, the data folder is laid
@@ -155,19 +195,6 @@ extern "C" int dod3_console_setup(void)
     }
     if (!fs::exists(gamedata_install / "ICON0.PNG", ec))
         fs::copy_file(content / "game/disc/PS3_GAME/ICON0.PNG", gamedata_install / "ICON0.PNG", ec);
-    /* The settings the title comes with, the first time: dod3.ini is made from
-     * dod3.default.ini. (A title packed before that name has a dod3.ini of its
-     * own, which is used when it is not the data folder's file.) */
-    if (!fs::exists(data / "dod3.ini", ec)) {
-        fs::path from;
-        if (fs::exists(content / "dod3.default.ini", ec)) from = content / "dod3.default.ini";
-        else if (!one && fs::exists(content / "dod3.ini", ec)) from = content / "dod3.ini";
-        if (!from.empty()) {
-            fs::copy_file(from, data / "dod3.ini", ec);
-            fprintf(stderr, "[setup] dod3.ini: %s %s\n", ec ? "could not be made from" : "made from",
-                    dod3::utf8(from).c_str());
-        }
-    }
 
     /* the game is read from the content... */
     dod3_setenv("PS3_VFS_ROOT", in_content("game/disc").c_str(), 0);

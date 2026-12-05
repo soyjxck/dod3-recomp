@@ -410,6 +410,26 @@ elseif(DOD3_LINUX)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/install/console_package.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/install/package_ps5.cpp"
         ${IMGUI_SOURCES})
+elseif(DOD3_HOST_CONSOLE)
+    # A console's launcher (src/ui/ui_console.cpp): the launcher's pages on
+    # the console's display, through ImGui's Vulkan backend, with the pad.
+    # The desktop's installer pages are not built (no file pickers there).
+    list(APPEND IMGUI_SOURCES "${IMGUI_DIR}/backends/imgui_impl_vulkan.cpp")
+    list(APPEND SETUP_SOURCES
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/launcher.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/trophies.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/look.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/setup_shared.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/png.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/ui_console.cpp"
+        ${IMGUI_SOURCES})
+    set_property(SOURCE "${IMGUI_DIR}/backends/imgui_impl_vulkan.cpp" APPEND PROPERTY
+                 COMPILE_DEFINITIONS IMGUI_IMPL_VULKAN_NO_PROTOTYPES)
+    if(PS3RECOMP_VULKAN_INCLUDE_DIR)
+        set_property(SOURCE "${IMGUI_DIR}/backends/imgui_impl_vulkan.cpp"
+                            "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/ui_console.cpp"
+                     APPEND PROPERTY INCLUDE_DIRECTORIES "${PS3RECOMP_VULKAN_INCLUDE_DIR}")
+    endif()
 endif()
 # The retail PKG key, read from the submodule's tools/pkg_extract.py
 # (PS3_GPKG_KEY) into a header in the build tree: this repository carries no
@@ -430,7 +450,7 @@ set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/install/pkg.cpp" APPEND PRO
 set_property(SOURCE ${SETUP_SOURCES} APPEND PROPERTY INCLUDE_DIRECTORIES "${IMGUI_DIR}")
 # third-party code: its warnings are not ours to act on
 set_property(SOURCE ${IMGUI_SOURCES} APPEND PROPERTY COMPILE_OPTIONS "-w")
-if(WIN32 OR APPLE OR DOD3_LINUX)
+if(WIN32 OR APPLE OR DOD3_LINUX OR DOD3_HOST_CONSOLE)
     # the key art's PNG decoder: stb_image, the copy in the runtime's codec
     # library, compiled privately (src/ui/png.cpp)
     set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/png.cpp" APPEND PROPERTY

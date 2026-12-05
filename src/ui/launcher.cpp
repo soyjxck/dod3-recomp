@@ -104,6 +104,7 @@ const char* const kTabNames[kTabs] = { TR_NOOP("Display"), TR_NOOP("Graphics"), 
 /* The rows only the file has (the in-game pages have the rest). */
 void extra_rows(std::vector<Dod3RowSpec>& rows)
 {
+#ifndef PS3RECOMP_HOST_CONSOLE   /* a console has no window and no mouse */
     rows.push_back({ .key = "RSX_WINDOW",
                      .label = TR_NOOP("Window Size"),
                      .desc = TR_NOOP("The window's size when the display mode is Windowed."),
@@ -116,6 +117,7 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                      .label = TR_NOOP("Mouse Camera"),
                      .desc = TR_NOOP("The mouse turns the camera while the game is in front."),
                      .choices = { { nullptr, TR_NOOP("On") }, { "0", TR_NOOP("Off") } } });
+#endif
     rows.push_back({ .key = "DOD3_CAMERA_SPEED",
                      .label = TR_NOOP("Camera Speed"),
                      .desc = TR_NOOP("Console keeps the stick's speed at any frame rate."),
@@ -177,13 +179,17 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                                   { "fps", TR_NOOP("Frame Rate") },
                                   { "full", TR_NOOP("Detailed") } } });
 #endif
+#ifndef PS3RECOMP_HOST_CONSOLE   /* the pop-ups are drawn by the Direct3D 12 and Metal presenters only */
     rows.push_back({ .key = "DOD3_TROPHY_POPUPS",
                      .label = TR_NOOP("Trophy Pop-ups"),
                      .desc = TR_NOOP("Show a trophy at the top right of the game as you earn it."),
                      .choices = { { nullptr, TR_NOOP("On") }, { "0", TR_NOOP("Off") } } });
+#endif
     rows.push_back({ .key = "DOD3_LAUNCHER",
                      .label = TR_NOOP("Launcher at Start"),
-#ifdef __linux__
+#ifdef PS3RECOMP_HOST_CONSOLE
+                     .desc = TR_NOOP("Open this at start. When it is off, hold R1 while the game starts to open it."),
+#elif defined(__linux__)
                      .desc = TR_NOOP("Open this at start. Off, DOD3_LAUNCHER=1 in the environment opens it anyway."),
 #else
                      .desc = TR_NOOP("Open this at start. Hold Shift (Option on a Mac) to open it anyway."),
@@ -354,7 +360,7 @@ const char* key_name(ImGuiKey k)
 
 /* ---- the launcher -------------------------------------------------------------- */
 
-enum class Panel { None, Mods, Dlc, Settings, Trophies, Update, Credits };
+enum class Panel { None, Mods, Dlc, Settings, Trophies, Update, Credits, Setup };
 
 #ifdef _WIN32
 /* A release's notes (GitHub Markdown) as the Update panel shows them: one
@@ -632,7 +638,7 @@ struct Launcher : Kit {
     std::string settings_summary() const
     {
         std::vector<std::string> parts;
-        for (const char* key : { "RSX_SCALE", "DOD3_FPS", "RSX_DISPLAY" })
+        for (const char* key : { "RSX_SCALE", "DOD3_FPS", "RSX_DISPLAY", "PS3_CONSOLE_MODE" })
             for (const Dod3RowSpec& r : rows)
                 if (!strcmp(r.key, key)) {
                     std::string v = value_text(r);
@@ -705,10 +711,15 @@ struct Launcher : Kit {
         const bool busy = working() || checks.pending() > 0;
         float y = H * 0.36f;
         int result = kGoOn;
-        if (play_item(y, !busy)) result = kPlay;
+#ifdef PS3RECOMP_HOST_CONSOLE
+        const bool can_play = !busy && have.ready();   /* a console installs the game from here first */
+#else
+        const bool can_play = !busy;
+#endif
+        if (play_item(y, can_play)) result = kPlay;
         /* Enter, or a pad's confirm button, plays straight away when nothing
          * shows the focus yet (ImGui's first press only shows it) */
-        if (!ImGui::GetIO().NavVisible && panel == Panel::None && !busy && capture < 0 && cooldown == 0 &&
+        if (!ImGui::GetIO().NavVisible && panel == Panel::None && can_play && capture < 0 && cooldown == 0 &&
             confirm_pressed())
             result = kPlay;
         y += px(84);
@@ -724,6 +735,14 @@ struct Launcher : Kit {
             ImGui::SetKeyboardFocusHere();
             refocus = Panel::None;
         };
+#ifdef PS3RECOMP_HOST_CONSOLE
+        /* a console: the game installed from the title's install folder (no
+         * file pickers there, so no Mods and DLC pages to add files on) */
+        back_here(Panel::Setup);
+        if (menu_item("##setup", tr("Setup"), setup_summary().c_str(), y, panel == Panel::Setup, true))
+            open(Panel::Setup);
+        y += px(62);
+#else
         back_here(Panel::Mods);
         if (menu_item("##mods", tr("Mods"), mods_summary().c_str(), y, panel == Panel::Mods, true)) open(Panel::Mods);
         y += px(62);
@@ -731,6 +750,7 @@ struct Launcher : Kit {
         back_here(Panel::Dlc);
         if (menu_item("##dlc", tr("DLC"), dlc.c_str(), y, panel == Panel::Dlc, true)) open(Panel::Dlc);
         y += px(62);
+#endif
         back_here(Panel::Settings);
         if (menu_item("##settings", tr("Settings"), settings_summary().c_str(), y, panel == Panel::Settings, true))
             open(Panel::Settings);
@@ -788,6 +808,11 @@ struct Launcher : Kit {
             x += us.x + px(14) + px(26);
         }
 #endif
+#ifdef PS3RECOMP_HOST_CONSOLE
+        /* a console: no installer window (Setup, in the menu, installs) */
+        const ImVec2 gp(x - px(26), y), gs(0, 0);
+        const bool pressed = false, busy = false;
+#else
         /* Game Files: the installer, for the disc or the update */
         const char* gf = tr("Game Files");
         const ImVec2 gs = text_size(F.semibold, 13, gf);
@@ -800,6 +825,7 @@ struct Launcher : Kit {
         ImGui::EndDisabled();
         dl->AddText(F.semibold, px(13), gp, busy ? alpha(kDim, 0.4f) : hot ? kText : alpha(kDim, 0.9f), gf);
         if (hot) dl->AddLine(ImVec2(gp.x, gp.y + gs.y + px(1)), ImVec2(gp.x + gs.x, gp.y + gs.y + px(1)), kAccent, px(1.5f));
+#endif
         /* Credits: whose work the port is built on */
         {
             const char* cr = tr("Credits");
@@ -821,6 +847,7 @@ struct Launcher : Kit {
                     open_panel(Panel::Credits);
             }
         }
+#ifndef PS3RECOMP_HOST_CONSOLE   /* (a console has no browser to open them in) */
         /* at the right, the port's page on GitHub and its author's on Ko-fi */
         if (!icon_github) {
             const int size = std::clamp((int)std::lround(px(16)), 12, 128);
@@ -829,8 +856,70 @@ struct Launcher : Kit {
         }
         const float kofi_x = link("##kofi", icon_kofi, "Ko-fi", kKofiUrl, W - px(56), y);
         link("##github", icon_github, "GitHub", kGithubUrl, kofi_x - px(26), y);
+#endif
         return pressed && cooldown == 0 && !busy ? kGameFiles : kGoOn;
     }
+
+#ifdef PS3RECOMP_HOST_CONSOLE
+    /* ---- Setup: the game on a console ---- */
+
+    std::string setup_summary() const
+    {
+        if (!have.disc) return tr("The game is needed");
+        if (update_required() && !have.update) return tr("The update is needed");
+        return trf("Installed{1}{2} of {3} DLC", kSep, have.dlc.size(), known_dlc().size());
+    }
+
+    /* What is installed, and where the player's own files go to install the
+     * rest from the console. */
+    void setup_panel(ImVec2 body, ImVec2 size)
+    {
+        ImGui::SetCursorScreenPos(body);
+        ImGui::BeginChild("##setup", ImVec2(size.x, size.y), ImGuiChildFlags_NavFlattened,
+                          ImGuiWindowFlags_NoBackground);
+        take_focus();
+        card_begin();
+        auto row = [&](bool in, const char* name, const char* after) {
+            list_row(in ? kTickMark : kRingMark, in ? kOk : kWarn, name, kText, after, in ? kFaint : kWarn, F.medium,
+                     15);
+            ImGui::Dummy(ImVec2(0, px(2)));
+        };
+        row(have.disc, tr("The game"), have.disc ? tr("Installed") : tr("Needed"));
+        if (update_required()) row(have.update, tr("Update 1.01"), have.update ? tr("Installed") : tr("Needed"));
+        const std::string dlc = trf("{1} of {2}", have.dlc.size(), known_dlc().size());
+        list_row(have.dlc.empty() ? kRingMark : kTickMark, have.dlc.empty() ? kFaint : kOk, tr("DLC"), kText,
+                 dlc.c_str(), kFaint, F.medium, 15);
+        card_end();
+        ImGui::Dummy(ImVec2(0, px(6)));
+        para(F.regular, 14, alpha(kText, 0.82f),
+             have.ready() ? tr("The game is installed. To add DLC, put the packages in the install folder below.")
+                          : tr("Put your own copy of the game in the install folder below, then come back here."));
+        ImGui::Dummy(ImVec2(0, px(4)));
+        label(F.semibold, 13, kDim, tr("THE INSTALL FOLDER"));
+        para(F.medium, 14, kText, "/data/homebrew/PPSA93100/install/");
+        ImGui::Dummy(ImVec2(0, px(4)));
+        auto point = [&](const char* t) {   /* a dot, and the text wrapped beside it */
+            const ImVec2 c = ImGui::GetCursorScreenPos();
+            ImGui::PushFont(F.regular, 14);
+            const float mid = ImGui::GetTextLineHeight() / 2;
+            ImGui::PopFont();
+            dot(ImGui::GetWindowDrawList(), ImVec2(c.x + px(6), c.y + mid), kDim);
+            ImGui::Indent(px(22));
+            para(F.regular, 14, kText, t);
+            ImGui::Unindent(px(22));
+            ImGui::Dummy(ImVec2(0, px(2)));
+        };
+        point(tr("The disc: a decrypted .iso, or the folder that holds PS3_GAME. Or the US PSN package (.pkg)."));
+        if (update_required())
+            point(tr("The 1.01 update package: UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg"));
+        point(tr("DLC packages you own (UP0082-NPUB31251_00-...), if you like."));
+        ImGui::Dummy(ImVec2(0, px(6)));
+        para(F.regular, 13, kFaint,
+             tr("Or make the whole folder on a computer instead: the setup of the Windows, macOS or Linux release "
+                "has Prepare for PS5."));
+        ImGui::EndChild();
+    }
+#endif
 
     /* ---- the Credits panel ---- */
 
@@ -863,7 +952,9 @@ struct Launcher : Kit {
               "© 2014-2026 Omar Cornut. MIT." },
             { "Inter", TR_NOOP("The typeface of this launcher and of the setup."),
               "© 2016 The Inter Project Authors. SIL Open Font License 1.1." },
+#ifndef PS3RECOMP_HOST_CONSOLE
             { "SDL2, SDL_GameControllerDB", TR_NOOP("Controllers."), "The SDL authors and community. zlib licence." },
+#endif
             { "zlib", TR_NOOP("Decompression."), "© Jean-loup Gailly and Mark Adler. zlib licence." },
 #if defined(_WIN32) || defined(__APPLE__) || defined(__linux__)
             { "Recomp Achievements, rcheevos, cJSON", TR_NOOP("RecompLauncher's achievements."),
@@ -1547,7 +1638,11 @@ struct Launcher : Kit {
         /* DOD3_LAUNCHER_SCROLL=<pixels>: the list scrolled that far, for a test's grab of its lower rows */
         if (const char* sc = getenv("DOD3_LAUNCHER_SCROLL")) ImGui::SetScrollY(px((float)atof(sc)));
         for (const Dod3RowSpec* r : list) setting_row(*r);
+#ifdef PS3RECOMP_HOST_CONSOLE
+        if (false) {   /* a console has no keyboard */
+#else
         if (tab == kControls) {
+#endif
             ImGui::Dummy(ImVec2(0, px(14)));
             label(F.semibold, 13, kDim, tr("KEYBOARD"));
             para(F.regular, 13, kFaint,
@@ -1620,6 +1715,7 @@ struct Launcher : Kit {
                                   : panel == Panel::Trophies ? tr("Trophies")
                                   : panel == Panel::Update   ? trc("heading", "Update")
                                   : panel == Panel::Credits  ? tr("Credits")
+                                  : panel == Panel::Setup    ? tr("Setup")
                                                              : tr("Settings");
             const char* sub =
                 panel == Panel::Mods       ? tr("Fan-made additions, installed beside your own game files.")
@@ -1627,6 +1723,7 @@ struct Launcher : Kit {
                 : panel == Panel::Trophies ? tr("Earned as you play; kept with your saves.")
                 : panel == Panel::Update   ? tr("A newer release of the port, from its GitHub page.")
                 : panel == Panel::Credits  ? tr("The work this port is built on.")
+                : panel == Panel::Setup    ? tr("Your game, installed on the console from your own files.")
                                            : tr("Saved to dod3.ini as you change them; used at the next start.");
             const bool close = panel_frame(heading, sub, panel_in(), true, &body, &size);
             if (panel == Panel::Settings)
@@ -1639,6 +1736,10 @@ struct Launcher : Kit {
                 credits_panel(body, size);
                 focus_panel = false;
             }
+#ifdef PS3RECOMP_HOST_CONSOLE
+            else if (panel == Panel::Setup)
+                setup_panel(body, size);
+#endif
 #ifdef _WIN32
             else if (panel == Panel::Update)
                 update_panel(body, size);
@@ -1678,6 +1779,7 @@ struct Launcher : Kit {
                     : !strncmp(o, "trophies", 8) ? Panel::Trophies
                     : !strncmp(o, "update", 6)   ? Panel::Update
                     : !strncmp(o, "credits", 7)  ? Panel::Credits
+                    : !strncmp(o, "setup", 5)    ? Panel::Setup
                                                  : Panel::None;
             if (const char* c = strchr(o, ':')) tab = std::clamp(atoi(c + 1), 0, kTabs - 1);
         }
@@ -1776,6 +1878,9 @@ int run_launcher(const fs::path& base)
     L.ask.start(L.ini);
     dod3_setting_rows(L.rows);
     extra_rows(L.rows);
+#ifdef PS3RECOMP_HOST_CONSOLE
+    if (!L.have.ready()) L.panel = Panel::Setup;   /* nothing to play yet: what to install, first */
+#endif
     L.read_test_env();
 #ifdef _WIN32
     {
@@ -1810,6 +1915,12 @@ int run_launcher(const fs::path& base)
 
 int run_launcher_loop(const fs::path& base)
 {
+#ifdef PS3RECOMP_HOST_CONSOLE
+    /* a console: no installer window (its Setup page installs); without a
+     * picture the game starts as before, if it is there */
+    const int r = run_launcher(base);
+    return r < 0 ? (installed(base).ready() ? kPlay : kQuit) : r == kGameFiles ? kQuit : r;
+#else
     for (;;) {
         const int r = run_launcher(base);
         if (r != kGameFiles) return r < 0 ? kPlay : r;   /* no window: the game starts as before */
@@ -1818,6 +1929,7 @@ int run_launcher_loop(const fs::path& base)
         if (i == kPlay) return kPlay;
         if (!installed(base).ready()) return kQuit;
     }
+#endif
 }
 
 }  // namespace dod3setup
