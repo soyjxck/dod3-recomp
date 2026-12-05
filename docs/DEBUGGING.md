@@ -349,6 +349,8 @@ runtime's function from then on.
   primary button of the next n pages), `DOD3_SETUP_GRAB=<prefix>` (save every
   page as `<prefix>_<n>.ppm`, at the page's 40th frame or
   `DOD3_SETUP_GRAB_AT=<frame>`): the setup driven without a hand on it.
+  `DOD3_SETUP_FIND=1` presses Find My Files Automatically on its first page,
+  which opens the device setup's pages (below) in its window.
 - The device setup (`src/ui/device_setup.cpp`: the setup of a console, a
   handheld or a phone, which looks for the files instead of asking for them;
   [CONSOLES.md](CONSOLES.md#the-device-setup)) on a desktop build:
