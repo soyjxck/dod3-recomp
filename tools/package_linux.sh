@@ -1,5 +1,9 @@
 #!/bin/bash
-# Package a Linux release: dist/dod3-recomp-<version>-linux-x86_64.tar.gz
+# Package a Linux release: dist/dod3-recomp-<version>-linux-x86_64.tar.gz, or
+# dist/dod3-recomp-<version>-linux-x86_64-NoAVX2.tar.gz from a NoAVX2 build
+# (DOD3_X86_LEVEL below x86-64-v3 in the build folder's CMakeCache.txt; its
+# program is checked for instructions a processor without AVX2 lacks, with
+# tools/check_noavx2.sh)
 #
 #   bash tools/package_linux.sh v0.4.1 [build folder]
 #
@@ -19,7 +23,16 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ver=${1:?usage: package_linux.sh <version> [build folder]}
 build=${2:-build-linux}
-name=dod3-recomp-$ver-linux-x86_64
+level=$(sed -n 's/^DOD3_X86_LEVEL:[A-Z]*=//p' "$build/CMakeCache.txt" 2>/dev/null | head -1)
+kind=
+if ! grep -q '^DOD3_X86_LEVEL:' "$build/CMakeCache.txt" 2>/dev/null; then
+  echo "package_linux: no DOD3_X86_LEVEL in $build/CMakeCache.txt: not an x86-64 build folder?"; exit 1
+elif ! [[ "$level" =~ v3|v4|haswell|skylake|znver ]]; then
+  kind=-NoAVX2
+  echo "package_linux: a NoAVX2 build (DOD3_X86_LEVEL=$level)"
+  bash tools/check_noavx2.sh "$build/dod3"
+fi
+name=dod3-recomp-$ver-linux-x86_64$kind
 out=dist/$name
 rm -rf "$out" "dist/$name.tar.gz"
 mkdir -p "$out"

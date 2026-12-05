@@ -577,28 +577,32 @@ endif()
 #   -O2                 -- the target-wide -O1 exists for the huge PPU TUs; the
 #                          SPU sources are small and decode-hot, so they get
 #                          full optimization. The last -O on the line wins.
+# The NoAVX2 build: a desktop build on x86-64 whose DOD3_X86_LEVEL (below) is
+# given below x86-64-v3 -- x86-64-v2 for the release's NoAVX2 download. It
+# has no FMA and no AVX2 instruction anywhere but in code that asks the
+# processor first: the SPU code is built without -mfma (SSE4.1, the C
+# runtime's fmaf(), which uses FMA3 where the processor has it) and the SPU
+# regions as their stubs (spu_region.h: every hook says no and the lifted SPU
+# code runs, as on the PlayStation 4). Its version says "NoAVX2", and its
+# updater fetches the NoAVX2 download (gen/app_version.h).
+set(DOD3_NOAVX2 OFF)
+if(NOT DOD3_HOST_CONSOLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64"
+   AND (NOT MSVC OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+   AND DEFINED DOD3_X86_LEVEL AND NOT DOD3_X86_LEVEL MATCHES "v3|v4|haswell|skylake|znver")
+    set(DOD3_NOAVX2 ON)
+    message(STATUS "Build:           NoAVX2 (DOD3_X86_LEVEL=${DOD3_X86_LEVEL})")
+endif()
 if(SPU_SOURCES)
     set_source_files_properties(${SPU_SOURCES} PROPERTIES
         INCLUDE_DIRECTORIES "${PS3RECOMP_DIR}/runtime/spu"
         COMPILE_DEFINITIONS SPU_USE_DISPATCH_MT)
     if(NOT MSVC OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-        # A desktop build for processors older than x86-64-v3 (DOD3_X86_LEVEL,
-        # below, set to x86-64-v2 or empty): no FMA instruction and no AVX2
-        # anywhere in the SPU code. The SPU sources keep SSE4.1 (the lowest
-        # level such a build runs on, as the lifted PPU code needs it too) and
-        # the C runtime's fmaf(), which uses FMA3 where the processor has it.
-        # The SPU regions are built as their stubs (spu_region.h): every hook
-        # says no and the lifted SPU code runs, as on the PlayStation 4.
-        set(_dod3_spu_old_x86 OFF)
-        if(NOT DOD3_HOST_CONSOLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64"
-           AND DEFINED DOD3_X86_LEVEL AND NOT DOD3_X86_LEVEL MATCHES "v3|v4|haswell|skylake|znver")
-            set(_dod3_spu_old_x86 ON)
-        endif()
         # x86: SSE4.1 for spu_helpers.h's pshufb shuffle (without __SSSE3__ it
         # is a 16-iteration byte loop, 30% of the audio mixer's time on
         # Windows) and FMA so the lifted fmaf() is one instruction rather than
-        # a libm call (another 10%). Every x86-64-v3 processor has both.
-        if(_dod3_spu_old_x86)
+        # a libm call (another 10%). Every x86-64-v3 processor has both; the
+        # NoAVX2 build (above) keeps SSE4.1 alone.
+        if(DOD3_NOAVX2)
             if(DOD3_X86_LEVEL)
                 set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2;-march=${DOD3_X86_LEVEL};-msse4.1")
             else()
@@ -612,7 +616,7 @@ if(SPU_SOURCES)
         # The compiled functions run with the rounding mode changed: with
         # -frounding-math nothing is folded or moved across the change. They
         # ask the processor for AVX2 and FMA before they run.
-        if(SPU_REGIONS AND _dod3_spu_old_x86)
+        if(SPU_REGIONS AND DOD3_NOAVX2)
             set_source_files_properties(${SPU_REGIONS} PROPERTIES
                 COMPILE_DEFINITIONS "SPU_USE_DISPATCH_MT;PS3RECOMP_NO_SPU_REGIONS")
         elseif(SPU_REGIONS AND CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
@@ -655,13 +659,25 @@ if(NOT EXISTS "${CMAKE_BINARY_DIR}/dod3.ini")
 endif()
 
 # The port's version as a header (gen/app_version.h), for the installer,
-# main.cpp's banner and app.rc's version block.
+# main.cpp's banner and app.rc's version block. DOD3_VERSION_STRING is the
+# version the updater compares; DOD3_VERSION_SHOWN is what people see, with
+# the kind of build (NoAVX2) after it; DOD3_UPDATE_ASSET is how the name of
+# this kind's Windows download ends.
+if(DOD3_NOAVX2)
+    set(_dod3_shown "${DOD3_VERSION_LABEL} (NoAVX2)")
+    set(_dod3_asset "-win64-NoAVX2.zip")
+else()
+    set(_dod3_shown "${DOD3_VERSION_LABEL}")
+    set(_dod3_asset "-win64.zip")
+endif()
 file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/gen/app_version.h" CONTENT
 "/* Generated from CMakeLists.txt: the port's own version. */
 #define DOD3_VER_MAJOR ${PROJECT_VERSION_MAJOR}
 #define DOD3_VER_MINOR ${PROJECT_VERSION_MINOR}
 #define DOD3_VER_PATCH ${PROJECT_VERSION_PATCH}
 #define DOD3_VERSION_STRING \"${DOD3_VERSION_LABEL}\"
+#define DOD3_VERSION_SHOWN \"${_dod3_shown}\"
+#define DOD3_UPDATE_ASSET \"${_dod3_asset}\"
 ")
 target_include_directories(${PROJECT_NAME} PRIVATE "${CMAKE_BINARY_DIR}/gen")
 

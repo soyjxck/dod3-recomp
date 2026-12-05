@@ -18,11 +18,11 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "FileDescription", "Drakengard 3 Recompiled"
-            VALUE "FileVersion", DOD3_VERSION_STRING
+            VALUE "FileVersion", DOD3_VERSION_SHOWN
             VALUE "InternalName", "dod3"
             VALUE "OriginalFilename", "dod3.exe"
             VALUE "ProductName", "Drakengard 3 Recompiled"
-            VALUE "ProductVersion", DOD3_VERSION_STRING
+            VALUE "ProductVersion", DOD3_VERSION_SHOWN
             VALUE "LegalCopyright", "MIT License. No game files are included; Drakengard 3 belongs to its owners."
         END
     END

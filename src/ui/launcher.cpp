@@ -768,7 +768,7 @@ struct Launcher : Kit {
     {
         ImDrawList* dl = ImGui::GetWindowDrawList();
         const float y = H - px(52);
-        const std::string v = trf("Version {1}", DOD3_VERSION_STRING);
+        const std::string v = trf("Version {1}", DOD3_VERSION_SHOWN);
         dl->AddText(F.regular, px(13), ImVec2(px(72), y), alpha(kDim, 0.8f), v.c_str());
         float x = px(72) + text_size(F.regular, 13, v.c_str()).x + px(26);
 #ifdef _WIN32
@@ -1272,7 +1272,7 @@ struct Launcher : Kit {
         std::vector<std::string> about;
         if (!r.date.empty()) about.push_back(trf("Released {1}", r.date));
         if (r.size) about.push_back(trf("{1} download", size_text(r.size)));
-        about.push_back(trf("you have {1}", DOD3_VERSION_STRING));
+        about.push_back(trf("you have {1}", DOD3_VERSION_SHOWN));
         para(F.regular, 13, kDim, join(about).c_str());
         if (ujob && !ujob->error.empty()) {
             ImGui::Dummy(ImVec2(0, px(6)));
@@ -1775,7 +1775,7 @@ int run_launcher(const fs::path& base)
     {
         L.prog = update_program_dir();
         std::string from;
-        if (update_cleanup(L.prog, &from)) L.say(trf("Updated from {1} to {2}", from, DOD3_VERSION_STRING));
+        if (update_cleanup(L.prog, &from)) L.say(trf("Updated from {1} to {2}", from, DOD3_VERSION_SHOWN));
         const char* e = getenv("DOD3_UPDATE_CHECK");
         const auto it = L.kv.find("DOD3_UPDATE_CHECK");
         if (e ? strcmp(e, "0") != 0 : it == L.kv.end() || it->second != "0") L.upd.start();

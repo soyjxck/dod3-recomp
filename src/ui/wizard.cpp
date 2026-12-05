@@ -759,7 +759,7 @@ struct Wizard : Kit {
                 dl->AddText(F.regular, px(13), ImVec2(lx, y + px(25)), cur ? kDim : alpha(kDim, 0.7f), note.c_str());
             y += step;
         }
-        const std::string v = trf("Version {1}  \xC2\xB7  Setup", DOD3_VERSION_STRING);
+        const std::string v = trf("Version {1}  \xC2\xB7  Setup", DOD3_VERSION_SHOWN);
         dl->AddText(F.regular, px(13), ImVec2(px(72), H - px(52)), alpha(kDim, 0.8f), v.c_str());
     }
 
