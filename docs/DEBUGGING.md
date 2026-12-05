@@ -160,8 +160,13 @@ executable when it has no console; the previous run is `dod3.prev.log`.
   the channel (`src/kernel/achievements.cpp`). The log's `[achievements]`
   lines say what was sent. Without it a preview is never sent.
 - `D3D12_DBG=1` the Direct3D debug layer, its errors and warnings on stderr
-  (the first three of each kind); `RSX_VK_VALIDATION=1` the Vulkan
+  (the first three of each kind; `D3D12_DBG_LIMIT=<n>` for more); `=2`
+  GPU-based validation as well (slow); `RSX_VK_VALIDATION=1` the Vulkan
   validation layer.
+- `RSX_D3D12_WARP=1`: Direct3D 12 on WARP, Windows' software adapter (the
+  replay tool at 1 to 2 frames a second): a second opinion on a picture
+  that only one vendor's driver gets wrong. It follows the API to the
+  letter; captures of fire and smoke came out as they do on NVIDIA.
 
 ## Profiling
 
@@ -284,7 +289,10 @@ buffer of its own for a reused vertex-cache entry under 64 KB),
 (every command packet through the walker's loop, none handed to the draw
 engine whole), `RSX_VK_ENCODER=0` (Vulkan: no encoder thread, everything
 encoded at the submit), `RSX_VK_REBIND=1` (Vulkan: every draw sets
-everything).
+everything), `RSX_VP_FLOW=loop` (a vertex program that only branches forward
+as a loop over its blocks again, not straight-line code: the translucent
+materials' programs, the suspected cause of fire, smoke, blood and dust drawn
+in solid cyan, white, blue and magenta on Intel graphics under Direct3D 12).
 
 Off unless asked for: `RSX_ENCODE_THREAD=1` (Direct3D 12: the command lists
 encoded and submitted on a thread of their own while the walker goes on; not
