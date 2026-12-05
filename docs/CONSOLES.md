@@ -363,63 +363,84 @@ game mode, a phone. It is one set of pages for all of them, in the
 launcher's look, and it asks for no file:
 
 1. The player copies their own files into one folder, the **install
-   folder** (`install` in the folder the game is installed to: on a
-   PlayStation 5, `/data/homebrew/PPSA93100/install`), or leaves them on a
-   USB drive or an SD card.
-2. The setup looks through the install folder and the removable storage
-   (`src/install/scan.h`), two or three folders deep, and tells every file by
-   what it is, never by its name: the game (a decrypted disc image, a folder
-   holding `PS3_GAME`, the US PSN package), the 1.01 update, DLC packs, mods.
-   Only headers are read, so a scan of 30 GB of packages takes a tenth of a
-   second.
+   folder**: `install` in the folder the game is installed to (on a
+   PlayStation 5, `/data/homebrew/PPSA93100/install`). The pages show its
+   whole path wherever they ask for a file.
+2. The setup looks through that folder (`src/install/scan.h`), two folders
+   deep, and tells every file by what it is, never by its name: the game (a
+   decrypted disc image, a folder holding `PS3_GAME`, the US PSN package),
+   the 1.01 update, DLC packs, mods. Only headers are read, so a scan of 30
+   GB of packages takes a tenth of a second. **It looks nowhere else by
+   itself, on any platform**: not in a downloads folder, not on a USB drive
+   or an SD card. The player always knows where to put the files, and
+   nothing is found by surprise.
 3. **Game Files** is a checklist: the game and the update (needed), each DLC
-   pack and mod found (a switch each). A row says what was found and where,
-   or what to copy and where to, or what is wrong with the file that was
-   meant, in the installer's own words (the European release, a licence
-   package, a disc image still encrypted). **Rescan** looks again; **Look in
-   Another Folder** adds a folder, chosen from a list of folders drawn by
-   the pages themselves (or the platform's own picker where it has one);
-   **Install** is there once what is needed is found and fits.
-4. **Installing** shows the installer's progress; Cancel takes out the part
+   pack and mod found (a switch each). A row says what was found, or what to
+   copy and where to, or what is wrong with the file that was meant, in the
+   installer's own words (the European release, a licence package, a disc
+   image still encrypted). **Rescan** looks again. **Install** is there once
+   what is needed is found and fits.
+4. **Look in Another Folder** is the player's own way to files that are
+   somewhere else: a list of folders drawn by the pages themselves (it
+   starts from removable storage, the downloads folder, the desktop and the
+   drives), or the platform's own picker where it has one. The folder
+   chosen is looked through like the install folder, two folders deep and
+   for fifteen seconds at most; a Steam library (`steamapps`), a drive's
+   trash and `lost+found` in it are passed over. Where a platform can pick
+   single files, **Pick Files** is there too.
+5. **Installing** shows the installer's progress; Cancel takes out the part
    being installed and keeps the parts before it, as on a desktop.
-5. **Done** offers to delete the files the game was installed from: those in
-   the install folder are switched on, anything on removable storage or in a
-   folder the player pointed at is never offered. Then Play.
+6. **Done** offers to delete the files the game was installed from: those in
+   the install folder are switched on, anything in a folder the player
+   pointed at is never offered. Then Play.
 
 With a pad alone, the D-pad or the left stick moves through every row and
 button, Cross presses, Circle goes back, and Right on a row jumps to the
 buttons under the list. With a finger alone, a tap presses and a drag
 scrolls; nothing needs hovering, a second button or a keyboard, and nothing
 is smaller than 48 of the pages' units, a unit being 1/720 of the screen's
-height and never less than the screen's density.
+height and never less than the screen's density. The pages keep clear of a
+phone's camera cutout (the window's safe area: `ui_set_safe_insets` in
+`src/ui/ui.h`, which the window layer calls), and a phone's Back is their
+Back.
+
+The touch rules are the launcher's too, wherever a press comes from a touch
+screen. In Steam's game mode the touch screen can arrive as a plain mouse,
+so there (`GAMESCOPE_WAYLAND_DISPLAY` set, `XDG_CURRENT_DESKTOP=gamescope` or
+`SteamDeck=1`) the pointer is taken for a finger from the start;
+`DOD3_TOUCH=1` and `DOD3_TOUCH=0` say so, or not, by hand.
 
 The same pages are in every desktop build: the setup's first page has **Find
-My Files Automatically**, which opens them in the setup's window (there the
-install folder is joined by the downloads folder and the desktop), and
+My Files Automatically**, which opens them in the setup's window, and
 `DOD3_DEVICE_UI=1` in the environment makes them the whole setup, with a
-mouse standing in for a finger. That is also how they are tried without a
+mouse standing in for a finger. The rule is the same there: the install
+folder beside the game, and nowhere else by itself. That is also how they are tried without a
 device: [DEBUGGING.md](DEBUGGING.md#the-installer-and-the-menu-patch) lists
 the switches. On a Steam Deck in its game mode, where the system's file
 dialog does not read the pad, either way gives a setup that does.
 
 ### What a platform implements
 
-`src/install/device.h` is the platform's side, a dozen functions, one
+`src/install/device.h` is the platform's side, a dozen small functions, one
 implementation a build: `src/os/device_desktop.cpp` (Windows, Linux, macOS)
 and, for a console, the end of `src/os/console/setup_console.cpp`.
+`dod3 --scan --selftest` runs the scan's and the platform's checks of
+themselves on a made-up tree.
 
 | | |
 | --- | --- |
 | `device_mode` | are the device pages this build's setup (a console, a phone: always) |
-| `device_roots` | the folders a scan looks in: the install folder first, then removable storage and the like, each with the name the player sees and how deep to look |
-| `device_install_folder` | the install folder, and how the player finds it from outside the port |
+| `device_roots` | what is looked in by itself: the install folder, and nothing found by guessing |
+| `device_install_folder` | the install folder, and how the player finds it from outside the port; with no way to show (nothing else can write there), the pages lead with the pickers and name no path |
 | `device_free_bytes` | free space where the game is installed to |
 | `device_can_pick`, `device_pick_start`, `device_pick_poll` | the platform's own pickers, a folder's and a files' apart, either or neither; a pick is started and then asked after every frame, so it may be another window, another activity or a callback on another thread |
-| `device_places` | where the pages' own folder list starts (drives, mount points) |
+| `device_pick_hint` | a sentence about a picker, where the player needs one |
+| `device_places` | where the pages' own folder list starts (removable storage, the downloads folder, drives, mount points) |
 | `device_may_delete` | may a source be deleted once installed: asked for each source |
-| `device_done_note` | one more line for the Done page |
+| `device_note` | one more line for the Installing or the Done page |
 | `device_keep_awake` | the screen kept on while an install runs |
 | `device_density` | the screen's density, for the least size of a row |
+| `device_selftest` | its own checks of itself, if it has any |
 
 Where a picker hands out something that is not a path (Android: a
 `content://` address and a display name), the platform also registers a
@@ -485,9 +506,10 @@ no hand on it:
 - A first install from an empty folder: the game from the PSN package, the
   update and three DLC packs, 15.2 GB at about 90 MB/s, started from the
   Install button with the pad; on Done the two packages copied to the
-  install folder were deleted with the pad and the files on the other
-  "drive" left alone; Play, by a tap, started the game, which reached its
-  title screen.
+  install folder were deleted with the pad and the files in a second folder
+  (pointed at for the test, which was before the install folder became the
+  only place looked in by itself) left alone; Play, by a tap, started the
+  game, which reached its title screen.
 - A cancel in the middle of a DLC pack took that pack out and kept the three
   before it.
 - Every page looked at as pictures at 1280 x 720, and one at 3840 x 2160, a

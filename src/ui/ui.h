@@ -45,6 +45,17 @@ void ui_frame_end();
 /* Tear down the backends, the context, the device and the window. */
 void ui_shutdown();
 
+/* The window's safe area: how far in from each of its edges, in pixels, a
+ * page keeps what matters -- a phone's camera cutout, rounded corners. A
+ * window layer that knows (a phone's) calls ui_set_safe_insets whenever it
+ * changes; without a call it is nothing on every side, as on a desktop and a
+ * console. The pages lay out inside it (ui/look.h: Kit::edge_*; the art
+ * behind them still fills the window). For tests,
+ * DOD3_UI_SAFE=<left>,<top>,<right>,<bottom>, in the pages' units, stands
+ * in for it. (Shared: src/ui/look.cpp has both functions.) */
+void ui_set_safe_insets(float left, float top, float right, float bottom);
+void ui_safe_insets(float* left, float* top, float* right, float* bottom);
+
 /* The native pickers, modal over the window. Empty when cancelled.
  * `filters`: pairs of {description, "*.pkg;*.iso;*.elf"} (Windows syntax;
  * the Mac takes the extensions after the "*."). */

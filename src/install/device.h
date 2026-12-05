@@ -13,29 +13,35 @@
  *                                      for whoever writes it
  *
  * THE FLOW. The player copies their files into one folder, the *install
- * folder*, or leaves them on removable storage; the setup looks through a few
- * folders (install/scan.h), shows a checklist -- the game, update 1.01, the
- * DLC and mods found -- and installs what is ticked into `base` with the same
- * engine as every other setup (install/install.h). Nothing is typed and no
- * file dialog is needed. "Look in another folder" adds a folder to look in:
- * through the platform's own picker when it has one, else through a folder
- * list the pages draw themselves from device_places().
+ * folder* beside the game; the setup looks through it (install/scan.h), shows
+ * a checklist -- the game, update 1.01, the DLC and mods found -- and
+ * installs what is ticked into `base` with the same engine as every other
+ * setup (install/install.h). Nothing is typed and no file dialog is needed.
+ * That folder is the only place looked in by itself, on every platform: not
+ * a downloads folder, not removable storage. "Look in another folder" is
+ * the player's own way out: it adds a folder to look in, through the
+ * platform's own picker when it has one, else through a folder list the
+ * pages draw themselves from device_places().
  *
  * WHAT A PLATFORM IMPLEMENTS (every function below; all are called on the
  * UI's thread unless said otherwise):
  *
  *   device_mode             are the device pages this build's setup
- *   device_roots            the folders to look in, in the order to show them
- *   device_install_folder   the one folder the player is told to copy to
+ *   device_roots            the install folder (and nothing found by guessing)
+ *   device_install_folder   the one folder the player is told to copy to,
+ *                           if there is one they can reach
  *   device_free_bytes       free space where the game is installed TO
  *   device_can_pick /       the platform's own folder and file pickers, if
  *   device_pick_start /     any. A pick is asynchronous: start it, and the
  *   device_pick_poll        pages ask every frame whether it has ended
+ *   device_pick_hint        a sentence about a picker, if the player needs one
  *   device_places           where the pages' own folder list starts
  *   device_may_delete       may a source be deleted once it is installed
- *   device_done_note        one more line for the Done page, if any
+ *   device_note             one more line for the Installing or the Done
+ *                           page, if any
  *   device_keep_awake       keep the screen on while an install runs
  *   device_density          the screen's pixels per design unit, if known
+ *   device_selftest         its own checks of itself, if it has any
  *
  * SOURCES THAT ARE NOT PATHS. Everything a scan or a pick yields is an id in
  * an fs::path (install/source.h). Where the platform's picker gives no path
@@ -50,7 +56,8 @@
  * ANDROID, as far as it is known here. The game is installed into the app's
  * internal storage (it needs symbolic links); device_install_folder is the
  * app's folder on the shared storage (SDL_AndroidGetExternalStoragePath() +
- * "/install"), which a computer and the Files app can write to;
+ * "/install"), which a computer and the Files app can write to (or, if
+ * nothing else can write there, an empty `shown`, and the pickers lead);
  * device_free_bytes is the internal storage's (the sources are often on the
  * same partition, so the whole install must fit beside them: the Done page's
  * offer to delete them matters there); device_can_pick(kPickFiles) with the
@@ -76,18 +83,24 @@ namespace dod3setup {
  * them from its first page, whatever this says). */
 bool device_mode();
 
-/* The folders a scan looks in, the port's own install folder first (own =
- * true, created here if it can be), then whatever else is worth a look:
- * removable storage, a downloads folder. Each with the label the player sees
- * beside a file found there and the depth to look to; keep the list short
- * and the depths small, the scan runs every time the page opens. A folder
- * that is not there is fine: the scan passes over it. */
+/* The folders a scan looks in by itself: the port's own install folder (own
+ * = true, created here if it can be), with the label the player sees beside
+ * a file found there and the depth to look to. That is all: the rule on
+ * every platform is that files are looked for in the install folder alone,
+ * so the player always knows where to put them and nothing is found by
+ * surprise. (A list, because a platform may add folders the player picked
+ * with its own picker in an earlier run, which are the player's choice;
+ * give those a time limit if they may be slow.) */
 std::vector<ScanRoot> device_roots(const fs::path& base);
 
 /* The install folder as the player is told of it: where to copy files to.
  * `shown` is how the player finds it from outside the port (a console: the
  * path an FTP program shows; a phone: the path the Files app shows); the id
- * is device_roots()'s first. */
+ * is device_roots()'s first. An empty `shown` says there is no folder to
+ * point the player to (nothing else can write into the app's): the rows
+ * then say to put the file on the device and point at it with Look in
+ * Another Folder or Pick Files, and name no path. device_roots() may still
+ * return the folder, and the scan looks in it. */
 struct InstallFolder {
     fs::path id;
     std::string shown;
@@ -112,6 +125,10 @@ bool device_pick_start(DevicePick what);
  * ids picked (one folder, or the files); Cancelled if the player closed it. */
 enum class PickState { Busy, Done, Cancelled };
 PickState device_pick_poll(std::vector<fs::path>* ids);
+/* A sentence the player needs to use that picker, in their language
+ * already, shown in the rows that ask for a file; "" for none. (A phone:
+ * which folders its picker cannot choose.) */
+std::string device_pick_hint(DevicePick what);
 
 /* Where the pages' own folder list starts: the drives, the home folder, the
  * mount points of removable storage. Each is a folder (a source) and what
@@ -130,9 +147,11 @@ std::vector<Place> device_places(const fs::path& base);
  * through source_erase(). */
 bool device_may_delete(const fs::path& id, bool own);
 
-/* One more line for the Done page, in the player's language already; "" for
- * none. (A phone: uninstalling the app deletes the installed game.) */
-std::string device_done_note();
+/* One more line for a page, in the player's language already; "" for none.
+ * (A phone, while installing: keep the app open until it is done. On Done:
+ * uninstalling the app deletes the installed game.) */
+enum class DevicePage { Installing, Done };
+std::string device_note(DevicePage page);
 
 /* Keep the screen on (true) while an install runs, and let it sleep again
  * (false). The install itself runs on a thread of its own, never in a frame. */
@@ -144,5 +163,9 @@ void device_keep_awake(bool on);
  * over 720, so a row is at least 48 dp tall on a small dense screen and the
  * pages make do with fewer design units. */
 float device_density();
+
+/* The platform's own checks of itself, for `dod3 --scan --selftest`: how
+ * many failed, each printed as a line. A platform with none returns 0. */
+int device_selftest();
 
 }  // namespace dod3setup

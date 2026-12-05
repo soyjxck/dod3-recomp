@@ -5,9 +5,10 @@
  * (ui/look.h) in whatever window the platform's layer gives (ui/ui.h).
  *
  * The player types nothing and picks no file. They copy their own files to
- * one folder, the install folder, or plug in a drive that has them; the
- * setup looks through a few folders (install/scan.h, the platform says which:
- * install/device.h) and tells each file by what it is:
+ * one folder, the install folder beside the game, whose path every page
+ * that asks for a file shows in full; the setup looks through it
+ * (install/scan.h; install/device.h is the platform's side) and tells each
+ * file by what it is. It looks nowhere else by itself, on any platform:
  *
  *   Game Files   a checklist: the game and update 1.01 (needed), the DLC and
  *                the mods found (each with a switch). A row says what was
@@ -31,8 +32,11 @@
  *
  * Tests, on any build:
  *   DOD3_DEVICE_INSTALL_DIR=<folder>   the install folder, in place of the platform's
- *   DOD3_DEVICE_ROOTS=<folder>|...     the other folders to look in, in place of the
- *                                      platform's (empty: none)
+ *   DOD3_DEVICE_ROOTS=<folder>|...     more folders to look in, as if the player had
+ *                                      pointed at each with Look in Another Folder
+ *   DOD3_DEVICE_NO_FOLDER=1            no install folder to point the player to, as on a
+ *                                      platform that leads with its pickers
+ *   DOD3_DEVICE_PICK_HINT=<sentence>   the platform's sentence about its picker
  *   DOD3_DEVICE_DENSITY=<k>            the screen's density, as a phone gives it
  *   DOD3_DEVICE_PAD=1                  the focus drawn from the first frame, as on a
  *                                      console (a desktop draws it once a pad is used)
@@ -237,11 +241,9 @@ struct Device : Kit {
             else
                 roots.insert(roots.begin(), { p, tr("Install folder"), true, 2 });
         }
-        if (getenv("DOD3_DEVICE_ROOTS")) {
-            std::erase_if(roots, [](const ScanRoot& r) { return !r.own; });
-            for (const std::string& r : env_list("DOD3_DEVICE_ROOTS", '|'))
-                roots.push_back({ fs::u8path(r), source_name(fs::u8path(r)), false, 2 });
-        }
+        if (const char* e = getenv("DOD3_DEVICE_NO_FOLDER"); e && e[0] == '1') folder.shown.clear();
+        for (const std::string& r : env_list("DOD3_DEVICE_ROOTS", '|'))   /* a test's: as if pointed at */
+            roots.push_back({ fs::u8path(r), source_name(fs::u8path(r)), false, 2, 15000 });
     }
 
     void start_scan()
@@ -407,14 +409,17 @@ struct Device : Kit {
 
     /* ================= pieces ================= */
 
-    float left() const { return px(M); }
-    float right() const { return px(M + CW); }
+    float left() const { return edge_l(M); }
+    float right() const { return edge_l(M) + px(CW); }
+    float bottom() const { return H - safe_b; }   /* the window's foot, clear of the safe area's edge */
 
-    /* the page's heading and the line under it; the list's panel behind what follows */
-    void header(const char* heading, const std::string& sub)
+    /* the page's heading and the line under it, and under that, where the
+     * page asks for files, the install folder's whole path (on as many lines
+     * as it needs); the list's panel behind what follows */
+    void header(const char* heading, const std::string& sub, const std::string& path = std::string())
     {
         ImDrawList* dl = ImGui::GetWindowDrawList();
-        const float y0 = px(compact ? 10 : 30);
+        const float y0 = safe_t + px(compact ? 10 : 30);
         if (!compact) {
             tracked(dl, F.semibold, 12, ImVec2(left(), y0), kDim, "DRAKENGARD 3 RECOMPILED", 3.0f);
             const float w = tracked_width(F.semibold, 12, "DRAKENGARD 3 RECOMPILED", 3.0f);
@@ -427,13 +432,21 @@ struct Device : Kit {
             const std::string line = fit_line(F.regular, px(14), sub, px(CW));
             dl->AddText(F.regular, px(14), ImVec2(left(), hy + px(compact ? 28 : 40)), kDim, line.c_str());
         }
+        const float base_top = compact ? 66.0f : 116.0f;
+        top = base_top;
+        if (!path.empty()) {
+            const float h = F.medium->CalcTextSizeA(px(15), FLT_MAX, px(CW), path.c_str()).y;
+            dl->AddText(F.medium, px(15), ImVec2(left(), safe_t + px(base_top) - px(compact ? 10 : 6)), kText, path.c_str(), nullptr,
+                        px(CW));
+            top = base_top + h / s + (compact ? -6.0f : 4.0f);
+        }
     }
 
     /* The list, between the header and the foot; end_list() closes it. */
     void begin_list(const char* id)
     {
         ImDrawList* dl = ImGui::GetWindowDrawList();
-        const ImVec2 p0(left() - px(16), px(top)), p1(right() + px(16), H - px(foot));
+        const ImVec2 p0(left() - px(16), safe_t + px(top)), p1(right() + px(16), bottom() - px(foot));
         dl->AddRectFilled(p0, p1, kPanel, px(18));
         dl->AddRect(p0, p1, kLine, px(18));
         ImGui::SetCursorScreenPos(ImVec2(left(), p0.y + px(12)));
@@ -600,7 +613,7 @@ struct Device : Kit {
         };
         const float lw = span(lefts), rw = span(rights);
         const bool two = lw > 0 && lw + rw + px(24) > px(CW);
-        const float y1 = H - px(compact ? 10 : 28) - px(kButtonH), y0 = two ? y1 - px(kButtonH) - px(8) : y1;
+        const float y1 = bottom() - px(compact ? 10 : 28) - px(kButtonH), y0 = two ? y1 - px(kButtonH) - px(8) : y1;
         int pressed = -1, n = 0;
         /* the button the focus comes to from the list: the page's own choice, else its main one, else the first */
         const Btn* landing = nullptr;
@@ -652,11 +665,11 @@ struct Device : Kit {
         if (in_list) {
             const char* hint = tr("Right: to the buttons");
             const ImVec2 hs = text_size(F.regular, 13, hint);
-            dl->AddText(F.regular, px(13), ImVec2(right() - hs.x, H - px(foot_h) + px(compact ? 11 : 17)), kDim, hint);
+            dl->AddText(F.regular, px(13), ImVec2(right() - hs.x, bottom() - px(foot_h) + px(compact ? 11 : 17)), kDim, hint);
             room -= hs.x + px(20);
         }
         const std::string line = fit_line(F.regular, px(14), t, room);
-        dl->AddText(F.regular, px(14), ImVec2(left(), H - px(foot_h) + px(compact ? 10 : 16)), col, line.c_str());
+        dl->AddText(F.regular, px(14), ImVec2(left(), bottom() - px(foot_h) + px(compact ? 10 : 16)), col, line.c_str());
     }
 
     /* the engine's sentence for a refused file, written to follow "<file>: ", as a line of its own */
@@ -685,9 +698,28 @@ struct Device : Kit {
 
     /* ================= Game Files ================= */
 
+    /* What a row that asks for a file says of where to put it: the install
+     * folder and its path, or, where the platform has no folder to point to,
+     * that it goes on the device and is pointed at; then what the platform
+     * has to say of its pickers. */
+    void where_lines(Row& r, const char* to_folder, const char* no_folder, ImU32 col, ImU32 path_col)
+    {
+        if (!folder.shown.empty()) {
+            r.lines.push_back({ to_folder, col });
+            r.lines.push_back({ folder.shown, path_col });   /* (whole: it wraps, where a path elsewhere gives way in its middle) */
+        } else
+            r.lines.push_back({ no_folder, col });
+        for (DevicePick what : { DevicePick::Folder, DevicePick::Files }) {
+            std::string hint = what == DevicePick::Files && !device_can_pick(what) ? std::string() : device_pick_hint(what);
+            if (const char* e = getenv("DOD3_DEVICE_PICK_HINT"); e && what == DevicePick::Folder) hint = e;   /* a test's */
+            if (!hint.empty()) r.lines.push_back({ hint, kDim });
+        }
+    }
+
     /* the game's row or the update's */
     void need_row(const char* id, const char* title, SourceKind kind, const std::vector<Found>& cands,
-                  const fs::path& pick, bool installed, const std::vector<Found>& wrong, const char* missing)
+                  const fs::path& pick, bool installed, const std::vector<Found>& wrong, const char* missing,
+                  const char* no_folder)
     {
         Row r;
         r.title = title;
@@ -712,13 +744,11 @@ struct Device : Kit {
             r.word = tr("Wrong file"), r.word_col = kErr;
             for (size_t i = 0; i < wrong.size() && i < 3; i++)
                 r.lines.push_back({ wrong[i].name + ": " + wrong[i].err, kErr });
-            r.lines.push_back({ missing, kDim });
-            r.lines.push_back({ folder.shown, alpha(kText, 0.82f), true });
+            where_lines(r, missing, no_folder, kDim, alpha(kText, 0.82f));
         } else {
             r.mark = kRingMark, r.mark_col = kWarn;
             r.word = tr("Missing"), r.word_col = kWarn;
-            r.lines.push_back({ missing, alpha(kText, 0.82f) });
-            r.lines.push_back({ folder.shown, kText, true });
+            where_lines(r, missing, no_folder, alpha(kText, 0.82f), kText);
         }
         r.arrow = choice;
         r.dim = !choice;
@@ -776,11 +806,17 @@ struct Device : Kit {
                  update_required() ? tr("Copy the disc (a decrypted .iso, or the folder holding PS3_GAME) or the US PSN "
                                         "package (.pkg) to the install folder:")
                                    : tr("Copy the disc (a decrypted .iso, or the folder holding PS3_GAME) to the "
-                                        "install folder:"));
+                                        "install folder:"),
+                 update_required() ? tr("Put the disc (a decrypted .iso, or the folder holding PS3_GAME) or the US PSN "
+                                        "package (.pkg) on this device, then point at it with the buttons below.")
+                                   : tr("Put the disc (a decrypted .iso, or the folder holding PS3_GAME) on this device, "
+                                        "then point at it with the buttons below."));
         if (update_required())
             need_row("##update", tr("Update 1.01"), SourceKind::Update, updates, update_pick, have.update, wrong_update,
                      tr("Copy the update package, UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg, to the "
-                        "install folder:"));
+                        "install folder:"),
+                     tr("Put the update package, UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg, on this "
+                        "device, then point at it with the buttons below."));
 
         section(tr("DLC"));
         if (dlcs.empty()) {
@@ -790,8 +826,11 @@ struct Device : Kit {
             r.title = have.dlc.empty() ? tr("None found")
                                        : trf("{1} of {2} installed", have.dlc.size(), known_dlc().size());
             r.word = tr("Optional"), r.word_col = kFaint;
-            r.lines.push_back({ tr("The DLC packages (.pkg) you own can be copied to the install folder too. No licence "
-                                   "files are needed."),
+            r.lines.push_back({ folder.shown.empty()
+                                    ? tr("The DLC packages (.pkg) you own can be added in the same way. No licence files "
+                                         "are needed.")
+                                    : tr("The DLC packages (.pkg) you own can be copied to the install folder too. No "
+                                         "licence files are needed."),
                                 kDim });
             row("##nodlc", r);
         }
@@ -850,12 +889,20 @@ struct Device : Kit {
         for (size_t i = 0; i < roots.size(); i++) {
             const ScanRoot& rt = roots[i];
             const bool gone = std::find(res.unreadable.begin(), res.unreadable.end(), (int)i) != res.unreadable.end();
+            const bool cut = std::find(res.cut_short.begin(), res.cut_short.end(), (int)i) != res.cut_short.end();
             Row r;
             r.dim = true, r.min_h = kSmallRowH;
-            r.mark = kDotMark, r.mark_col = gone ? kFaint : kDim;
+            r.mark = kDotMark, r.mark_col = gone ? kFaint : cut ? kWarn : kDim;
             r.title = rt.label;
             r.lines.push_back({ rt.own ? folder.shown : shown(rt.id), kDim, true });
             if (gone && scanned) r.word = tr("Not there"), r.word_col = kFaint;
+            if (cut && scanned) {
+                r.word = tr("Cut short"), r.word_col = kWarn;
+                r.lines.push_back({ tr("It took too long to look through all of it, so files there may have been missed. "
+                                       "Copy them to the install folder, or point at their folder with Look in Another "
+                                       "Folder."),
+                                    kWarn });
+            }
             ImGui::PushID((int)i);
             row("##root", r);
             ImGui::PopID();
@@ -878,7 +925,9 @@ struct Device : Kit {
         else if (!fits)
             foot_note(trf("Not enough space. Free {1}, or install fewer DLC packs.", size_text(need - space)), kErr, foot);
         else if (scanned && (need_game() || need_update()))
-            foot_note(tr("Copy the missing files, then press Rescan."), kDim, foot);
+            foot_note(folder.shown.empty() ? tr("Point at the missing files with the buttons below.")
+                                           : tr("Copy the missing files, then press Rescan."),
+                      kDim, foot);
         else if (any)
             foot_note(space ? trf("Needs {1}; {2} free.", size_text(need), size_text(space))
                             : trf("Needs {1}.", size_text(need)),
@@ -993,7 +1042,7 @@ struct Device : Kit {
     {
         bool known = false;
         for (const ScanRoot& r : roots) known |= r.id == id;
-        if (!known) roots.push_back({ id, source_name(id), false, 2 });
+        if (!known) roots.push_back({ id, source_name(id), false, 2, 15000 });   /* the player's own choice: longer */
         rescan_soon = true;
     }
 
@@ -1155,6 +1204,10 @@ struct Device : Kit {
         ImGui::Dummy(ImVec2(0, px(10)));
         para(F.regular, 14, kDim, tr("Leave the device on until it has finished. Cancel takes out the part that is being "
                                      "installed and keeps the parts before it."));
+        if (const std::string note = device_note(DevicePage::Installing); !note.empty()) {
+            ImGui::Dummy(ImVec2(0, px(4)));
+            para(F.regular, 14, alpha(kText, 0.82f), note.c_str());
+        }
         if (job.cancel) para(F.regular, 14, kWarn, tr("Cancelling..."));
         wrap_right = wr;
         ImGui::Unindent(px(12));
@@ -1236,7 +1289,7 @@ struct Device : Kit {
                                     kWarn });
             row("##erased", r);
         }
-        const std::string note = device_done_note();
+        const std::string note = device_note(DevicePage::Done);
         if (!note.empty()) {
             ImGui::Dummy(ImVec2(0, px(6)));
             ImGui::Indent(px(6));
@@ -1431,11 +1484,10 @@ struct Device : Kit {
         nav_wanted = no_pointer || io.NavVisible;
         script_step();
         /* the measures: fewer design units on a small dense screen */
-        const float Wd = W / s, Hd = H / s;
+        const float Wd = W / s, Hd = (H - safe_t - safe_b) / s;
         compact = Hd < 560;
         M = Wd >= 1000 ? 56.0f : 28.0f;
-        CW = std::min(Wd - 2 * M, 900.0f);
-        top = compact ? 66.0f : 116.0f;
+        CW = std::min((edge_r(M) - edge_l(M)) / s, 900.0f);
 
         poll_scan();
         poll_pick();
@@ -1473,9 +1525,15 @@ struct Device : Kit {
         int result = kGoOn;
         switch (page) {
         case Page::Files: {
+            /* where the files go: the one folder that is looked in, its path in full */
             header(tr("Game Files"),
-                   have.ready() ? tr("Drakengard 3 is installed. Add DLC here, or replace any of the game's files.")
-                                : tr("Copy your own game files to the install folder, or plug in a drive that has them."));
+                   folder.shown.empty()
+                       ? (have.ready() ? tr("Drakengard 3 is installed. Add DLC here, or replace any of the game's files.")
+                                       : tr("Put your own game files on this device, then point at them with the buttons "
+                                            "below."))
+                       : have.ready() ? tr("Drakengard 3 is installed. To add DLC, copy the packages to the install folder:")
+                                      : tr("Copy your own game files to the install folder, then press Rescan:"),
+                   folder.shown);
             const FilesState st = files_state(plan());
             page_files(st);
             result = foot_files(st);

@@ -1,5 +1,6 @@
 /* The look the launcher and the installer share (ui/look.h). */
 #include "ui/look.h"
+#include "ui/ui.h"   /* the window's safe area */
 #include "lang.h"
 #include "util.h"
 #include "launcher_fonts.h"   /* generated: kFont_* */
@@ -312,19 +313,46 @@ ImTextureData* load_art(const fs::path& base)
 bool Kit::touch_mouse = false;
 
 namespace {
+float g_safe[4] = { 0, 0, 0, 0 };   /* left, top, right, bottom: what the window layer said (ui/ui.h) */
+}  // namespace
+}  // namespace look
+
+void ui_set_safe_insets(float left, float top, float right, float bottom)
+{
+    look::g_safe[0] = left, look::g_safe[1] = top, look::g_safe[2] = right, look::g_safe[3] = bottom;
+}
+
+void ui_safe_insets(float* left, float* top, float* right, float* bottom)
+{
+    *left = look::g_safe[0], *top = look::g_safe[1], *right = look::g_safe[2], *bottom = look::g_safe[3];
+}
+
+namespace look {
+
+namespace {
 float g_slop = 8;            /* how far a finger may move, in pixels, and still have tapped */
 ImGuiID g_drag_window = 0;   /* the child the finger went down in */
-bool g_touch_env = false, g_touch_env_read = false;
+int g_touch_env = -1;   /* DOD3_TOUCH, or the session: 1 the pointer is a finger, 0 it never is, 2 neither said */
+
+/* Does the session hand the touch screen over as a mouse: Steam's game mode
+ * (gamescope) on a handheld does, so nothing there ever says "touch". */
+bool touch_session()
+{
+    if (getenv("GAMESCOPE_WAYLAND_DISPLAY")) return true;
+    if (const char* d = getenv("XDG_CURRENT_DESKTOP"); d && !strcmp(d, "gamescope")) return true;
+    if (const char* d = getenv("SteamDeck"); d && d[0] == '1') return true;
+    return false;
+}
 }  // namespace
 
 bool Kit::finger()
 {
-    if (!g_touch_env_read) {
+    if (g_touch_env < 0) {
         const char* e = getenv("DOD3_TOUCH");
-        g_touch_env = e && e[0] == '1';
-        g_touch_env_read = true;
+        g_touch_env = e && e[0] == '1' ? 1 : e && e[0] == '0' ? 0 : touch_session() ? 1 : 2;
     }
-    return touch_mouse || g_touch_env || ImGui::GetIO().MouseSource == ImGuiMouseSource_TouchScreen;
+    if (g_touch_env == 0) return false;   /* DOD3_TOUCH=0: a mouse's rules whatever the pointer is */
+    return touch_mouse || g_touch_env == 1 || ImGui::GetIO().MouseSource == ImGuiMouseSource_TouchScreen;
 }
 
 void Kit::begin_frame()
@@ -334,6 +362,12 @@ void Kit::begin_frame()
     W = io.DisplaySize.x;
     H = io.DisplaySize.y;
     s = std::max(H / 720.0f, min_scale);
+    ui_safe_insets(&safe_l, &safe_t, &safe_r, &safe_b);
+    if (const char* e = getenv("DOD3_UI_SAFE")) {   /* a test's: in units */
+        float v[4] = { 0, 0, 0, 0 };
+        if (sscanf(e, "%f,%f,%f,%f", &v[0], &v[1], &v[2], &v[3]) == 4)
+            safe_l = px(v[0]), safe_t = px(v[1]), safe_r = px(v[2]), safe_b = px(v[3]);
+    }
     g_slop = px(8);
     if (!io.MouseDown[0] && !io.MouseReleased[0]) g_drag_window = 0;
     /* a finger lifted: the pointer is nowhere, so nothing stays lit under where it was */
@@ -625,7 +659,8 @@ bool Kit::confirm_pressed()
 
 bool Kit::back_pressed()
 {
-    return ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false);
+    return ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false) ||
+           ImGui::IsKeyPressed(ImGuiKey_AppBack, false);
 }
 
 void Kit::begin_window(const char* id)
@@ -657,7 +692,7 @@ void Kit::toast_draw()
     const float a = std::min(1.0f, t / 0.15f) * std::min(1.0f, (2.2f - t) / 0.4f);
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const ImVec2 ts = text_size(F.semibold, 14, toast.c_str());
-    const ImVec2 c(W / 2, H - px(40) - px(6) * (1 - a));
+    const ImVec2 c(W / 2, edge_b(40) - px(6) * (1 - a));
     const ImVec2 p0(c.x - ts.x / 2 - px(18), c.y - ts.y / 2 - px(9)), p1(c.x + ts.x / 2 + px(18), c.y + ts.y / 2 + px(9));
     dl->AddRectFilled(p0, p1, IM_COL32(24, 24, 30, (int)(240 * a)), px(30));
     dl->AddRect(p0, p1, IM_COL32(255, 255, 255, (int)(26 * a)), px(30));
@@ -698,7 +733,7 @@ void Kit::backdrop(ImTextureData* art, float art_a, float shade)
 void Kit::title()
 {
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    const ImVec2 p(px(72), px(70));
+    const ImVec2 p(edge_l(72), edge_t(70));
     tracked(dl, F.display, 50, p, kText, "DRAKENGARD", 2.5f);
     const float w = tracked_width(F.display, 50, "DRAKENGARD", 2.5f);
     tracked(dl, F.display, 50, ImVec2(p.x + w + px(16), p.y), kAccentHi, "3", 0);
@@ -709,8 +744,8 @@ void Kit::title()
 
 bool Kit::panel_frame(const char* heading, const char* sub, float e, bool closable, ImVec2* body, ImVec2* body_size)
 {
-    const float x0 = W * 0.385f + px(36) * (1 - e), x1 = W - px(56) + px(36) * (1 - e);
-    const float y0 = px(56), y1 = H - px(56);
+    const float x0 = std::max(W * 0.385f, edge_l(56)) + px(36) * (1 - e), x1 = edge_r(56) + px(36) * (1 - e);
+    const float y0 = edge_t(56), y1 = edge_b(56);
     ImDrawList* dl = ImGui::GetWindowDrawList();
     dl->AddRectFilled(ImVec2(x0 + px(2), y0 + px(10)), ImVec2(x1 + px(2), y1 + px(14)), IM_COL32(0, 0, 0, (int)(90 * e)),
                       px(20));

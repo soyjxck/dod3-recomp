@@ -105,6 +105,16 @@ void source_register(SourceProvider* p)
     g_providers.push_back(p);
 }
 
+std::string SourceProvider::key(const fs::path& id) const { return utf8(id); }
+
+std::string source_key(const fs::path& id)
+{
+    if (SourceProvider* p = provider_of(id)) return p->key(id);
+    std::error_code ec;
+    const fs::path c = fs::weakly_canonical(id, ec);
+    return utf8(ec ? id : c);
+}
+
 bool source_is_path(const fs::path& id) { return provider_of(id) == nullptr; }
 
 bool source_stat(const fs::path& id, SourceEntry* e)

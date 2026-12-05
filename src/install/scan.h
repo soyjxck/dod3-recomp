@@ -14,9 +14,13 @@
  * `found`; what it refuses is `refused` with its sentence and the heading it
  * belongs under (meant_as), when it has to do with this game or lies in the
  * port's own install folder -- a package for another game in a downloads
- * folder is nobody's mistake and is left out.
+ * folder is nobody's mistake and is left out. Folders nobody keeps a game's
+ * files in are not looked into: hidden ones, a drive's trash and lost+found,
+ * a Steam library (steamapps: an SD card is often one, with thousands of
+ * files).
  *
- * No UI and no platform in here; it reads through install/source.h, so a
+ * No UI and no platform in here (but for --selftest, which also runs the
+ * platform's checks of itself); it reads through install/source.h, so a
  * root may be a folder of the platform's own kind. `dod3 --scan <folder>...`
  * prints what a scan finds (scan_cli).
  */
@@ -35,6 +39,8 @@ struct ScanRoot {
     std::string label;   /* for the player, where a file was found: "Install folder", "USB drive (E:)" */
     bool own = false;    /* the port's own install folder: what was installed from it may be deleted after */
     int depth = 2;       /* how many levels of folders below it are looked into; 0: its own files only */
+    int cap_ms = 0;      /* how long looking through it may take; 0: as long as it takes. A network mount or
+                          * a card full of small files is cut short there, with what was found till then */
 };
 
 /* A file or a folder the installer takes, or one it refuses. */
@@ -61,6 +67,7 @@ struct ScanResult {
     std::vector<Found> refused;
     uint64_t looked = 0;
     std::vector<int> unreadable;   /* the roots that are not there or cannot be read */
+    std::vector<int> cut_short;    /* the roots whose time ran out (ScanRoot::cap_ms) before their end */
 };
 
 /* Look through the roots. `skip`: folders not looked into (the install itself:
@@ -73,9 +80,13 @@ ScanResult scan(const std::vector<ScanRoot>& roots, const std::vector<fs::path>&
  * caller's). */
 Found scan_one(const fs::path& id, const std::string& where, bool own);
 
-/* dod3 --scan <folder>...: each folder as a root (the first as the port's
- * own), three levels deep; a line per file found or refused. 0 when the game
- * and, if this build needs it, the update were found. */
+/* dod3 --scan [--cap-ms=<n>] <folder>...: each folder as a root (the first as
+ * the port's own), three levels deep, for n milliseconds each at most; a line
+ * per file found or refused. 0 when the game and, if this build needs it, the
+ * update were found.
+ * dod3 --scan --selftest: the scan's and the platform's own checks of
+ * themselves (device_selftest, install/device.h) on a made-up tree in the
+ * temporary folder; 0 when they all pass. */
 int scan_cli(const std::vector<fs::path>& folders);
 
 }  // namespace dod3setup

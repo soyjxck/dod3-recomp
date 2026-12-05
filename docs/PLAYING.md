@@ -124,6 +124,16 @@ Linux (experimental):
    arrive twice (one of them as Esc, which opens the pause menu). With a
    keyboard of your own plugged in, start it with DOD3_KEYBOARD=1.
 
+Without adding the files one by one (any of the three): the setup's first
+page has Find My Files Automatically. It shows a folder named "install"
+beside the game, with its whole path; copy your files into it (the game,
+the update, any DLC packages), press Rescan, and it lists what it found and
+what is still missing, then installs it. It looks in that folder and
+nowhere else by itself; Look in Another Folder points it at a folder of
+your choice. These pages work with a controller or a touch screen alone,
+where a file picker does not. Once the game is installed, they offer to
+delete the copies in the install folder.
+
 ## The launcher
 
 Once the game is installed, it opens on a launcher, over the game's own key

@@ -73,6 +73,10 @@ public:
      * offset, or not at all */
     virtual std::unique_ptr<SourceReader> open(const fs::path& id, std::string* err) = 0;
     virtual bool list(const fs::path& dir, std::vector<SourceEntry>* out, std::string* err) = 0;
+    /* One spelling for a source, to know it again when it comes under two
+     * ids (a picked folder's child, and the same document picked by itself):
+     * by default the id's own text. */
+    virtual std::string key(const fs::path& id) const;
     /* delete it; false if that is not possible (the default) */
     virtual bool erase(const fs::path& id)
     {
@@ -84,6 +88,11 @@ public:
 /* A platform's provider, asked before plain paths. It is kept, not owned:
  * register an object that lives as long as the process. */
 void source_register(SourceProvider* p);
+
+/* One spelling for a source, the same for every id it comes under: a path
+ * as the file system has it (links followed, . and .. gone), a provider's
+ * by its key(). */
+std::string source_key(const fs::path& id);
 
 /* Is `id` a plain path (no provider owns it). */
 bool source_is_path(const fs::path& id);

@@ -661,7 +661,7 @@ struct Launcher : Kit {
     bool play_item(float y, bool enabled)
     {
         ImDrawList* dl = ImGui::GetWindowDrawList();
-        const float x = px(72), h = px(64);
+        const float x = edge_l(72), h = px(64);
         ImGui::SetCursorScreenPos(ImVec2(x - px(20), y));
         ImGui::BeginDisabled(!enabled);
         const bool pressed = hit("##play", ImVec2(px(420), h)) && cooldown == 0;
@@ -686,7 +686,7 @@ struct Launcher : Kit {
     bool menu_item(const char* id, const char* label, const char* sub, float y, bool active, bool enabled)
     {
         ImDrawList* dl = ImGui::GetWindowDrawList();
-        const float x = px(72), h = px(52);
+        const float x = edge_l(72), h = px(52);
         ImGui::SetCursorScreenPos(ImVec2(x - px(20), y));
         ImGui::BeginDisabled(!enabled);
         const bool pressed = hit(id, ImVec2(px(420), h)) && cooldown == 0;
@@ -789,10 +789,10 @@ struct Launcher : Kit {
     int footer()
     {
         ImDrawList* dl = ImGui::GetWindowDrawList();
-        const float y = H - px(52);
+        const float y = edge_b(52);
         const std::string v = trf("Version {1}", DOD3_VERSION_SHOWN);
-        dl->AddText(F.regular, px(13), ImVec2(px(72), y), alpha(kDim, 0.8f), v.c_str());
-        float x = px(72) + text_size(F.regular, 13, v.c_str()).x + px(26);
+        dl->AddText(F.regular, px(13), ImVec2(edge_l(72), y), alpha(kDim, 0.8f), v.c_str());
+        float x = edge_l(72) + text_size(F.regular, 13, v.c_str()).x + px(26);
 #ifdef _WIN32
         /* a newer release: its Update panel */
         if (upd_found) {
@@ -854,7 +854,7 @@ struct Launcher : Kit {
             icon_github = outline_texture(kIconGithubXY, kIconGithubCounts, (int)std::size(kIconGithubCounts), size);
             icon_kofi = outline_texture(kIconKofiXY, kIconKofiCounts, (int)std::size(kIconKofiCounts), size);
         }
-        const float kofi_x = link("##kofi", icon_kofi, "Ko-fi", kKofiUrl, W - px(56), y);
+        const float kofi_x = link("##kofi", icon_kofi, "Ko-fi", kKofiUrl, edge_r(56), y);
         link("##github", icon_github, "GitHub", kGithubUrl, kofi_x - px(26), y);
 #endif
         return pressed && cooldown == 0 && !busy ? kGameFiles : kGoOn;

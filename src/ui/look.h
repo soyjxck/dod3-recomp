@@ -87,13 +87,23 @@ struct Kit {
     double toast_at = kLongAgo;
     float wrap_right = 0;   /* inside a card: its padding's edge (screen x) */
     float card_x0 = 0, card_x1 = 0;
+    /* the window's safe area (ui/ui.h), in pixels in from each edge; and an
+     * edge of the page: a margin of `design` units from the window's, or
+     * clear of the safe area's if that is further in */
+    float safe_l = 0, safe_t = 0, safe_r = 0, safe_b = 0;
+    float edge_l(float design) const { return safe_l > 0 && safe_l + px(16) > px(design) ? safe_l + px(16) : px(design); }
+    float edge_t(float design) const { return safe_t > 0 && safe_t + px(8) > px(design) ? safe_t + px(8) : px(design); }
+    float edge_r(float design) const { return W - (safe_r > 0 && safe_r + px(16) > px(design) ? safe_r + px(16) : px(design)); }
+    float edge_b(float design) const { return H - (safe_b > 0 && safe_b + px(8) > px(design) ? safe_b + px(8) : px(design)); }
     /* the least a design unit may be, in pixels (0: none): a page for fingers
      * on a small dense screen sets it to the screen's density, and makes do
      * with fewer design units than 1280 x 720 */
     float min_scale = 0;
     /* The pointer is a finger: the last press came from a touch screen, or a
      * page that is made for fingers says the mouse stands in for one
-     * (touch_mouse; DOD3_TOUCH=1 says so for every page). Then a press counts
+     * (touch_mouse), or the session is one that hands the touch screen over
+     * as a mouse (Steam's game mode: gamescope), or DOD3_TOUCH=1 says so for
+     * every page; DOD3_TOUCH=0 says it never is. Then a press counts
      * only when the pointer is let go where it went down (hit), a drag moves
      * the list under it (drag_scroll), and nothing stays lit once the finger
      * is lifted. */
@@ -155,7 +165,8 @@ struct Kit {
     void checking(size_t files);
     void toast_draw();
 
-    /* Enter, or a pad's confirm button; Esc, or a pad's back button: pressed this frame */
+    /* Enter, or a pad's confirm button; Esc, a pad's back button, or the
+     * system's Back (a phone's gesture): pressed this frame */
     static bool confirm_pressed();
     static bool back_pressed();
 

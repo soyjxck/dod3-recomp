@@ -358,14 +358,23 @@ runtime's function from then on.
   mouse stands in for a finger (a click is a tap, a drag scrolls) and a
   controller is a console's pad. `DOD3_DEVICE_INSTALL_DIR=<folder>` is its
   install folder (by default `install` in the folder the game is installed
-  to) and `DOD3_DEVICE_ROOTS=<folder>|<folder>...` the other folders it looks
-  in, in place of the downloads folder and the removable drives (empty: none).
+  to), the only place it looks in by itself;
+  `DOD3_DEVICE_ROOTS=<folder>|<folder>...` adds folders as if the player had
+  pointed at each with Look in Another Folder (a test's switch).
   `DOD3_DEVICE_DENSITY=<k>` is the screen's density as a phone reports it
-  (2.6 with `DOD3_UI_SIZE=2400x1080` is a phone's screen),
-  `DOD3_DEVICE_PAD=1` draws the focus from the first frame as on a console,
-  `DOD3_DEVICE_PICK=1` lets the system's file dialogs stand in for a
-  platform's own pickers, and `DOD3_TOUCH=1` makes the mouse a finger in the
-  launcher's other windows too. `DOD3_DEVICE_SCRIPT=<step>;<step>...` feeds it
+  (2.6 with `DOD3_UI_SIZE=2400x1080` is a phone's screen) and
+  `DOD3_UI_SAFE=<left>,<top>,<right>,<bottom>`, in the pages' units, a
+  phone's camera cutout; `DOD3_DEVICE_PAD=1` draws the focus from the first
+  frame as on a console; `DOD3_DEVICE_PICK=1` lets the system's file dialogs
+  stand in for a platform's own pickers, `DOD3_DEVICE_PICK_HINT=<sentence>`
+  for the platform's sentence about them, and `DOD3_DEVICE_NO_FOLDER=1` for a
+  platform that has no install folder to point the player to.
+  `DOD3_TOUCH=1` makes the pointer a finger in every window of the launcher
+  and the setup (a press counts when it is let go where it went down, a drag
+  scrolls); `DOD3_TOUCH=0` never does, also where Steam's game mode would
+  (it is on by itself with `GAMESCOPE_WAYLAND_DISPLAY` set,
+  `XDG_CURRENT_DESKTOP=gamescope` or `SteamDeck=1`, where the touch screen
+  can arrive as a mouse). `DOD3_DEVICE_SCRIPT=<step>;<step>...` feeds it
   input as a pad and a touch screen would and takes pictures: `page
   files|pick|browse|installing|done|failed` (wait for that page), `wait
   <frames>`, `pad up|down|left|right|a|b`, `tap <x> <y>`, `drag <x0> <y0> <x1>
@@ -373,7 +382,10 @@ runtime's function from then on.
   <name>` (`<DOD3_SETUP_GRAB>_<name>.ppm`) and `quit`. On Windows
   `DOD3_UI_SIZE=<width>x<height>` gives the window's inside that size in
   pixels, larger than the screen if need be. `dod3 --scan <folder>...` prints
-  what the device setup would find in those folders and installs nothing.
+  what the device setup would find in those folders and installs nothing
+  (`--cap-ms=<n>` before the folders gives each that long at most), and
+  `dod3 --scan --selftest` checks the scan and the platform's side of it on
+  a made-up tree in the temporary folder.
 - The launcher's: `DOD3_LAUNCHER_OPEN=mods|dlc|settings[:<tab>]|trophies|update|credits`
   (open on that page), `DOD3_LAUNCHER_SCROLL=<n>` (the settings list scrolled
   that far, for a grab of its lower rows), `DOD3_LAUNCHER_ADD=<file>|<file>...` (add those files, as Add

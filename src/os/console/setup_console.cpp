@@ -233,9 +233,10 @@ extern "C" int dod3_console_setup(void)
 
 /* ---- the device setup's platform side (install/device.h) ---------------------
  * A console: the install folder is `install` in the title's folder, where an
- * FTP program or the console's file manager puts the player's files; USB
- * drives are looked at where the console mounts them. There is no picker of
- * the system's: the pages' own folder list starts from the same places. */
+ * FTP program or the console's file manager puts the player's files, and it
+ * is the only place looked in by itself. There is no picker of the system's:
+ * the pages' own folder list starts from the title's folder and from where
+ * the console mounts USB drives. */
 namespace dod3setup {
 
 bool device_mode() { return true; }
@@ -258,10 +259,7 @@ std::vector<ScanRoot> device_roots(const fs::path& base)
     std::error_code ec;
     const fs::path own = base / "install";
     fs::create_directories(own, ec);
-    std::vector<ScanRoot> roots = { { own, dod3::tr("Install folder"), true, 2 } };
-    for (const Place& p : usb_places())
-        if (fs::is_directory(p.id, ec)) roots.push_back({ p.id, p.label, false, 2 });
-    return roots;
+    return { { own, dod3::tr("Install folder"), true, 2, 0 } };
 }
 
 InstallFolder device_install_folder(const fs::path& base)
@@ -289,8 +287,10 @@ std::vector<Place> device_places(const fs::path& base)
 }
 
 bool device_may_delete(const fs::path&, bool own) { return own; }
-std::string device_done_note() { return std::string(); }
+std::string device_pick_hint(DevicePick) { return std::string(); }
+std::string device_note(DevicePage) { return std::string(); }
 void device_keep_awake(bool) {}   /* a console does not sleep under a running title */
 float device_density() { return 0; }
+int device_selftest() { return 0; }
 
 }  // namespace dod3setup

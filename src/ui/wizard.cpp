@@ -17,7 +17,7 @@
  *
  * The Welcome page also has Find My Files Automatically: the device setup's
  * pages (src/ui/device_setup.cpp) in this window, which look for the files
- * in a few folders instead of asking for each -- and are used with a pad or
+ * in the install folder instead of asking for each -- and are used with a pad or
  * a touch screen alone, where the system's file dialog is not (a handheld
  * in its game mode). With DOD3_DEVICE_UI=1 they are the whole setup.
  *
@@ -439,8 +439,8 @@ struct Wizard : Kit {
         }
         ImGui::Dummy(ImVec2(0, px(2)));
         para(F.regular, 13, kFaint,
-             tr("Looks for them in the install folder, your downloads and removable drives. Works with a controller "
-                "or a touch screen alone."));
+             tr("Looks for them in the install folder beside the game, and shows where that is. Works with a "
+                "controller or a touch screen alone."));
     }
 
     void game_card(const char* title, const char* id_line, const char* need, const Source& src, bool installed,
@@ -971,7 +971,7 @@ struct Wizard : Kit {
             if (list[i].page == shown) at = (int)i;
 
         ImDrawList* dl = ImGui::GetWindowDrawList();
-        const float x = px(72), step = px(58), r = px(12);
+        const float x = edge_l(72), step = px(58), r = px(12);
         float y = px(236);
         for (int i = 0; i < (int)list.size(); i++) {
             const bool cur = i == at, past = i < at || page == Page::Done;
@@ -1013,7 +1013,7 @@ struct Wizard : Kit {
             y += step;
         }
         const std::string v = trf("Version {1}  \xC2\xB7  Setup", DOD3_VERSION_SHOWN);
-        dl->AddText(F.regular, px(13), ImVec2(px(72), H - px(52)), alpha(kDim, 0.8f), v.c_str());
+        dl->AddText(F.regular, px(13), ImVec2(edge_l(72), edge_b(52)), alpha(kDim, 0.8f), v.c_str());
     }
 
     /* ---- the foot: what a page adds on the left, the way on at the right ---- */
