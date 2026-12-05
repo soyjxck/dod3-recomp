@@ -1,5 +1,6 @@
 #!/bin/bash
-# Package a Windows release: dist/dod3-recomp-<version>-win64.zip
+# Package a Windows release: dist/dod3-recomp-<version>-win64.zip, or
+# dist/dod3-recomp-<version>-win64-NoAVX2.zip from a NoAVX2 build
 #
 #   bash tools/package_win.sh v0.1.0 [build folder]
 #
@@ -12,11 +13,25 @@
 #
 # Build first (tools\build_win.bat) and check build/dod3.exe is the one you
 # mean to ship. The second argument picks another build folder.
+#
+# The kind of build is read from the build folder's CMakeCache.txt: one
+# whose DOD3_X86_LEVEL is below x86-64-v3 (x86-64-v2) is the NoAVX2 build,
+# for processors without AVX2. Its package is named so, and its dod3.exe is
+# checked for instructions such a processor lacks (tools/check_noavx2.sh).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ver=${1:?usage: package_win.sh <version> [build folder]}
 build=${2:-build}
-name=dod3-recomp-$ver-win64
+level=$(sed -n 's/^DOD3_X86_LEVEL:[A-Z]*=//p' "$build/CMakeCache.txt" 2>/dev/null | tr -d '\r' | head -1)
+kind=
+if ! grep -q '^DOD3_X86_LEVEL:' "$build/CMakeCache.txt" 2>/dev/null; then
+  echo "package_win: no DOD3_X86_LEVEL in $build/CMakeCache.txt: not a clang-cl build folder?"; exit 1
+elif ! [[ "$level" =~ v3|v4|haswell|skylake|znver ]]; then
+  kind=-NoAVX2
+  echo "package_win: a NoAVX2 build (DOD3_X86_LEVEL=$level)"
+  bash tools/check_noavx2.sh "$build/dod3.exe"
+fi
+name=dod3-recomp-$ver-win64$kind
 out=dist/$name
 rm -rf "$out" "dist/$name.zip"
 mkdir -p "$out"

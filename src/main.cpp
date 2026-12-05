@@ -1289,6 +1289,11 @@ static void ab_fifopackets(int on) { g_gcm_fifo_packets = on; }
 #ifdef _WIN32
 extern "C" int g_rsx_encode_thread;         /* rsx_d3d12_engine.c: RSX_ENCODE_THREAD */
 static void ab_encthread(int on) { g_rsx_encode_thread = on; }
+/* The C runtime's fma()/fmaf() take the processor's FMA3 instruction when it
+ * has one, else a software routine. In a build below x86-64-v3 every lifted
+ * fmadd is such a call: off here is what a processor without FMA3 runs
+ * (DOD3_CRT_FMA3=0 does the same from the start). */
+static void ab_crtfma3(int on) { _set_FMA3_enable(on); }
 #endif
 static void ab_none(int) {}
 static const struct {
@@ -1309,7 +1314,7 @@ static const struct {
 #ifdef _WIN32
     { "snapincr", ab_snapincr }, { "mstwin", ab_mstwin }, { "usleepspin", ab_usleepspin },
     { "kickhr", ab_kickhr },
-    { "encthread", ab_encthread },
+    { "encthread", ab_encthread }, { "crtfma3", ab_crtfma3 },
 #endif
 #if defined(_WIN32) || defined(PS3RECOMP_VULKAN_ENGINE_SDL) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
     { "earlysubmit", ab_earlysubmit },
@@ -1944,32 +1949,135 @@ static void* frame_clock_thread(void*)
 }
 #endif
 
-#if defined(DOD3_X86_V3) && defined(__linux__)
+/* The processor check. The lifted code is built for one x86 level (CMake
+ * DOD3_X86_LEVEL): x86-64-v3 for the normal download, x86-64-v2 for the
+ * NoAVX2 one. On a processor without that level the program would die of an
+ * illegal instruction somewhere in the title's start-up; instead it says
+ * which download this PC needs and stops.
+ *
+ * The check runs before any of the program's own initialisers (Windows: a C
+ * initialiser in .CRT$XIB, ahead of every C++ one; Linux: a constructor of
+ * priority 101, ahead of every default one), in this file, which is built
+ * for the baseline. Only the C runtime's start-up runs before it, and that
+ * asks the processor itself before it uses anything newer. */
+#if (defined(DOD3_X86_V3) || defined(DOD3_X86_V2)) && (defined(_WIN32) || defined(__linux__))
+#ifdef __linux__
 #include <cpuid.h>
-/* As the Windows check below: the same CPUID bits, and the OS saving the AVX
- * state (XGETBV). */
-__attribute__((target("xsave"))) static bool x86_v3_cpu(void)
-{
-    unsigned a, b, c1, d, b7, c7;
-    if (!__get_cpuid(1, &a, &b, &c1, &d) || !__get_cpuid_count(7, 0, &a, &b7, &c7, &d)) return false;
-    const bool os_avx = (c1 & (1u << 27)) && ((__builtin_ia32_xgetbv(0) & 6) == 6);
-    return os_avx && (c1 & (1u << 12)) /* FMA */ && (c1 & (1u << 22)) /* MOVBE */ &&
-           (b7 & (1u << 5)) /* AVX2 */ && (b7 & (1u << 3)) && (b7 & (1u << 8)) /* BMI1, BMI2 */;
-}
+#include <unistd.h>
 #endif
-#if defined(DOD3_X86_V3) && defined(_WIN32)
-/* The lifted code is built for x86-64-v3 (CMake DOD3_X86_LEVEL): main says so
- * at start, where the alternative is an illegal-instruction crash somewhere
- * in the title's start-up. */
-__attribute__((target("xsave"))) static bool x86_v3_cpu(void)
+static void x86_cpuid(unsigned leaf, unsigned r[4])
 {
-    int r1[4], r7[4];
-    __cpuidex(r1, 1, 0);
-    __cpuidex(r7, 7, 0);
-    const bool os_avx = (r1[2] & (1 << 27)) && ((_xgetbv(0) & 6) == 6);
-    return os_avx && (r1[2] & (1 << 12)) /* FMA */ && (r1[2] & (1 << 22)) /* MOVBE */ &&
-           (r7[1] & (1 << 5)) /* AVX2 */ && (r7[1] & (1 << 3)) && (r7[1] & (1 << 8)) /* BMI1, BMI2 */;
+#ifdef _WIN32
+    int x[4];
+    __cpuidex(x, (int)leaf, 0);
+    for (int i = 0; i < 4; i++) r[i] = (unsigned)x[i];
+#else
+    r[0] = r[1] = r[2] = r[3] = 0;
+    __get_cpuid_count(leaf, 0, &r[0], &r[1], &r[2], &r[3]);
+#endif
 }
+#if defined(DOD3_X86_V3)
+/* AVX2, FMA, BMI1/2 and MOVBE, and the system saving the AVX registers
+ * (XGETBV). */
+__attribute__((target("xsave"))) static bool x86_level_ok(void)
+{
+    unsigned r1[4], r7[4];
+    x86_cpuid(0, r1);
+    if (r1[0] < 7) return false;
+    x86_cpuid(1, r1);
+    x86_cpuid(7, r7);
+    const bool os_avx = (r1[2] & (1u << 27)) && ((__builtin_ia32_xgetbv(0) & 6) == 6);
+    return os_avx && (r1[2] & (1u << 12)) /* FMA */ && (r1[2] & (1u << 22)) /* MOVBE */ &&
+           (r7[1] & (1u << 5)) /* AVX2 */ && (r7[1] & (1u << 3)) && (r7[1] & (1u << 8)) /* BMI1, BMI2 */;
+}
+#ifdef _WIN32
+static const char kCpuMsg[] =
+    "This PC's processor (CPU) cannot run this version of Drakengard 3 Recompiled: it needs AVX2, FMA and "
+    "BMI2 (Intel Haswell, AMD Excavator or Zen, or newer).\n\n"
+    "Download the NoAVX2 version instead. On the releases page it is the file whose name ends in "
+    "-win64-NoAVX2.zip; it runs on older processors.\n\n"
+    "Open the releases page now?";
+#else
+static const char kCpuMsg[] =
+    "This PC's processor (CPU) cannot run this version of Drakengard 3 Recompiled: it needs AVX2, FMA and "
+    "BMI2 (Intel Haswell, AMD Excavator or Zen, or newer).\n\n"
+    "Download the NoAVX2 version instead. On the releases page it is the file whose name ends in "
+    "-linux-x86_64-NoAVX2.tar.gz; it runs on older processors:\n"
+    "https://github.com/soyjxck/dod3-recomp/releases";
+#endif
+#else
+/* SSSE3, SSE4.1, SSE4.2, POPCNT and CMPXCHG16B. */
+static bool x86_level_ok(void)
+{
+    unsigned r1[4];
+    x86_cpuid(1, r1);
+    const unsigned c1 = r1[2];
+    return (c1 & (1u << 9)) /* SSSE3 */ && (c1 & (1u << 19)) /* SSE4.1 */ && (c1 & (1u << 20)) /* SSE4.2 */ &&
+           (c1 & (1u << 23)) /* POPCNT */ && (c1 & (1u << 13)) /* CMPXCHG16B */;
+}
+static const char kCpuMsg[] =
+    "This PC's processor (CPU) is too old for Drakengard 3 Recompiled: even the NoAVX2 version needs SSE4.2 "
+    "and POPCNT (Intel Core i3/i5/i7 from 2008 on, AMD FX/Bulldozer or newer).";
+#endif
+/* The message, into dod3.log beside the executable as well, for a bug report. */
+static void x86_level_log(void)
+{
+#ifdef _WIN32
+    char path[MAX_PATH];
+    DWORD n = GetModuleFileNameA(NULL, path, MAX_PATH);
+    while (n > 0 && path[n - 1] != '\\' && path[n - 1] != '/') n--;
+    if (n == 0 || n + 9 > MAX_PATH) return;
+    memcpy(path + n, "dod3.log", 9);
+    HANDLE h = CreateFileA(path, FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) return;
+    DWORD w;
+    WriteFile(h, kCpuMsg, (DWORD)strlen(kCpuMsg), &w, NULL);
+    WriteFile(h, "\r\n", 2, &w, NULL);
+    CloseHandle(h);
+#else
+    char path[4096];
+    ssize_t n = readlink("/proc/self/exe", path, sizeof path - 16);
+    if (n <= 0) return;
+    while (n > 0 && path[n - 1] != '/') n--;
+    memcpy(path + n, "dod3.log", 9);
+    if (FILE* f = fopen(path, "a")) {
+        fprintf(f, "%s\n", kCpuMsg);
+        fclose(f);
+    }
+#endif
+}
+static void x86_level_gate(void)
+{
+    if (x86_level_ok()) return;
+    x86_level_log();
+#ifdef _WIN32
+#if defined(DOD3_X86_V3)
+    if (MessageBoxA(NULL, kCpuMsg, "Drakengard 3 Recompiled", MB_YESNO | MB_ICONERROR) == IDYES)
+        ShellExecuteA(NULL, "open", "https://github.com/soyjxck/dod3-recomp/releases", NULL, NULL, SW_SHOWNORMAL);
+#else
+    MessageBoxA(NULL, kCpuMsg, "Drakengard 3 Recompiled", MB_OK | MB_ICONERROR);
+#endif
+    ExitProcess(1);
+#else
+    fprintf(stderr, "%s\n", kCpuMsg);
+#if defined(DOD3_LINUX_DESKTOP)
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Drakengard 3 Recompiled", kCpuMsg, NULL);
+#endif
+    _exit(1);
+#endif
+}
+#ifdef _WIN32
+static int __cdecl x86_level_gate_xi(void)
+{
+    x86_level_gate();
+    return 0;
+}
+#pragma section(".CRT$XIB", long, read)
+extern "C" __declspec(allocate(".CRT$XIB")) int(__cdecl* const dod3_x86_level_gate)(void) = x86_level_gate_xi;
+#pragma comment(linker, "/include:dod3_x86_level_gate")
+#else
+__attribute__((constructor(101))) static void x86_level_gate_ctor(void) { x86_level_gate(); }
+#endif
 #endif
 
 /* dod3.ini: the player's settings, as KEY = VALUE lines (# and ; start a
@@ -2199,19 +2307,12 @@ int main(int argc, char** argv)
 #ifdef _WIN32
     win_stdio_init();
 #endif
-#if defined(DOD3_X86_V3) && (defined(_WIN32) || defined(__linux__))
-    /* Before anything else, setup included: the lifted code uses these. */
-    if (!x86_v3_cpu()) {
-        static const char msg[] =
-            "This build needs a CPU with AVX2, FMA and BMI2 (x86-64-v3: Intel Haswell "
-            "or AMD Excavator/Zen and newer). Rebuild with -DDOD3_X86_LEVEL= for older processors.";
-        fprintf(stderr, "%s\n", msg);
+    /* The processor was checked before main (x86_level_gate). */
 #ifdef _WIN32
-        MessageBoxA(NULL, msg, "Drakengard 3 Recompiled", MB_OK | MB_ICONERROR);
-#elif defined(DOD3_LINUX_DESKTOP)
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Drakengard 3 Recompiled", msg, NULL);
-#endif
-        return 1;
+    /* DOD3_CRT_FMA3=0: the C runtime's fma() without the FMA3 instruction, as
+     * on a processor that lacks it (see ab_crtfma3). */
+    if (const char* e = getenv("DOD3_CRT_FMA3")) {
+        if (e[0] == '0' && !e[1]) _set_FMA3_enable(0);
     }
 #endif
     /* No arguments -- a double-click, a shortcut -- or --setup: the release
@@ -2404,7 +2505,7 @@ int main(int argc, char** argv)
     pgo_writer_start();                 /* nothing unless DOD3_PGO=generate */
 #endif
 
-    printf("=== Drakengard 3 Recompiled %s (BLUS31197 %s) ===\n", DOD3_VERSION_STRING, DOD3_EBOOT_NAME);
+    printf("=== Drakengard 3 Recompiled %s (BLUS31197 %s) ===\n", DOD3_VERSION_SHOWN, DOD3_EBOOT_NAME);
 
     /* Drakengard 3's RHI appends commands behind a JUMP-to-self park and patches
      * the park shortly after. The toolkit's FIFO resyncs skip past such a park

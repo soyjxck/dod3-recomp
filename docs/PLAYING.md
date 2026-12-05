@@ -12,12 +12,32 @@ or Sony. Drakengard 3 and its assets belong to their owners.
 
 1. A computer:
 
-   - Windows 10 or 11, 64-bit, a GPU with Direct3D 12, and a CPU with AVX2
-     (Intel Haswell / AMD Zen or newer).
+   - Windows 10 or 11, 64-bit, and a GPU with Direct3D 12.
    - Or a Mac with Apple silicon (M1 or newer) on macOS 13 Ventura or newer.
-   - Or, experimentally, Linux on x86-64 with a CPU with AVX2, a Vulkan 1.3
-     driver (Mesa's RADV or ANV, or NVIDIA's), SDL2 and glibc 2.38 or newer
-     -- SteamOS on a Steam Deck has all of it.
+   - Or, experimentally, Linux on x86-64 with a Vulkan 1.3 driver (Mesa's
+     RADV or ANV, or NVIDIA's), SDL2 and glibc 2.38 or newer -- SteamOS on a
+     Steam Deck has all of it.
+
+   On Windows and Linux, the download depends on the CPU:
+
+   - CPUs with AVX2 take the normal download (`...-win64.zip`,
+     `...-linux-x86_64.tar.gz`). That is Intel Core 4th generation (Haswell,
+     2013) or newer, AMD Ryzen and every Zen CPU, AMD Excavator APUs, and
+     the Steam Deck.
+   - Older CPUs take the NoAVX2 download (`...-win64-NoAVX2.zip`,
+     `...-linux-x86_64-NoAVX2.tar.gz`). That is Intel Core 1st to 3rd
+     generation (Nehalem, Sandy Bridge, Ivy Bridge), Intel Pentium and
+     Celeron models without AVX, and AMD FX and other Bulldozer-family CPUs.
+     The NoAVX2 version is slower: it does the same work with older
+     instructions. The game still needs SSE4.2, so Intel Core 2 and AMD
+     Phenom cannot run it.
+   - To tell which one you have: start the normal download. On a CPU
+     without AVX2 it does not crash. It says that this PC needs the NoAVX2
+     download and offers to open the releases page. You can also look up
+     your CPU (Windows: Settings > System > About) and check whether its
+     specifications list AVX2.
+   - The launcher's version line says "(NoAVX2)" when you run that version.
+     Its updates fetch the NoAVX2 download again.
 
    About 16 GB of free disk space for the game, plus 10 GB more if you
    install the Japanese voice pack and about 3 GB for the Spanish

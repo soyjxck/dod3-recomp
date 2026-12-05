@@ -158,6 +158,34 @@ configure step stops if glslang is missing, as there would be no shaders.
 Each lifted unit takes several GB of memory to compile at `-O3`: on a 16 GB
 machine (a Steam Deck) build with `-j4` or fewer.
 
+### The NoAVX2 build
+
+Releases have a second Windows download, `...-win64-NoAVX2.zip`, and a
+second Linux one, `...-linux-x86_64-NoAVX2.tar.gz`. They are for processors
+without AVX2 (x86-64-v2: SSE4.2 and POPCNT). To make one, configure a build
+folder of its own with `-DDOD3_X86_LEVEL=x86-64-v2`:
+
+- the lifted PPU code is built for x86-64-v2. Every PowerPC `fmadd` becomes a
+  call to the C runtime's `fma()`, which uses the processor's FMA instruction
+  where it has one and an exact software routine where it does not. The
+  AltiVec helpers in `ppu_vmx.h` take their scalar forms;
+- the SPU code is built without `-mfma`. The SPU regions
+  (`tools/spu_regions.py`, AVX2 and FMA) are built as stubs, so the lifted
+  SPU code runs in their place;
+- the version says "NoAVX2" (launcher, log, file properties), and the
+  in-place updater fetches the `-win64-NoAVX2.zip` download;
+- `tools/package_win.sh` and `tools/package_linux.sh` read the level from
+  the build folder, name the package `-NoAVX2`, and run
+  `tools/check_noavx2.sh` on the program first. That script fails if the
+  program holds an FMA, AVX2, BMI2 or other VEX instruction outside code
+  that checks the processor before using it.
+
+The normal (x86-64-v3) program checks the processor before any of its own
+code runs. On a processor without AVX2 it says which download is needed and
+stops, so it never crashes with an illegal instruction.
+
+### Build time and options
+
 A clean build takes about 15 minutes, nearly all of it the lifted translation
 units; a header every lifted unit includes (`ppu_recomp.h`, `ppu_vm_fast.h`)
 rebuilds all of them. A build folder keeps `RECOMP_DIR` in its cache, so one
@@ -169,7 +197,7 @@ CMake options:
 |---|---|---|
 | `DOD3_EBOOT` | 101 | the version the lift is from. 100 builds the disc version instead (`elf/EBOOT.ELF`, `recompiled/`, `src/cpu/eboot.h`'s other column); kept for comparison, not maintained |
 | `RECOMP_DIR` | `recompiled_101` | the lifted PPU C++ |
-| `DOD3_X86_LEVEL` | x86-64-v3 | the lifted code's x86 level (clang-cl, and clang on Linux); empty for the baseline. The default needs AVX2, FMA and BMI2, and the executable checks for them at start |
+| `DOD3_X86_LEVEL` | x86-64-v3 | the lifted code's x86 level (clang-cl, and clang on Linux). The default needs AVX2, FMA and BMI2. `x86-64-v2` makes the NoAVX2 build (below). The executable checks for its level before anything else runs |
 | `PS3RECOMP_DLSS_SDK` | unset | a checkout of [NVIDIA's DLSS SDK](https://github.com/NVIDIA/DLSS): builds the Upscaling setting's DLSS (Windows). Give it the SDK's `DLSS` folder; `tools\build_win.bat` takes it from the environment variable of the same name. NVIDIA's licence does not let the SDK be kept in this repository; without it the build has every other upscaler, the launcher does not offer DLSS, and the renderer says so if DLSS is asked for |
 | `DOD3_INLINE_VM` | ON | inline the guest-memory fast path into the lifted code |
 | `DOD3_SYMBOLS` | ON | Windows: `/Z7` on the port's and the runtime's sources, `/DEBUG` at link, for the profiler and the crash handler |

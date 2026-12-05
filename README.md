@@ -86,10 +86,17 @@ If this helped you, consider [buying me a coffee](https://ko-fi.com/soyjack)
 
 What you need:
 
-- A PC with Windows 10 or 11 (64-bit), a GPU with Direct3D 12 and a CPU with
-  AVX2 (Intel Haswell / AMD Zen or newer), or a Mac with Apple silicon on
-  macOS 13 or newer. About 16 GB of free disk space, 10 GB more for the
-  Japanese voice pack and about 3 GB for the Spanish translation.
+- A PC with Windows 10 or 11 (64-bit) and a GPU with Direct3D 12, or a Mac
+  with Apple silicon on macOS 13 or newer. About 16 GB of free disk space,
+  10 GB more for the Japanese voice pack and about 3 GB for the Spanish
+  translation.
+- Which Windows download: `...-win64.zip` for a CPU with AVX2 (Intel Haswell
+  from 2013, AMD Zen or Excavator, or newer). For an older CPU, take
+  `...-win64-NoAVX2.zip` instead. That covers Intel Core 2nd and 3rd
+  generation (Sandy Bridge, Ivy Bridge), Intel Pentium and Celeron without
+  AVX, and AMD FX. It is slower (see [PLAYING](docs/PLAYING.md#what-you-need)).
+  If you are not sure, take the normal download: on a CPU without AVX2 it
+  says so and points to the other one.
 - Your copy of the game, US release, as either:
   - the disc (BLUS31197), dumped to a folder or a **decrypted** `.iso`
     ([PS3 Disc Dumper](https://github.com/13xforever/ps3-disc-dumper) writes

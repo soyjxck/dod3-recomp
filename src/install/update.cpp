@@ -500,7 +500,9 @@ void UpdateCheck::start()
             err = "not on this platform";
 #endif
         }
-        if (read) st->found = pick_release(json, update_current_version(), "-win64.zip", &st->release, &err);
+        /* Each kind of build fetches its own download: "-win64.zip", or the NoAVX2 build's "-win64-NoAVX2.zip"
+         * (gen/app_version.h). Neither name ends as the other does. */
+        if (read) st->found = pick_release(json, update_current_version(), DOD3_UPDATE_ASSET, &st->release, &err);
         if (st->found)
             fprintf(stderr, "[update] %s is out (this is %s)\n", st->release.label.c_str(),
                     update_current_version().c_str());
