@@ -301,7 +301,7 @@ in the environment wins over it.
   there: AMD's and Intel's from the build folder (or `DOD3_UPSCALER_DLLS`),
   NVIDIA's from the SDK the build was configured with (`DOD3_SHIP_DLSS=0`
   leaves it out). The script says which the package has.
-- macOS: `tools/build_mac_deps.sh` once (SDL2, glslang, SPIRV-Cross built for
+- macOS: `tools/build_mac_deps.sh` once (SDL3, glslang, SPIRV-Cross built for
   the deployment target), then `tools/package_mac.sh <version>` builds its own
   release tree and makes the signed `.app`.
 - Linux: `bash tools/package_linux.sh <version> [build folder]` packs

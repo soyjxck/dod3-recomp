@@ -3,7 +3,7 @@
 #
 #   tools/package_mac.sh v0.7.1-alpha
 #
-# Contents: "Drakengard 3 Recompiled.app" (the game and its installer, SDL2
+# Contents: "Drakengard 3 Recompiled.app" (the game and its installer, SDL3
 # inside it; in Contents/Resources the default dod3.ini, the controller
 # mappings, our own shaders (shaders/override), the shader cache of a
 # playthrough and an icon drawn by tools/make_icon.py), the player guide as
@@ -44,7 +44,7 @@ cmake -S . -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET="$target" \
     -DCMAKE_PREFIX_PATH="$deps" -DCMAKE_IGNORE_PREFIX_PATH="/opt/homebrew;/usr/local" \
     -DCMAKE_FIND_FRAMEWORK=LAST > "$build/package-configure.log"
-grep -E "SDL2:|Shaders:" "$build/package-configure.log" || true
+grep -E "SDL3:|Shaders:" "$build/package-configure.log" || true
 cmake --build "$build"
 bin="$build/dod3"
 if otool -L "$bin" | grep -E "/opt/homebrew|/usr/local" ; then echo "package_mac: links Homebrew"; exit 1; fi
@@ -66,7 +66,7 @@ fi
 rm -rf "$out" "dist/$name.zip"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/dod3"
-cp "$deps/lib/libSDL2-2.0.0.dylib" "$app/Contents/Frameworks/"
+cp "$deps/lib/libSDL3.0.dylib" "$app/Contents/Frameworks/"
 install_name_tool -add_rpath @executable_path/../Frameworks "$app/Contents/MacOS/dod3"
 # The build's own load paths: CMAKE_PREFIX_PATH makes CMake record deps/lib
 # as an rpath, an absolute path under this machine's home directory. Every
@@ -147,7 +147,7 @@ xattr -cr "$out"
 if grep -rq -e "/Users/" -e "$HOME" "$app"; then
     echo "package_mac: a home directory path is in the bundle:"; grep -rl -e "/Users/" -e "$HOME" "$app"; exit 1
 fi
-codesign --force -s - "$app/Contents/Frameworks/libSDL2-2.0.0.dylib"
+codesign --force -s - "$app/Contents/Frameworks/libSDL3.0.dylib"
 codesign --force -s - "$app"
 codesign --verify --deep --strict "$app"
 
@@ -169,8 +169,8 @@ cp third_party/rl_achievements/sdk/third_party/cjson/LICENSE "$out/LICENSE-cjson
 git show HEAD:recomplauncher.json > "$out/recomplauncher.json"
 {
   printf 'The libraries built into the app (tools/build_mac_deps.sh):\n'
-  printf '\n\nSDL 2 (libSDL2-2.0.0.dylib, controllers and audio): zlib License\n\n'
-  cat deps/src/SDL2/LICENSE.txt
+  printf '\n\nSDL 3 (libSDL3.0.dylib, controllers and audio): zlib License\n\n'
+  cat deps/src/SDL3/LICENSE.txt
   printf '\n\nglslang (shader translation)\n\n'
   cat deps/src/glslang/LICENSE.txt
   printf '\n\nSPIRV-Tools (shader translation): Apache License 2.0\n\n'
