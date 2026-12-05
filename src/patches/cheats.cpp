@@ -3,8 +3,9 @@
  * Japanese release (NetCheat/Artemis, BLJM61043 1.01; games24.blog.fc2.com),
  * found again in the 1.01 EBOOT by their byte patterns. Those codes rewrite
  * instructions; lifted code is not patched in memory, so here each is the
- * function the code patches, wrapped -- all three are reached only through a
- * vtable, so the function registry replaces them without a re-lift:
+ * function the code patches, wrapped -- all are reached only through a vtable
+ * (one through the script's table of natives), so the function registry
+ * replaces them without a re-lift:
  *
  *   DOD3_CHEAT_HEALTH=1   the player's health stays full.
  *   DOD3_CHEAT_INTONER=1  the player's Intoner (blood) gauge stays full.
@@ -20,6 +21,16 @@
  *       or the dragon in the sky.
  *   DOD3_CHEAT_ITEMS=1    items are not used up: RemoveItem(id, count)
  *       (func_00A6C560) takes a count of 0 -- the code nopped the subtraction.
+ *       Those are the items carried into a mission; the pause menu's Item
+ *       page takes one as it is used. The materials a weapon is upgraded with
+ *       are not among them: they are five counts of the save data
+ *       (m_iEvolutionBall), and the shop takes one in script alone, with an
+ *       `i--` (Sqex03ShopManager.Enhance) -- no function of the game's own in
+ *       between. So the script's `i--` (UObject::execSubtractSubtract_Int,
+ *       called through GNatives) is wrapped as well: where the variable it
+ *       counted down is one of those counts (the VM's GProperty is its
+ *       property, GPropAddr where it is), the one is put back, before the
+ *       script looks whether any is left. The upgrade's gold is paid as ever.
  *   DOD3_CHEAT_TIME=1     a mission's time limit stands still: its tick
  *       (func_009F3ED8), which takes the frame's time from the limit at +0xD4
  *       and uses it for nothing else, gets 0 -- the code nopped that fsubs.
@@ -103,6 +114,44 @@ void hook_item_remove(ppu_context* ctx)
     dod3_drain(ctx);
 }
 
+/* Is this object's name `want`? FName::Names is a pointer for each index; an
+ * entry's characters start at +8 (wide ones, which no property's name has,
+ * where its first word is odd). */
+bool named(uint32_t obj, const char* want)
+{
+    if (!readable(obj + DOD3_O_OBJECT_NAME, 4)) return false;
+    const uint32_t index = vm_read32(obj + DOD3_O_OBJECT_NAME), names = vm_read32(DOD3_A_GNAMES);
+    if (index >= vm_read32(DOD3_A_GNAMES + 4) || !readable(names + index * 4, 4)) return false;
+    const uint32_t entry = vm_read32(names + index * 4), n = (uint32_t)strlen(want) + 1;
+    if (!readable(entry, 8 + n) || (vm_read32(entry) & 1)) return false;
+    for (uint32_t i = 0; i < n; i++)
+        if (vm_read8(entry + 8 + i) != (uint8_t)want[i]) return false;
+    return true;
+}
+
+/* Is this property the save data's counts of upgrade materials? By its name,
+ * whose index is kept once it has been seen. */
+bool material_count(uint32_t prop)
+{
+    static uint32_t s_index;
+    if (!readable(prop + DOD3_O_OBJECT_NAME, 4)) return false;
+    if (s_index) return vm_read32(prop + DOD3_O_OBJECT_NAME) == s_index;
+    if (!named(prop, "m_iEvolutionBall")) return false;
+    s_index = vm_read32(prop + DOD3_O_OBJECT_NAME);
+    return true;
+}
+
+void hook_int_post_decrement(ppu_context* ctx)
+{
+    DOD3_FN_INT_POST_DECREMENT(ctx);
+    dod3_drain(ctx);
+    const uint32_t prop = vm_read32(DOD3_A_GPROPERTY), at = vm_read32(DOD3_A_GPROPADDR);
+    if (!prop || !material_count(prop) || !readable(at, 4)) return;
+    const int32_t left = (int32_t)vm_read32(at) + 1;
+    vm_write32(at, (uint32_t)left);
+    if (cheat_log()) fprintf(stderr, "[cheat] upgrade material at %08X: none taken, %d left\n", at, left);
+}
+
 void hook_time_limit_tick(ppu_context* ctx)
 {
     if (cheat_log()) {
@@ -145,6 +194,7 @@ void dod3_cheats_install()
     const bool items = cheat_on("DOD3_CHEAT_ITEMS"), time = cheat_on("DOD3_CHEAT_TIME");
     if (s_full || cheat_log()) ppu_register_function(DOD3_A_GAUGE_SET, hook_gauge_set);
     if (items) ppu_register_function(DOD3_A_ITEM_REMOVE, hook_item_remove);
+    if (items) ppu_register_function(DOD3_A_INT_POST_DECREMENT, hook_int_post_decrement);
     if (time) ppu_register_function(DOD3_A_TIME_LIMIT_TICK, hook_time_limit_tick);
     if (s_full || items || time)
         fprintf(stderr, "[cheat] on:%s%s%s%s\n", (s_full >> kHealth & 1) ? " health" : "",

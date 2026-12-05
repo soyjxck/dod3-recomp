@@ -151,7 +151,8 @@ executable when it has no console; the previous run is `dod3.prev.log`.
   composite's override again.
 - `DOD3_CHEAT_LOG=1`: what each cheat's wrapped call was asked for and
   what it came to (`src/patches/cheats.cpp`): every gauge change, the
-  player's marked, each item removal and the time limit's tick.
+  player's marked, each item removal, each upgrade material put back and
+  the time limit's tick.
 - `PS3_TROPHY_PREVIEW=<id>[,<id>]`: those trophies' pop-ups at boot, nothing
   recorded (with `PS3_GAMEDATA_ROOT` at an empty folder, your own unlocks
   are not read either). `RSX_OVERLAY=0` turns the host overlay off.
