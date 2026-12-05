@@ -7,8 +7,10 @@
 #include "imgui_internal.h"   /* RegisterUserTexture */
 
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <utility>
 
@@ -307,13 +309,36 @@ ImTextureData* load_art(const fs::path& base)
 
 /* ---- the kit ------------------------------------------------------------------ */
 
+bool Kit::touch_mouse = false;
+
+namespace {
+float g_slop = 8;            /* how far a finger may move, in pixels, and still have tapped */
+ImGuiID g_drag_window = 0;   /* the child the finger went down in */
+bool g_touch_env = false, g_touch_env_read = false;
+}  // namespace
+
+bool Kit::finger()
+{
+    if (!g_touch_env_read) {
+        const char* e = getenv("DOD3_TOUCH");
+        g_touch_env = e && e[0] == '1';
+        g_touch_env_read = true;
+    }
+    return touch_mouse || g_touch_env || ImGui::GetIO().MouseSource == ImGuiMouseSource_TouchScreen;
+}
+
 void Kit::begin_frame()
 {
     frames++;
     ImGuiIO& io = ImGui::GetIO();
     W = io.DisplaySize.x;
     H = io.DisplaySize.y;
-    s = H / 720.0f;
+    s = std::max(H / 720.0f, min_scale);
+    g_slop = px(8);
+    if (!io.MouseDown[0] && !io.MouseReleased[0]) g_drag_window = 0;
+    /* a finger lifted: the pointer is nowhere, so nothing stays lit under where it was */
+    if (io.MouseReleased[0] && io.MouseSource == ImGuiMouseSource_TouchScreen)
+        io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
     dt = io.DeltaTime > 0 ? io.DeltaTime : 1.0f / 60;
     now = ImGui::GetTime();
     ImGuiStyle& st = ImGui::GetStyle();
@@ -327,7 +352,27 @@ void Kit::begin_frame()
     if (cooldown > 0) cooldown--;
 }
 
-bool Kit::hit(const char* id, const ImVec2& size) { return ImGui::InvisibleButton(id, size, ImGuiButtonFlags_EnableNav); }
+bool Kit::hit(const char* id, const ImVec2& size)
+{
+    const bool pressed = ImGui::InvisibleButton(id, size, ImGuiButtonFlags_EnableNav);
+    if (!pressed) return false;
+    /* let go after a drag: the finger was moving the list, not pressing this */
+    const ImGuiIO& io = ImGui::GetIO();
+    return !(finger() && io.MouseReleased[0] && io.MouseDragMaxDistanceSqr[0] > g_slop * g_slop);
+}
+
+void Kit::drag_scroll()
+{
+    if (!finger()) return;
+    const ImGuiIO& io = ImGui::GetIO();
+    const ImGuiID here = ImGui::GetID("##dragscroll");
+    if (ImGui::IsMouseClicked(0) &&
+        ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem))
+        g_drag_window = here;
+    if (g_drag_window == here && io.MouseDown[0] && io.MouseDragMaxDistanceSqr[0] > g_slop * g_slop &&
+        ImGui::GetScrollMaxY() > 0)
+        ImGui::SetScrollY(std::clamp(ImGui::GetScrollY() - io.MouseDelta.y, 0.0f, ImGui::GetScrollMaxY()));
+}
 
 bool Kit::hot_item() { return ImGui::IsItemHovered() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible); }
 
@@ -405,10 +450,10 @@ float Kit::button_width(const char* label, float w) const
     return w > 0 ? px(w) : text_size(F.semibold, 15, label).x + px(36);
 }
 
-bool Kit::button(const char* label, float w, ButtonKind kind, bool enabled)
+bool Kit::button(const char* label, float w, ButtonKind kind, bool enabled, float design_h)
 {
     ImGui::PushID(label);
-    const float h = px(40);
+    const float h = px(design_h);
     const ImVec2 ts = text_size(F.semibold, 15, label);
     const ImVec2 sz(button_width(label, w), h);
     const ImVec2 p = ImGui::GetCursorScreenPos();
@@ -434,6 +479,8 @@ bool Kit::button(const char* label, float w, ButtonKind kind, bool enabled)
         fg = alpha(mix(kErr, kText, a), k);
     }
     dl->AddText(F.semibold, px(15), ImVec2(p.x + (sz.x - ts.x) / 2, p.y + (sz.y - ts.y) / 2), fg, label);
+    if (design_h > 40 && enabled && ImGui::IsItemFocused() && ImGui::GetIO().NavVisible)
+        dl->AddRect(p - ImVec2(px(3), px(3)), p + sz + ImVec2(px(3), px(3)), kText, px(12), 0, px(2));
     ImGui::PopID();
     return pressed && enabled;
 }

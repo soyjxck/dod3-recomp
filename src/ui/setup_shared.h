@@ -20,8 +20,9 @@
 
 namespace dod3setup {
 
-/* run_launcher's and run_installer's results (ui/ui.h); kGoOn: neither yet. */
-enum Result { kGoOn = -1, kPlay = 0, kQuit = 1, kGameFiles = 2 };
+/* run_launcher's and run_installer's results (ui/ui.h); kGoOn: neither yet;
+ * kDevice: the setup's own, its first page asking for the device pages. */
+enum Result { kGoOn = -1, kPlay = 0, kQuit = 1, kGameFiles = 2, kDevice = 3 };
 
 /* Files being recognised (identify), each on a thread of its own. */
 struct FileChecks {
@@ -86,6 +87,20 @@ bool known_mod(std::string_view id);   /* a part of kSpanish or kUndub */
 /* Where a mod package came from, for the line under its name: its file and
  * its content ID, whichever were kept ("" if neither). */
 std::string mod_source_line(const ModInfo& about);
+
+/* The device setup's pages (src/ui/device_setup.cpp) in a window that is
+ * open already, the desktop setup's: opened with its fonts and its picture,
+ * drawn a frame at a time (kGoOn; kPlay; kQuit for its Back), closed (its
+ * threads waited for), and freed. A picture the pages made themselves (the
+ * game's, read from the file found) is the caller's to delete, after
+ * ui_shutdown. */
+struct DevicePages;
+DevicePages* device_pages_open(const fs::path& base, const look::Fonts& fonts, ImTextureData* art);
+void device_pages_from_wizard(DevicePages* pages);   /* its first button is Back */
+int device_pages_frame(DevicePages* pages);
+void device_pages_close(DevicePages* pages);
+ImTextureData* device_pages_art(DevicePages* pages);
+void device_pages_free(DevicePages* pages);
 
 /* The environment variable `var` split at `sep`, empty parts left out. */
 std::vector<std::string> env_list(const char* var, char sep);

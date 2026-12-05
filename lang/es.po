@@ -43,7 +43,7 @@ msgstr "no se pudo escribir la lista de mods instalados (game/mods/installed.txt
 msgid "the PSN package's file list (PS3TOC.TXT) is not the one expected"
 msgstr "la lista de archivos del paquete de PSN (PS3TOC.TXT) no es la esperada"
 
-#: src/install/install.cpp src/install/iso.cpp
+#: src/install/install.cpp src/install/iso.cpp src/install/source.cpp
 msgid "could not write {1}"
 msgstr "no se pudo escribir {1}"
 
@@ -287,7 +287,7 @@ msgstr "este paquete de actualización no es la versión 1.01, o está dañado"
 msgid "this build plays version 1.00, which takes no update"
 msgstr "esta compilación ejecuta la versión 1.00, que no lleva actualización"
 
-#: src/install/install.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+#: src/install/install.cpp src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
 msgid "Update 1.01"
 msgstr "Actualización 1.01"
 
@@ -316,16 +316,16 @@ msgid "this EBOOT.ELF is not Drakengard 3's (BLUS31197) {1}"
 msgstr "este EBOOT.ELF no es el de Drakengard 3 (BLUS31197) {1}"
 
 #: src/install/install.cpp
+msgid "not a file or a folder"
+msgstr "no es un archivo ni una carpeta"
+
+#: src/install/install.cpp
 msgid "the DLC chapters' Japanese voices are for the 1.01 build"
 msgstr "las voces japonesas de los capítulos DLC son para la compilación 1.01"
 
 #: src/install/install.cpp
 msgid "Drakengard 3 disc (BLUS31197)"
 msgstr "Disco de Drakengard 3 (BLUS31197)"
-
-#: src/install/install.cpp
-msgid "not a file or a folder"
-msgstr "no es un archivo ni una carpeta"
 
 #: src/install/install.cpp
 msgid "EBOOT.BIN is not needed: the setup takes the game's executable from the update package"
@@ -467,7 +467,7 @@ msgstr "La instalación falló: {1}"
 msgid "The install finished, but the game is not ready to play."
 msgstr "La instalación terminó, pero el juego no está listo para jugar."
 
-#: src/install/install.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+#: src/install/install.cpp src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
 msgid "Installed"
 msgstr "Instalado"
 
@@ -484,16 +484,8 @@ msgid "the disc image has a file split over several extents, which is not suppor
 msgstr "la imagen de disco tiene un archivo dividido en varios fragmentos (extents), lo que no se admite"
 
 #: src/install/iso.cpp
-msgid "the disc image could not be opened"
-msgstr "no se pudo abrir la imagen de disco"
-
-#: src/install/iso.cpp
 msgid "this is not an ISO 9660 disc image"
 msgstr "no es una imagen de disco ISO 9660"
-
-#: src/install/iso.cpp
-msgid "the folder could not be read: {1}"
-msgstr "no se pudo leer la carpeta: {1}"
 
 #: src/install/iso.cpp
 msgid "no PS3_GAME/PARAM.SFO in this disc image: it is not a PS3 game disc, or it is still disc-encrypted"
@@ -527,7 +519,7 @@ msgstr "el EBOOT.BIN de esta carpeta no coincide con la edición admitida (BLUS3
 msgid "a read failed in {1} (the disc image is truncated?)"
 msgstr "falló una lectura en {1} (¿la imagen de disco está truncada?)"
 
-#: src/install/iso.cpp
+#: src/install/iso.cpp src/install/source.cpp
 msgid "a write failed for {1} (disk full?)"
 msgstr "falló una escritura en {1} (¿disco lleno?)"
 
@@ -597,10 +589,6 @@ msgstr "la tabla de archivos del paquete está dañada"
 msgid "the package names a file outside its folder"
 msgstr "el paquete nombra un archivo fuera de su carpeta"
 
-#: src/install/pkg.cpp
-msgid "cannot open {1}"
-msgstr "no se puede abrir {1}"
-
 #: src/install/pkg.cpp src/install/zip.cpp
 msgid "cannot write {1}"
 msgstr "no se puede escribir {1}"
@@ -665,6 +653,18 @@ msgstr "la tabla de segmentos del SELF está dañada"
 msgid "a segment of the SELF does not decompress (damaged, or the wrong keys)"
 msgstr "un segmento del SELF no se descomprime (está dañado o las claves no son las correctas)"
 
+#: src/install/source.cpp
+msgid "the folder could not be read: {1}"
+msgstr "no se pudo leer la carpeta: {1}"
+
+#: src/install/source.cpp
+msgid "the file could not be opened"
+msgstr "no se pudo abrir el archivo"
+
+#: src/install/source.cpp
+msgid "a read failed in {1}"
+msgstr "falló una lectura en {1}"
+
 #: src/install/update.cpp
 msgid "not an https address: {1}"
 msgstr "no es una dirección https: {1}"
@@ -697,7 +697,7 @@ msgstr "Comprobando la descarga"
 msgid "Unpacking"
 msgstr "Descomprimiendo"
 
-#: src/install/update.cpp src/ui/wizard.cpp
+#: src/install/update.cpp src/ui/device_setup.cpp src/ui/wizard.cpp
 msgid "Installing"
 msgstr "Instalando"
 
@@ -717,7 +717,7 @@ msgstr "No hay espacio suficiente en la unidad: la actualización necesita unos 
 msgid "Could not write {1}."
 msgstr "No se pudo escribir {1}."
 
-#: src/install/update.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+#: src/install/update.cpp src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
 msgid "Cancelled"
 msgstr "Cancelado"
 
@@ -805,6 +805,62 @@ msgstr "{1} del archivo comprimido está dañado"
 msgid "{1} in the archive is damaged (its checksum does not match)"
 msgstr "{1} del archivo comprimido está dañado (su suma de comprobación no coincide)"
 
+#: src/os/console/setup_console.cpp
+msgid "USB drive {1}"
+msgstr "Unidad USB {1}"
+
+#: src/os/console/setup_console.cpp src/os/device_desktop.cpp src/ui/device_setup.cpp
+msgid "Install folder"
+msgstr "Carpeta de instalación"
+
+#: src/os/console/setup_console.cpp
+msgid "The game's folder"
+msgstr "La carpeta del juego"
+
+#: src/os/console/setup_console.cpp src/os/device_desktop.cpp
+msgid "This device"
+msgstr "Este dispositivo"
+
+#: src/os/device_desktop.cpp
+msgid "USB drive ({1})"
+msgstr "Unidad USB ({1})"
+
+#: src/os/device_desktop.cpp
+msgid "Storage ({1})"
+msgstr "Almacenamiento ({1})"
+
+#: src/os/device_desktop.cpp
+msgid "Downloads"
+msgstr "Descargas"
+
+#: src/os/device_desktop.cpp
+msgid "Desktop"
+msgstr "Escritorio"
+
+#: src/os/device_desktop.cpp
+msgid "The folder your Drakengard 3 files are in"
+msgstr "La carpeta donde están tus archivos de Drakengard 3"
+
+#: src/os/device_desktop.cpp src/ui/wizard.cpp
+msgid "Add Drakengard 3 files"
+msgstr "Añadir archivos de Drakengard 3"
+
+#: src/os/device_desktop.cpp src/ui/wizard.cpp
+msgid "Drakengard 3 files (.iso, .pkg, .zip)"
+msgstr "Archivos de Drakengard 3 (.iso, .pkg, .zip)"
+
+#: src/os/device_desktop.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "All files"
+msgstr "Todos los archivos"
+
+#: src/os/device_desktop.cpp
+msgid "Home"
+msgstr "Carpeta personal"
+
+#: src/os/device_desktop.cpp
+msgid "Drive {1}"
+msgstr "Unidad {1}"
+
 #: src/patches/sysset.cpp
 msgid "Shadow Quality"
 msgstr "Calidad de las sombras"
@@ -884,6 +940,344 @@ msgstr "Salpicaduras y borde de salud baja sobre la pantalla."
 #: src/patches/sysset.cpp
 msgid "Border Only"
 msgstr "Solo el borde"
+
+#: src/ui/device_setup.cpp
+msgid "Picked by hand"
+msgstr "Elegido a mano"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Version {1}  ·  Setup"
+msgstr "Versión {1}  ·  Instalador"
+
+#: src/ui/device_setup.cpp
+msgid "Right: to the buttons"
+msgstr "Derecha: a los botones"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "PSN package"
+msgstr "Paquete de PSN"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Disc folder"
+msgstr "Carpeta del disco"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Disc image"
+msgstr "Imagen de disco"
+
+#: src/ui/device_setup.cpp
+msgid "Found"
+msgstr "Encontrado"
+
+#: src/ui/device_setup.cpp
+msgid "Several were found: press to choose which one to install."
+msgstr "Se encontraron varios: pulsa para elegir cuál instalar."
+
+#: src/ui/device_setup.cpp
+msgid "A copy was found too: press to install it over the one that is installed."
+msgstr "También se encontró una copia: pulsa para instalarla sobre la que ya está instalada."
+
+#: src/ui/device_setup.cpp
+msgid "Looking..."
+msgstr "Buscando..."
+
+#: src/ui/device_setup.cpp
+msgid "Wrong file"
+msgstr "Archivo incorrecto"
+
+#: src/ui/device_setup.cpp
+msgid "Missing"
+msgstr "Falta"
+
+#: src/ui/device_setup.cpp
+msgid "Rescan"
+msgstr "Volver a buscar"
+
+#: src/ui/device_setup.cpp
+msgid "Look in Another Folder..."
+msgstr "Buscar en otra carpeta..."
+
+#: src/ui/device_setup.cpp
+msgid "Pick Files..."
+msgstr "Elegir archivos..."
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Back"
+msgstr "Atrás"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Close"
+msgstr "Cerrar"
+
+#: src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Quit"
+msgstr "Salir"
+
+#: src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Play"
+msgstr "Jugar"
+
+#: src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Install"
+msgstr "Instalar"
+
+#: src/ui/device_setup.cpp
+msgid "This build cannot make the game's executable"
+msgstr "Esta versión no puede crear el ejecutable del juego"
+
+#: src/ui/device_setup.cpp
+msgid "It has no keys built in, and they cannot be typed in here. Install the game with the setup on a computer instead."
+msgstr "No trae las claves incorporadas y aquí no se pueden escribir. Instala el juego con el instalador en un ordenador."
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Game"
+msgstr "Juego"
+
+#: src/ui/device_setup.cpp
+msgid "Copy the disc (a decrypted .iso, or the folder holding PS3_GAME) or the US PSN package (.pkg) to the install folder:"
+msgstr "Copia el disco (un .iso descifrado o la carpeta que contiene PS3_GAME) o el paquete de PSN de EE. UU. (.pkg) a la carpeta de instalación:"
+
+#: src/ui/device_setup.cpp
+msgid "Copy the disc (a decrypted .iso, or the folder holding PS3_GAME) to the install folder:"
+msgstr "Copia el disco (un .iso descifrado o la carpeta que contiene PS3_GAME) a la carpeta de instalación:"
+
+#: src/ui/device_setup.cpp
+msgid "Copy the update package, UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg, to the install folder:"
+msgstr "Copia el paquete de la actualización, UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg, a la carpeta de instalación:"
+
+#: src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "DLC"
+msgstr "DLC"
+
+#: src/ui/device_setup.cpp
+msgid "None found"
+msgstr "No se encontró ninguno"
+
+#: src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "{1} of {2} installed"
+msgstr "{1} de {2} instalados"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Optional"
+msgstr "Opcional"
+
+#: src/ui/device_setup.cpp
+msgid "The DLC packages (.pkg) you own can be copied to the install folder too. No licence files are needed."
+msgstr "Los paquetes de DLC (.pkg) que tengas también se pueden copiar a la carpeta de instalación. No hacen falta archivos de licencia."
+
+#: src/ui/device_setup.cpp
+msgid "MODS"
+msgstr "MODS"
+
+#: src/ui/device_setup.cpp
+msgid "Needs the Japanese Voice Pack: copy its package to the install folder too."
+msgstr "Necesita el paquete de voces en japonés: copia también su paquete a la carpeta de instalación."
+
+#: src/ui/device_setup.cpp
+msgid "NOT USED"
+msgstr "SIN USAR"
+
+#: src/ui/device_setup.cpp
+msgid "LOOKED IN"
+msgstr "SE BUSCÓ EN"
+
+#: src/ui/device_setup.cpp
+msgid "Not there"
+msgstr "No está"
+
+#: src/ui/device_setup.cpp
+msgid "Choose in the window that has opened."
+msgstr "Elige en la ventana que se ha abierto."
+
+#: src/ui/device_setup.cpp
+msgid "Looking for your files..."
+msgstr "Buscando tus archivos..."
+
+#: src/ui/device_setup.cpp
+msgid "{1} file looked at"
+msgid_plural "{1} files looked at"
+msgstr[0] "{1} archivo examinado"
+msgstr[1] "{1} archivos examinados"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Not enough space. Free {1}, or install fewer DLC packs."
+msgstr "No hay espacio suficiente. Libera {1} o instala menos packs de DLC."
+
+#: src/ui/device_setup.cpp src/ui/launcher.cpp
+msgid "Needs {1}; {2} free."
+msgstr "Se necesitan {1}; hay {2} libres."
+
+#: src/ui/device_setup.cpp
+msgid "Needs {1}."
+msgstr "Necesita {1}."
+
+#: src/ui/device_setup.cpp
+msgid "Everything found is installed already."
+msgstr "Todo lo encontrado ya está instalado."
+
+#: src/ui/device_setup.cpp
+msgid "Copy the missing files, then press Rescan."
+msgstr "Copia los archivos que faltan y pulsa Volver a buscar."
+
+#: src/ui/device_setup.cpp
+msgid "Keep what is installed"
+msgstr "Conservar lo que está instalado"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Package"
+msgstr "Paquete"
+
+#: src/ui/device_setup.cpp
+msgid "The file picker could not be opened"
+msgstr "No se pudo abrir el selector de archivos"
+
+#: src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: src/ui/device_setup.cpp
+msgid "Look Here"
+msgstr "Buscar aquí"
+
+#: src/ui/device_setup.cpp
+msgid "Up one level"
+msgstr "Subir un nivel"
+
+#: src/ui/device_setup.cpp
+msgid "No folders in here."
+msgstr "Aquí no hay carpetas."
+
+#: src/ui/device_setup.cpp
+msgid "Only the first {1} folders are shown."
+msgstr "Solo se muestran las primeras {1} carpetas."
+
+#: src/ui/device_setup.cpp
+msgid "{1} file in this folder; the folders inside it are looked through too."
+msgid_plural "{1} files in this folder; the folders inside it are looked through too."
+msgstr[0] "{1} archivo en esta carpeta; también se busca en las carpetas que contiene."
+msgstr[1] "{1} archivos en esta carpeta; también se busca en las carpetas que contiene."
+
+#: src/ui/device_setup.cpp
+msgid "Choose where your files are. The folders inside the one you choose are looked through too."
+msgstr "Elige dónde están tus archivos. También se busca en las carpetas que contiene la que elijas."
+
+#: src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Cancelling..."
+msgstr "Cancelando..."
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "  ·  {1} MB/s  ·  about {2} min {3} s left"
+msgstr "  ·  {1} MB/s  ·  quedan unos {2} min {3} s"
+
+#: src/ui/device_setup.cpp
+msgid "Leave the device on until it has finished. Cancel takes out the part that is being installed and keeps the parts before it."
+msgstr "Deja el dispositivo encendido hasta que termine. Cancelar retira la parte que se está instalando y conserva las anteriores."
+
+#: src/ui/device_setup.cpp
+msgid "Delete the Files Switched On"
+msgstr "Borrar los archivos activados"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Add More"
+msgstr "Añadir más"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Drakengard 3 is ready to play."
+msgstr "Drakengard 3 está listo para jugar."
+
+#: src/ui/device_setup.cpp
+msgid "The game and update 1.01"
+msgstr "El juego y la actualización 1.01"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "The game"
+msgstr "El juego"
+
+#: src/ui/device_setup.cpp
+msgid "{1} of {2} DLC"
+msgstr "{1} de {2} DLC"
+
+#: src/ui/device_setup.cpp
+msgid "{1} mod"
+msgid_plural "{1} mods"
+msgstr[0] "{1} mod"
+msgstr[1] "{1} mods"
+
+#: src/ui/device_setup.cpp
+msgid "FREE UP SPACE"
+msgstr "LIBERAR ESPACIO"
+
+#: src/ui/device_setup.cpp
+msgid "The game is installed, so the files it was installed from are not needed any more. Switch off any you want to keep."
+msgstr "El juego está instalado, así que los archivos desde los que se instaló ya no hacen falta. Desactiva los que quieras conservar."
+
+#: src/ui/device_setup.cpp
+msgid "{1} freed"
+msgstr "{1} liberados"
+
+#: src/ui/device_setup.cpp
+msgid "{1} file could not be deleted."
+msgid_plural "{1} files could not be deleted."
+msgstr[0] "No se pudo borrar {1} archivo."
+msgstr[1] "No se pudieron borrar {1} archivos."
+
+#: src/ui/device_setup.cpp
+msgid "{1} file, {2}, would be deleted for good."
+msgid_plural "{1} files, {2}, would be deleted for good."
+msgstr[0] "Se borraría para siempre {1} archivo, {2}."
+msgstr[1] "Se borrarían para siempre {1} archivos, {2}."
+
+#: src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "The part that was being installed has been taken out again; the parts before it stay."
+msgstr "Lo que se estaba instalando se retiró; lo instalado antes se conserva."
+
+#: src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Game Files"
+msgstr "Archivos del juego"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Drakengard 3 is installed. Add DLC here, or replace any of the game's files."
+msgstr "Drakengard 3 está instalado. Añade DLC aquí o reemplaza cualquier archivo del juego."
+
+#: src/ui/device_setup.cpp
+msgid "Copy your own game files to the install folder, or plug in a drive that has them."
+msgstr "Copia tus propios archivos del juego a la carpeta de instalación, o conecta una unidad que los tenga."
+
+#: src/ui/device_setup.cpp
+msgid "Choose the Game"
+msgstr "Elige el juego"
+
+#: src/ui/device_setup.cpp
+msgid "Choose the Update"
+msgstr "Elige la actualización"
+
+#: src/ui/device_setup.cpp
+msgid "Several were found. Choose the one to install."
+msgstr "Se encontraron varios. Elige cuál instalar."
+
+#: src/ui/device_setup.cpp
+msgid "Look in Another Folder"
+msgstr "Buscar en otra carpeta"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "The game's files are copied beside the game; this takes a few minutes."
+msgstr "Los archivos del juego se copian junto al programa; esto tarda unos minutos."
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "From now on the game opens on its launcher: Play, and the mods, the DLC and the settings."
+msgstr "A partir de ahora, el juego se abre en su lanzador: Jugar, además de los mods, el DLC y los ajustes."
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Installation Failed"
+msgstr "Error de instalación"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Nothing more was installed."
+msgstr "No se instaló nada más."
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Something went wrong while installing."
+msgstr "Algo salió mal durante la instalación."
 
 #: src/ui/launcher.cpp
 msgid "Display"
@@ -1169,10 +1563,6 @@ msgstr "Desactivado: el juego se inicia sin él. Sus archivos se conservan para 
 msgid "Drakengard 3 packages and archives (.pkg, .zip)"
 msgstr "Paquetes y archivos comprimidos de Drakengard 3 (.pkg, .zip)"
 
-#: src/ui/launcher.cpp src/ui/wizard.cpp
-msgid "All files"
-msgstr "Todos los archivos"
-
 #: src/ui/launcher.cpp
 msgid "{1}: this is the game itself. To install it again, use Game Files."
 msgstr "{1}: esto es el juego en sí. Para instalarlo de nuevo, usa Archivos del juego."
@@ -1228,24 +1618,8 @@ msgid "{1} fps"
 msgstr "{1} fps"
 
 #: src/ui/launcher.cpp src/ui/wizard.cpp
-msgid "Play"
-msgstr "Jugar"
-
-#: src/ui/launcher.cpp
-msgid "Setup"
-msgstr "Instalación"
-
-#: src/ui/launcher.cpp src/ui/wizard.cpp
 msgid "Mods"
 msgstr "Mods"
-
-#: src/ui/launcher.cpp src/ui/wizard.cpp
-msgid "{1} of {2} installed"
-msgstr "{1} de {2} instalados"
-
-#: src/ui/launcher.cpp src/ui/wizard.cpp
-msgid "DLC"
-msgstr "DLC"
 
 #: src/ui/launcher.cpp
 msgid "Settings"
@@ -1255,10 +1629,6 @@ msgstr "Ajustes"
 msgid "Trophies"
 msgstr "Trofeos"
 
-#: src/ui/launcher.cpp src/ui/wizard.cpp
-msgid "Quit"
-msgstr "Salir"
-
 #: src/ui/launcher.cpp
 msgid "Version {1}"
 msgstr "Versión {1}"
@@ -1266,10 +1636,6 @@ msgstr "Versión {1}"
 #: src/ui/launcher.cpp
 msgid "Update to {1}"
 msgstr "Actualizar a {1}"
-
-#: src/ui/launcher.cpp src/ui/wizard.cpp
-msgid "Game Files"
-msgstr "Archivos del juego"
 
 #: src/ui/launcher.cpp
 msgid "Credits"
@@ -1286,50 +1652,6 @@ msgstr "Falta la actualización"
 #: src/ui/launcher.cpp
 msgid "Installed{1}{2} of {3} DLC"
 msgstr "Instalado{1}{2} de {3} DLC"
-
-#: src/ui/launcher.cpp src/ui/wizard.cpp
-msgid "The game"
-msgstr "El juego"
-
-#: src/ui/launcher.cpp src/ui/wizard.cpp
-msgid "Installed"
-msgstr "Instalado"
-
-#: src/ui/launcher.cpp src/ui/wizard.cpp
-msgid "Needed"
-msgstr "Falta"
-
-#: src/ui/launcher.cpp src/ui/look.cpp src/ui/wizard.cpp
-msgid "{1} of {2}"
-msgstr "{1} de {2}"
-
-#: src/ui/launcher.cpp
-msgid "The game is installed. To add DLC, put the packages in the install folder below."
-msgstr "El juego está instalado. Para añadir DLC, pon los paquetes en la carpeta de instalación de abajo."
-
-#: src/ui/launcher.cpp
-msgid "Put your own copy of the game in the install folder below, then come back here."
-msgstr "Pon tu propia copia del juego en la carpeta de instalación de abajo y vuelve aquí."
-
-#: src/ui/launcher.cpp
-msgid "THE INSTALL FOLDER"
-msgstr "LA CARPETA DE INSTALACIÓN"
-
-#: src/ui/launcher.cpp
-msgid "The disc: a decrypted .iso, or the folder that holds PS3_GAME. Or the US PSN package (.pkg)."
-msgstr "El disco: un .iso descifrado, o la carpeta que contiene PS3_GAME. O el paquete PSN de EE. UU. (.pkg)."
-
-#: src/ui/launcher.cpp
-msgid "The 1.01 update package: UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg"
-msgstr "El paquete de la actualización 1.01: UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg"
-
-#: src/ui/launcher.cpp
-msgid "DLC packages you own (UP0082-NPUB31251_00-...), if you like."
-msgstr "Los paquetes de DLC que tengas (UP0082-NPUB31251_00-...), si quieres."
-
-#: src/ui/launcher.cpp
-msgid "Or make the whole folder on a computer instead: the setup of the Windows, macOS or Linux release has Prepare for PS5."
-msgstr "O crea la carpeta entera en un ordenador: el instalador de la versión para Windows, macOS o Linux tiene Preparar para PS5."
 
 #: src/ui/launcher.cpp
 msgid "This port of the game."
@@ -1473,28 +1795,12 @@ msgid "All the installed mods are removed, and the update installed again."
 msgstr "Se desinstalan todos los mods instalados y se vuelve a instalar la actualización."
 
 #: src/ui/launcher.cpp
-msgid "Needs {1}; {2} free."
-msgstr "Se necesitan {1}; hay {2} libres."
-
-#: src/ui/launcher.cpp
 msgid "Not enough space on the drive."
 msgstr "No hay espacio suficiente en la unidad."
-
-#: src/ui/launcher.cpp src/ui/wizard.cpp
-msgid "Install"
-msgstr "Instalar"
 
 #: src/ui/launcher.cpp
 msgid "Add files"
 msgstr "Añadir archivos"
-
-#: src/ui/launcher.cpp src/ui/wizard.cpp
-msgid "Cancel"
-msgstr "Cancelar"
-
-#: src/ui/launcher.cpp src/ui/wizard.cpp
-msgid "Cancelling..."
-msgstr "Cancelando..."
 
 #: src/ui/launcher.cpp
 msgid "Removed"
@@ -1503,10 +1809,6 @@ msgstr "Desinstalado"
 #: src/ui/launcher.cpp src/ui/wizard.cpp
 msgid "Failed"
 msgstr "Error"
-
-#: src/ui/launcher.cpp src/ui/wizard.cpp
-msgid "The part that was being installed has been taken out again; the parts before it stay."
-msgstr "Lo que se estaba instalando se retiró; lo instalado antes se conserva."
 
 #: src/ui/launcher.cpp
 msgid "{1} is out: Update, at the bottom"
@@ -1523,6 +1825,10 @@ msgstr "{1} de {2} archivos"
 #: src/ui/launcher.cpp
 msgid "Its SHA-256 against the one GitHub lists"
 msgstr "Su SHA-256 frente al que indica GitHub"
+
+#: src/ui/launcher.cpp src/ui/look.cpp src/ui/wizard.cpp
+msgid "{1} of {2}"
+msgstr "{1} de {2}"
 
 #: src/ui/launcher.cpp
 msgid "The launcher starts again when it is done."
@@ -1612,10 +1918,6 @@ msgstr "Una versión más reciente del port, desde su página de GitHub."
 #: src/ui/launcher.cpp
 msgid "The work this port is built on."
 msgstr "El trabajo sobre el que se construye este port."
-
-#: src/ui/launcher.cpp
-msgid "Your game, installed on the console from your own files."
-msgstr "Tu juego, instalado en la consola desde tus propios archivos."
 
 #: src/ui/launcher.cpp
 msgid "Saved to dod3.ini as you change them; used at the next start."
@@ -2104,14 +2406,6 @@ msgid "Show Hidden"
 msgstr "Mostrar ocultos"
 
 #: src/ui/wizard.cpp
-msgid "Add Drakengard 3 files"
-msgstr "Añadir archivos de Drakengard 3"
-
-#: src/ui/wizard.cpp
-msgid "Drakengard 3 files (.iso, .pkg, .zip)"
-msgstr "Archivos de Drakengard 3 (.iso, .pkg, .zip)"
-
-#: src/ui/wizard.cpp
 msgid "The folder that holds PS3_GAME, or a mod's folder"
 msgstr "La carpeta que contiene PS3_GAME, o la carpeta de un mod"
 
@@ -2126,10 +2420,6 @@ msgstr "Añadido"
 #: src/ui/wizard.cpp
 msgid "Required"
 msgstr "Obligatorio"
-
-#: src/ui/wizard.cpp
-msgid "Optional"
-msgstr "Opcional"
 
 #: src/ui/wizard.cpp
 msgid "The disc, as a decrypted .iso or the folder holding PS3_GAME; or the US PSN package (.pkg)."
@@ -2180,12 +2470,20 @@ msgid "Installing to "
 msgstr "Se instalará en "
 
 #: src/ui/wizard.cpp
-msgid "Installed. Add it again to replace it."
-msgstr "Instalado. Vuelve a añadirlo para reemplazarlo."
+msgid "Find My Files Automatically"
+msgstr "Buscar mis archivos automáticamente"
 
 #: src/ui/wizard.cpp
-msgid "Game"
-msgstr "Juego"
+msgid "Looks for them in the install folder, your downloads and removable drives. Works with a controller or a touch screen alone."
+msgstr "Los busca en la carpeta de instalación, en tus descargas y en las unidades extraíbles. Funciona solo con un mando o una pantalla táctil."
+
+#: src/ui/wizard.cpp
+msgid "Needed"
+msgstr "Falta"
+
+#: src/ui/wizard.cpp
+msgid "Installed. Add it again to replace it."
+msgstr "Instalado. Vuelve a añadirlo para reemplazarlo."
 
 #: src/ui/wizard.cpp
 msgid "The disc (BLUS31197) or the US PSN package (NPUB31251)"
@@ -2204,24 +2502,8 @@ msgid "Add a decrypted .iso with Add Files, or the folder holding PS3_GAME with 
 msgstr "Añade un .iso descifrado con Añadir archivos, o la carpeta que contiene PS3_GAME con Añadir carpeta."
 
 #: src/ui/wizard.cpp
-msgid "PSN package"
-msgstr "Paquete de PSN"
-
-#: src/ui/wizard.cpp
-msgid "Disc folder"
-msgstr "Carpeta del disco"
-
-#: src/ui/wizard.cpp
-msgid "Disc image"
-msgstr "Imagen de disco"
-
-#: src/ui/wizard.cpp
 msgid "Add the update package (.pkg) with Add Files: the disc release's, which the PSN release takes too."
 msgstr "Añade el paquete de la actualización (.pkg) con Añadir archivos: el de la edición en disco, que también usa la edición de PSN."
-
-#: src/ui/wizard.cpp
-msgid "Package"
-msgstr "Paquete"
 
 #: src/ui/wizard.cpp
 msgid "STORY"
@@ -2354,20 +2636,8 @@ msgid "To "
 msgstr "Destino: "
 
 #: src/ui/wizard.cpp
-msgid "Not enough space. Free {1}, or install fewer DLC packs."
-msgstr "No hay espacio suficiente. Libera {1} o instala menos packs de DLC."
-
-#: src/ui/wizard.cpp
-msgid "  ·  {1} MB/s  ·  about {2} min {3} s left"
-msgstr "  ·  {1} MB/s  ·  quedan unos {2} min {3} s"
-
-#: src/ui/wizard.cpp
 msgid "none"
 msgstr "ninguno"
-
-#: src/ui/wizard.cpp
-msgid "From now on the game opens on its launcher: Play, and the mods, the DLC and the settings."
-msgstr "A partir de ahora, el juego se abre en su lanzador: Jugar, además de los mods, el DLC y los ajustes."
 
 #: src/ui/wizard.cpp
 msgid "Choose the port's PS5 folder (PPSA93100, from the PS5 release) with Choose Port."
@@ -2471,14 +2741,6 @@ msgid "Install"
 msgstr "Instalación"
 
 #: src/ui/wizard.cpp
-msgid "Version {1}  ·  Setup"
-msgstr "Versión {1}  ·  Instalador"
-
-#: src/ui/wizard.cpp
-msgid "Add More"
-msgstr "Añadir más"
-
-#: src/ui/wizard.cpp
 msgid "Prepare for PS5..."
 msgstr "Preparar para PS5..."
 
@@ -2499,16 +2761,8 @@ msgid "Where to make the PPSA93100 folder (a USB drive, for example)"
 msgstr "Dónde crear la carpeta PPSA93100 (una memoria USB, por ejemplo)"
 
 #: src/ui/wizard.cpp
-msgid "Close"
-msgstr "Cerrar"
-
-#: src/ui/wizard.cpp
 msgid "Next"
 msgstr "Siguiente"
-
-#: src/ui/wizard.cpp
-msgid "Back"
-msgstr "Atrás"
 
 #: src/ui/wizard.cpp
 msgid "Skip"
@@ -2517,10 +2771,6 @@ msgstr "Omitir"
 #: src/ui/wizard.cpp
 msgid "Prepare"
 msgstr "Preparar"
-
-#: src/ui/wizard.cpp
-msgid "Drakengard 3 is installed. Add DLC here, or replace any of the game's files."
-msgstr "Drakengard 3 está instalado. Añade DLC aquí o reemplaza cualquier archivo del juego."
 
 #: src/ui/wizard.cpp
 msgid "Drakengard 3 Recompiled installs the game from your own copy of it."
@@ -2555,26 +2805,6 @@ msgid "Nothing new to install."
 msgstr "No hay nada nuevo que instalar."
 
 #: src/ui/wizard.cpp
-msgid "The game's files are copied beside the game; this takes a few minutes."
-msgstr "Los archivos del juego se copian junto al programa; esto tarda unos minutos."
-
-#: src/ui/wizard.cpp
-msgid "Drakengard 3 is ready to play."
-msgstr "Drakengard 3 está listo para jugar."
-
-#: src/ui/wizard.cpp
-msgid "Nothing more was installed."
-msgstr "No se instaló nada más."
-
-#: src/ui/wizard.cpp
-msgid "Installation Failed"
-msgstr "Error de instalación"
-
-#: src/ui/wizard.cpp
-msgid "Something went wrong while installing."
-msgstr "Algo salió mal durante la instalación."
-
-#: src/ui/wizard.cpp
 msgid "Prepare for PS5"
 msgstr "Preparar para PS5"
 
@@ -2590,3 +2820,25 @@ msgstr "El port y tu juego instalado, en una sola carpeta para una PlayStation 5
 #~ msgstr "Cómo se amplía una imagen dibujada más pequeña que la ventana. FSR 1.0 es más nítido."
 #~ msgid "Standard"
 #~ msgstr "Estándar"
+#~ msgid "the disc image could not be opened"
+#~ msgstr "no se pudo abrir la imagen de disco"
+#~ msgid "cannot open {1}"
+#~ msgstr "no se puede abrir {1}"
+#~ msgid "Setup"
+#~ msgstr "Instalación"
+#~ msgid "The game is installed. To add DLC, put the packages in the install folder below."
+#~ msgstr "El juego está instalado. Para añadir DLC, pon los paquetes en la carpeta de instalación de abajo."
+#~ msgid "Put your own copy of the game in the install folder below, then come back here."
+#~ msgstr "Pon tu propia copia del juego en la carpeta de instalación de abajo y vuelve aquí."
+#~ msgid "THE INSTALL FOLDER"
+#~ msgstr "LA CARPETA DE INSTALACIÓN"
+#~ msgid "The disc: a decrypted .iso, or the folder that holds PS3_GAME. Or the US PSN package (.pkg)."
+#~ msgstr "El disco: un .iso descifrado, o la carpeta que contiene PS3_GAME. O el paquete PSN de EE. UU. (.pkg)."
+#~ msgid "The 1.01 update package: UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg"
+#~ msgstr "El paquete de la actualización 1.01: UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg"
+#~ msgid "DLC packages you own (UP0082-NPUB31251_00-...), if you like."
+#~ msgstr "Los paquetes de DLC que tengas (UP0082-NPUB31251_00-...), si quieres."
+#~ msgid "Or make the whole folder on a computer instead: the setup of the Windows, macOS or Linux release has Prepare for PS5."
+#~ msgstr "O crea la carpeta entera en un ordenador: el instalador de la versión para Windows, macOS o Linux tiene Preparar para PS5."
+#~ msgid "Your game, installed on the console from your own files."
+#~ msgstr "Tu juego, instalado en la consola desde tus propios archivos."

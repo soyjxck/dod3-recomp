@@ -15,6 +15,12 @@
  * (install/console_package.h; hard links where the drive allows, copies
  * elsewhere), and read back.
  *
+ * The Welcome page also has Find My Files Automatically: the device setup's
+ * pages (src/ui/device_setup.cpp) in this window, which look for the files
+ * in a few folders instead of asking for each -- and are used with a pad or
+ * a touch screen alone, where the system's file dialog is not (a handheld
+ * in its game mode). With DOD3_DEVICE_UI=1 they are the whole setup.
+ *
  * It looks as the launcher does (ui/look.h): the title and the steps on the
  * left, the page in a panel on the right, over the game's key art -- the
  * install's, or on a first install the game's own as soon as it is added
@@ -24,7 +30,9 @@
  * DOD3_SETUP_AUTO=<n> presses the primary button of the next n pages; with
  * DOD3_SETUP_GRAB=<prefix>, every page is saved as <prefix>_<n>.ppm (the
  * platform's grab: <prefix>.req -> <prefix>.ppm), DOD3_SETUP_GRAB_AT=<n>
- * frames after it opens (40). DOD3_SETUP_PAGE=ps5 opens on Prepare for PS5;
+ * frames after it opens (40). DOD3_SETUP_FIND=1 presses Find My Files
+ * Automatically on the Welcome page (the device pages then take their own
+ * DOD3_DEVICE_SCRIPT). DOD3_SETUP_PAGE=ps5 opens on Prepare for PS5;
  * DOD3_SETUP_PS5_PORT=<folder> is the port's PS5 folder (by default the
  * install's PPSA93100, if there is one) and DOD3_SETUP_PS5_DIR=<folder> the
  * folder it writes PPSA93100 in (by default the install's ps5 folder). The
@@ -36,6 +44,7 @@
 #include "ui/setup_shared.h"   /* the files added and the install, on their own threads */
 #include "install/install.h"
 #include "install/console_package.h"   /* Prepare for PS5: the game as a folder for the console */
+#include "install/device.h"    /* device_mode */
 #include "install/crypto.h"    /* to_hex */
 #include "lang.h"              /* tr: the text in the player's language */
 #include "util.h"
@@ -206,7 +215,10 @@ struct Wizard : Kit {
         std::string grab;
         int grab_at = 40, grabs = 0;
         int auto_left = 0;   /* the primary buttons still to press */
+        bool find = false;   /* Find My Files Automatically still to press */
     } tests;
+
+    bool want_device = false;   /* Find My Files Automatically was pressed */
 
     void go(Page p)
     {
@@ -418,6 +430,17 @@ struct Wizard : Kit {
                                "in the files you add."));
         ImGui::Dummy(ImVec2(0, px(2)));
         path_line(F.regular, 13, kFaint, have.ready() ? tr("Installed in ") : tr("Installing to "), base);
+        /* the files looked for, in place of being asked for one by one (device_setup.cpp) */
+        ImGui::Dummy(ImVec2(0, px(8)));
+        if (button(tr("Find My Files Automatically"), 0)) want_device = true;
+        if (tests.find && page_frames >= std::max(45, tests.grab_at + 5)) {   /* DOD3_SETUP_FIND: pressed by a test */
+            tests.find = false;
+            want_device = true;
+        }
+        ImGui::Dummy(ImVec2(0, px(2)));
+        para(F.regular, 13, kFaint,
+             tr("Looks for them in the install folder, your downloads and removable drives. Works with a controller "
+                "or a touch screen alone."));
     }
 
     void game_card(const char* title, const char* id_line, const char* need, const Source& src, bool installed,
@@ -1282,10 +1305,12 @@ struct Wizard : Kit {
         }
         ImGui::Dummy(ImVec2(0, px(4)));
         ImGui::EndChild();
-        const int result = foot(body, size);
+        int result = foot(body, size);
         if (page == before) page_new = false;   /* a page just opened focuses its primary button next frame */
         ImGui::End();
         toast_draw();
+        if (want_device && result == kGoOn) result = kDevice;
+        want_device = false;
         return result;
     }
 };
@@ -1294,6 +1319,7 @@ struct Wizard : Kit {
 
 int run_installer(const fs::path& base)
 {
+    if (device_mode()) return run_device_setup(base);
     if (!ui_init("Drakengard 3 Recompiled Setup", 1280, 720, "", 17.0f)) return -1;
     look::style();
     Wizard w;
@@ -1309,6 +1335,7 @@ int run_installer(const fs::path& base)
     if (const char* p = getenv("DOD3_SETUP_PAGE"); p && !strcmp(p, "ps5")) w.go(Page::Ps5);
     w.art = look::load_art(base);
     if (const char* a = getenv("DOD3_SETUP_AUTO")) w.tests.auto_left = atoi(a);
+    if (const char* f = getenv("DOD3_SETUP_FIND")) w.tests.find = f[0] == '1';
     if (const char* g = getenv("DOD3_SETUP_GRAB")) w.tests.grab = g;
     if (const char* g = getenv("DOD3_SETUP_GRAB_AT")) w.tests.grab_at = std::max(21, atoi(g));   /* the request goes 20 frames before */
     std::vector<fs::path> paths;
@@ -1323,13 +1350,37 @@ int run_installer(const fs::path& base)
         if (fs::exists(keys_file(base), ec) && keys_load(keys_file(base), &k, &err)) w.fill_boxes(k);
     }
     int result = kQuit;
+    DevicePages* device = nullptr;   /* the device setup's pages, while they have the window */
+    std::vector<ImTextureData*> device_art;
     while (ui_frame_begin()) {
-        const int r = w.frame();
+        int r = device ? device_pages_frame(device) : w.frame();
         ui_frame_end();
+        if (device && r != kGoOn) {   /* its Back: the setup's own pages again, with what is installed now */
+            device_pages_close(device);
+            if (ImTextureData* made = device_pages_art(device)) {
+                device_art.push_back(made);
+                if (!w.art) w.art = made;
+            }
+            device_pages_free(device);
+            device = nullptr;
+            w.have = installed(base);
+            w.abouts.clear();
+            w.cooldown = 6;
+            if (r != kPlay) r = kGoOn;
+        } else if (r == kDevice) {
+            device = device_pages_open(base, w.F, w.art);
+            device_pages_from_wizard(device);
+            r = kGoOn;
+        }
         if (r != kGoOn) {
             result = r;
             break;
         }
+    }
+    if (device) {
+        device_pages_close(device);
+        if (ImTextureData* made = device_pages_art(device)) device_art.push_back(made);
+        device_pages_free(device);
     }
     w.job.stop();   /* the window was closed mid-install: the install stops first */
     w.ps5.stop();   /* ...and Prepare for PS5, which leaves what it wrote */
@@ -1337,8 +1388,9 @@ int run_installer(const fs::path& base)
     if (w.running_gen >= 0) w.key_check.wait();
     if (w.art_loading) w.art_job.wait();
     if (w.ps5_looking) w.ps5_look_job.wait();
-    ui_shutdown();   /* the backend lets go of the picture's texture */
-    delete w.art;
+    ui_shutdown();   /* the backend lets go of the pictures' textures */
+    if (std::find(device_art.begin(), device_art.end(), w.art) == device_art.end()) delete w.art;
+    for (ImTextureData* t : device_art) delete t;
     return result == kPlay && installed(base).ready() ? kPlay : kQuit;
 }
 

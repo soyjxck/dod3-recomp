@@ -343,7 +343,7 @@ set(IMGUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui")
 set(SETUP_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/install/install.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/install/source.cpp"   # where its files come from: paths, or a platform's own
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/install/scan.cpp"     # the files found in a few folders (dod3 --scan)
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/install/scan.cpp"     # the files found in a few folders (the device setup)
     "${CMAKE_CURRENT_SOURCE_DIR}/src/install/pkg.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/install/zip.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/install/crypto.cpp"
@@ -431,6 +431,17 @@ elseif(DOD3_HOST_CONSOLE)
         set_property(SOURCE "${IMGUI_DIR}/backends/imgui_impl_vulkan.cpp"
                             "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/ui_console.cpp"
                      APPEND PROPERTY INCLUDE_DIRECTORIES "${PS3RECOMP_VULKAN_INCLUDE_DIR}")
+    endif()
+endif()
+# The device setup (src/ui/device_setup.cpp): the setup of anything with a pad
+# or a touch screen and no file dialog, on every platform that has the
+# launcher's window. Its platform side (src/install/device.h) is one file a
+# build: the desktop systems' here, a console's in
+# src/os/console/setup_console.cpp.
+if(WIN32 OR APPLE OR DOD3_LINUX OR DOD3_HOST_CONSOLE)
+    list(APPEND SETUP_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/device_setup.cpp")
+    if(NOT DOD3_HOST_CONSOLE)
+        list(APPEND SETUP_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/os/device_desktop.cpp")
     endif()
 endif()
 # The retail PKG key, read from the submodule's tools/pkg_extract.py

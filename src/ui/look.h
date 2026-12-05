@@ -87,14 +87,30 @@ struct Kit {
     double toast_at = kLongAgo;
     float wrap_right = 0;   /* inside a card: its padding's edge (screen x) */
     float card_x0 = 0, card_x1 = 0;
+    /* the least a design unit may be, in pixels (0: none): a page for fingers
+     * on a small dense screen sets it to the screen's density, and makes do
+     * with fewer design units than 1280 x 720 */
+    float min_scale = 0;
+    /* The pointer is a finger: the last press came from a touch screen, or a
+     * page that is made for fingers says the mouse stands in for one
+     * (touch_mouse; DOD3_TOUCH=1 says so for every page). Then a press counts
+     * only when the pointer is let go where it went down (hit), a drag moves
+     * the list under it (drag_scroll), and nothing stays lit once the finger
+     * is lifted. */
+    static bool touch_mouse;
+    static bool finger();
 
     /* at the start of each frame: the measures, the type's scale */
     void begin_frame();
 
     float px(float design) const { return design * s; }
     /* an item the mouse, the keyboard and a pad all reach: ImGui leaves an
-     * invisible button out of its navigation unless asked */
+     * invisible button out of its navigation unless asked. Under a finger it
+     * is pressed by a tap, not by a drag that began on it. */
     static bool hit(const char* id, const ImVec2& size);
+    /* Inside a scrolling child, after BeginChild: under a finger, a drag that
+     * began in it scrolls it. */
+    static void drag_scroll();
     /* the last item under the mouse, or focused while the keyboard or a pad is in use */
     static bool hot_item();
     float& anim_of(ImGuiID id) { return anim[id]; }
@@ -110,8 +126,10 @@ struct Kit {
     void path_line(ImFont* f, float size, ImU32 col, const char* prefix, const std::filesystem::path& p);
     void say(const std::string& t);
 
-    /* a button `w` design units wide (0: as wide as its label needs) */
-    bool button(const char* label, float w, ButtonKind kind = ButtonKind::Quiet, bool enabled = true);
+    /* a button `w` design units wide (0: as wide as its label needs) and `h`
+     * tall (a page for fingers and a pad asks for more than 40); focused by
+     * the keyboard or a pad, it is outlined */
+    bool button(const char* label, float w, ButtonKind kind = ButtonKind::Quiet, bool enabled = true, float h = 40);
     float button_width(const char* label, float w = 0) const;   /* in pixels */
     void dot(ImDrawList* dl, ImVec2 c, ImU32 col) const;    /* a filled light */
     void ring(ImDrawList* dl, ImVec2 c, ImU32 col) const;   /* an empty one */

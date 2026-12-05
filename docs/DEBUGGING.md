@@ -349,6 +349,29 @@ runtime's function from then on.
   primary button of the next n pages), `DOD3_SETUP_GRAB=<prefix>` (save every
   page as `<prefix>_<n>.ppm`, at the page's 40th frame or
   `DOD3_SETUP_GRAB_AT=<frame>`): the setup driven without a hand on it.
+- The device setup (`src/ui/device_setup.cpp`: the setup of a console, a
+  handheld or a phone, which looks for the files instead of asking for them;
+  [CONSOLES.md](CONSOLES.md#the-device-setup)) on a desktop build:
+  `DOD3_DEVICE_UI=1` makes it the setup, in the desktop's own window, where a
+  mouse stands in for a finger (a click is a tap, a drag scrolls) and a
+  controller is a console's pad. `DOD3_DEVICE_INSTALL_DIR=<folder>` is its
+  install folder (by default `install` in the folder the game is installed
+  to) and `DOD3_DEVICE_ROOTS=<folder>|<folder>...` the other folders it looks
+  in, in place of the downloads folder and the removable drives (empty: none).
+  `DOD3_DEVICE_DENSITY=<k>` is the screen's density as a phone reports it
+  (2.6 with `DOD3_UI_SIZE=2400x1080` is a phone's screen),
+  `DOD3_DEVICE_PAD=1` draws the focus from the first frame as on a console,
+  `DOD3_DEVICE_PICK=1` lets the system's file dialogs stand in for a
+  platform's own pickers, and `DOD3_TOUCH=1` makes the mouse a finger in the
+  launcher's other windows too. `DOD3_DEVICE_SCRIPT=<step>;<step>...` feeds it
+  input as a pad and a touch screen would and takes pictures: `page
+  files|pick|browse|installing|done|failed` (wait for that page), `wait
+  <frames>`, `pad up|down|left|right|a|b`, `tap <x> <y>`, `drag <x0> <y0> <x1>
+  <y1>` (in the pages' units, 1280 x 720 for a window of that shape), `grab
+  <name>` (`<DOD3_SETUP_GRAB>_<name>.ppm`) and `quit`. On Windows
+  `DOD3_UI_SIZE=<width>x<height>` gives the window's inside that size in
+  pixels, larger than the screen if need be. `dod3 --scan <folder>...` prints
+  what the device setup would find in those folders and installs nothing.
 - The launcher's: `DOD3_LAUNCHER_OPEN=mods|dlc|settings[:<tab>]|trophies|update|credits`
   (open on that page), `DOD3_LAUNCHER_SCROLL=<n>` (the settings list scrolled
   that far, for a grab of its lower rows), `DOD3_LAUNCHER_ADD=<file>|<file>...` (add those files, as Add

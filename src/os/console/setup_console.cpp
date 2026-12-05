@@ -63,8 +63,10 @@
  * With the game missing the title says what it looked for (in the log: no
  * frame has been shown yet) and ends.
  */
+#include "install/device.h"    /* the device setup's platform side, at the end of this file */
 #include "install/install.h"
-#include "ui/ui.h"             /* the launcher */
+#include "lang.h"
+#include "ui/ui.h"             /* the launcher, the device setup */
 #include "util.h"
 
 #include "host_console.h"
@@ -129,21 +131,29 @@ extern "C" void dod3_console_settings(void)
     fprintf(stderr, "[setup] dod3.ini: %s %s\n", ec ? "could not be made from" : "made from", dod3::utf8(from).c_str());
 }
 
-/* The launcher (src/ui/launcher.cpp on the console's display: ui_console.cpp),
- * before the game: at every start unless dod3.ini says DOD3_LAUNCHER = 0,
- * and then too when R1 is held as the title starts, or when there is no game
- * to start yet (its Setup page says what to install). 0 to start the game,
- * nonzero to end the title. Its Vulkan objects are all gone again when it
- * returns, before the game's renderer makes its own. */
+/* What is shown before the game (on the console's display: ui_console.cpp).
+ * With no game to start yet, the device setup (src/ui/device_setup.cpp): it
+ * installs the game from the player's own files in the title's install
+ * folder or on a USB drive, and its Play starts the game. Else the launcher
+ * (src/ui/launcher.cpp), at every start unless dod3.ini says DOD3_LAUNCHER =
+ * 0, and then too when R1 is held as the title starts; its Game Files entry
+ * opens the device setup again, for DLC. 0 to start the game, nonzero to end
+ * the title. Their Vulkan objects are all gone again when this returns,
+ * before the game's renderer makes its own. */
 extern "C" int dod3_console_launcher(void)
 {
     using namespace dod3setup;
     const fs::path content = fs::u8path(dod3_console_content_dir());
     ps3_console_pad pad;
     const bool r1 = ps3_console_pad_read(0, &pad) && (pad.buttons & PS3_CONSOLE_PAD_R1);
-    const bool ready = installed(content).ready();
-    if (ready && !launcher_wanted(r1)) return 0;
-    fprintf(stderr, "[setup] the launcher%s\n", ready ? "" : " (the game is not installed yet)");
+    if (!installed(content).ready()) {
+        fprintf(stderr, "[setup] the game is not installed yet: the device setup\n");
+        const int r = run_device_setup(content);
+        fprintf(stderr, "[setup] the device setup: %s\n", r == 0 ? "Play" : r < 0 ? "no picture" : "Quit");
+        return r == 0 ? 0 : 1;
+    }
+    if (!launcher_wanted(r1)) return 0;
+    fprintf(stderr, "[setup] the launcher\n");
     const int r = run_launcher_loop(content);
     fprintf(stderr, "[setup] the launcher: %s\n", r == 0 ? "Play" : "Quit");
     return r == 0 ? 0 : 1;   /* (ui/setup_shared.h: kPlay is 0) */
@@ -220,3 +230,67 @@ extern "C" int dod3_console_setup(void)
     dod3_setenv("MESA_SHADER_CACHE_MAX_SIZE", "512M", 0);
     return 0;
 }
+
+/* ---- the device setup's platform side (install/device.h) ---------------------
+ * A console: the install folder is `install` in the title's folder, where an
+ * FTP program or the console's file manager puts the player's files; USB
+ * drives are looked at where the console mounts them. There is no picker of
+ * the system's: the pages' own folder list starts from the same places. */
+namespace dod3setup {
+
+bool device_mode() { return true; }
+
+namespace {
+/* where a console mounts USB drives, if a title sees them at all */
+std::vector<Place> usb_places()
+{
+    std::vector<Place> v;
+#if defined(__PROSPERO__) || defined(__ORBIS__)
+    for (int i = 0; i < 8; i++)
+        v.push_back({ fs::path("/mnt/usb" + std::to_string(i)), dod3::trf("USB drive {1}", i + 1) });
+#endif
+    return v;
+}
+}  // namespace
+
+std::vector<ScanRoot> device_roots(const fs::path& base)
+{
+    std::error_code ec;
+    const fs::path own = base / "install";
+    fs::create_directories(own, ec);
+    std::vector<ScanRoot> roots = { { own, dod3::tr("Install folder"), true, 2 } };
+    for (const Place& p : usb_places())
+        if (fs::is_directory(p.id, ec)) roots.push_back({ p.id, p.label, false, 2 });
+    return roots;
+}
+
+InstallFolder device_install_folder(const fs::path& base)
+{
+    const fs::path own = base / "install";
+    return { own, dod3::utf8(own) };
+}
+
+uint64_t device_free_bytes(const fs::path& base) { return free_bytes(base); }
+
+bool device_can_pick(DevicePick) { return false; }
+bool device_pick_start(DevicePick) { return false; }
+PickState device_pick_poll(std::vector<fs::path>*) { return PickState::Cancelled; }
+
+std::vector<Place> device_places(const fs::path& base)
+{
+    std::error_code ec;
+    std::vector<Place> v = { { base, dod3::tr("The game's folder") } };
+    for (const Place& p : usb_places())
+        if (fs::is_directory(p.id, ec)) v.push_back(p);
+#if !defined(__PROSPERO__) && !defined(__ORBIS__)
+    v.push_back({ fs::path("/"), dod3::tr("This device") });   /* a console's rules on a computer (hosttest) */
+#endif
+    return v;
+}
+
+bool device_may_delete(const fs::path&, bool own) { return own; }
+std::string device_done_note() { return std::string(); }
+void device_keep_awake(bool) {}   /* a console does not sleep under a running title */
+float device_density() { return 0; }
+
+}  // namespace dod3setup

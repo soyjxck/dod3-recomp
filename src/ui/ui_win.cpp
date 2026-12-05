@@ -9,7 +9,12 @@
  *     to the window's monitor, and again when the window moves to another;
  *   - DOD3_SETUP_GRAB=<prefix>: <prefix>.req asks for the next frame as
  *     <prefix>.ppm, the game's PS3RECOMP_FRAME_GRAB protocol, so the pages
- *     can be checked without anyone looking. */
+ *     can be checked without anyone looking;
+ *   - DOD3_UI_SIZE=<width>x<height>: the window's inside in pixels, whatever
+ *     the screen's size and scale (a test's picture of the pages at 3840 x
+ *     2160 on a smaller screen);
+ *   - a process started not to take the focus (SW_SHOWNOACTIVATE and its
+ *     like in its start-up information) does not take it here either. */
 #include "ui/ui.h"
 #include "util.h"
 
@@ -82,6 +87,7 @@ HWND g_hwnd = nullptr;
 bool g_closed = false;
 bool g_com = false;
 float g_dpi = 1.0f;          /* the window's monitor */
+bool g_any_size = false;     /* DOD3_UI_SIZE: the window may be larger than the screen */
 float g_dpi_applied = 1.0f;  /* what the style is scaled to */
 FrameContext g_frame[kFrames];
 UINT g_frame_index = 0;
@@ -374,6 +380,14 @@ LRESULT WINAPI wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                      SWP_NOZORDER | SWP_NOACTIVATE);
         return 0;
     }
+    case WM_GETMINMAXINFO:
+        if (g_any_size) {   /* DOD3_UI_SIZE: larger than the screen is fine */
+            MINMAXINFO* mm = (MINMAXINFO*)lp;
+            mm->ptMaxTrackSize.x = mm->ptMaxSize.x = 16384;
+            mm->ptMaxTrackSize.y = mm->ptMaxSize.y = 16384;
+            return 0;
+        }
+        break;
     case WM_SYSCOMMAND:
         if ((wp & 0xfff0) == SC_KEYMENU) return 0;   /* no Alt menu */
         break;
@@ -421,6 +435,15 @@ bool ui_init(const char* title, int width, int height, const std::string& font_p
     const float room_w = (float)(wa.right - wa.left) * 0.94f, room_h = (float)(wa.bottom - wa.top) * 0.90f;
     if (width * k > room_w || height * k > room_h) k = (std::min)(room_w / width, room_h / height);
     RECT r = { 0, 0, (LONG)(width * k), (LONG)(height * k) };
+    g_any_size = false;
+    if (const char* e = getenv("DOD3_UI_SIZE")) {
+        int w = 0, h = 0;
+        if (sscanf(e, "%dx%d", &w, &h) == 2 && w >= 320 && h >= 180 && w <= 8192 && h <= 8192) {
+            r.right = w;
+            r.bottom = h;
+            g_any_size = true;
+        }
+    }
     AdjustWindowRectEx(&r, style, FALSE, 0);
     const int ww = r.right - r.left, wh = r.bottom - r.top;
     g_hwnd = CreateWindowExW(0, kClass, widen(title).c_str(), style, wa.left + (wa.right - wa.left - ww) / 2,
@@ -441,7 +464,14 @@ bool ui_init(const char* title, int width, int height, const std::string& font_p
     g_height = (UINT)cr.bottom;
     ShowWindow(g_hwnd, SW_SHOWDEFAULT);
     UpdateWindow(g_hwnd);
-    SetForegroundWindow(g_hwnd);
+    {   /* in front, unless whoever started the process asked for a window that stays behind */
+        STARTUPINFOW si = { sizeof si };
+        GetStartupInfoW(&si);
+        const bool behind = (si.dwFlags & STARTF_USESHOWWINDOW) &&
+                            (si.wShowWindow == SW_SHOWNOACTIVATE || si.wShowWindow == SW_SHOWNA ||
+                             si.wShowWindow == SW_SHOWMINNOACTIVE);
+        if (!behind) SetForegroundWindow(g_hwnd);
+    }
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();

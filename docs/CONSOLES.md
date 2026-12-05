@@ -28,9 +28,12 @@ thread stacks cut to a console's size, no window, no pad, no current folder).
 Selected in `CMakeLists.txt` by the runtime's `PS3RECOMP_CONSOLE` (a console's
 toolchain file sets it) and in the sources by `PS3RECOMP_HOST_CONSOLE`:
 
-- **No SDL, no launcher, no setup window.** The installer's core is still
-  built (the game uses its file layout), its pages and their window layer
-  are not. The game is installed on a computer and copied over.
+- **No SDL and no window.** The launcher and the setup are drawn on the
+  console's display through Vulkan (`src/ui/ui_console.cpp`) and used with
+  the pad. The setup is the [device setup](#the-device-setup), which finds
+  the player's files in the title's install folder instead of asking for
+  them; the desktop's own setup, with its file dialogs, is not built. The
+  game can also be installed on a computer and copied over.
 - **The renderer** is the runtime's draw engine over Vulkan, its console
   variant: the console's display in one of its modes instead of a window.
 - **Guest memory** is reserved as address space and committed on first touch
@@ -85,7 +88,8 @@ toolchain file sets it) and in the sources by `PS3RECOMP_HOST_CONSOLE`:
 
 ## Settings
 
-There is no launcher to write `dod3.ini`:
+The launcher's Settings pages write `dod3.ini` as on a desktop, without the
+rows a console has no use for. Besides them:
 
 - the title comes with `dod3.default.ini` (`src/os/console/dod3.ini`: the
   settings that mean something on a console, most of them commented out).
@@ -219,9 +223,18 @@ handed to anybody else is under the GPL as a whole.
 
 ## The game on the console
 
-A console title needs the installed game beside it. It is installed on a
-computer by the port's setup (Windows, macOS or Linux), and gets to the
-console in one of two ways.
+A console title needs the installed game beside it. It can be installed on
+the console itself, by the [device setup](#the-device-setup), where the
+title's folder can be written to (a folder under `/data/homebrew` on a
+PlayStation 5). Or it is installed on a computer by the port's setup
+(Windows, macOS or Linux), and gets to the console in one of the two ways
+below. On a PlayStation 5 a title's own writing is slow (the port's
+self-test wrote 8 MiB in 0.75 s there, and other projects' documents say it
+is slowed further after the first gigabyte), so installing 30 GB on the
+console may take hours where copying an installed folder over takes
+minutes. How long it really takes has not been measured: the device setup
+has not run on a console yet. Until the title has a faster way to write,
+the computer is the better place to install.
 
 ### One file: the image
 
@@ -342,6 +355,80 @@ Where `/download0` lives is as other projects' documents say and has not
 been seen here. Because a log in it can only be fetched while the title
 runs, the title keeps the log of the run before as `dod3.before.log`.
 
+## The device setup
+
+`src/ui/device_setup.cpp` is the setup of anything that has a pad or a touch
+screen and no file dialog worth the name: a games console, a handheld in its
+game mode, a phone. It is one set of pages for all of them, in the
+launcher's look, and it asks for no file:
+
+1. The player copies their own files into one folder, the **install
+   folder** (`install` in the folder the game is installed to: on a
+   PlayStation 5, `/data/homebrew/PPSA93100/install`), or leaves them on a
+   USB drive or an SD card.
+2. The setup looks through the install folder and the removable storage
+   (`src/install/scan.h`), two or three folders deep, and tells every file by
+   what it is, never by its name: the game (a decrypted disc image, a folder
+   holding `PS3_GAME`, the US PSN package), the 1.01 update, DLC packs, mods.
+   Only headers are read, so a scan of 30 GB of packages takes a tenth of a
+   second.
+3. **Game Files** is a checklist: the game and the update (needed), each DLC
+   pack and mod found (a switch each). A row says what was found and where,
+   or what to copy and where to, or what is wrong with the file that was
+   meant, in the installer's own words (the European release, a licence
+   package, a disc image still encrypted). **Rescan** looks again; **Look in
+   Another Folder** adds a folder, chosen from a list of folders drawn by
+   the pages themselves (or the platform's own picker where it has one);
+   **Install** is there once what is needed is found and fits.
+4. **Installing** shows the installer's progress; Cancel takes out the part
+   being installed and keeps the parts before it, as on a desktop.
+5. **Done** offers to delete the files the game was installed from: those in
+   the install folder are switched on, anything on removable storage or in a
+   folder the player pointed at is never offered. Then Play.
+
+With a pad alone, the D-pad or the left stick moves through every row and
+button, Cross presses, Circle goes back, and Right on a row jumps to the
+buttons under the list. With a finger alone, a tap presses and a drag
+scrolls; nothing needs hovering, a second button or a keyboard, and nothing
+is smaller than 48 of the pages' units, a unit being 1/720 of the screen's
+height and never less than the screen's density.
+
+The same pages are in every desktop build: the setup's first page has **Find
+My Files Automatically**, which opens them in the setup's window (there the
+install folder is joined by the downloads folder and the desktop), and
+`DOD3_DEVICE_UI=1` in the environment makes them the whole setup, with a
+mouse standing in for a finger. That is also how they are tried without a
+device: [DEBUGGING.md](DEBUGGING.md#the-installer-and-the-menu-patch) lists
+the switches. On a Steam Deck in its game mode, where the system's file
+dialog does not read the pad, either way gives a setup that does.
+
+### What a platform implements
+
+`src/install/device.h` is the platform's side, a dozen functions, one
+implementation a build: `src/os/device_desktop.cpp` (Windows, Linux, macOS)
+and, for a console, the end of `src/os/console/setup_console.cpp`.
+
+| | |
+| --- | --- |
+| `device_mode` | are the device pages this build's setup (a console, a phone: always) |
+| `device_roots` | the folders a scan looks in: the install folder first, then removable storage and the like, each with the name the player sees and how deep to look |
+| `device_install_folder` | the install folder, and how the player finds it from outside the port |
+| `device_free_bytes` | free space where the game is installed to |
+| `device_can_pick`, `device_pick_start`, `device_pick_poll` | the platform's own pickers, a folder's and a files' apart, either or neither; a pick is started and then asked after every frame, so it may be another window, another activity or a callback on another thread |
+| `device_places` | where the pages' own folder list starts (drives, mount points) |
+| `device_may_delete` | may a source be deleted once installed: asked for each source |
+| `device_done_note` | one more line for the Done page |
+| `device_keep_awake` | the screen kept on while an install runs |
+| `device_density` | the screen's density, for the least size of a row |
+
+Where a picker hands out something that is not a path (Android: a
+`content://` address and a display name), the platform also registers a
+`SourceProvider` (`src/install/source.h`): the scan, the installer's
+recognition and its readers of packages, disc images, archives and folders
+all read through that one interface, which wants a name, a size, a reader
+that reads at any offset, and a folder's children. A source that can only be
+read from start to end is refused there with a sentence for the player.
+
 ## State
 
 **`hosttest`** (Debian 13, clang 19, Mesa's software driver at 1280x720, the
@@ -428,5 +515,5 @@ in an image is found. Writing an image on Linux or macOS has not been tried
 the runs above were from a folder.
 
 Not on a console yet: the trophy pop-ups and the performance read-out (the
-overlay is drawn by the Direct3D 12 presenter only), the launcher's pages
-(mods, updates, languages other than the game's own).
+overlay is drawn by the Direct3D 12 presenter only), and the launcher's
+updates.

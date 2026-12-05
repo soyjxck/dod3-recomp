@@ -91,7 +91,13 @@ emulator's guest then has Vulkan 1.3 with BC textures. Its data partition
 
 ## Not done yet
 
-- The installer and the launcher on Android (picking files there, and touch).
+- The installer and the launcher on Android. The pages are there: the
+  [device setup](CONSOLES.md#the-device-setup) installs from an install
+  folder with a touch screen alone, and the launcher's lists scroll under a
+  finger. What Android still needs is its side of `src/install/device.h`
+  (its folders, its document picker, a `SourceProvider` for `content://`
+  addresses), and `src/os/linux/setup_linux.cpp` opening the setup instead
+  of the message it shows now.
 - Touch controls: a controller is needed.
 - GPUs without BC texture compression (Mali): the Vulkan engine needs it.
 - Releases: signing, a store or sideload package, an icon.

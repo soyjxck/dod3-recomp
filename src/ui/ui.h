@@ -58,6 +58,13 @@ std::filesystem::path ui_pick_folder(const char* title);
  * player quit, -1 if the UI could not start (show an alert instead). */
 int run_installer(const std::filesystem::path& base);
 
+/* The setup of a device with a pad or a touch screen and no file dialog
+ * (src/ui/device_setup.cpp; install/device.h is its platform side): the
+ * files are looked for in a few folders and shown as a checklist. A games
+ * console's and a phone's whole setup, a desktop's with DOD3_DEVICE_UI=1
+ * (run_installer then runs this). Returns as run_installer does. */
+int run_device_setup(const std::filesystem::path& base);
+
 /* The launcher (src/ui/launcher.cpp), shown at each start once the game is
  * installed: Play, the mods, the DLC and the settings in dod3.ini. Returns 0
  * to start the game, 1 if the player quit, 2 to run the installer (Game
