@@ -235,7 +235,6 @@ CMake options:
 | `DOD3_CONSOLE` | OFF | Windows: link as a console program |
 | `DOD3_FW_LIBSRE` | OFF | also build the console's own SPURS queue routines, lifted from `LIBSRE_PRX` (`tools/gen_libsre.py`), to compare the port's with (`DOD3_LIBSRE_CHECK=1`). Holds firmware code: not for a release |
 | `LIBSRE_PRX` | the submodule's | the decrypted `libsre.prx` for `DOD3_FW_LIBSRE` |
-| `PS3RECOMP_ATRAC_LGPL` | OFF | the toolkit's: links its LGPL-2.1 ATRAC3plus decoder for `cellAtrac`. Off, a stub answers instead and the build holds no LGPL code; a release is built with it off |
 | `DOD3_RECOMP_OPT` | empty | clang-cl: extra compile options for the lifted PPU code alone, for an experiment in a build folder of its own (`-DDOD3_RECOMP_OPT=/clang:-O3`) |
 | `DOD3_DECOMP_DIR` | empty | a folder, kept outside this repository, of native bodies for hooked lifted functions (`src/cpu/decomp.h`). Empty: none, and nothing of it in the build |
 | `DOD3_PGO` | empty | profile-guided optimisation of the lifted code alone, in a build folder of its own: `generate` instruments it (the game then writes the profile named by `LLVM_PROFILE_FILE` every 30 s and on exit), `use:<profdata>` compiles it on a merged profile (`llvm-profdata merge -o lifted.profdata *.profraw`) |
