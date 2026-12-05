@@ -7,13 +7,16 @@ A six-petal crimson flower on a dark rounded square, drawn at 1024 px and
 scaled down, written as an .ico with 256, 128, 64, 48, 32 and 16 pixel sizes
 (needs Pillow: tools/requirements.txt). app.rc embeds src/res/app.ico as the
 Windows executable's icon, which its windows load at run time;
-tools/package_mac.sh renders the same drawing into the app's .icns.
+tools/package_mac.sh renders the same drawing into the app's .icns, and
+tools/package_android.sh into an adaptive icon (android_foreground: the
+flower alone, inside the launcher's safe zone, over BACKGROUND).
 """
 import math
 import sys
 from PIL import Image, ImageDraw, ImageFilter
 
 S = 1024
+BACKGROUND = (18, 14, 20)
 
 
 def petal(draw, cx, cy, angle, length, width, fill):
@@ -30,10 +33,11 @@ def petal(draw, cx, cy, angle, length, width, fill):
     draw.polygon([(cx + r * ca - h * sa, cy + r * sa + h * ca) for r, h in outline], fill=fill)
 
 
-def render():
+def render(background=True):
     im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.rounded_rectangle((24, 24, S - 24, S - 24), radius=190, fill=(18, 14, 20, 255))
+    if background:
+        d.rounded_rectangle((24, 24, S - 24, S - 24), radius=190, fill=BACKGROUND + (255,))
     cx = cy = S // 2
     glow = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     gd = ImageDraw.Draw(glow)
@@ -48,6 +52,16 @@ def render():
         petal(d, cx, cy, math.radians(60 * k - 90), 330, 26, (240, 90, 105, 255))
     d.ellipse((cx - 70, cy - 70, cx + 70, cy + 70), fill=(250, 238, 230, 255))
     d.ellipse((cx - 34, cy - 34, cx + 34, cy + 34), fill=(205, 22, 48, 255))
+    return im
+
+
+def android_foreground(px):
+    """An adaptive icon's foreground, px square (108 dp): the flower without
+    its square, its petals' tips (400 of 512) inside the 66 dp circle a
+    launcher's mask always keeps."""
+    inner = round(px * 0.76)
+    im = Image.new("RGBA", (px, px), (0, 0, 0, 0))
+    im.alpha_composite(render(background=False).resize((inner, inner), Image.LANCZOS), ((px - inner) // 2, (px - inner) // 2))
     return im
 
 

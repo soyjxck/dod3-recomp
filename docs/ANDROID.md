@@ -97,4 +97,4 @@ emulator's guest then has Vulkan 1.3 with BC textures. Its data partition
 
 - The installer and the launcher on Android (picking files there, and touch).
 - Touch controls: a controller is needed.
-- Releases: signing, a store or sideload package, an icon.
+- Releases: signing and a sideload package (the APK is debuggable and signed with the SDK's debug key).

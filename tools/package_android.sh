@@ -13,7 +13,8 @@
 # Contents: lib/arm64-v8a/{libmain.so, libSDL3.so, libc++_shared.so}; assets the
 # data folder takes on the first run (src/os/linux/setup_linux.cpp): the default
 # dod3.ini as committed, the controller mappings, our own shaders; the licences
-# in assets/licenses. Nothing from the game: its files go into the app's data
+# in assets/licenses; the icon, tools/make_icon.py's drawing as an adaptive icon
+# (needs Pillow). Nothing from the game: its files go into the app's data
 # folder (adb push for now).
 #
 # ANDROID_HOME picks the SDK (default ~/Library/Android/sdk); JAVA_HOME a JDK 17
@@ -68,6 +69,7 @@ cat > "$work/AndroidManifest.xml" <<EOF
          device itself (127.0.0.1, src/kernel/achievements.cpp) -->
     <uses-permission android:name="android.permission.INTERNET" />
     <application android:label="Drakengard 3 Recompiled"
+        android:icon="@mipmap/ic_launcher"
         android:hasCode="true"
         android:extractNativeLibs="true"
         android:appCategory="game"
@@ -117,10 +119,34 @@ cp third_party/rl_achievements/sdk/third_party/cjson/LICENSE "$lic/LICENSE-cjson
   printf '\n\nSPIRV-Tools (shader translation): Apache License 2.0\n\n'
   cat deps/src/glslang/External/spirv-tools/LICENSE
 } > "$lic/LICENSE-libraries.txt"
+# The icon: the flower alone on a layer of its own, over the dark square's
+# colour, which the launcher masks into its own shape.
+res=$work/res
+mkdir -p "$res/mipmap-anydpi-v26" "$res/values"
+for d in mdpi:108 hdpi:162 xhdpi:216 xxhdpi:324 xxxhdpi:432; do
+    mkdir -p "$res/mipmap-${d%%:*}"
+    "${PYTHON:-python3}" -c "import sys; sys.path.insert(0, 'tools'); import make_icon; make_icon.android_foreground(int(sys.argv[2])).save(sys.argv[1])" \
+        "$res/mipmap-${d%%:*}/ic_launcher_foreground.png" "${d##*:}"
+done
+bg=$("${PYTHON:-python3}" -c "import sys; sys.path.insert(0, 'tools'); import make_icon; print('#%02X%02X%02X' % make_icon.BACKGROUND)")
+cat > "$res/values/colors.xml" <<RES
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="icon_background">$bg</color>
+</resources>
+RES
+cat > "$res/mipmap-anydpi-v26/ic_launcher.xml" <<'RES'
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/icon_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+</adaptive-icon>
+RES
+"$BT/aapt2" compile --dir "$res" -o "$work/res.zip"
 # Debuggable while there is no installer: `adb exec-in run-as <the app>` is
 # how the game's files reach the app's internal storage (docs/ANDROID.md).
 "$BT/aapt2" link --manifest "$work/AndroidManifest.xml" -I "$PLATFORM/android.jar" --debug-mode \
-    --min-sdk-version 31 --target-sdk-version 36 -A "$work/assets" -o "$work/base.apk"
+    --min-sdk-version 31 --target-sdk-version 36 -A "$work/assets" -o "$work/base.apk" "$work/res.zip"
 
 # ---- libraries ------------------------------------------------------------------
 "$LLVM/bin/llvm-strip" --strip-unneeded -o "$work/lib/arm64-v8a/libmain.so" "$build/libmain.so"
