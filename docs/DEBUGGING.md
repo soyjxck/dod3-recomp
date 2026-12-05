@@ -33,7 +33,12 @@ executable when it has no console; the previous run is `dod3.prev.log`.
   `texwatch`, `patchhook`, `lzfmemo`, `vcwatch`, `snapincr`, `aniso`,
   `collnative`, `fifofast` (the walker's bulk constant/program uploads),
   `engslow` (the draw engine's old per-draw paths; on means slow),
-  `usleepspin`, `pumpsleep`, `kickhr`, `hleindex`, `texreads`
+  `usleepspin`, `pumpsleep`, `kickhr`, `hleindex`, `fifopackets` (the
+  walker's plain packets handed to the draw engine whole), `mstwin`
+  (Direct3D 12: the MSAA twins), `encthread` (Direct3D 12: command lists
+  encoded on a thread of their own, `RSX_ENCODE_THREAD`), `crtfma3`
+  (Windows: the C runtime's `fma()` with the FMA3 instruction; off is what a
+  processor without it runs in a NoAVX2 build), `texreads`
   (only the texture units a fragment program samples bound), `earlysubmit`
   (the frame to the GPU every `RSX_SUBMIT_EVERY` records; on Linux's Vulkan
   engine every `RSX_VK_SUBMIT_EVERY`), `slack` (Linux: every thread's timer
@@ -57,7 +62,12 @@ executable when it has no console; the previous run is `dod3.prev.log`.
   the replay stands in for the game's write-watch, from the capture's page
   records; `RSX_REPLAY_WATCH=0/1` overrides. `RSX_REPLAY_PROF=1` (Windows)
   samples the replay thread and prints its hottest functions, self and
-  inclusive; `RSX_REPLAY_PROF_CALLERS=<function>` who calls one.
+  inclusive; `RSX_REPLAY_PROF_CALLERS=<function>` who calls one,
+  `RSX_REPLAY_PROF_LINES=<function>` its own samples by source line.
+  `--fifo` plays the capture through the real FIFO walker, and
+  `RSX_REPLAY_AB=1` with `--bench` runs every other pass without the
+  walker's whole packets (`ps3recomp/runtime/host/rsx_replay.c` lists the
+  rest).
 
 ## Frames
 
@@ -99,17 +109,38 @@ executable when it has no console; the previous run is `dod3.prev.log`.
   counts; `=2` the costliest passes. `RSX_DRAW_STATS=1`, `RSX_SNAP_STATS=1`
   (snapshots), `RSX_SYNC_STATS=1` (the walker's GPU waits), `RSX_PIPE_LOG=1`
   (pipelines built), `RSX_SURF_DUMP_DIR=<dir>` (every surface).
-- `RSX_HDR_DEBUG=1` (with `RSX_HDR=1`): the HDR highlight plane shown
-  within SDR's range -- the frame dimmed, red as far as a pixel is
-  brightened (full red at 4 stops), blue where something was drawn over the
-  composite's picture (the HUD should be blue). Window captures of an HDR
-  window come out clipped; this view survives them. On a Mac,
+- `RSX_HDR_DEBUG=1` (with `RSX_HDR=1`): the HDR plane shown within SDR's
+  range. Direct3D 12 and Vulkan: the frame dimmed where the plane has
+  nothing, purple where something was drawn over the composite's picture
+  (the HUD should be purple), and bands by how bright a pixel is: blue,
+  green, yellow and orange above 1, 2, 4 and 8 times white, red near the
+  display's peak. Metal: the frame dimmed, red as far as a pixel is
+  brightened (full red at 4 stops), blue where something was drawn over.
+  Window captures of an HDR
+  window come out clipped; this view survives them. `RSX_HDR_GAMMA=srgb`
+  decodes the frame with the sRGB curve instead of a 2.2 power. On a Mac,
   `PS3RECOMP_METAL_WINDOW_GRAB` of an HDR window also writes the values to
   `<prefix>.pfm` and the brightest pixel and the share above white to the
   log; the log's `HDR: headroom` lines say when macOS takes the headroom
   back (a covered window).
 - `PS3RECOMP_FRAME_HOST=1`: frame grabs at the internal resolution instead
   of 1280x720.
+- Upscaling and frame generation (Direct3D 12; `RSX_UPSCALE`,
+  `RSX_UPSCALE_QUALITY` and `RSX_FRAMEGEN` are in
+  [PLAYING.md](PLAYING.md#settings)): `RSX_TEMPORAL_SHOW=motion` shows the
+  motion the upscalers are given, `RSX_TEMPORAL_LOG=<present>` prints 40
+  frames' numbers from that present on, `RSX_JITTER=0` leaves the sub-pixel
+  offsets out, `RSX_OBJECT_MOTION=0` the surfaces' own motion (the camera's
+  alone is left), `RSX_MIP_BIAS=<n>` sets the textures' LOD bias by hand.
+  Sharpening: `RSX_UPSCALE_SHARPNESS` (0 to 1, default 0.3) after a vendor's
+  upscaler, `RSX_TAA_SHARPNESS` (0 to 1, default 0.5) after the renderer's
+  own, `RSX_FSR_SHARPNESS` for FSR 1.0 (stops of less sharpening, 0 the
+  most, default 0.25). `RSX_FRAMEGEN_DEBUG=1` draws the frame generation
+  library's tear lines and reset marks. The log's `[upscaler]` lines name
+  the library in use, with its version and sizes, and say why one was
+  refused.
+- `DOD3_PERF_OVERLAY=fps|full`: the frame-rate read-out players have
+  (PLAYING.md), drawn by the host overlay (`src/ui/overlay.cpp`).
 - `RSX_FP_OVERRIDE_DIR=<dir>`: fragment programs drawn from `<dir>/<fp-struct>.hlsl`
   where such a file exists (the game sets it to `shaders/override` when
   Post-Processing Quality is High or HDR is on at start);
@@ -143,7 +174,9 @@ executable when it has no console; the previous run is `dod3.prev.log`.
   `DOD3_PROF_TREE=<part of a thread name>` adds inclusive time over a deep
   stack and the call chains behind the waits for the threads it matches
   (`tid` matches the unnamed ones: the game's main thread and the RSX
-  walker); `DOD3_PROF_CALLERS=<function>` who calls a function.
+  walker); `DOD3_PROF_CALLERS=<function>` who calls a function;
+  `DOD3_PROF_FOLDED=<file>` (Windows, with `DOD3_PROF_TREE`) appends the
+  matched threads' whole stacks to a file, a window per report.
 - `DOD3_LOAD_LOG=1`: a timeline of the loads (`src/patches/load_idle.cpp`):
   the steps of the start-up, timed from the process's launch; when packages
   became pending and when the last was done, with the frames between, the
@@ -204,6 +237,7 @@ relative to the read index.
 | `DOD3_COLLISION_NATIVE=0 / 1 / check` | the lifted collision test, the native one (default; `src/patches/collision_native.cpp`, generated from the lifted body by `tools/lift_native.py`), or both on every call with the nine words they write and the result compared (the first differences printed, a count every 100,000 calls; a call that differs is run through the lifted one again, and the count says how many differences that second run does not show, which are the rerun's and not the native code's) |
 | `DOD3_GC_PAR=<n>` | worker threads for the collector's mark phase (8; 0 serial); `DOD3_GC_DEFER=0` collects where the game asks instead of in the limiter's sleep; `DOD3_GC_PREFETCH=0` |
 | `DOD3_SPU_NATIVE=0` | the SPU hooks off; `DOD3_SPU_NATIVE_CHECK=1` runs each hooked stretch twice and compares every register and the local store |
+| `PS3_SPU_REGIONS=0` | the physics tasks' compiled form off (`spu/*/spu_regions.c`, [BUILDING.md](BUILDING.md)): the lifted SPU code runs, as on a processor without AVX2 and FMA and in a NoAVX2 build. `ps3recomp/tools/test_spu_regions.py` compares the two forms on made-up inputs |
 | `DOD3_SPU_PATCH_HOOK=0`, `DOD3_LZF_MEMO=0` (`DOD3_LZF_MEMO_LOG=1`), `DOD3_MSDSP_NATIVE=0` | one path at a time |
 | `DOD3_MP3_NATIVE=0` | the original SPU MP3 decoder instead of ours, for comparison; `DOD3_MP3_CHECK=1` runs both. Not in a release: both need an SPU lift made with `DOD3_FW_MP3=1` (`tools/lift_spu.sh`) and the firmware's `dev_flash` in `fw/dev_flash`, and the packaging scripts refuse such a build |
 | `DOD3_ZLIB_NATIVE=0` | the SPU zlib task instead of the native inflate |
@@ -221,13 +255,15 @@ Each turns a change back off, to bisect a regression: `PPU_SLOW_STORES=1`
 buffer per cached mesh), `DOD3_RENDER_TICK_HZ=40` (the title's idle tick:
 movies on a 25 ms grid), `DOD3_LOAD_IDLE=0` (the loader only in its own
 5 ms of a frame; `DOD3_LOAD_IDLE_LOG=1` says what it did in the limiter's
-sleep), `RSX_SNAP_INCR=0` (full snapshot copies; Direct3D 12's. The Vulkan
-engine makes whole copies unless its own switches are set to 1:
+sleep), `RSX_SNAP_INCR=0` (full snapshot copies, on Direct3D 12 and on
+Vulkan, whose engine otherwise swaps the target and its snapshot and draws
+the draws in between again as copies. The Vulkan engine's older switches for
+the copies themselves are still there, off unless set to 1:
 `RSX_SNAPSHOT_ALPHA_REUSE`, `RSX_SNAPSHOT_DIRTY_RECTS`,
 `RSX_SNAPSHOT_BOUNDS_BOX`, `RSX_SNAPSHOT_READER_CULL`,
 `RSX_SNAPSHOT_SCOPED_BARRIERS`, `RSX_SNAPSHOT_IMAGE_BARRIERS`, described in
 `ps3recomp/libs/video/rsx_vulkan_engine.c`; Chapter 5's boss parts ask for
-200 to 560 copies a frame, and with the six "One" ran at 77 fps in place
+200 to 560 copies a frame, and with those six "One" ran at 77 fps in place
 of 46 at 1280x720. `RSX_SNAPSHOT_STATS=1` counts the copies a frame),
 `SPU_TASK_POOL=0` (a thread per
 task), `SPURS_TASKSET_SERIAL=01AA7700` (PhysX one task at a time),
@@ -237,14 +273,32 @@ task), `SPURS_TASKSET_SERIAL=01AA7700` (PhysX one task at a time),
 `RSX_VK_SUBMIT_EVERY`, default 0: on a Steam Deck 256 measured nothing and
 doubled the frames over 25 ms), `DOD3_TIMERSLACK_NS=<n>` (Linux: every
 thread's timer slack, default 1; 0 the kernel's 50 us),
-`DOD3_PACE=vblank`, `DOD3_VBLANK_MULT=<n>` / `DOD3_VBLANK_HZ=<hz>`,
+`DOD3_VBLANK_MULT=<n>` / `DOD3_VBLANK_HZ=<hz>`,
 `DOD3_FIFO_SLEEP_MS=<n>`, `DOD3_FAST_POLL_LR=<hex>` (0 for none),
 `PS3RECOMP_RSX_ENGINE=vtable` (the toolkit's old RSX path),
 `RSX_ENGINE_SLOW=1` (the draw engine's per-draw paths before its cache
 indexes and single fragment-program pass), `RSX_VCACHE_PROMOTE=0` (no
 buffer of its own for a reused vertex-cache entry under 64 KB),
 `RSX_D3D12_REBIND=1` (every draw sets all its state), `RSX_BIND_UNREAD=1`
-(every texture unit that is on bound, sampled or not).
+(every texture unit that is on bound, sampled or not), `GCM_FIFO_PACKETS=0`
+(every command packet through the walker's loop, none handed to the draw
+engine whole), `RSX_VK_ENCODER=0` (Vulkan: no encoder thread, everything
+encoded at the submit), `RSX_VK_REBIND=1` (Vulkan: every draw sets
+everything).
+
+Off unless asked for: `RSX_ENCODE_THREAD=1` (Direct3D 12: the command lists
+encoded and submitted on a thread of their own while the walker goes on; not
+used while an upscaler or frame generation is on). To look: `RSX_SUBMIT_TRACE=<ms>`
+(Direct3D 12: every frame longer than that, submit by submit, with each wait
+of the walker's; 0 for every frame) and `RSX_VK_STATS=<n>` (Vulkan: every n
+presents, the driver calls a frame came to and the time spent encoding,
+submitting and waiting).
+
+`DOD3_CRT_FMA3=0` (Windows) has the C runtime's `fma()` do without the FMA3
+instruction from the start, as on a processor that lacks it: what a NoAVX2
+build's lifted code runs there. `tools/check_noavx2.sh <program>` lists the
+FMA, AVX2 and BMI2 instructions a NoAVX2 build holds outside code that asks
+the processor first ([BUILDING.md](BUILDING.md#the-noavx2-build)).
 
 The Direct3D 12 renderer's first line about the device says whether it
 relaxes the alignment of buffer-to-texture copies (`relaxed copy alignment:
@@ -305,6 +359,27 @@ runtime's function from then on.
   translation of every string (accented, a third longer, Cyrillic at its end): with `DOD3_UI_LANGUAGE=qps`, what
   a page still shows in plain English was not marked for translation, and what is cut off does not fit;
   `DOD3_UI_LANGUAGE_LOG=1` prints each string the language in use has no line for (`[lang] no translation:`).
+- The updater's (Windows, `src/install/update.cpp`): `DOD3_UPDATE_API=<file>`
+  reads the release list from a file instead of GitHub,
+  `DOD3_UPDATE_AS=<version>` has the program take itself for that version,
+  `DOD3_UPDATE_ZIP=<file>` installs a local zip instead of the download.
+  `RECOMPLAUNCHER=1` in the environment (RecompLauncher and Quiver Launcher
+  set it) leaves the check and the Check for Updates row out: that launcher
+  updates the game.
+- Other launchers: `dod3 --prepare --game=<file> --update=<file>
+  [--dlc<N>=<file> ...]` is the setup with no window (`prepare_cli`,
+  `src/install/install.cpp`; it prints `progress <0 to 1> <step>` lines), and
+  `recomplauncher.json` says how it is called. `RL_SESSION` (RecompLauncher's
+  pipe) starts the achievements (`DOD3_RL_ACH_PREVIEW`, above).
+- The free camera and the photo mode: `DOD3_FREECAM_LOG=1` (where the
+  camera is, twice a second), `DOD3_FREECAM_TEST_FILE=<path>` (the key names
+  in the file count as held), `DOD3_MOUSE_TEST_FILE=<path>` (its look), and
+  `DOD3_PHOTOMODE_TEST_FILE=<path>` (commands for the panel):
+  [FREECAM.md](FREECAM.md), [PHOTOMODE.md](PHOTOMODE.md).
+- The engine's own switches (`src/patches/sysset.cpp`):
+  `DOD3_SYSSET=Name=value[,Name=value...]` applies INI settings once the INI
+  is loaded, `DOD3_SYSSET_FILE=<path>` applies a file's lines each time it
+  changes, `DOD3_SYSSET_DUMP=1` logs every value.
 - `DOD3_STEP_LOG=1`: each jump of the player's pawn, its height and its
   1/60 s steps, whole and part (`2`: every step of it too);
   `DOD3_STEP_GRAVITY=0`: gravity in a part step as the title has it, a

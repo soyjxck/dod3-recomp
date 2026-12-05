@@ -2,14 +2,16 @@
 # Package a Windows release: dist/dod3-recomp-<version>-win64.zip, or
 # dist/dod3-recomp-<version>-win64-NoAVX2.zip from a NoAVX2 build
 #
-#   bash tools/package_win.sh v0.1.0 [build folder]
+#   bash tools/package_win.sh <version> [build folder]     (v0.7.1-alpha, say)
 #
 # Contents: dod3.exe and the DLLs it needs that Windows 10/11 does not ship
-# (zlib1.dll from the build; the Visual C++ runtime, app-local, as
-# Microsoft's redistribution terms allow), the default settings
-# (dod3.default.ini), recomplauncher.json, the player guide as README.txt,
-# and the licences. Nothing from the game: players
-# install their own files with dod3.exe's setup.
+# (zlib1.dll and SDL2.dll from the build; the Visual C++ runtime, app-local,
+# as Microsoft's redistribution terms allow), the default settings
+# (dod3.default.ini), recomplauncher.json, the shader cache (cache/dxbc), the
+# port's own shader (shaders/override), the controller mappings, the photo
+# mode's placeholder logo, the upscalers' libraries when they are there, the
+# player guide as README.txt, and the licences. Nothing from the game:
+# players install their own files with dod3.exe's setup.
 #
 # Build first (tools\build_win.bat) and check build/dod3.exe is the one you
 # mean to ship. The second argument picks another build folder.

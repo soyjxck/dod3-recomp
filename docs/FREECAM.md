@@ -95,7 +95,9 @@ the game's own keys.
 
 The camera needs the port's script patch (`tools/menu_patch.py`, bridges 20
 to 23 in `Sqex03GameCamera.UpdateViewTarget`). A mod that brings its own
-script package has no such patch, so F5 does nothing while it is on.
+script package gets that function from the port too, unless the mod has
+changed it itself ([PLAYING.md](PLAYING.md#mods)): then F5 and F6 do nothing
+while the mod is on, and dod3.log's `[menu]` lines say what was left out.
 `DOD3_FREECAM_TEST_FILE=<path>` counts the key names written in that file as
 held, without the window in front, for scripted tests;
 `DOD3_MOUSE_TEST_FILE` moves its look the same way.

@@ -17,6 +17,9 @@ Windows:
 - vcpkg with `zlib:x64-windows` and `sdl2:x64-windows` (`VCPKG_ROOT`, or
   `C:\vcpkg`). SDL2 reads the controllers.
 - Optional: the Vulkan SDK (`VULKAN_SDK`) for the Vulkan renderer.
+- The 0.7 releases are built with LLVM 22.1 (clang-cl), the Visual Studio
+  2022 Build Tools, CMake 4.3, Ninja 1.13, and vcpkg's SDL2 2.32 and zlib
+  1.3.1.
 
 macOS (Apple silicon):
 
@@ -118,6 +121,13 @@ into `spu/`, with the native fast paths hooked in (`--native-hook`). It also
 writes the stand-in MP3 decoder image (`tools/make_spu_overlays.py`). Lifts
 already in `spu/` are kept, so a second run only redoes what changed.
 
+Six of the images, the physics tasks, are also compiled a second time by
+whole functions, with the SPU's registers in C locals (`--regions`,
+`ps3recomp/tools/spu_regions.py`): a `spu_regions.c` beside each one's
+`spu_recomp.c`, which CMake builds with AVX2 and FMA. The lifted code calls
+into it where a compiled function starts, and runs by itself on a processor
+without those instructions, in a NoAVX2 build, or with `PS3_SPU_REGIONS=0`.
+
 ## Compiling
 
 Windows (from a plain command prompt; the script finds Visual Studio, LLVM,
@@ -168,10 +178,12 @@ folder of its own with `-DDOD3_X86_LEVEL=x86-64-v2`:
 - the lifted PPU code is built for x86-64-v2. Every PowerPC `fmadd` becomes a
   call to the C runtime's `fma()`, which uses the processor's FMA instruction
   where it has one and an exact software routine where it does not. The
-  AltiVec helpers in `ppu_vmx.h` take their scalar forms;
+  AltiVec helpers in `ppu_vmx.h` keep their vector forms with SSE4.1 alone:
+  the fused multiply-adds are worked out exactly in double precision, and
+  only the shifts by a count per lane are done a lane at a time;
 - the SPU code is built without `-mfma`. The SPU regions
-  (`tools/spu_regions.py`, AVX2 and FMA) are built as stubs, so the lifted
-  SPU code runs in their place;
+  (`ps3recomp/tools/spu_regions.py`, AVX2 and FMA) are built as stubs, so the
+  lifted SPU code runs in their place;
 - the version says "NoAVX2" (launcher, log, file properties), and the
   in-place updater fetches the `-win64-NoAVX2.zip` download;
 - `tools/package_win.sh` and `tools/package_linux.sh` read the level from
@@ -197,13 +209,18 @@ CMake options:
 |---|---|---|
 | `DOD3_EBOOT` | 101 | the version the lift is from. 100 builds the disc version instead (`elf/EBOOT.ELF`, `recompiled/`, `src/cpu/eboot.h`'s other column); kept for comparison, not maintained |
 | `RECOMP_DIR` | `recompiled_101` | the lifted PPU C++ |
-| `DOD3_X86_LEVEL` | x86-64-v3 | the lifted code's x86 level (clang-cl, and clang on Linux). The default needs AVX2, FMA and BMI2. `x86-64-v2` makes the NoAVX2 build (below). The executable checks for its level before anything else runs |
+| `SPU_DIR` | `spu` | the lifted SPU images (`tools/lift_spu.sh` writes them there); `PORT_ENABLE_SPU=OFF` builds without them |
+| `PS3RECOMP_DIR` | `ps3recomp` | the toolkit checkout: the submodule, or another one |
+| `DOD3_X86_LEVEL` | x86-64-v3 | the lifted code's x86 level (clang-cl, and clang on Linux). The default needs AVX2, FMA and BMI2. `x86-64-v2` makes the NoAVX2 build (above). The executable checks for its level before anything else runs |
 | `PS3RECOMP_DLSS_SDK` | unset | a checkout of [NVIDIA's DLSS SDK](https://github.com/NVIDIA/DLSS): builds the Upscaling setting's DLSS (Windows). Give it the SDK's `DLSS` folder; `tools\build_win.bat` takes it from the environment variable of the same name. NVIDIA's licence does not let the SDK be kept in this repository; without it the build has every other upscaler, the launcher does not offer DLSS, and the renderer says so if DLSS is asked for |
 | `DOD3_INLINE_VM` | ON | inline the guest-memory fast path into the lifted code |
 | `DOD3_SYMBOLS` | ON | Windows: `/Z7` on the port's and the runtime's sources, `/DEBUG` at link, for the profiler and the crash handler |
 | `DOD3_CONSOLE` | OFF | Windows: link as a console program |
 | `DOD3_FW_LIBSRE` | OFF | also build the console's own SPURS queue routines, lifted from `LIBSRE_PRX` (`tools/gen_libsre.py`), to compare the port's with (`DOD3_LIBSRE_CHECK=1`). Holds firmware code: not for a release |
 | `LIBSRE_PRX` | the submodule's | the decrypted `libsre.prx` for `DOD3_FW_LIBSRE` |
+| `PS3RECOMP_ATRAC_LGPL` | OFF | the toolkit's: links its LGPL-2.1 ATRAC3plus decoder for `cellAtrac`. Off, a stub answers instead and the build holds no LGPL code; a release is built with it off |
+| `DOD3_RECOMP_OPT` | empty | clang-cl: extra compile options for the lifted PPU code alone, for an experiment in a build folder of its own (`-DDOD3_RECOMP_OPT=/clang:-O3`) |
+| `DOD3_DECOMP_DIR` | empty | a folder, kept outside this repository, of native bodies for hooked lifted functions (`src/cpu/decomp.h`). Empty: none, and nothing of it in the build |
 | `DOD3_PGO` | empty | profile-guided optimisation of the lifted code alone, in a build folder of its own: `generate` instruments it (the game then writes the profile named by `LLVM_PROFILE_FILE` every 30 s and on exit), `use:<profdata>` compiles it on a merged profile (`llvm-profdata merge -o lifted.profdata *.profraw`) |
 
 The replay tool (`rsx_replay`, for the rendering regression) is not part of
@@ -240,11 +257,13 @@ in the environment wins over it.
 
 ## Releases
 
-- Windows: `bash tools/package_win.sh v0.1.0` zips `build/dod3.exe` with the
-  DLLs it needs, the default settings as `dod3.default.ini` (`dod3.exe` copies
+- Windows: `bash tools/package_win.sh <version> [build folder]` zips
+  `build/dod3.exe` with the DLLs it needs, the default settings as `dod3.default.ini` (`dod3.exe` copies
   them to `dod3.ini` when there is none, so a release unpacked over an older
-  one keeps the player's settings), `recomplauncher.json`, the player guide
-  and the licences into `dist/`. The zip's name ends in `-win64.zip`: the
+  one keeps the player's settings), `recomplauncher.json`, the shader cache
+  (`shaders/dxbc` as `cache/dxbc`), the port's own shader, the controller
+  mappings, the photo mode's placeholder logo, the player guide and the
+  licences into `dist/`. The zip's name ends in `-win64.zip`: the
   built-in updater of 0.5.0 and later looks for that ending, and RecompLauncher
   and Quiver Launcher read `win64` as Windows on x64.
   The upscalers' libraries go in with their licence texts when they are
@@ -252,15 +271,19 @@ in the environment wins over it.
   NVIDIA's from the SDK the build was configured with (`DOD3_SHIP_DLSS=0`
   leaves it out). The script says which the package has.
 - macOS: `tools/build_mac_deps.sh` once (SDL2, glslang, SPIRV-Cross built for
-  the deployment target), then `tools/package_mac.sh v0.1.0` builds its own
+  the deployment target), then `tools/package_mac.sh <version>` builds its own
   release tree and makes the signed `.app`.
-- Linux: `bash tools/package_linux.sh v0.1.0` packs `build-linux/dod3` with
-  `dod3.ini`, the player guide and the licences into
+- Linux: `bash tools/package_linux.sh <version> [build folder]` packs
+  `build-linux/dod3` with the default settings as `dod3.default.ini`,
+  `recomplauncher.json`, the port's own shader, the controller mappings, the
+  player guide and the licences into
   `dist/dod3-recomp-<version>-linux-x86_64.tar.gz`, and refuses an executable
   that needs a library beyond glibc, libstdc++, zlib and SDL2 (glslang and
   SPIRV-Tools are linked in), printing the oldest glibc it runs on.
 
-All three refuse to package anything of the game's.
+`<version>` is the release's tag, such as `v0.7.1-alpha`. A NoAVX2 build
+folder gives the `-NoAVX2` package (above). All three refuse to package
+anything of the game's, and a build that holds firmware code.
 
 ## Regenerating the committed tables
 
@@ -270,6 +293,10 @@ All three refuse to package anything of the game's.
 | `src/apu/mp3dec_tables.h` | `python tools/gen_mp3_tables.py <minimp3.h> > src/apu/mp3dec_tables.h` |
 | `src/apu/mp3_standin.h` | `tools/lift_spu.sh` (through `tools/make_spu_overlays.py standin`) |
 | `src/res/app.ico` | `python tools/make_icon.py src/res/app.ico` |
+| `src/ui/link_icons.h` | `python tools/make_link_icons.py` (the launcher's GitHub and Ko-fi icons, from `src/res/icons/*.svg`) |
+| `lang/dod3.pot`, `lang/*.po` | `python tools/lang.py update` after a change to the launcher's or the setup's strings ([TRANSLATING.md](TRANSLATING.md)) |
+| `shaders/override/a3e8d0b0476b7c09.hlsl` | `python tools/make_postfx_override.py <translation.hlsl>`, when the shader decompiler's output changes |
+| `shaders/dxbc` | `python tools/shader_cache.py` (its header has the steps), when the shader decompilers change ([TECHNICAL.md](TECHNICAL.md)) |
 | `src/res/prompts/*.png` | `python tools/prompt_atlas.py --font Roboto-Bold.ttf` (the button-prompt atlases and the sheet of key caps the keyboard's is made from; the build embeds them as `gen/prompts_data.h`) |
 | `src/res/prompts/words_*.png` | `python tools/prompt_words.py --font Macondo-Regular.ttf` (the prompts the game keeps as words, "Press the START Button" and "Press START to Skip", with each pad's name for the button) |
 | `src/patches/collision_native.cpp` | `python tools/lift_native.py <lift>/ppu_recomp_010.cpp func_00272E58 --name dod3_collision_native --inline-zero func_00252A70 -o src/patches/collision_native.cpp`, from a lift made with `PPU_NV_DIRTY=0` in the environment into a folder of its own (`-o <lift>/`): the tool reads the form in which every register is written back at every call, not the one the game is built from. The lifted body may be in another unit (`grep -l func_00272E58_lifted <lift>/*.cpp`) |
