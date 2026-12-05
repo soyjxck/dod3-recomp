@@ -201,7 +201,7 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                      .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
     rows.push_back({ .key = "DOD3_CHEAT_ITEMS",
                      .label = TR_NOOP("Infinite Items"),
-                     .desc = TR_NOOP("Items are not used up."),
+                     .desc = TR_NOOP("Items are not used up, and upgrading a weapon keeps its materials (the gold is still paid)."),
                      .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
     rows.push_back({ .key = "DOD3_CHEAT_TIME",
                      .label = TR_NOOP("Frozen Time Limits"),

@@ -1058,8 +1058,8 @@ msgid "Infinite Items"
 msgstr "Objetos infinitos"
 
 #: src/ui/launcher.cpp
-msgid "Items are not used up."
-msgstr "Los objetos no se gastan."
+msgid "Items are not used up, and upgrading a weapon keeps its materials (the gold is still paid)."
+msgstr "Los objetos no se gastan, y al mejorar un arma se conservan sus materiales (el oro se paga igualmente)."
 
 #: src/ui/launcher.cpp
 msgid "Frozen Time Limits"
@@ -2438,3 +2438,5 @@ msgstr "Algo salió mal durante la instalación."
 #~ msgstr "Cómo se amplía una imagen dibujada más pequeña que la ventana. FSR 1.0 es más nítido."
 #~ msgid "Standard"
 #~ msgstr "Estándar"
+#~ msgid "Items are not used up."
+#~ msgstr "Los objetos no se gastan."
