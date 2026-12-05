@@ -128,12 +128,25 @@ void reader()
 
 void dod3_achievements_start()
 {
+#ifdef __ANDROID__
+    /* RecompLauncher for Android opens the app with RL_SESSION as an extra of
+     * its intent ("tcp:<port>:<key>", a port on the device), not in the
+     * environment: rl_ach_init reads it through SDL's activity, and does
+     * nothing when there is none. The connection needs the INTERNET
+     * permission (tools/package_android.sh). */
+    const char* session = getenv("RL_SESSION");
+    const bool from_env = session && *session;
+#else
     const char* session = getenv("RL_SESSION");
     if (!session || !*session) return;
+#endif
     char ver[32];
     snprintf(ver, sizeof ver, "%d.%d.%d", DOD3_VER_MAJOR, DOD3_VER_MINOR, DOD3_VER_PATCH);
     rl_ach_set_info("dod3-recomp", ver);
     if (!rl_ach_init("ps3", nullptr, nullptr)) {
+#ifdef __ANDROID__
+        if (from_env)
+#endif
         fprintf(stderr, "[achievements] RL_SESSION is set, but the launcher's pipe did not answer\n");
         return;
     }

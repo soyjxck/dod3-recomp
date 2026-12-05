@@ -11,12 +11,29 @@
  * then $XDG_DATA_HOME/dod3-recomp (~/.local/share/dod3-recomp), the default
  * dod3.ini copied there from beside the executable on the first run.
  * Everything the game writes (saves, the shader cache, dod3.log) goes there.
+ *
+ * Android (also __linux__): there is no executable's folder of our own
+ * (/proc/self/exe is the system's app_process), and the data folder is the
+ * app's internal storage, /data/user/0/<the app>/files. Not its folder on the
+ * shared storage (/sdcard/Android/data/<the app>): that file system takes no
+ * symbolic links, which the installed game data is made of, and the app may
+ * not read what `adb push` puts there (the files are the shell's). What ships
+ * beside the executable on the desktop -- the default dod3.ini, the
+ * controller mappings -- is in the APK's assets and copied there on the first
+ * run. The game's files are put there by hand for now (docs/ANDROID.md: a
+ * debuggable build, `run-as`): the installer has no way to pick files yet. An
+ * app is started without an environment, so dod3.env in the data folder
+ * (KEY=VALUE lines) gives one: the test switches, PAD_FILE and the rest.
  */
 #include "install/install.h"
 #include "ui/ui.h"
 
 #include <SDL2/SDL.h>
 #include <limits.h>
+#ifdef __ANDROID__
+#include <android/log.h>
+#include <fstream>
+#endif
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,8 +47,43 @@ namespace {
 
 const char kTitle[] = "Drakengard 3 Recompiled";
 
+#ifdef __ANDROID__
+/* An asset of the APK (SDL reads a relative path from there) copied to dst,
+ * unless dst is there already. */
+void copy_asset(const char* name, const std::string& dst)
+{
+    if (access(dst.c_str(), F_OK) == 0) return;
+    SDL_RWops* rw = SDL_RWFromFile(name, "rb");
+    if (!rw) return;
+    const Sint64 n = SDL_RWsize(rw);
+    std::string data(n > 0 ? (size_t)n : 0, '\0');
+    const size_t got = n > 0 ? SDL_RWread(rw, data.data(), 1, (size_t)n) : 0;
+    SDL_RWclose(rw);
+    if (got != data.size()) return;
+    std::ofstream(dst, std::ios::binary).write(data.data(), (std::streamsize)data.size());
+}
+
+/* The app's internal storage (see the top); the APK's defaults copied into it
+ * once. "" if Android gives none. */
+const std::string& android_data_dir()
+{
+    static std::string dir;
+    if (!dir.empty()) return dir;
+    const char* p = SDL_AndroidGetInternalStoragePath();
+    if (!p) return dir;
+    dir = p;
+    copy_asset("dod3.ini", dir + "/dod3.ini");
+    copy_asset("gamecontrollerdb.txt", dir + "/gamecontrollerdb.txt");
+    __android_log_print(ANDROID_LOG_INFO, "dod3", "data folder: %s", dir.c_str());
+    return dir;
+}
+#endif
+
 std::string exe_dir()
 {
+#ifdef __ANDROID__
+    return android_data_dir();
+#endif
     char buf[PATH_MAX];
     const ssize_t n = readlink("/proc/self/exe", buf, sizeof buf - 1);
     if (n <= 0) return ".";
@@ -71,6 +123,10 @@ extern "C" const char* dod3_linux_exe_dir(void)
  * else $XDG_DATA_HOME/dod3-recomp. NULL if neither can be made. */
 extern "C" const char* dod3_linux_data_dir(void)
 {
+#ifdef __ANDROID__
+    const std::string& a = android_data_dir();
+    return a.empty() ? NULL : a.c_str();
+#endif
     static std::string dir;
     if (!dir.empty()) return dir.c_str();
     const std::string beside = exe_dir();
@@ -129,6 +185,30 @@ extern "C" int dod3_setup_linux(const char* base_dir, int force)
 {
     using namespace dod3setup;
     const fs::path base(base_dir);
+#ifdef __ANDROID__
+    /* No installer yet (it picks files from a desktop's file system); the
+     * launcher only when asked for, DOD3_LAUNCHER=1 (dod3.env), until it has
+     * been made for touch. */
+    (void)force;
+    if (const Status st = installed(base); !st.ready()) {
+        /* which of them, and what the file system says of the disc's first file */
+        std::error_code ec;
+        fs::status(base / "game/disc/PS3_GAME/PARAM.SFO", ec);
+        char msg[1024];
+        snprintf(msg, sizeof msg,
+                 "The game's files are not in place.\n\nCopy an installed game's game, gamedata "
+                 "and elf folders into\n%s\n(docs/ANDROID.md), then start the app again.\n\n"
+                 "(disc %d, update %d, executable %d; PARAM.SFO: %s)",
+                 base.string().c_str(), st.disc ? 1 : 0, st.update ? 1 : 0, st.eboot ? 1 : 0,
+                 ec ? ec.message().c_str() : "found");
+        fprintf(stderr, "%s\n", msg);
+        __android_log_print(ANDROID_LOG_ERROR, "dod3", "%s", msg);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, kTitle, msg, nullptr);
+        return 1;
+    }
+    if (const char* e = getenv("DOD3_LAUNCHER"); !e || strcmp(e, "1") != 0) return 0;
+    return run_launcher_loop(base);
+#endif
     if (!installed(base).ready() || force) {
         const int r = run_installer(base);
         if (r >= 0) return r;
@@ -137,3 +217,25 @@ extern "C" int dod3_setup_linux(const char* base_dir, int force)
     }
     return launcher_wanted(false) ? run_launcher_loop(base) : 0;
 }
+
+#ifdef __ANDROID__
+/* dod3.env in the data folder: KEY=VALUE lines (# starts a comment) set in
+ * the environment before anything reads it -- an app has no other. */
+extern "C" void dod3_android_env(void)
+{
+    const std::string& dir = android_data_dir();
+    if (dir.empty()) return;
+    std::ifstream in(dir + "/dod3.env");
+    std::string line;
+    while (std::getline(in, line)) {
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+        const size_t eq = line.find('=');
+        if (line.empty() || line[0] == '#' || eq == std::string::npos || eq == 0) continue;
+        const std::string key = line.substr(0, eq), value = line.substr(eq + 1);
+        setenv(key.c_str(), value.c_str(), 1);
+        __android_log_print(ANDROID_LOG_INFO, "dod3", "dod3.env: %s=%s", key.c_str(), value.c_str());
+    }
+    /* the controller mappings: SDL has no base path to find them beside */
+    if (!getenv("PAD_MAPPINGS")) setenv("PAD_MAPPINGS", (dir + "/gamecontrollerdb.txt").c_str(), 0);
+}
+#endif

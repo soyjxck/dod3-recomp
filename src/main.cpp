@@ -106,6 +106,9 @@ const char* dod3_linux_data_dir(void);
 const char* dod3_linux_exe_dir(void);
 void dod3_linux_log_to_file(void);
 int dod3_setup_linux(const char* base_dir, int force);
+#ifdef __ANDROID__
+void dod3_android_env(void);
+#endif
 }
 #endif
 #ifdef PS3RECOMP_HOST_CONSOLE
@@ -2290,6 +2293,8 @@ static std::vector<std::filesystem::path> cli_paths(int argc, char** argv, int f
     return out;
 }
 
+/* On Android SDL.h makes this SDL_main, which SDL's activity calls on a
+ * thread of its own once libmain.so is loaded. */
 int main(int argc, char** argv)
 {
 #ifdef PS3RECOMP_HOST_CONSOLE
@@ -2302,6 +2307,9 @@ int main(int argc, char** argv)
     static char* s_console_argv[] = { s_console_arg0, NULL };
     argc = 1;
     argv = s_console_argv;
+#endif
+#ifdef __ANDROID__
+    dod3_android_env();   /* the environment an app is not given (src/os/linux/setup_linux.cpp) */
 #endif
     dod3_boot_mark("main");
 #ifdef _WIN32

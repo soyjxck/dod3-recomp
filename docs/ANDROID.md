@@ -1,0 +1,97 @@
+# Android (work in progress)
+
+An arm64 Android build of the port, made the way the Linux build is: the same
+lifted code, SDL2 for the activity, the window, controllers, touch and audio,
+and the draw engine's Vulkan backend (`rsx_vulkan_engine.c`). There is no
+release; this page is how it is built and tried. So far it plays: in the
+Android Emulator on an M1 Pro (Android 16, arm64) a New Game goes through the
+opening movie into the prologue battle, about 24 fps there in the fight and 30
+at the title, with a controller (or `PAD_FILE`).
+
+## What it needs
+
+- An arm64 device or emulator with **Vulkan 1.3**.
+- The Android SDK with the NDK (r29), build-tools, platform-tools and the
+  Android 16 (API 36) platform, and a JDK 17 or newer. On a Mac:
+  `brew install openjdk@17`, Google's command-line tools in
+  `~/Library/Android/sdk/cmdline-tools/latest`, then
+  `android --no-metrics sdk install ndk/29.0.14206865 build-tools/36.1.0 platforms/android-36 platform-tools`
+  (the `android` tool sends usage data unless told `--no-metrics`).
+- The lifted code, as for any build (`README.md`): `recompiled_101/` and
+  `spu/`.
+
+## Building
+
+```sh
+tools/build_android_deps.sh          # SDL2 and glslang for Android -> deps/android-arm64
+NDK=~/Library/Android/sdk/ndk/29.0.14206865
+cmake -S . -B build-android -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DDOD3_EBOOT=101 -DRECOMP_DIR=$PWD/recompiled_101 \
+    -DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake \
+    -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-31 -DANDROID_STL=c++_shared \
+    -DCMAKE_PREFIX_PATH=$PWD/deps/android-arm64 -DCMAKE_FIND_ROOT_PATH=$PWD/deps/android-arm64
+cmake --build build-android -- -j6   # the lifted files need about 1.5 GB each
+tools/package_android.sh             # -> dist/dod3-recomp-<version>-android-arm64.apk
+```
+
+The game is `libmain.so`; SDL's activity (`org.libsdl.app.SDLActivity`)
+loads it and runs `SDL_main`, which is `main()` in `src/main.cpp`. The APK
+is debuggable and signed with the SDK's debug key.
+
+## The game's files
+
+The data folder is the app's internal storage,
+`/data/data/io.github.soyjxck.dod3recomp/files`. It takes what the desktop
+build keeps beside its executable and in its data folder: `dod3.ini`,
+`game/`, `gamedata/` and `elf/`. The default `dod3.ini` and the controller
+mappings are copied there from the APK on the first start. Not the app's
+folder on the shared storage (`/sdcard/Android/data/...`): that file system
+takes no symbolic links, which an installed game's data is made of, and the
+app may not read what `adb push` writes there (the files are the shell's).
+
+There is no installer on Android yet. An install made by the desktop build
+works as it is, streamed in as the app (which keeps the links):
+
+```sh
+cd <the install> && COPYFILE_DISABLE=1 tar --no-mac-metadata -cf - dod3.ini elf gamedata game |
+    adb exec-in run-as io.github.soyjxck.dod3recomp sh -c 'mkdir -p files && cd files && tar xf -'
+```
+
+The disc's `MOVIES` folder (9.5 GB) can be left out while testing, except
+`STARTLOAD.BIK` (and `STARTLOAD_FR.BIK` for French), which the game plays as
+it starts: without it, it stops at a disc read error. The app says where the
+files go if they are missing.
+
+An app is started without an environment, so `dod3.env` in the data folder
+gives it one: `KEY=VALUE` lines, `#` for comments, read before anything else.
+The test switches in `docs/DEBUGGING.md` work through it.
+
+## RecompLauncher
+
+RecompLauncher for Android opens the app with `RL_SESSION` as a string extra
+of its intent, `tcp:<port>:<key>`: a port on the device itself and a key for
+that one start. The achievements library (`third_party/rl_achievements`)
+reads it through SDL's activity, connects to `127.0.0.1:<port>` and sends
+the key first, then the same messages as on the desktop
+(`src/kernel/achievements.cpp`): `hello`, the trophies, the save's load. The
+connection is why the APK asks for the `INTERNET` permission; nothing leaves
+the device. Opened any other way, the app makes no connection. To try it
+without the launcher, listen on a port of the computer, pass it to the
+device with `adb reverse tcp:<port> tcp:<port>`, and open the app with
+`adb shell am start -n io.github.soyjxck.dod3recomp/org.libsdl.app.SDLActivity --es RL_SESSION tcp:<port>:<key>`.
+
+## The Android Emulator
+
+On a Mac the emulator runs arm64 images natively. Its host Vulkan is Mesa's
+KosmicKrisp by default, which refuses the renderer's occlusion query pools;
+start it on MoltenVK instead:
+`ANDROID_EMU_VK_SELECT_ICD=moltenvk emulator -avd <avd> -gpu host`. The
+emulator's guest then has Vulkan 1.3 with BC textures. Its data partition
+(`disk.dataPartition.size`) must hold the game's files.
+
+## Not done yet
+
+- The installer and the launcher on Android (picking files there, and touch).
+- Touch controls: a controller is needed.
+- GPUs without BC texture compression (Mali): the Vulkan engine needs it.
+- Releases: signing, a store or sideload package, an icon.

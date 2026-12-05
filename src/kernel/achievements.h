@@ -1,13 +1,14 @@
 /* RecompLauncher's achievements (Recomp Achievements: third_party/rl_achievements).
  *
- * Started by RecompLauncher (RL_SESSION in the environment), the game tells
- * the launcher about its trophies over the launcher's pipe: each trophy as it
- * is earned, the ones earned before, a save's load and the cheats. Started any
+ * Started by RecompLauncher (RL_SESSION in the environment, or on Android an
+ * extra of the intent that opened the app), the game tells the launcher
+ * about its trophies over the launcher's channel: each trophy as it is
+ * earned, the ones earned before, a save's load and the cheats. Started any
  * other way, none of this does anything. */
 #pragma once
 
 /* main.cpp, once, before the cheats are installed: connects when RL_SESSION
- * is set, and says so if a cheat is on. */
+ * is given, and says so if a cheat is on. */
 void dod3_achievements_start();
 
 /* kernel/hle.cpp, from ps3_load_prx_modules: hears the save's load. */
