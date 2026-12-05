@@ -104,6 +104,7 @@ const char* const kTabNames[kTabs] = { TR_NOOP("Display"), TR_NOOP("Graphics"), 
 /* The rows only the file has (the in-game pages have the rest). */
 void extra_rows(std::vector<Dod3RowSpec>& rows)
 {
+#ifndef __ANDROID__   /* an app has the whole screen, and no mouse has been tried there */
     rows.push_back({ .key = "RSX_WINDOW",
                      .label = TR_NOOP("Window Size"),
                      .desc = TR_NOOP("The window's size when the display mode is Windowed."),
@@ -116,6 +117,7 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                      .label = TR_NOOP("Mouse Camera"),
                      .desc = TR_NOOP("The mouse turns the camera while the game is in front."),
                      .choices = { { nullptr, TR_NOOP("On") }, { "0", TR_NOOP("Off") } } });
+#endif
     rows.push_back({ .key = "DOD3_CAMERA_SPEED",
                      .label = TR_NOOP("Camera Speed"),
                      .desc = TR_NOOP("Console keeps the stick's speed at any frame rate."),
@@ -181,6 +183,7 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                      .label = TR_NOOP("Trophy Pop-ups"),
                      .desc = TR_NOOP("Show a trophy at the top right of the game as you earn it."),
                      .choices = { { nullptr, TR_NOOP("On") }, { "0", TR_NOOP("Off") } } });
+#ifndef __ANDROID__   /* there it opens only with DOD3_LAUNCHER=1 (dod3.env) for now */
     rows.push_back({ .key = "DOD3_LAUNCHER",
                      .label = TR_NOOP("Launcher at Start"),
 #ifdef __linux__
@@ -189,6 +192,7 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                      .desc = TR_NOOP("Open this at start. Hold Shift (Option on a Mac) to open it anyway."),
 #endif
                      .choices = { { nullptr, TR_NOOP("On") }, { "0", TR_NOOP("Off") } } });
+#endif
     /* the Cheats tab (src/patches/cheats.cpp, src/patches/song_autoplay.cpp) */
 #ifdef DOD3_FN_GAUGE_SET
     rows.push_back({ .key = "DOD3_CHEAT_HEALTH",
@@ -1547,6 +1551,7 @@ struct Launcher : Kit {
         /* DOD3_LAUNCHER_SCROLL=<pixels>: the list scrolled that far, for a test's grab of its lower rows */
         if (const char* sc = getenv("DOD3_LAUNCHER_SCROLL")) ImGui::SetScrollY(px((float)atof(sc)));
         for (const Dod3RowSpec* r : list) setting_row(*r);
+#ifndef __ANDROID__   /* no keyboard or mouse has been tried there */
         if (tab == kControls) {
             ImGui::Dummy(ImVec2(0, px(14)));
             label(F.semibold, 13, kDim, tr("KEYBOARD"));
@@ -1559,6 +1564,7 @@ struct Launcher : Kit {
                 bind_labels_w = std::max(bind_labels_w, text_size(F.medium, 14, tr(b.label)).x);
             for (int i = 0; i < (int)std::size(kBinds); i++) bind_row(i);
         }
+#endif
         ImGui::Dummy(ImVec2(0, px(14)));
         if (button(tr("Restore Defaults"), 0, ButtonKind::Quiet, capture < 0)) {
             std::vector<std::pair<std::string, const char*>> reset;
