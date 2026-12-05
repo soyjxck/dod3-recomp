@@ -3,7 +3,8 @@
  * src/ui/wizard.cpp, and the launcher, src/ui/launcher.cpp) and the command
  * line (dod3 --install <file>...).
  *
- * What the player gives it, each recognised by itself:
+ * What the player gives it, each recognised by itself (a file or a folder on
+ * the computer, or a source of the platform's own: install/source.h):
  *   the disc        a decrypted .iso, or the folder holding PS3_GAME
  *                   (src/install/iso.h checks it is BLUS31197 v01.00)
  *   or the game     the US PSN release's package (NPUB31251, 1.00), in a
@@ -121,6 +122,14 @@ bool update_required();
  * is none of the above, or the wrong version of one. Checking a disc or an
  * ELF reads it (a hash); a package is checked again as it is installed. */
 bool identify(const fs::path& p, Source* s, std::string* err);
+
+/* What a file or a folder identify() refused looks to have been meant as,
+ * from its header alone: the game (another release's, another version's, a
+ * disc image still encrypted), the update (not 1.01, the PSN release's own),
+ * a DLC pack (a licence package, the European release's) or a mod; Unknown
+ * if it has nothing to do with this game. For a list that says under which
+ * heading a wrong file belongs (install/scan.h). */
+SourceKind meant_as(const fs::path& p);
 
 /* The game's key art (PS3_GAME/PIC1.PNG) from the game's source -- the disc
  * image, the folder holding PS3_GAME, or the PSN package -- for the setup to

@@ -1,6 +1,7 @@
 /* .zip reading for the setup: see install/zip.h. */
 #include "install/zip.h"
 #include "install/file.h"
+#include "install/source.h"
 #include "lang.h"
 #include "util.h"
 
@@ -30,17 +31,17 @@ const size_t kEndSize = 22, kCentralSize = 46, kLocalSize = 30;
 bool zip_list(const fs::path& zip, std::vector<ZipEntry>* entries, std::string* err)
 {
     entries->clear();
-    std::error_code ec;
-    const uint64_t size = fs::file_size(zip, ec);
-    File in(zip, "rb");
-    if (ec || !in.f || size < kEndSize) {
+    const std::unique_ptr<SourceReader> in = source_open(zip, err);
+    if (!in) return false;
+    const uint64_t size = in->size();
+    if (size < kEndSize) {
         *err = dod3::tr("cannot read the archive");
         return false;
     }
     /* the end of central directory record: in the last 64 KB (its comment's most) and its own size */
     const uint64_t tail = std::min<uint64_t>(size, 65536 + kEndSize);
     std::vector<uint8_t> t((size_t)tail);
-    if (!in.seek(size - tail) || !in.read(t.data(), t.size())) {
+    if (!in->read(size - tail, t.data(), t.size())) {
         *err = dod3::tr("cannot read the archive");
         return false;
     }
@@ -64,7 +65,7 @@ bool zip_list(const fs::path& zip, std::vector<ZipEntry>* entries, std::string* 
         return false;
     }
     std::vector<uint8_t> cd(cd_size);
-    if (!in.seek(cd_off) || !in.read(cd.data(), cd.size())) {
+    if (!in->read(cd_off, cd.data(), cd.size())) {
         *err = dod3::tr("cannot read the archive");
         return false;
     }
@@ -108,16 +109,14 @@ bool zip_list(const fs::path& zip, std::vector<ZipEntry>* entries, std::string* 
 bool zip_extract(const fs::path& zip, const ZipEntry& e, const fs::path& dest,
                  const std::function<bool(uint64_t)>& progress, std::string* err)
 {
-    File in(zip, "rb");
+    std::string why;
+    const std::unique_ptr<SourceReader> in = source_open(zip, &why);
     uint8_t lh[kLocalSize];
-    if (!in.f || !in.seek(e.header) || !in.read(lh, sizeof lh) || le32(lh) != kLocalSig) {
+    if (!in || !in->read(e.header, lh, sizeof lh) || le32(lh) != kLocalSig) {
         *err = dod3::trf("cannot read {1} from the archive", e.name);
         return false;
     }
-    if (!in.seek(e.header + kLocalSize + le16(&lh[26]) + le16(&lh[28]))) {   /* past its name and extra field */
-        *err = dod3::trf("cannot read {1} from the archive", e.name);
-        return false;
-    }
+    uint64_t at = e.header + kLocalSize + le16(&lh[26]) + le16(&lh[28]);   /* past its name and extra field */
     std::error_code ec;
     fs::create_directories(dest.parent_path(), ec);
     File out(dest, "wb");
@@ -138,10 +137,11 @@ bool zip_extract(const fs::path& zip, const ZipEntry& e, const fs::path& dest,
     bool ended = e.method != 8;
     while (left > 0) {
         const size_t n = (size_t)std::min<uint64_t>(ibuf.size(), left);
-        if (!in.read(ibuf.data(), n)) {
+        if (!in->read(at, ibuf.data(), n)) {
             *err = dod3::tr("the archive is cut short");
             return false;
         }
+        at += n;
         left -= n;
         done += n;
         if (e.method == 0) {

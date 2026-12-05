@@ -1,5 +1,6 @@
 /* What the launcher and the setup share besides their look (ui/setup_shared.h). */
 #include "ui/setup_shared.h"
+#include "install/source.h"
 #include "lang.h"   /* TR_NOOP: shown through tr() */
 #include "ui/ini.h"
 #include "util.h"
@@ -32,7 +33,7 @@ std::vector<FileChecks::Finished> FileChecks::take_finished()
         }
         auto [src, err] = jobs[i].fut.get();
         const fs::path& p = jobs[i].path;
-        out.push_back({ src, err, dod3::utf8(p.filename().empty() ? p : p.filename()) });
+        out.push_back({ src, err, source_name(p) });
         jobs.erase(jobs.begin() + (long)i);
     }
     return out;

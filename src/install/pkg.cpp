@@ -7,6 +7,7 @@
 #include "install/pkg.h"
 #include "install/crypto.h"
 #include "install/file.h"
+#include "install/source.h"
 #include "lang.h"
 #include "ps3recomp_pkg_key.h"
 #include "util.h"
@@ -60,26 +61,27 @@ uint64_t Pkg::payload() const
 
 std::string pkg_content_id(const fs::path& p)
 {
-    File f(p, "rb");
+    std::string err;
+    const std::unique_ptr<SourceReader> f = source_open(p, &err);
     uint8_t h[0x60];
-    if (!f.f || !f.read(h, sizeof h) || dod3_be32(h) != kPkgMagic) return "";
+    if (!f || !f->read(0, h, sizeof h) || dod3_be32(h) != kPkgMagic) return "";
     return std::string((const char*)h + 0x30, strnlen((const char*)h + 0x30, 0x24));
 }
 
 bool pkg_is_debug(const fs::path& p)
 {
-    File f(p, "rb");
+    std::string err;
+    const std::unique_ptr<SourceReader> f = source_open(p, &err);
     uint8_t h[8];
-    return f.f && f.read(h, sizeof h) && dod3_be32(h) == kPkgMagic && !(h[4] & 0x80);
+    return f && f->read(0, h, sizeof h) && dod3_be32(h) == kPkgMagic && !(h[4] & 0x80);
 }
 
 std::string pkg_footer_sha1(const fs::path& p)
 {
-    std::error_code ec;
-    const uint64_t size = fs::file_size(p, ec);
-    File f(p, "rb");
+    std::string err;
+    const std::unique_ptr<SourceReader> f = source_open(p, &err);
     uint8_t t[20];
-    if (ec || size < 64 || !f.f || !f.seek(size - 32) || !f.read(t, sizeof t)) return "";
+    if (!f || f->size() < 64 || !f->read(f->size() - 32, t, sizeof t)) return "";
     return to_hex(t, sizeof t);
 }
 
@@ -89,12 +91,13 @@ bool pkg_open(const fs::path& p, Pkg* pkg, std::string* err)
         *err = dod3::tr("internal error: the cryptography self-test failed");
         return false;
     }
-    std::error_code ec;
     pkg->path = p;
-    pkg->file_size = fs::file_size(p, ec);
-    File f(p, "rb");
+    /* (a source that cannot be read at any offset is refused here, with the provider's reason) */
+    const std::unique_ptr<SourceReader> f = source_open(p, err);
+    if (!f) return false;
+    pkg->file_size = f->size();
     uint8_t h[0x80];
-    if (ec || !f.f || !f.read(h, sizeof h) || dod3_be32(h) != kPkgMagic || dod3_be16(h + 6) != 1) {
+    if (!f->read(0, h, sizeof h) || dod3_be32(h) != kPkgMagic || dod3_be16(h + 6) != 1) {
         *err = dod3::tr("not a PS3 package");   /* the type at 6: 1 is the PS3's */
         return false;
     }
@@ -112,7 +115,7 @@ bool pkg_open(const fs::path& p, Pkg* pkg, std::string* err)
     Aes aes;
     aes.set_key(k_ps3recomp_pkg_key, 128);
     std::vector<uint8_t> tab((size_t)items * 32);
-    if (!f.seek(pkg->data_offset) || fread(tab.data(), 1, tab.size(), f.f) != tab.size()) {
+    if (!f->read(pkg->data_offset, tab.data(), tab.size())) {
         *err = dod3::tr("cannot read the package");
         return false;
     }
@@ -132,7 +135,7 @@ bool pkg_open(const fs::path& p, Pkg* pkg, std::string* err)
             return false;
         }
         std::vector<uint8_t> nm(name_size);
-        if (!f.seek(pkg->data_offset + name_off) || fread(nm.data(), 1, nm.size(), f.f) != nm.size()) {
+        if (!f->read(pkg->data_offset + name_off, nm.data(), nm.size())) {
             *err = dod3::tr("cannot read the package");
             return false;
         }
@@ -168,11 +171,8 @@ bool pkg_extract(const Pkg& pkg, const fs::path& dest, const std::function<bool(
     }
     std::sort(files.begin(), files.end(), [](const PkgEntry* a, const PkgEntry* b) { return a->offset < b->offset; });
 
-    File in(pkg.path, "rb");
-    if (!in.f) {
-        *err = dod3::trf("cannot open {1}", utf8(pkg.path));
-        return false;
-    }
+    const std::unique_ptr<SourceReader> in = source_open(pkg.path, err);
+    if (!in) return false;
     Sha1 sha;
     const uint64_t hashed_end = pkg.file_size - 32;
     const size_t kChunk = 8u << 20;
@@ -182,8 +182,8 @@ bool pkg_extract(const Pkg& pkg, const fs::path& dest, const std::function<bool(
     const PkgEntry* cur = nullptr;
     for (uint64_t pos = 0; pos < pkg.file_size;) {
         const size_t n = (size_t)std::min<uint64_t>(kChunk, pkg.file_size - pos);
-        if (fread(buf.data(), 1, n, in.f) != n) {
-            *err = dod3::trf("cannot read {1}", utf8(pkg.path));
+        if (!in->read(pos, buf.data(), n)) {
+            *err = dod3::trf("cannot read {1}", source_name(pkg.path));
             return false;
         }
         if (pos < hashed_end) sha.update(buf.data(), (size_t)std::min<uint64_t>(n, hashed_end - pos));
@@ -240,7 +240,7 @@ bool pkg_extract(const Pkg& pkg, const fs::path& dest, const std::function<bool(
     }
     const std::string want = pkg.expect_sha1.empty() ? pkg_footer_sha1(pkg.path) : pkg.expect_sha1;
     if (want != std::string(40, '0') && sha.hex() != want) {
-        *err = dod3::trf("the package is damaged (its checksum does not match): {1}", utf8(pkg.path.filename()));
+        *err = dod3::trf("the package is damaged (its checksum does not match): {1}", source_name(pkg.path));
         return false;
     }
     return true;
@@ -259,10 +259,11 @@ bool pkg_read_file(const Pkg& pkg, const std::string& name, std::vector<uint8_t>
         *err = dod3::trf("{1} is too large to read whole", name);
         return false;
     }
-    File f(pkg.path, "rb");
+    std::string why;
+    const std::unique_ptr<SourceReader> f = source_open(pkg.path, &why);
     out->resize((size_t)e->size);
-    if (!f.f || !f.seek(pkg.data_offset + e->offset) || fread(out->data(), 1, out->size(), f.f) != out->size()) {
-        *err = dod3::trf("cannot read {1} from {2}", name, utf8(pkg.path.filename()));
+    if (!f || !f->read(pkg.data_offset + e->offset, out->data(), out->size())) {
+        *err = dod3::trf("cannot read {1} from {2}", name, source_name(pkg.path));
         return false;
     }
     Aes aes;

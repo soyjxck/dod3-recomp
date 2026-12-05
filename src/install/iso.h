@@ -38,6 +38,7 @@ bool disc_installed(const fs::path& base);
 struct DiscFile {
     std::string path;
     uint64_t offset = 0, size = 0;
+    fs::path id;   /* a folder's file: its source (install/source.h) */
 };   /* path uses '/', offset is the image byte offset */
 struct Disc {
     bool is_iso = false;
@@ -50,6 +51,14 @@ struct Disc {
  * and EBOOT.BIN's hash (a disc image still under disc encryption, or another
  * release, fails here). On failure `err` says what to do. */
 bool open_disc(const fs::path& source, Disc* disc, std::string* err);
+
+/* Is the file an ISO 9660 image at all: its volume descriptor's signature,
+ * nothing more (cheap; the scan's first look at a file). */
+bool is_iso9660(const fs::path& p);
+
+/* A disc image's or a disc folder's title ID, from its PARAM.SFO alone
+ * (nothing is hashed); "" if it is not a PS3 game disc. */
+std::string disc_title_id(const fs::path& source);
 
 /* Read one file of the disc whole (PARAM.SFO and the like). */
 bool read_disc_file(const Disc& disc, const std::string& path, std::vector<uint8_t>* out);

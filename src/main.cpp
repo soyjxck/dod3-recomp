@@ -54,6 +54,7 @@
 #include "app_version.h"              /* generated: the port's version label */
 #include "install/crypto.h"
 #include "install/install.h"           /* the release layout (the installer) */
+#include "install/scan.h"              /* --scan */
 #include "ui/ini.h"                    /* dod3.ini */
 #include "ui/overlay.h"                /* the in-game layer: the trophy pop-ups */
 #include "kernel/achievements.h"       /* RecompLauncher's achievements */
@@ -2350,6 +2351,9 @@ int main(int argc, char** argv)
         }
         return bad;
     }
+    /* --scan <folder>...: what the device setup would find in those folders
+     * (src/install/scan.h), installing nothing (support, and tests). */
+    if (argc >= 3 && !strcmp(argv[1], "--scan")) return dod3setup::scan_cli(cli_paths(argc, argv, 2));
     /* --install <file>...: the installer without a UI, into the release
      * layout (any mix of the disc, the update and DLC packages). */
     if (argc >= 3 && !strcmp(argv[1], "--install")) {

@@ -2,6 +2,7 @@
 #include "install/install.h"
 #include "install/iso.h"
 #include "install/pkg.h"
+#include "install/source.h"
 #include "install/crypto.h"
 #include "install/zip.h"
 #include "cpu/eboot.h"
@@ -74,16 +75,21 @@ std::string chapter_dir(int i) { return "ADDSCENARIO0000" + std::to_string(i); }
 /* the title ID in a content ID: "UP0082-BLUS31197_00-..." -> "BLUS31197"; "" if it is too short */
 std::string cid_title(const std::string& cid) { return cid.size() >= 16 ? cid.substr(7, 9) : ""; }
 
-/* a file's first four bytes, big-endian */
-uint32_t magic(const fs::path& p)
+/* a source file's first four bytes, big-endian; `err` set if it cannot be opened */
+uint32_t magic(const fs::path& p, std::string* err)
 {
-    FILE* f = dod3::open_file(p, "rb");
+    const std::unique_ptr<SourceReader> f = source_open(p, err);
     uint8_t m[4] = {};
-    if (f) {
-        if (fread(m, 1, 4, f) != 4) m[0] = 0;
-        fclose(f);
-    }
+    if (f && !f->read(0, m, 4)) m[0] = 0;
     return dod3_be32(m);
+}
+
+/* a source's name without its extension */
+std::string source_stem(const fs::path& p)
+{
+    const std::string n = source_name(p);
+    const size_t dot = n.rfind('.');
+    return dot == std::string::npos || dot == 0 ? n : n.substr(0, dot);
 }
 
 /* A whole file into memory; false if it cannot be read or is over `max` bytes. */
@@ -424,20 +430,41 @@ bool movie_entries(const std::vector<ZipEntry>& es)
  * GAME/NPUB31251/USRDIR/DLC holding ADDSCENARIO folders. "" if not. */
 fs::path undub_dlc_dir(const fs::path& p)
 {
-    std::error_code ec;
-    for (const fs::path& g : { p / "GAME", p }) {
-        const fs::path d = g / "NPUB31251/USRDIR/DLC";
+    for (const char* g : { "GAME/NPUB31251/USRDIR/DLC", "NPUB31251/USRDIR/DLC" }) {
+        SourceEntry d, c;
+        if (!source_find(p, g, &d) || !d.dir) continue;
         for (int i = 0; i < kChapters; i++)
-            if (fs::is_directory(d / chapter_dir(i), ec)) return d;
+            if (source_find(d.id, chapter_dir(i), &c) && c.dir) return d.id;
     }
     return {};
+}
+
+/* A text source's lines (read_lines, for a file of a source folder). */
+std::vector<std::string> source_lines(const fs::path& id)
+{
+    std::vector<std::string> lines;
+    std::vector<uint8_t> d;
+    if (!source_read_all(id, 64u << 20, &d)) return lines;
+    std::string l;
+    for (uint8_t c : d) {
+        if (c == '\n') {
+            if (!l.empty() && l.back() == '\r') l.pop_back();
+            lines.push_back(l);
+            l.clear();
+        } else
+            l += (char)c;
+    }
+    if (!l.empty()) lines.push_back(l);
+    return lines;
 }
 
 /* The release the DLC Undub's readme names in its first line ("Drakengard 3
  * DLC Undub Prototype ver.... by ..."), else "". */
 std::string undub_release(const fs::path& folder)
 {
-    const std::vector<std::string> lines = read_lines(folder / "Readme.txt");
+    SourceEntry readme;
+    const std::vector<std::string> lines =
+        source_find(folder, "Readme.txt", &readme) ? source_lines(readme.id) : std::vector<std::string>();
     std::string l = lines.empty() ? "" : lines[0];
     while (!l.empty() && l.back() == ' ') l.pop_back();
     return l.find("Undub") != std::string::npos && l.size() < 160 ? l : std::string();
@@ -547,49 +574,59 @@ bool install_undub(const fs::path& base, const Source& s, const fs::path& stage,
     }
     const fs::path src = undub_dlc_dir(s.path);
     struct Item {
-        fs::path from;
+        fs::path from;   /* its source */
+        fs::path name;   /* its file name */
         int chapter;
         bool movie;
     };
     std::vector<Item> items;
     std::map<std::string, int> chapters_of;   /* a package name: in how many chapters */
     for (int i = 0; i < kChapters; i++) {
-        for (fs::recursive_directory_iterator it(src / chapter_dir(i), ec), end; !ec && it != end; it.increment(ec)) {
-            if (!it->is_regular_file(ec)) continue;
-            const bool movie = upper(utf8(it->path().parent_path().filename())) == "MOVIES";
-            items.push_back({ it->path(), i, movie });
-            if (!movie) chapters_of[upper(utf8(it->path().filename()))]++;
+        SourceEntry chapter;
+        std::vector<SourceEntry> files;
+        std::string why;
+        if (!source_find(src, chapter_dir(i), &chapter) || !source_walk(chapter.id, &files, &why)) continue;
+        for (const SourceEntry& f : files) {   /* f.name: its path under the chapter's folder */
+            const size_t sl = f.name.rfind('/');
+            const std::string leaf = sl == std::string::npos ? f.name : f.name.substr(sl + 1);
+            const size_t psl = sl == std::string::npos || sl == 0 ? std::string::npos : f.name.rfind('/', sl - 1);
+            const std::string parent =
+                sl == std::string::npos ? std::string() : f.name.substr(psl == std::string::npos ? 0 : psl + 1,
+                                                                         sl - (psl == std::string::npos ? 0 : psl + 1));
+            const bool movie = upper(parent) == "MOVIES";
+            items.push_back({ f.id, fs::u8path(leaf), i, movie });
+            if (!movie) chapters_of[upper(leaf)]++;
         }
     }
     if (items.empty()) {
-        *err = dod3::trf("no DLC chapter files in {1}", utf8(src));
+        *err = dod3::trf("no DLC chapter files in {1}", source_name(s.path));
         return false;
     }
     /* a name in more than one chapter, or one the main game or the voice pack has too */
     const fs::path cooked = base / "game/disc/PS3_GAME/USRDIR/SQEX03GAME/COOKEDPS3";
-    auto shared = [&](const fs::path& f) {
-        const auto it = chapters_of.find(upper(utf8(f.filename())));
-        return (it != chapters_of.end() && it->second > 1) || fs::exists(cooked / f.filename(), ec) ||
-               fs::exists(jpv / "SQEX03GAME/COOKEDPS3" / f.filename(), ec);
+    auto shared = [&](const fs::path& name) {
+        const auto it = chapters_of.find(upper(utf8(name)));
+        return (it != chapters_of.end() && it->second > 1) || fs::exists(cooked / name, ec) ||
+               fs::exists(jpv / "SQEX03GAME/COOKEDPS3" / name, ec);
     };
     const fs::path part = stage / "UNDUB";
     fs::remove_all(part, ec);
     std::set<std::string> by_chapter;
     uint64_t done = 0;
     for (const Item& it : items) {
-        const fs::path n = it.from.filename();
+        const fs::path n = it.name;
         fs::path to;
         if (it.movie)
             to = part / "MOVIES" / n;
-        else if (shared(it.from)) {
+        else if (shared(it.name)) {
             to = part / chapter_dir(it.chapter) / n;
             by_chapter.insert(upper(utf8(n)));
         } else
             to = part / "COOKEDPS3" / n;
         fs::create_directories(to.parent_path(), ec);
-        fs::copy_file(it.from, to, fs::copy_options::overwrite_existing, ec);
-        if (ec) {
-            *err = dod3::trf("could not copy {1}: {2}", utf8(it.from), dod3::error_text(ec));
+        std::string why;
+        if (!source_copy(it.from, to, &why)) {
+            *err = dod3::trf("could not copy {1}: {2}", utf8(it.name), why);
             return false;
         }
         done += fs::file_size(to, ec);
@@ -1575,9 +1612,11 @@ bool key_art(const Source& game, std::vector<uint8_t>* png)
         Pkg pkg;
         return pkg_open(game.path, &pkg, &err) && pkg_read_file(pkg, "PIC1.PNG", png, &err);
     }
-    std::error_code ec;
-    if (fs::is_directory(game.path, ec))   /* a folder: the file itself (open_disc would list the disc) */
-        return read_file(game.path / "PS3_GAME/PIC1.PNG", 64u << 20, png) && !png->empty();
+    if (source_is_dir(game.path)) {   /* a folder: the file itself (open_disc would list the disc) */
+        SourceEntry pic;
+        return source_find(game.path, "PS3_GAME/PIC1.PNG", &pic) && source_read_all(pic.id, 64u << 20, png) &&
+               !png->empty();
+    }
     Disc disc;
     return open_disc(game.path, &disc, &err) && read_disc_file(disc, "PS3_GAME/PIC1.PNG", png);
 }
@@ -1658,7 +1697,7 @@ bool identify_mod_pkg(const fs::path& p, const std::string& cid, Source* s, std:
     s->kind = SourceKind::Mod;
     s->form = ModForm::Pkg;
     about.content_id = cid;
-    about.file = utf8(p.filename());
+    about.file = source_name(p);
     s->about = about;
     if (const KnownPkg* k = known_pkg(pkg)) {
         s->id = k->id;
@@ -1666,7 +1705,7 @@ bool identify_mod_pkg(const fs::path& p, const std::string& cid, Source* s, std:
     } else {
         const std::string named = pkg_title(pkg);
         s->id = "PKG-" + to_hex(pkg.qa, 4);
-        s->name = !named.empty() ? named : one_line(utf8(p.stem()), 80);
+        s->name = !named.empty() ? named : one_line(source_stem(p), 80);
     }
     return true;
 }
@@ -1780,8 +1819,8 @@ bool identify_zip(const fs::path& p, Source* s, std::string* err)
         s->id = "ES-MOVIES";
         s->name = mod_name("ES-MOVIES");
     } else {
-        s->id = "ZIP-" + upper(utf8(p.stem()));
-        s->name = "Movies " + utf8(p.filename());
+        s->id = "ZIP-" + upper(source_stem(p));
+        s->name = "Movies " + source_name(p);
     }
     return true;
 }
@@ -1789,13 +1828,12 @@ bool identify_zip(const fs::path& p, Source* s, std::string* err)
 /* An ELF: the game's executable, made already (this build's version). */
 bool identify_elf(const fs::path& p, Source* s, std::string* err)
 {
-    std::error_code ec;
     const std::string sha = sha256_file(p);
     const bool v101 = sha == kElf101Sha256, v100 = sha == kEbootElfSha256;
     if (update_required() ? v101 : v100) {
         s->kind = SourceKind::Eboot;
         s->name = std::string("EBOOT.ELF (") + DOD3_EBOOT_NAME + ")";
-        s->bytes = fs::file_size(p, ec);
+        s->bytes = source_size(p);
         return true;
     }
     if (v100)
@@ -1812,10 +1850,16 @@ bool identify_elf(const fs::path& p, Source* s, std::string* err)
 
 bool identify(const fs::path& p, Source* s, std::string* err)
 {
-    std::error_code ec;
     *s = Source();
-    if (fs::is_directory(p, ec)) {
-        const fs::path dlc = undub_dlc_dir(p);
+    SourceEntry what;
+    if (!source_stat(p, &what)) {
+        *err = dod3::tr("not a file or a folder");
+        return false;
+    }
+    if (what.dir) {
+        /* a disc first: an installed copy of the game has the DLC's folders too, where the Undub has its own */
+        SourceEntry sfo;
+        const fs::path dlc = source_find(p, "PS3_GAME/PARAM.SFO", &sfo) ? fs::path() : undub_dlc_dir(p);
         if (!dlc.empty()) {
             if (!update_required()) {
                 *err = dod3::tr("the DLC chapters' Japanese voices are for the 1.01 build");
@@ -1826,8 +1870,10 @@ bool identify(const fs::path& p, Source* s, std::string* err)
             s->path = p;
             s->id = kUndubId;
             s->name = mod_name(kUndubId);
-            for (fs::recursive_directory_iterator it(dlc, ec), end; !ec && it != end; it.increment(ec))
-                if (it->is_regular_file(ec)) s->bytes += it->file_size(ec);
+            std::vector<SourceEntry> files;
+            std::string why;
+            source_walk(dlc, &files, &why);
+            for (const SourceEntry& f : files) s->bytes += f.size;
             return true;
         }
         Disc disc;
@@ -1838,12 +1884,14 @@ bool identify(const fs::path& p, Source* s, std::string* err)
         s->bytes = disc.total;
         return true;
     }
-    if (!fs::is_regular_file(p, ec)) {
-        *err = dod3::tr("not a file or a folder");
+    s->path = p;
+    std::string cannot;   /* why it cannot be opened: a provider's source that is not read at any offset */
+    const uint32_t first = magic(p, &cannot);
+    if (!cannot.empty()) {
+        *err = cannot;
         return false;
     }
-    s->path = p;
-    switch (magic(p)) {
+    switch (first) {
     case kPkgMagic: return identify_pkg(p, s, err);
     case 0x504B0304u: return identify_zip(p, s, err);   /* "PK\3\4" */
     case 0x7F454C46u: return identify_elf(p, s, err);   /* "\x7F" "ELF" */
@@ -1857,7 +1905,7 @@ bool identify(const fs::path& p, Source* s, std::string* err)
     }
     Disc disc;   /* a disc image */
     if (!open_disc(p, &disc, err)) {
-        if (upper(utf8(p.extension())) != ".ISO")   /* not meant as one: say what is taken */
+        if (source_ext(p) != ".ISO")   /* not meant as one: say what is taken */
             *err = dod3::tr("not a file the setup takes: it takes the disc (a decrypted .iso, or the folder holding "
                             "PS3_GAME), packages (.pkg), a mod's movies (.zip) and a mod's folder");
         return false;
@@ -1866,6 +1914,45 @@ bool identify(const fs::path& p, Source* s, std::string* err)
     s->name = dod3::tr("Drakengard 3 disc image (BLUS31197)");
     s->bytes = disc.total;
     return true;
+}
+
+SourceKind meant_as(const fs::path& p)
+{
+    SourceEntry what;
+    if (!source_stat(p, &what)) return SourceKind::Unknown;
+    if (what.dir) {
+        SourceEntry sfo;
+        if (source_find(p, "PS3_GAME/PARAM.SFO", &sfo))
+            return disc_title_id(p) == kTitleId ? SourceKind::Disc : SourceKind::Unknown;
+        return undub_dlc_dir(p).empty() ? SourceKind::Unknown : SourceKind::Mod;
+    }
+    std::string err;
+    switch (magic(p, &err)) {
+    case kPkgMagic: {
+        const std::string cid = pkg_content_id(p);
+        if (cid == kUpdateId) return SourceKind::Update;
+        if (cid == kPsnGameId) return pkg_footer_sha1(p) == kPsnUpdateSha1 ? SourceKind::Update : SourceKind::Disc;
+        if (cid.starts_with(kEuPrefix)) {   /* the European release: its game or update, or one of its DLC packs */
+            if (cid.find("MAINGAME") == std::string::npos) return SourceKind::Dlc;
+            Pkg pkg;   /* the update is the game again, in its patch folder */
+            if (!pkg_open(p, &pkg, &err)) return SourceKind::Disc;
+            for (const PkgEntry& e : pkg.entries)
+                if (e.name.starts_with("USRDIR/PATCH/")) return SourceKind::Update;
+            return SourceKind::Disc;
+        }
+        if (cid.starts_with(kDlcPrefix)) return SourceKind::Dlc;
+        const std::string title = cid_title(cid);
+        return title == "BLUS31197" || title == "NPUB31251" ? SourceKind::Mod : SourceKind::Unknown;
+    }
+    case 0x504B0304u: {
+        std::vector<ZipEntry> es;
+        return zip_list(p, &es, &err) && movie_entries(es) ? SourceKind::Mod : SourceKind::Unknown;
+    }
+    case 0x7F454C46u:
+    case 0x53434500u: return SourceKind::Unknown;
+    default: break;
+    }
+    return is_iso9660(p) && disc_title_id(p) == kTitleId ? SourceKind::Disc : SourceKind::Unknown;
 }
 
 bool read_eboot_bin(const fs::path& base, const Plan& plan, std::vector<uint8_t>* self, std::string* err)
@@ -1919,13 +2006,13 @@ bool install(const fs::path& base, const Plan& plan,
 {
     std::error_code ec;
     /* the progress counts the bytes read: a package's whole file, a disc's or a folder's files */
-    auto disc_read = [&] { return plan.disc.psn ? fs::file_size(plan.disc.path, ec) : plan.disc.bytes; };
-    auto mod_read = [&](const Source& m) { return m.form == ModForm::Undub ? m.bytes : fs::file_size(m.path, ec); };
+    auto disc_read = [&] { return plan.disc.psn ? source_size(plan.disc.path) : plan.disc.bytes; };
+    auto mod_read = [&](const Source& m) { return m.form == ModForm::Undub ? m.bytes : source_size(m.path); };
     uint64_t total = 0, done = 0;
     if (plan.disc.set()) total += disc_read();
     if (plan.eboot.set()) total += plan.eboot.bytes;
-    if (plan.update.set()) total += fs::file_size(plan.update.path, ec);
-    for (const Source& d : plan.dlc) total += fs::file_size(d.path, ec);
+    if (plan.update.set()) total += source_size(plan.update.path);
+    for (const Source& d : plan.dlc) total += source_size(d.path);
     for (const Source& m : plan.mods) total += mod_read(m);
     const fs::path stage = staging(base);
     /* staging is deleted only once nothing of the previous copy is in it */
@@ -1966,8 +2053,8 @@ bool install(const fs::path& base, const Plan& plan,
 
     const fs::path final_dir = base / "game/disc";
     /* the install's own game/disc chosen as the disc: nothing to copy */
-    const bool in_place = plan.disc.set() && !plan.disc.psn && fs::exists(final_dir, ec) &&
-                          fs::equivalent(plan.disc.path, final_dir, ec);
+    const bool in_place = plan.disc.set() && !plan.disc.psn && source_is_path(plan.disc.path) &&
+                          fs::exists(final_dir, ec) && fs::equivalent(plan.disc.path, final_dir, ec);
     if (plan.disc.set() && !in_place) {
         const fs::path part = stage / "disc", old = stage / "old";
         auto step = [&](uint64_t d, uint64_t) { return progress(done + d, total, dod3::tr("Copying the game")); };
@@ -2003,8 +2090,9 @@ bool install(const fs::path& base, const Plan& plan,
         const fs::path part = stage / "EBOOT.ELF", to = base / eboot_path();
         fs::create_directories(stage, ec);
         fs::create_directories(to.parent_path(), ec);
-        fs::copy_file(plan.eboot.path, part, fs::copy_options::overwrite_existing, ec);
-        if (!ec) move_patiently(part, to, ec);
+        std::string why;
+        if (!source_copy(plan.eboot.path, part, &why)) return fail(dod3::trf("could not copy EBOOT.ELF: {1}", why));
+        move_patiently(part, to, ec);
         if (ec) return fail(dod3::trf("could not copy EBOOT.ELF: {1}", dod3::error_text(ec)));
         done += plan.eboot.bytes;
     }
@@ -2237,7 +2325,7 @@ int prepare_cli(const fs::path& base, const std::vector<fs::path>& args)
         std::string err;
         if (!identify(g.path, &s, &err)) {
             line("wrong-input " + g.id + " " + one_line(err, 300));
-            return failed(utf8(g.path.filename()) + ": " + err);
+            return failed(source_name(g.path) + ": " + err);
         }
         if (s.kind != g.want) {
             const std::string why =
@@ -2250,7 +2338,7 @@ int prepare_cli(const fs::path& base, const std::vector<fs::path>& args)
                                                            s.name)
                                                : dod3::trf("this is {1}, not a DLC package", s.name);
             line("wrong-input " + g.id + " " + why);
-            return failed(utf8(g.path.filename()) + ": " + why);
+            return failed(source_name(g.path) + ": " + why);
         }
         /* what is installed already stays as it is */
         const bool done = s.kind == SourceKind::Disc     ? have.disc

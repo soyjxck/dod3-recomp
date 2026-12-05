@@ -1,6 +1,7 @@
 /* The installer's disc reader: see install/iso.h. */
 #include "install/iso.h"
 #include "install/crypto.h"
+#include "install/source.h"
 #include "lang.h"
 #include "util.h"
 
@@ -19,21 +20,19 @@ const char* const kTitleId = "BLUS31197";
 const char* const kAppVer = "01.00";
 
 using dod3::utf8;
-static std::string utf8_generic(const fs::path& p)
-{
-    const auto s = p.generic_u8string();
-    return std::string(s.begin(), s.end());
-}
 
 std::string sha256_file(const fs::path& p)
 {
-    std::ifstream f(p, std::ios::binary);
+    std::string err;
+    const std::unique_ptr<SourceReader> f = source_open(p, &err);
     if (!f) return "";
     Sha256 s;
-    std::unique_ptr<char[]> buf(new char[1 << 20]);
-    while (f) {
-        f.read(buf.get(), 1 << 20);
-        if (f.gcount() > 0) s.update((const uint8_t*)buf.get(), (size_t)f.gcount());
+    std::unique_ptr<uint8_t[]> buf(new uint8_t[1 << 20]);
+    for (uint64_t pos = 0, size = f->size(); pos < size;) {
+        const size_t n = (size_t)std::min<uint64_t>(1 << 20, size - pos);
+        if (!f->read(pos, buf.get(), n)) return "";
+        s.update(buf.get(), n);
+        pos += n;
     }
     return s.hex();
 }
@@ -103,14 +102,8 @@ namespace {
 constexpr uint32_t kSector = 2048;
 
 struct Iso {
-    std::ifstream f;
-    bool read(uint64_t off, void* dst, size_t n)
-    {
-        f.clear();
-        f.seekg((std::streamoff)off);
-        f.read((char*)dst, (std::streamsize)n);
-        return (size_t)f.gcount() == n;
-    }
+    std::unique_ptr<SourceReader> f;
+    bool read(uint64_t off, void* dst, size_t n) { return off + n <= f->size() && f->read(off, dst, n); }
 };
 
 uint32_t le32(const uint8_t* p)
@@ -177,7 +170,7 @@ bool walk(Iso& iso, uint32_t lba, uint32_t len, const std::string& prefix, bool 
         if (flags & 0x02) {
             if (!walk(iso, ext, size, path, joliet, out, depth + 1, err)) return false;
         } else {
-            out->push_back({ path, (uint64_t)ext * kSector, size });
+            out->push_back({ path, (uint64_t)ext * kSector, size, {} });
         }
     }
     return true;
@@ -186,11 +179,8 @@ bool walk(Iso& iso, uint32_t lba, uint32_t len, const std::string& prefix, bool 
 bool list_iso(const fs::path& p, std::vector<DiscFile>* files, std::string* err)
 {
     Iso iso;
-    iso.f.open(p, std::ios::binary);
-    if (!iso.f) {
-        *err = dod3::tr("the disc image could not be opened");
-        return false;
-    }
+    iso.f = source_open(p, err);
+    if (!iso.f) return false;
     uint8_t vd[kSector];
     const uint8_t* root = nullptr;
     bool joliet = false;
@@ -221,18 +211,18 @@ bool list_iso(const fs::path& p, std::vector<DiscFile>* files, std::string* err)
     return walk(iso, le32(root + 2), le32(root + 10), "", joliet, files, 0, err);
 }
 
+/* A folder: what the game reads from a disc (PS3_DISC.SFB and PS3_GAME), not
+ * whatever else the folder holds -- an installed copy's update and DLC, a
+ * drive's other folders. */
 bool list_folder(const fs::path& p, std::vector<DiscFile>* files, std::string* err)
 {
-    std::error_code ec;
-    for (fs::recursive_directory_iterator it(p, ec), end; it != end && !ec; it.increment(ec)) {
-        if (!it->is_regular_file(ec)) continue;
-        const std::string rel = utf8_generic(fs::relative(it->path(), p, ec));
-        files->push_back({ rel, 0, (uint64_t)it->file_size(ec) });
-    }
-    if (ec) {
-        *err = dod3::trf("the folder could not be read: {1}", dod3::error_text(ec));
-        return false;
-    }
+    SourceEntry e;
+    if (source_find(p, "PS3_DISC.SFB", &e) && !e.dir) files->push_back({ e.name, 0, e.size, e.id });
+    if (!source_find(p, "PS3_GAME", &e) || !e.dir) return true;   /* open_disc says what is missing */
+    const std::string top = e.name;
+    std::vector<SourceEntry> all;
+    if (!source_walk(e.id, &all, err)) return false;
+    for (SourceEntry& f : all) files->push_back({ top + "/" + f.name, 0, f.size, f.id });
     return true;
 }
 
@@ -254,25 +244,44 @@ bool read_disc_file(const Disc& disc, const std::string& path, std::vector<uint8
     const DiscFile* f = find(disc, path);
     if (!f || f->size > (256u << 20)) return false;
     out->resize((size_t)f->size);
-    if (disc.is_iso) {
-        std::ifstream in(disc.source, std::ios::binary);
-        in.seekg((std::streamoff)f->offset);
-        in.read((char*)out->data(), (std::streamsize)f->size);
-        return (uint64_t)in.gcount() == f->size;
+    std::string err;
+    const std::unique_ptr<SourceReader> in = source_open(disc.is_iso ? disc.source : f->id, &err);
+    return in && (out->empty() || in->read(disc.is_iso ? f->offset : 0, out->data(), out->size()));
+}
+
+bool is_iso9660(const fs::path& p)
+{
+    std::string err;
+    const std::unique_ptr<SourceReader> f = source_open(p, &err);
+    uint8_t vd[6];
+    return f && f->size() >= 17u * kSector && f->read(16u * kSector, vd, sizeof vd) && vd[0] == 1 &&
+           memcmp(vd + 1, "CD001", 5) == 0;
+}
+
+std::string disc_title_id(const fs::path& source)
+{
+    std::vector<uint8_t> sfo;
+    std::string err, tid, ver;
+    if (source_is_dir(source)) {
+        SourceEntry e;
+        if (!source_find(source, "PS3_GAME/PARAM.SFO", &e) || !source_read_all(e.id, 1u << 20, &sfo)) return "";
+    } else {
+        Disc disc;
+        disc.source = source;
+        disc.is_iso = true;
+        if (!list_iso(source, &disc.files, &err) || !read_disc_file(disc, "PS3_GAME/PARAM.SFO", &sfo)) return "";
     }
-    std::ifstream in(disc.source / fs::u8path(f->path), std::ios::binary);
-    in.read((char*)out->data(), (std::streamsize)f->size);
-    return (uint64_t)in.gcount() == f->size;
+    return param_sfo(sfo, &tid, &ver) ? tid : std::string();
 }
 
 bool open_disc(const fs::path& source, Disc* disc, std::string* err)
 {
-    std::error_code ec;
     disc->source = source;
     disc->files.clear();
-    disc->is_iso = fs::is_regular_file(source, ec);
-    if (!disc->is_iso) {
+    disc->is_iso = source_is_file(source);
+    if (!disc->is_iso && source_is_path(source)) {
         /* The folder that holds PS3_GAME; accept PS3_GAME itself too. */
+        std::error_code ec;
         if (!fs::exists(source / "PS3_GAME", ec) && fs::exists(source / "PARAM.SFO", ec) &&
             fs::exists(source / "USRDIR", ec))
             disc->source = source.parent_path();
@@ -337,13 +346,10 @@ bool copy_disc(const Disc& disc, const fs::path& dest, const std::function<bool(
 {
     std::error_code ec;
     fs::create_directories(dest, ec);
-    std::ifstream iso;
+    std::unique_ptr<SourceReader> iso;
     if (disc.is_iso) {
-        iso.open(disc.source, std::ios::binary);
-        if (!iso) {
-            *err = dod3::tr("the disc image could not be opened");
-            return false;
-        }
+        iso = source_open(disc.source, err);
+        if (!iso) return false;
     }
     std::unique_ptr<char[]> buf(new char[4 << 20]);
     uint64_t done = 0;
@@ -355,21 +361,22 @@ bool copy_disc(const Disc& disc, const fs::path& dest, const std::function<bool(
             *err = dod3::trf("could not write {1}", utf8(to));
             return false;
         }
-        std::ifstream in;
-        if (disc.is_iso)
-            iso.seekg((std::streamoff)f.offset);
-        else {
-            in.open(disc.source / fs::u8path(f.path), std::ios::binary);
+        std::unique_ptr<SourceReader> in;
+        if (!disc.is_iso) {
+            std::string why;
+            in = source_open(f.id, &why);
             if (!in) {
                 *err = dod3::trf("could not read {1}", f.path);
                 return false;
             }
         }
-        std::istream& src = disc.is_iso ? (std::istream&)iso : (std::istream&)in;
+        SourceReader& src = disc.is_iso ? *iso : *in;
+        uint64_t at = disc.is_iso ? f.offset : 0;
         for (uint64_t left = f.size; left;) {
             const size_t n = (size_t)(left < (4u << 20) ? left : (4u << 20));
-            src.read(buf.get(), (std::streamsize)n);
-            if ((size_t)src.gcount() != n) {
+            const bool got = src.read(at, buf.get(), n);
+            at += n;
+            if (!got) {
                 *err = dod3::trf("a read failed in {1} (the disc image is truncated?)", f.path);
                 return false;
             }

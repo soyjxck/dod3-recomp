@@ -342,6 +342,8 @@ endif()
 set(IMGUI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui")
 set(SETUP_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/install/install.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/install/source.cpp"   # where its files come from: paths, or a platform's own
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/install/scan.cpp"     # the files found in a few folders (dod3 --scan)
     "${CMAKE_CURRENT_SOURCE_DIR}/src/install/pkg.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/install/zip.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/install/crypto.cpp"
