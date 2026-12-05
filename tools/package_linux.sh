@@ -65,6 +65,22 @@ cp src/res/icons/LICENSE-octicons.txt "$out/LICENSE-octicons.txt"
 cp third_party/rl_achievements/LICENSE "$out/LICENSE-recomp-achievements.txt"
 cp third_party/rl_achievements/sdk/third_party/rcheevos/LICENSE "$out/LICENSE-rcheevos.txt"
 cp third_party/rl_achievements/sdk/third_party/cjson/LICENSE "$out/LICENSE-cjson.txt"
+# glslang and SPIRV-Tools (the Vulkan renderer's shader translation) are
+# linked into dod3 from the build system's packages (Debian/Ubuntu
+# glslang-dev, spirv-tools): their copyright files, and the Apache License
+# they point to.
+for f in /usr/share/doc/glslang-dev/copyright /usr/share/doc/spirv-tools/copyright /usr/share/common-licenses/Apache-2.0; do
+  [ -f "$f" ] || { echo "package_linux: $f not found (glslang's and SPIRV-Tools' licences)"; exit 1; }
+done
+{
+  printf 'The libraries built into dod3:\n'
+  printf '\n\nglslang (shader translation), as packaged by Debian/Ubuntu (glslang-dev):\n\n'
+  cat /usr/share/doc/glslang-dev/copyright
+  printf '\n\nSPIRV-Tools (shader translation), as packaged by Debian/Ubuntu (spirv-tools):\n\n'
+  cat /usr/share/doc/spirv-tools/copyright
+  printf '\n\nThe Apache License 2.0, as these refer to it:\n\n'
+  cat /usr/share/common-licenses/Apache-2.0
+} > "$out/LICENSE-libraries.txt"
 
 # What the executable links: nothing outside this list may be needed, or the
 # release only runs where that library happens to be installed.
