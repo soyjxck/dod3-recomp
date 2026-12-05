@@ -145,9 +145,12 @@ extern "C" const char* dod3_linux_data_dir(void)
     std::error_code ec;
     dod3setup::fs::create_directories(d, ec);
     if (!dod3setup::fs::is_directory(d, ec)) return NULL;
-    /* the default settings, once */
-    if (!dod3setup::fs::exists(d / "dod3.ini", ec))
-        dod3setup::fs::copy_file(dod3setup::fs::path(beside) / "dod3.ini", d / "dod3.ini", ec);
+    /* the default settings, once: a release ships them as dod3.default.ini */
+    if (!dod3setup::fs::exists(d / "dod3.ini", ec)) {
+        const dod3setup::fs::path from = dod3setup::fs::path(beside) / "dod3.default.ini";
+        dod3setup::fs::copy_file(dod3setup::fs::exists(from, ec) ? from : dod3setup::fs::path(beside) / "dod3.ini",
+                                 d / "dod3.ini", ec);
+    }
     dir = d.string();
     return dir.c_str();
 }

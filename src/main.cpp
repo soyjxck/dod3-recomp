@@ -2484,6 +2484,15 @@ int main(int argc, char** argv)
             return 1;
         }
         dod3_linux_log_to_file();
+        /* A new install's settings: the release's dod3.default.ini copied to
+         * dod3.ini in the data folder (when that is elsewhere,
+         * dod3_linux_data_dir has made it already) */
+        {
+            const std::string real_exe = s_exe_path;
+            s_exe_path = std::string(data) + "/dod3";
+            settings_from_defaults();
+            s_exe_path = real_exe;
+        }
         /* dod3.ini is the data folder's from here (the executable's may be read-only) */
         init_ui_language();   /* (translations beside the real executable; the settings below are the data folder's) */
         s_exe_path = std::string(data) + "/dod3";
