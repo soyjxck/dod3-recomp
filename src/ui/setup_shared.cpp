@@ -180,6 +180,7 @@ bool LanguagePage::draw(look::Kit& k, bool press)
     ImGui::SetCursorScreenPos(body);
     ImGui::BeginChild("##languages", ImVec2(size.x, size.y - k.px(64)), ImGuiChildFlags_NavFlattened,
                       ImGuiWindowFlags_NoBackground);
+    Kit::drag_scroll();
     for (int i = 0; i < (int)list.size(); i++) {
         const std::string& name = list[(size_t)i].name;   /* each under its own name */
         const float w = ImGui::GetContentRegionAvail().x - k.px(4), h = k.px(54);
@@ -187,13 +188,15 @@ bool LanguagePage::draw(look::Kit& k, bool press)
         const bool on = i == sel;
         ImGui::PushID(i);
         if (focus && on && io.NavVisible) ImGui::SetKeyboardFocusHere();
-        Kit::hit("##language", ImVec2(w, h));
+        const bool pressed = Kit::hit("##language", ImVec2(w, h));
         if (on) ImGui::SetItemDefaultFocus();   /* the keyboard or a pad starts from it */
         const bool hot = Kit::hot_item();
         if (k.cooldown == 0) {
-            /* pointed at with the mouse, or reached with the keyboard or a pad: selected */
-            if (ImGui::IsItemClicked() || (ImGui::IsItemFocused() && io.NavVisible)) pick = i;
-            if (ImGui::IsItemActivated() && !ImGui::IsMouseClicked(0)) done = true; /* Enter, Space, a pad's confirm */
+            /* clicked or tapped (not a finger's drag that began here), or
+             * reached with the keyboard or a pad: selected */
+            const bool by_pointer = pressed && ImGui::IsMouseReleased(0);
+            if (by_pointer || (ImGui::IsItemFocused() && io.NavVisible)) pick = i;
+            if (pressed && !by_pointer) done = true; /* Enter, Space, a pad's confirm */
         }
         float& a = k.anim_of(ImGui::GetItemID());
         k.approach(a, hot || on ? 1.0f : 0.0f);

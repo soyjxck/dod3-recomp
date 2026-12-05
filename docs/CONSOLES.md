@@ -475,6 +475,28 @@ frame rate uncapped, an empty save folder, started from an empty folder):
   fixed in the scene. Not looked for on the desktop Linux build or on
   another driver.
 
+**The device setup** (2026-12-05), on Windows in the desktop's window
+(`DOD3_DEVICE_UI=1`), driven by a script of pad presses and touches, with
+no hand on it:
+
+- A scan of a folder with the US PSN game package, the 1.01 update and 20
+  DLC packs (28 GB) takes a tenth of a second and names each; the European
+  release's packages and licence packages are refused as what they are.
+- A first install from an empty folder: the game from the PSN package, the
+  update and three DLC packs, 15.2 GB at about 90 MB/s, started from the
+  Install button with the pad; on Done the two packages copied to the
+  install folder were deleted with the pad and the files on the other
+  "drive" left alone; Play, by a tap, started the game, which reached its
+  title screen.
+- A cancel in the middle of a DLC pack took that pack out and kept the three
+  before it.
+- Every page looked at as pictures at 1280 x 720, and one at 3840 x 2160, a
+  phone's shape and density, in Russian and with a made-up translation a
+  third longer.
+
+Not yet: the pages in a console build (`hosttest` or a PlayStation 5), a
+real pad, a real touch screen, Linux, macOS, a disc image as the game.
+
 **PlayStation 5**: the title builds, links (no import without a module that
 exports it) and is signed: `eboot.bin`, 422 MB, 370 MiB of it code.
 

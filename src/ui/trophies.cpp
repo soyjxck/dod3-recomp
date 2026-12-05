@@ -255,6 +255,7 @@ void TrophiesPanel::draw(Kit& k, ImVec2 body, ImVec2 size, bool focus)
         }
     }
     ImGui::BeginChild("##trophies", size, ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
+    look::Kit::drag_scroll();
     if (!s.loaded) {
         k.para(k.F.regular, 14, kDim, tr("Reading the trophy list..."));
         ImGui::EndChild();

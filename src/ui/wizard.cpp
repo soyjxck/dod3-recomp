@@ -1291,6 +1291,7 @@ struct Wizard : Kit {
         if (page_new) ImGui::SetNextWindowScroll(ImVec2(0, 0));   /* a page opens at its top */
         ImGui::BeginChild("##page", ImVec2(size.x, size.y - px(64)), ImGuiChildFlags_NavFlattened,
                           ImGuiWindowFlags_NoBackground);
+        drag_scroll();
         switch (page) {
         case Page::Welcome: page_welcome(); break;
         case Page::GameFiles: page_game_files(); break;
