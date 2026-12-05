@@ -18,8 +18,10 @@
  *      folder is as it was.
  * Never touched: game/, gamedata/, and dod3.ini when there is one (the
  * player's settings; the release's is the defaults). Then the launcher starts
- * the new dod3.exe and closes. Its first start removes the .old files and the
- * work folder (update_cleanup) and says it was updated.
+ * the new dod3.exe and closes. Its first start removes the .old files, the
+ * few files an earlier release shipped that this one no longer has (a short
+ * list of exact names beside dod3.exe), and the work folder (update_cleanup),
+ * and says it was updated.
  *
  * The approach follows King Kong Recompiled's updater (MIT): the release's
  * hash checked before anything is installed, files staged and then swapped

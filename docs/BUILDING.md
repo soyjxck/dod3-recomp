@@ -14,12 +14,15 @@ Windows:
   dispatch relies on `musttail`, and the lifted code uses Clang builtins).
 - CMake 3.20 or later, Ninja, Python 3.11 or later, Git for Windows (the
   `tools/*.sh` scripts run under Git Bash).
-- vcpkg with `zlib:x64-windows` and `sdl2:x64-windows` (`VCPKG_ROOT`, or
-  `C:\vcpkg`). SDL2 reads the controllers.
+- vcpkg (`VCPKG_ROOT`, or `C:\vcpkg`). The build takes two libraries from
+  it, zlib and SDL2 (SDL2 reads the controllers): `vcpkg.json` names them,
+  and the commit of vcpkg's registry their versions come from, so every
+  vcpkg checkout builds the same ones. Nothing is installed by hand: the
+  first configure builds them into the build folder (`vcpkg_installed`).
 - Optional: the Vulkan SDK (`VULKAN_SDK`) for the Vulkan renderer.
 - The 0.7 releases are built with LLVM 22.1 (clang-cl), the Visual Studio
   2022 Build Tools, CMake 4.3, Ninja 1.13, and vcpkg's SDL2 2.32 and zlib
-  1.3.1.
+  1.3.1 (zlib 1.3.2 from 0.7.2 on).
 
 macOS (Apple silicon):
 
@@ -163,6 +166,50 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release ^
       -DCMAKE_TOOLCHAIN_FILE=%VCPKG_ROOT%/scripts/buildsystems/vcpkg.cmake
 cmake --build build
 ```
+
+vcpkg's toolchain file reads `vcpkg.json` (its manifest mode): at the first
+configure it builds zlib and SDL2 as the manifest pins them -- zlib 1.3.2
+with vcpkg's fixes, SDL2 2.32.10 -- into `build\vcpkg_installed`, and the
+build copies `z.dll` and `SDL2.dll` beside `dod3.exe` (zlib's DLL was
+`zlib1.dll` up to zlib 1.3.1; it is `z.dll` in 1.3.2). Libraries
+installed in vcpkg itself (`vcpkg install zlib:x64-windows`) are not used.
+To move to newer versions, change the `baseline` commit in `vcpkg.json` (and
+its `overrides`: zlib is held at 1.3.2, because zlib 1.4 renames the Windows
+DLL once more, to `libz.dll`, which `tools/package_win.sh`, the updater's
+list of obsolete files and the releases' file list would have to follow).
+
+Which Visual Studio: a release is built with Visual Studio 2022's compiler
+toolset (the Build Tools are enough), because `tools/package_win.sh` ships
+that one's Visual C++ runtime (`Microsoft.VC143.CRT`) beside `dod3.exe`, and
+nothing in the package may have been built with a newer toolset than the
+runtime it runs on. Three things have to agree:
+
+- the toolset `dod3.exe` is compiled against. `tools\build_win.bat` takes
+  the newest Visual Studio installed; where a newer one than 2022 is
+  installed as well, `set DOD3_VS_PATH=<Visual Studio 2022's folder>` (the
+  folder that holds `VC\Auxiliary\Build`) before it. With CMake run
+  directly it is the prompt you start from.
+- the toolset vcpkg compiles zlib and SDL2 with. By itself vcpkg takes the
+  newest Visual Studio whatever the prompt; the environment variable
+  `VCPKG_VISUAL_STUDIO_PATH=<a Visual Studio's folder>` names another.
+  `tools\build_win.bat` sets it to the one it builds with; set it yourself
+  when you run CMake directly.
+- the runtime in the package, which `tools/package_win.sh` takes from the
+  Visual Studio 2022 installation.
+
+A package can be checked afterwards: the linker version in `z.dll`'s and
+`SDL2.dll`'s headers (`dumpbin /headers`, "linker version") must not be
+above the version of the `vcruntime140.dll` beside them.
+
+A build folder first configured before 0.7.2 is in vcpkg's other mode, with
+the libraries installed in vcpkg itself in its cache, and vcpkg does not let
+a folder change modes: `tools\build_win.bat` stops there with vcpkg's
+message (it passes `-DVCPKG_MANIFEST_MODE=ON`; without that switch such a
+folder would go on using the old libraries). Delete the folder's
+`CMakeCache.txt` -- the objects can stay -- and configure again, with the
+options the cache held given again (`DOD3_X86_LEVEL`,
+`PS3RECOMP_DLSS_SDK`). The libraries' headers are in another folder now, so
+everything is compiled once more.
 
 macOS:
 

@@ -1,0 +1,22 @@
+{
+  "name": "dod3-recomp",
+  "description": "What the Windows build takes from vcpkg (docs/BUILDING.md).",
+  "dependencies": [
+    "sdl2",
+    "zlib"
+  ],
+  "overrides": [
+    {
+      "name": "zlib",
+      "version": "1.3.2",
+      "port-version": 3
+    }
+  ],
+  "vcpkg-configuration": {
+    "default-registry": {
+      "kind": "git",
+      "repository": "https://github.com/microsoft/vcpkg",
+      "baseline": "fe8e78fac7df2793f9848ed0d27aa59d9c035998"
+    }
+  }
+}

@@ -480,7 +480,11 @@ file in: the old one renamed to `<name>.old` (Windows lets a running
 program and its loaded DLLs be renamed), the new one moved into its place;
 a failed swap puts back every file swapped so far. `game/`, `gamedata/` and
 an existing `dod3.ini` are never written. The launcher then starts the new
-`dod3.exe` and closes; the new one's first start removes the `.old` files.
+`dod3.exe` and closes; the new one's first start removes the `.old` files,
+and the files an earlier release had beside `dod3.exe` that this one no
+longer ships (`kObsolete` in `install/update.cpp`: exact names, in the
+program's folder only, and never a DLL the program has loaded; `zlib1.dll`
+is the one so far, zlib's DLL being `z.dll` since 0.7.2).
 The approach follows King Kong Recompiled's updater. A Windows or Linux
 release brings its default settings as `dod3.default.ini`, which the program copies to
 `dod3.ini` only when there is none, so no update replaces the player's.

@@ -34,6 +34,13 @@ const char kReleasesApi[] = "https://api.github.com/repos/soyjxck/dod3-recomp/re
 const char kWorkDir[] = ".update";
 const char kFromFile[] = "updated-from.txt";   /* in the work folder: the version an update came from */
 
+/* Files an earlier release had beside dod3.exe that this one neither ships nor loads. An update writes only
+ * what the new release holds, so they would stay in the player's folder for good: update_cleanup removes
+ * them, by these exact names, in the program's folder itself and nowhere else. A DLL this program has loaded
+ * is never removed, whatever this list says.
+ *   zlib1.dll   zlib's DLL up to 0.7.1 (z.dll since, with zlib 1.3.2) */
+const char* const kObsolete[] = { "zlib1.dll" };
+
 /* ---- JSON, as much as GitHub's release list needs -------------------------------- */
 
 struct Json {
@@ -745,8 +752,8 @@ bool update_cleanup(const fs::path& dir, std::string* from)
     }
     fs::remove(work / kFromFile, ec);   /* said once */
     /* <name>.old beside each file of the program's own folders (not the game's, not the saves): the files
-     * the update set aside. Retried for a few seconds: the program that installed it may still be closing.
-     * The work folder goes once none is left, so a later start tries again. */
+     * the update set aside; and the files of kObsolete. Retried for a few seconds: the program that installed
+     * it may still be closing. The work folder goes once none is left, so a later start tries again. */
     std::thread([dir, work] {
         bool left = true;
         for (int tries = 0; tries < 40 && left; tries++) {
@@ -765,6 +772,13 @@ bool update_cleanup(const fs::path& dir, std::string* from)
                 if (p.extension() != ".old" || !it->is_regular_file(ec)) continue;
                 if (!fs::exists(fs::path(p).replace_extension(), ec)) continue;   /* only the copies an update set aside */
                 if (!fs::remove(p, ec)) left = true;
+            }
+            for (const char* name : kObsolete) {
+                const fs::path p = dir / name;
+#ifdef _WIN32
+                if (GetModuleHandleW(p.filename().c_str())) continue;   /* this program's own: not obsolete */
+#endif
+                if (fs::is_regular_file(p, ec) && !fs::remove(p, ec)) left = true;
             }
         }
         std::error_code ec;
