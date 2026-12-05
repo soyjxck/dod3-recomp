@@ -92,11 +92,12 @@ What you need:
   translation.
 - Which Windows download: `...-win64.zip` for a CPU with AVX2 (Intel Haswell
   from 2013, AMD Zen or Excavator, or newer). For an older CPU, take
-  `...-win64-NoAVX2.zip` instead. That covers Intel Core 2nd and 3rd
-  generation (Sandy Bridge, Ivy Bridge), Intel Pentium and Celeron without
-  AVX, and AMD FX. It is slower (see [PLAYING](docs/PLAYING.md#what-you-need)).
+  `...-win64-NoAVX2.zip` instead. That covers Intel Core 1st to 3rd
+  generation (Nehalem, Sandy Bridge, Ivy Bridge), Intel Pentium and Celeron
+  without AVX, and AMD FX. It is slower (see [PLAYING](docs/PLAYING.md#what-you-need)).
   If you are not sure, take the normal download: on a CPU without AVX2 it
-  says so and points to the other one.
+  says so and points to the other one. Linux has the same pair
+  (`...-linux-x86_64.tar.gz` and `...-linux-x86_64-NoAVX2.tar.gz`).
 - Your copy of the game, US release, as either:
   - the disc (BLUS31197), dumped to a folder or a **decrypted** `.iso`
     ([PS3 Disc Dumper](https://github.com/13xforever/ps3-disc-dumper) writes
@@ -160,13 +161,18 @@ Linux (x86-64; the Steam Deck included), experimental:
    non-Steam game to play it in Game Mode. `dod3.log` beside it says what
    happened if it does not start.
 
-Settings (resolution, display mode, frame-rate cap, anti-aliasing, field of
-view, draw distance, the language (English or the game's own French text),
-skipping the intro, the keyboard's keys) are in the
+Settings (resolution, display mode, frame-rate cap, upscaling,
+anti-aliasing, field of view, draw distance, the language (English or the
+game's own French text), skipping the intro, the keyboard's keys) are in the
 launcher's Settings, in the game's own Settings menu (Graphics Settings,
 System Settings, Advanced Graphics and Picture Settings), or in `dod3.ini`.
 [docs/PLAYING.md](docs/PLAYING.md) has the controls, the saves, the Japanese
 voices, and what to do if something goes wrong.
+
+[RecompLauncher](https://recomplauncher.com) and
+[Quiver Launcher](https://quiverlauncher.com) can install, update and start
+the game too: a release carries `recomplauncher.json` for them
+([docs/PLAYING.md](docs/PLAYING.md#recomplauncher-and-quiver-launcher)).
 
 ## Building
 
@@ -201,7 +207,7 @@ the game's executable, so you need your own copy of the game first.
    DOD3_INSTALL_BASE=. path/to/dod3 --install <disc .iso or folder> <update .pkg> [DLC .pkg ...]
    ```
 
-4. **Lift the PPU code** (a few minutes; about 550 MB of C++ in
+4. **Lift the PPU code** (a few minutes; about 600 MB of C++ in
    `recompiled_101/`):
 
    ```sh
@@ -216,7 +222,7 @@ the game's executable, so you need your own copy of the game first.
    ```
 
 5. **Lift the SPU programs** into `spu/`, with the native fast paths hooked
-   in:
+   in and the physics tasks compiled a second time by whole functions:
 
    ```sh
    tools/lift_spu.sh
@@ -236,6 +242,13 @@ the game's executable, so you need your own copy of the game first.
    cmake --build build
    ```
 
+   Linux:
+
+   ```sh
+   CC=clang CXX=clang++ cmake -S . -B build-linux -G Ninja -DCMAKE_BUILD_TYPE=Release
+   cmake --build build-linux -j4
+   ```
+
    A clean build takes about 15 minutes, nearly all of it the lifted code.
 
 7. **Run** the game installed in the repository root:
@@ -244,13 +257,17 @@ the game's executable, so you need your own copy of the game first.
    DOD3_INSTALL_BASE=. build/dod3
    ```
 
-[docs/BUILDING.md](docs/BUILDING.md) has the CMake options, the developer
-run form, packaging a release and regenerating the committed tables;
+[docs/BUILDING.md](docs/BUILDING.md) has the CMake options, the NoAVX2
+build, the developer run form, packaging a release and regenerating the
+committed tables;
 [docs/TECHNICAL.md](docs/TECHNICAL.md) how the port works;
 [docs/DEBUGGING.md](docs/DEBUGGING.md) the switches, profiling and the
 regression tests; [CONTRIBUTING.md](CONTRIBUTING.md) the layout of the tree
 and the conventions; [docs/TRANSLATING.md](docs/TRANSLATING.md) how to
-translate the launcher and the setup into another language.
+translate the launcher and the setup into another language;
+[docs/FREECAM.md](docs/FREECAM.md) and [docs/PHOTOMODE.md](docs/PHOTOMODE.md)
+the free camera and the photo mode; [docs/CONSOLES.md](docs/CONSOLES.md) the
+console builds, which are work in progress.
 
 ## Status
 
@@ -267,6 +284,8 @@ What the port adds over the original: any internal resolution (supersampling
 included), windowed, borderless or full-screen display, wider screens (16:10,
 21:9, 32:9), a frame-rate cap of your choice (60 and 120 tested) or one that
 follows the scene, with the frames shown at even intervals, FXAA or MSAA,
+upscaling (DLSS, FSR, XeSS, the renderer's own, FSR 1.0) and FSR frame
+generation (Windows, Direct3D 12),
 anisotropic filtering, a wider field of view, sharper shadows, a longer draw
 distance for scenery and for trees, HDR (Windows and macOS: the light the
 game clips at white goes up to your display's peak), a depth of field and
@@ -275,17 +294,24 @@ the screen each on or off, skipping the intro logos and movie, pausing or
 muting when the window is in the background, keyboard and mouse,
 third-party pads through the community's mapping list,
 quitting to the desktop from the title menu and in play, trophies (their list in the
-launcher and, on Windows, a pop-up as you earn one), cheats, and the
-button prompts of the pad you hold -- set in the launcher, or in a Graphics
+launcher and, on Windows, a pop-up as you earn one), cheats, the
+button prompts of the pad you hold, and a frame-rate read-out (Windows) --
+set in the launcher, or in a Graphics
 Settings, a System Settings, an Advanced Graphics and a Picture Settings
-page added to the game's own Settings menu. The launcher also installs your
+page added to the game's own Settings menu. F5 is a free camera, in play and
+in cutscenes, and F6 a photo mode (Windows, Direct3D 12). The launcher also
+installs your
 DLC and mods (the Spanish translation, with the added pages in Spanish,
 the DLC Undub, and any other mod package for the US release), and on
-Windows updates the port from its releases.
+Windows updates the port from its releases. The launcher and the setup are
+in English, Russian, Spanish and French. Started by RecompLauncher, the
+game's trophies count as its Recomp Achievements.
 
 Known issues: the game has been tested on few machines; at 16:10, 21:9
-and 32:9 some of the HUD is still out of place; and nothing has been tested
-above 120 fps. Each release's notes list the rest.
+and 32:9 some of the HUD is still out of place; nothing has been tested
+above 120 fps; and the upscalers, frame generation, the trophy pop-ups, the
+frame-rate read-out and the photo mode need Direct3D 12, so Vulkan, Linux and
+macOS do without them. Each release's notes list the rest.
 
 ## How it fits together
 
@@ -330,6 +356,14 @@ the rest.
   model for a recompiled port, and for its installer.
 - King Kong Recompiled: the approach of the launcher's updater.
 - Luma's Unreal Engine 3 ports: the way the HDR picture is graded.
+- The free camera and the photo mode are based on pull request
+  [#46](https://github.com/soyjxck/dod3-recomp/pull/46) by dieg-go.
+- The upscalers are their makers': NVIDIA DLSS, AMD FidelityFX Super
+  Resolution and Intel XeSS, whose libraries a Windows release carries
+  unmodified ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
+- [RecompLauncher](https://recomplauncher.com) and its
+  [Recomp Achievements](https://github.com/elripalda/RecompAchievements)
+  library: the achievements the game's trophies count as there.
 - [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB):
   the community's controller mappings.
 - [Dear ImGui](https://github.com/ocornut/imgui) by Omar Cornut: the
