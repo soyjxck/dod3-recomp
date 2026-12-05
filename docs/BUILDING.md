@@ -128,6 +128,23 @@ tools\build_win.bat            rem configure + build into build
 tools\build_win.bat build      rem build only
 ```
 
+The default build needs a CPU with AVX2 (`DOD3_X86_LEVEL`, below). For one
+without it, set the level before configuring (`all` or `configure`; `build`
+alone keeps the folder's):
+
+```bat
+set DOD3_X86_LEVEL=x86-64-v2
+tools\build_win.bat
+```
+
+That is the NoAVX2 build (below), the level the releases' second download is
+made at. The build folder keeps the level until it is given another:
+`set DOD3_X86_LEVEL=x86-64-v3` goes back to the default. Any other level
+clang knows is passed on as it is (`sandybridge`, say, for a CPU with AVX but
+no AVX2); only x86-64-v2 and x86-64-v3 are built and tested for releases, and
+only they check the processor at start. With CMake run directly, as below,
+the same is `-DDOD3_X86_LEVEL=x86-64-v2`.
+
 Or run CMake yourself from a "x64 Native Tools" prompt:
 
 ```bat
@@ -197,7 +214,7 @@ CMake options:
 |---|---|---|
 | `DOD3_EBOOT` | 101 | the version the lift is from. 100 builds the disc version instead (`elf/EBOOT.ELF`, `recompiled/`, `src/cpu/eboot.h`'s other column); kept for comparison, not maintained |
 | `RECOMP_DIR` | `recompiled_101` | the lifted PPU C++ |
-| `DOD3_X86_LEVEL` | x86-64-v3 | the lifted code's x86 level (clang-cl, and clang on Linux). The default needs AVX2, FMA and BMI2. `x86-64-v2` makes the NoAVX2 build (below). The executable checks for its level before anything else runs |
+| `DOD3_X86_LEVEL` | x86-64-v3 | the lifted code's x86 level (clang-cl, and clang on Linux). The default needs AVX2, FMA and BMI2. `x86-64-v2` makes the NoAVX2 build (below). The executable checks for its level before anything else runs. `tools\build_win.bat` passes it from the environment variable of the same name |
 | `PS3RECOMP_DLSS_SDK` | unset | a checkout of [NVIDIA's DLSS SDK](https://github.com/NVIDIA/DLSS): builds the Upscaling setting's DLSS (Windows). Give it the SDK's `DLSS` folder; `tools\build_win.bat` takes it from the environment variable of the same name. NVIDIA's licence does not let the SDK be kept in this repository; without it the build has every other upscaler, the launcher does not offer DLSS, and the renderer says so if DLSS is asked for |
 | `DOD3_INLINE_VM` | ON | inline the guest-memory fast path into the lifted code |
 | `DOD3_SYMBOLS` | ON | Windows: `/Z7` on the port's and the runtime's sources, `/DEBUG` at link, for the profiler and the crash handler |

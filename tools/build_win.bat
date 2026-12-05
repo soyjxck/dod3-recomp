@@ -9,6 +9,10 @@ rem clang-cl (on PATH, or in C:\Program Files\LLVM), CMake and Ninja, and
 rem vcpkg with zlib:x64-windows and sdl2:x64-windows (VCPKG_ROOT, or C:\vcpkg).
 rem PS3RECOMP_DLSS_SDK=<the DLSS folder of NVIDIA's DLSS SDK> in the environment
 rem configures a build with DLSS (docs\BUILDING.md); a build folder keeps it.
+rem DOD3_X86_LEVEL=<level> in the environment sets the lifted code's x86 level
+rem (CMake's option of that name; default x86-64-v3, which needs AVX2):
+rem x86-64-v2 makes the NoAVX2 build (docs\BUILDING.md). The build folder
+rem keeps the level it was given until it is given another.
 setlocal
 set ACTION=%1
 if "%ACTION%"=="" set ACTION=all
@@ -21,6 +25,8 @@ if "%DOD3_EBOOT%"=="100" set RECOMP=recompiled
 if not defined VCPKG_ROOT set VCPKG_ROOT=C:\vcpkg
 set DLSS_ARG=
 if defined PS3RECOMP_DLSS_SDK set DLSS_ARG=-DPS3RECOMP_DLSS_SDK="%PS3RECOMP_DLSS_SDK:\=/%"
+set LEVEL_ARG=
+if defined DOD3_X86_LEVEL set LEVEL_ARG=-DDOD3_X86_LEVEL=%DOD3_X86_LEVEL%
 
 set VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe
 set VCVARS=
@@ -39,7 +45,7 @@ cd /d "%~dp0.."
 if "%ACTION%"=="build" goto build
 rem RECOMP_DIR is passed every time: a build folder's cache would otherwise
 rem keep the other version's lift.
-"%CMAKE%" -S . -B %BDIR% -G Ninja %EBOOT_ARG% -DRECOMP_DIR="%CD:\=/%/%RECOMP%" ^
+"%CMAKE%" -S . -B %BDIR% -G Ninja %EBOOT_ARG% %LEVEL_ARG% -DRECOMP_DIR="%CD:\=/%/%RECOMP%" ^
   -DCMAKE_BUILD_TYPE=Release %DLSS_ARG% ^
   -DCMAKE_C_COMPILER="%CLANGCL:\=/%" ^
   -DCMAKE_CXX_COMPILER="%CLANGCL:\=/%" ^
