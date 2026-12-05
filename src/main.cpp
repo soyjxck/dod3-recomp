@@ -91,6 +91,7 @@ const char* dod3_mac_data_dir(void);
 const char* dod3_mac_resources_dir(void);
 void dod3_mac_log_to_file(void);
 int dod3_setup_mac(const char* base_dir, int force);
+int dod3_mac_seed_settings(const char* base_dir);
 }
 #endif
 /* The Linux desktop port: SDL2, the setup's window, a data folder found at
@@ -2391,8 +2392,25 @@ int main(int argc, char** argv)
     /* --prepare --game=<file> --update=<file> [--dlc<N>=<file>]...: the setup
      * with no window, for a launcher (src/install/install.h, prepare_cli;
      * recomplauncher.json). Into the release layout, as --install. */
-#if defined(_WIN32) || defined(DOD3_LINUX_DESKTOP)
+#if defined(_WIN32) || defined(DOD3_LINUX_DESKTOP) || defined(__APPLE__)
     if (argc >= 2 && !strcmp(argv[1], "--prepare")) {
+#ifdef __APPLE__
+        /* The launcher's folder for the game, the one holding the app
+         * (src/os/macos/setup_mac.mm). A new install's settings are the
+         * app's default (Contents/Resources), with Play going straight to
+         * the game, as below. */
+        const char* data = dod3_mac_data_dir();
+        if (const char* tb = getenv("DOD3_INSTALL_BASE"); tb && *tb) data = tb;
+        if (!data || chdir(data) != 0) {
+            fprintf(stderr, "cannot open the data folder %s\n", data ? data : "(none)");
+            return 1;
+        }
+        const std::filesystem::path base(data);
+        if (dod3_mac_seed_settings(data))
+            dod3::ini_write(base / "dod3.ini", { { "DOD3_LAUNCHER", "0" } });
+        init_ui_language();
+        return dod3setup::prepare_cli(base, cli_paths(argc, argv, 2));
+#else
 #ifdef _WIN32
         wchar_t dir[MAX_PATH] = L"";
         GetModuleFileNameW(NULL, dir, MAX_PATH);
@@ -2415,6 +2433,7 @@ int main(int argc, char** argv)
         }
         init_ui_language();
         return dod3setup::prepare_cli(base, cli_paths(argc, argv, 2));
+#endif
     }
 #endif
     if (argc < 2 || force_setup) {

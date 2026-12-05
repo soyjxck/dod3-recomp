@@ -160,20 +160,22 @@ Everything already installed stays.
 
 RecompLauncher (recomplauncher.com) and Quiver Launcher (quiverlauncher.com)
 can install, set up, update and start the game for you. Both read
-recomplauncher.json, which comes with each Windows and Linux release:
+recomplauncher.json, which comes with each release (RecompLauncher's Mac
+version takes the Mac download too):
 
 - Their setup asks for the same files as ours: the game (the disc image, the
   disc's folder or the PSN package), the 1.01 update package and any DLC
   packages (Quiver Launcher asks for the first two only). It runs
-  `dod3.exe --prepare` (`dod3 --prepare` on Linux), which installs them with
-  no window, and on later runs leaves what is installed already alone.
+  `dod3.exe --prepare` (`dod3 --prepare` on Linux, the app's program on a
+  Mac), which installs them with no window, and on later runs leaves what is
+  installed already alone.
 - Their Settings tab changes the main settings in dod3.ini: resolution,
   display mode, frame rate, v-sync, aspect ratio, upscaling and frame
   generation, HDR, anti-aliasing, texture filtering, field of view,
   renderer, language and Skip Intro.
 - Play starts the game straight away. Our launcher, with its Mods, DLC and
   Trophies pages, opens first when "Game's Own Launcher" is On in their
-  Settings tab, or when you hold Shift as the game starts.
+  Settings tab, or when you hold Shift (Option on a Mac) as the game starts.
 - They bring each new release themselves, so our launcher does not check for
   updates while one of them started it (they set RECOMPLAUNCHER=1). Your
   game, saves and dod3.ini stay as they are.
@@ -181,6 +183,10 @@ recomplauncher.json, which comes with each Windows and Linux release:
   saves) and gamedata/trophies.
 - RecompLauncher also counts your trophies as its achievements: see Recomp
   Achievements under Trophies.
+- On a Mac, a game RecompLauncher installed keeps its files, settings and
+  saves in RecompLauncher's folder for it, beside the app, not in
+  ~/Library/Application Support. A copy you installed yourself and one
+  RecompLauncher installed are separate games, each with its own saves.
 
 If the setup cannot open its window, it can run from a command prompt:
 

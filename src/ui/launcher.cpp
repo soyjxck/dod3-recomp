@@ -865,7 +865,7 @@ struct Launcher : Kit {
               "© 2016 The Inter Project Authors. SIL Open Font License 1.1." },
             { "SDL2, SDL_GameControllerDB", TR_NOOP("Controllers."), "The SDL authors and community. zlib licence." },
             { "zlib", TR_NOOP("Decompression."), "© Jean-loup Gailly and Mark Adler. zlib licence." },
-#if defined(_WIN32) || defined(__linux__)
+#if defined(_WIN32) || defined(__APPLE__) || defined(__linux__)
             { "Recomp Achievements, rcheevos, cJSON", TR_NOOP("RecompLauncher's achievements."),
               "© 2026 Ripalda, its own licence. rcheevos, cJSON: MIT." },
 #endif

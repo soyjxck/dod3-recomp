@@ -182,7 +182,7 @@ bool dod3_achievements_quiet()
     return s_on.load() && rl_ach_quiet_toasts();
 }
 
-#else   /* built without the library (macOS for now, a console): nothing to talk to */
+#else   /* built without the library (a console): nothing to talk to */
 
 void dod3_achievements_start() {}
 void dod3_achievements_hle() {}

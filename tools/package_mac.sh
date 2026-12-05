@@ -1,13 +1,19 @@
 #!/bin/bash
 # Package a macOS release: dist/dod3-recomp-<version>-macos-arm64.zip
 #
-#   tools/package_mac.sh v0.1.0
+#   tools/package_mac.sh v0.7.1-alpha
 #
 # Contents: "Drakengard 3 Recompiled.app" (the game and its installer, SDL2
-# inside it, the default dod3.ini, an icon drawn by tools/make_icon.py), the
-# player guide as README.txt and the licences. Nothing from the game: the
+# inside it; in Contents/Resources the default dod3.ini, the controller
+# mappings, our own shaders (shaders/override), the shader cache of a
+# playthrough and an icon drawn by tools/make_icon.py), the player guide as
+# README.txt, the licences (LICENSE-libraries.txt: those of the libraries
+# built in), and recomplauncher.json beside the app (RecompLauncher's
+# description of the game: it installs the zip, runs the app with --prepare,
+# and starts it). Nothing from the game: the
 # player's own files are installed by the app's setup (src/ui/wizard.cpp)
-# into ~/Library/Application Support.
+# into ~/Library/Application Support, or by RecompLauncher's into its folder
+# for the game.
 #
 # It builds its own Release tree, build-macos-release/ -- the 1.01 build, from
 # recompiled_101/ and spu/ -- for Apple silicon and macOS
@@ -154,6 +160,13 @@ cp third_party/imgui/LICENSE.txt "$out/LICENSE-imgui.txt"
 cp third_party/gamecontrollerdb/LICENSE.txt "$out/LICENSE-gamecontrollerdb.txt"
 cp third_party/fonts/inter/LICENSE.txt "$out/LICENSE-inter.txt"
 cp src/res/icons/LICENSE-octicons.txt "$out/LICENSE-octicons.txt"
+cp ps3recomp/third_party/smaa/LICENSE.txt "$out/LICENSE-smaa.txt"   # SMAA, in the Metal renderer
+cp third_party/rl_achievements/LICENSE "$out/LICENSE-recomp-achievements.txt"
+cp third_party/rl_achievements/sdk/third_party/rcheevos/LICENSE "$out/LICENSE-rcheevos.txt"
+cp third_party/rl_achievements/sdk/third_party/cjson/LICENSE "$out/LICENSE-cjson.txt"
+# RecompLauncher's description of the game, beside the app at the top of the
+# zip, as in the Windows and Linux downloads
+git show HEAD:recomplauncher.json > "$out/recomplauncher.json"
 {
   printf 'The libraries built into the app (tools/build_mac_deps.sh):\n'
   printf '\n\nSDL 2 (libSDL2-2.0.0.dylib, controllers and audio): zlib License\n\n'

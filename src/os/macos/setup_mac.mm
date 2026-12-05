@@ -11,6 +11,13 @@
  * downloaded app can run from a read-only translocated copy. Everything the
  * game writes (saves, the shader cache, dod3.log) goes there too, and the
  * player's dod3.ini lives there (copied from the app's default on first run).
+ *
+ * Installed by RecompLauncher (recomplauncher.json beside the app), the data
+ * folder is the launcher's folder for the game instead, the one holding the
+ * app: the game's files, settings, saves and log are where the launcher
+ * looks for them, by the same paths as on Windows and Linux, and its
+ * backups, moves and uninstalls take them along. Its setup step runs the app
+ * with --prepare (main.cpp).
  */
 #include "install/install.h"
 #include "ui/ui.h"
@@ -48,11 +55,32 @@ void no_window(const dod3setup::fs::path& base)
 
 }  // namespace
 
+/* RecompLauncher's folder for the game (see the top), when it installed this
+ * app: RECOMPLAUNCHER_DATA, which the launcher sets only for a game installed
+ * from a release with recomplauncher.json, is <that folder>/recompdata, and
+ * the app is in that folder. "" otherwise -- an app the player added to the
+ * launcher by hand keeps its own data folder. */
+static std::string recomplauncher_dir()
+{
+    const char* d = getenv("RECOMPLAUNCHER_DATA");
+    if (!d || !*d) return {};
+    @autoreleasepool {
+        NSString* app = NSBundle.mainBundle.bundlePath;
+        if (!app || ![app.pathExtension isEqualToString:@"app"]) return {};
+        const dod3setup::fs::path install = dod3setup::fs::path(app.fileSystemRepresentation).parent_path();
+        std::error_code ec;
+        if (!dod3setup::fs::equivalent(install, dod3setup::fs::path(d).parent_path(), ec)) return {};
+        return install.string();
+    }
+}
+
 /* The data folder (created): ~/Library/Application Support/Drakengard 3
- * Recompiled. NULL if it cannot be made. */
+ * Recompiled, or RecompLauncher's folder for the game. NULL if it cannot be
+ * made. */
 extern "C" const char* dod3_mac_data_dir(void)
 {
     static std::string dir;
+    if (dir.empty()) dir = recomplauncher_dir();
     if (dir.empty()) {
         @autoreleasepool {
             NSURL* sup = [NSFileManager.defaultManager URLForDirectory:NSApplicationSupportDirectory
@@ -114,6 +142,20 @@ extern "C" void dod3_mac_log_to_file(void)
 
 extern "C" int dod3_mac_option_held(void);
 
+/* dod3.ini in base from the app's default (Contents/Resources), when base has
+ * none. 1 when it was made now. */
+extern "C" int dod3_mac_seed_settings(const char* base_dir)
+{
+    const dod3setup::fs::path base(base_dir);
+    std::error_code ec;
+    if (dod3setup::fs::exists(base / "dod3.ini", ec)) return 0;
+    @autoreleasepool {
+        NSString* def = [NSBundle.mainBundle pathForResource:@"dod3" ofType:@"ini"];
+        if (!def) return 0;
+        return dod3setup::fs::copy_file(dod3setup::fs::path(def.fileSystemRepresentation), base / "dod3.ini", ec) ? 1 : 0;
+    }
+}
+
 /* 0 to start the game: its files are in place under base (the installer
  * run first if not, or always with force), and the launcher
  * (src/ui/launcher.cpp) said Play, unless dod3.ini turns it off (Option held
@@ -125,10 +167,7 @@ extern "C" int dod3_setup_mac(const char* base_dir, int force)
     const fs::path base(base_dir);
     @autoreleasepool {
         std::error_code ec;
-        if (!fs::exists(base / "dod3.ini", ec)) {
-            NSString* def = [NSBundle.mainBundle pathForResource:@"dod3" ofType:@"ini"];
-            if (def) fs::copy_file(fs::path(def.fileSystemRepresentation), base / "dod3.ini", ec);
-        }
+        dod3_mac_seed_settings(base_dir);
         /* The shader cache the package ships (tools/package_mac.sh): the
          * translated shaders and the pipeline list of a playthrough, so the
          * first launch warms up instead of compiling in play. Files the

@@ -745,9 +745,9 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 # rcheevos and cJSON under MIT), for RecompLauncher's achievements
 # (src/kernel/achievements.cpp). Built here rather than with the SDK's own
 # CMakeLists, so its include folder reaches that one file and not the whole
-# target: the lifted code's command lines stay as they are. Windows, Linux
-# and Android, where RecompLauncher runs the game; not on a console.
-if(WIN32 OR DOD3_LINUX)
+# target: the lifted code's command lines stay as they are. Windows, macOS,
+# Linux and Android, where RecompLauncher runs the game; not on a console.
+if(WIN32 OR APPLE OR DOD3_LINUX)
     set(RL_ACH_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/rl_achievements/sdk")
     file(GLOB _rl_ach_rc "${RL_ACH_DIR}/third_party/rcheevos/src/runtime/*.c"
                          "${RL_ACH_DIR}/third_party/rcheevos/src/util/*.c")
