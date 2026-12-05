@@ -388,8 +388,8 @@ runtime's function from then on.
   pixels, larger than the screen if need be. `dod3 --scan <folder>...` prints
   what the device setup would find in those folders and installs nothing
   (`--cap-ms=<n>` before the folders gives each that long at most), and
-  `dod3 --scan --selftest` checks the scan and the platform's side of it on
-  a made-up tree in the temporary folder.
+  `dod3 --selftest` (or `dod3 --scan --selftest`) checks the scan and the
+  platform's side of it on a made-up tree in the temporary folder.
 - The launcher's: `DOD3_LAUNCHER_OPEN=mods|dlc|settings[:<tab>]|trophies|update|credits`
   (open on that page), `DOD3_LAUNCHER_SCROLL=<n>` (the settings list scrolled
   that far, for a grab of its lower rows), `DOD3_LAUNCHER_ADD=<file>|<file>...` (add those files, as Add

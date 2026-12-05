@@ -53,7 +53,7 @@
 #include <windows.h>
 #include <shlobj.h>
 #elif defined(__linux__)
-#include <SDL2/SDL.h>   /* the screen saver, held off while an install runs */
+#include <SDL3/SDL.h>   /* the screen saver, held off while an install runs */
 #include <pwd.h>
 #include <unistd.h>
 #elif defined(__APPLE__)
@@ -342,9 +342,9 @@ void device_keep_awake(bool on)
     SetThreadExecutionState(on ? ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED : ES_CONTINUOUS);
 #elif defined(__linux__)
     if (on)
-        SDL_DisableScreenSaver();
+        (void)SDL_DisableScreenSaver();
     else
-        SDL_EnableScreenSaver();
+        (void)SDL_EnableScreenSaver();
 #else
     (void)on;
 #endif

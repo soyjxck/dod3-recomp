@@ -503,13 +503,12 @@ no hand on it:
 - A scan of a folder with the US PSN game package, the 1.01 update and 20
   DLC packs (28 GB) takes a tenth of a second and names each; the European
   release's packages and licence packages are refused as what they are.
-- A first install from an empty folder: the game from the PSN package, the
-  update and three DLC packs, 15.2 GB at about 90 MB/s, started from the
-  Install button with the pad; on Done the two packages copied to the
-  install folder were deleted with the pad and the files in a second folder
-  (pointed at for the test, which was before the install folder became the
-  only place looked in by itself) left alone; Play, by a tap, started the
-  game, which reached its title screen.
+- A first install from an empty folder, everything in its install folder
+  (0.7.2's code): the game from the PSN package, the update and three DLC
+  packs, 15.2 GB, started from the Install button with the pad; on Done the
+  pad deleted all five files from the install folder (15.2 GB freed); Play,
+  by a tap, started the game, which reached its title screen 142 s after
+  the start of the run.
 - A cancel in the middle of a DLC pack took that pack out and kept the three
   before it.
 - Every page looked at as pictures at 1280 x 720, and one at 3840 x 2160, a

@@ -321,6 +321,15 @@ bool ui_frame_begin()
         }
         break;
     }
+    /* the window's safe area (ui/ui.h): on a phone, clear of the camera
+     * cutout; on a desktop the whole window. In the window's own units,
+     * which are ImGui's here. */
+    {
+        SDL_Rect safe;
+        int w = 0, h = 0;
+        if (SDL_GetWindowSafeArea(s_ui.window, &safe) && SDL_GetWindowSize(s_ui.window, &w, &h))
+            ui_set_safe_insets((float)safe.x, (float)safe.y, (float)(w - safe.x - safe.w), (float)(h - safe.y - safe.h));
+    }
     ImGui_ImplSDLRenderer3_NewFrame();
     ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
