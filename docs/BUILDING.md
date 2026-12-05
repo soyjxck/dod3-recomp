@@ -309,8 +309,9 @@ in the environment wins over it.
   `recomplauncher.json`, the port's own shader, the controller mappings, the
   player guide and the licences into
   `dist/dod3-recomp-<version>-linux-x86_64.tar.gz`, and refuses an executable
-  that needs a library beyond glibc, libstdc++, zlib and SDL2 (glslang and
-  SPIRV-Tools are linked in), printing the oldest glibc it runs on.
+  that needs a library beyond glibc, libstdc++ and zlib (SDL3, glslang and
+  SPIRV-Tools are linked in: the build folder must be configured with
+  `-DDOD3_SDL3_STATIC=ON`), printing the oldest glibc it runs on.
 
 `<version>` is the release's tag, such as `v0.7.1-alpha`. A NoAVX2 build
 folder gives the `-NoAVX2` package (above). All three refuse to package

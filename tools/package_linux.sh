@@ -13,9 +13,12 @@
 # install their own files with dod3's setup, into the folder the archive
 # unpacks to.
 #
-# glslang and SPIRV-Tools are linked in statically (Ubuntu ships them so);
-# what dod3 needs from the system is glibc, libstdc++, zlib and SDL2 (sdl2,
-# or sdl2-compat as SteamOS has it), plus a Vulkan 1.3 driver at run time.
+# glslang and SPIRV-Tools are linked in statically (Ubuntu ships them so),
+# and SDL3 too (-DDOD3_SDL3_STATIC=ON: Ubuntu 24.04 has no SDL3, so it is
+# built from its sources into a prefix, docs/BUILDING.md); what dod3 needs
+# from the system is glibc, libstdc++ and zlib, plus a Vulkan 1.3 driver at
+# run time (SDL loads X11 or Wayland, PipeWire, PulseAudio or ALSA, udev and
+# the rest itself when they are there).
 # The libstdc++ is the system's on purpose: a bundled one older than the
 # system's breaks Mesa's drivers, which load into the same process. Build in
 # the oldest distribution the release is for (tools: Ubuntu 24.04, glibc 2.39)
@@ -69,11 +72,23 @@ cp third_party/rl_achievements/sdk/third_party/cjson/LICENSE "$out/LICENSE-cjson
 # linked into dod3 from the build system's packages (Debian/Ubuntu
 # glslang-dev, spirv-tools): their copyright files, and the Apache License
 # they point to.
+# SDL3: the build folder's, which must be the static library.
+if ! grep -q '^DOD3_SDL3_STATIC:BOOL=ON$' "$build/CMakeCache.txt"; then
+  echo "package_linux: $build is not configured with -DDOD3_SDL3_STATIC=ON: the release carries SDL3 inside dod3"; exit 1
+fi
+sdl3_dir=$(sed -n 's/^SDL3_DIR:[A-Z]*=//p' "$build/CMakeCache.txt" | head -1)
+sdl3_prefix=$(cd "$sdl3_dir/../../.." 2>/dev/null && pwd)
+sdl3_licence=$sdl3_prefix/share/licenses/SDL3/LICENSE.txt
+sdl3_version=$(sed -n 's/^#define SDL_\(MAJOR\|MINOR\|MICRO\)_VERSION *\([0-9]*\).*/\2/p' "$sdl3_prefix/include/SDL3/SDL_version.h" 2>/dev/null | paste -sd.)
+[ -f "$sdl3_licence" ] || { echo "package_linux: SDL3's licence not found ($sdl3_licence; SDL3_DIR=$sdl3_dir)"; exit 1; }
+echo "package_linux: SDL $sdl3_version from $sdl3_prefix, linked in"
 for f in /usr/share/doc/glslang-dev/copyright /usr/share/doc/spirv-tools/copyright /usr/share/common-licenses/Apache-2.0; do
   [ -f "$f" ] || { echo "package_linux: $f not found (glslang's and SPIRV-Tools' licences)"; exit 1; }
 done
 {
   printf 'The libraries built into dod3:\n'
+  printf '\n\nSDL %s (windows, controllers and audio): zlib License\n\n' "$sdl3_version"
+  cat "$sdl3_licence"
   printf '\n\nglslang (shader translation), as packaged by Debian/Ubuntu (glslang-dev):\n\n'
   cat /usr/share/doc/glslang-dev/copyright
   printf '\n\nSPIRV-Tools (shader translation), as packaged by Debian/Ubuntu (spirv-tools):\n\n'
@@ -84,7 +99,7 @@ done
 
 # What the executable links: nothing outside this list may be needed, or the
 # release only runs where that library happens to be installed.
-allowed='^(libc\.so\.6|libm\.so\.6|libstdc\+\+\.so\.6|libgcc_s\.so\.1|libz\.so\.1|libSDL2-2\.0\.so\.0|ld-linux-x86-64\.so\.2|libdl\.so\.2|libpthread\.so\.0)$'
+allowed='^(libc\.so\.6|libm\.so\.6|libstdc\+\+\.so\.6|libgcc_s\.so\.1|libz\.so\.1|ld-linux-x86-64\.so\.2|libdl\.so\.2|libpthread\.so\.0)$'
 needed=$(readelf -d "$out/dod3" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p')
 bad=$(echo "$needed" | grep -Ev "$allowed" || true)
 if [ -n "$bad" ]; then echo "package_linux: dod3 needs libraries a player may not have:"; echo "$bad"; exit 1; fi
