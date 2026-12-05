@@ -131,7 +131,7 @@
     },
     {
       "id": "upscale", "label": "Upscaling", "group": "Display",
-      "help": "Draws the scene smaller and rebuilds it at the Resolution; the interface stays sharp. DLSS needs an NVIDIA RTX card. Direct3D 12. From the next start.",
+      "help": "Draws the scene smaller and rebuilds it at the Resolution; the interface stays sharp. DLSS needs an NVIDIA RTX card. Windows only (Direct3D 12). From the next start.",
       "choices": [
         { "label": "Off", "set": { "RSX_UPSCALE": "" } },
         { "label": "DLSS", "set": { "RSX_UPSCALE": "dlss" } },
@@ -157,7 +157,7 @@
     },
     {
       "id": "framegen", "label": "Frame Generation", "group": "Display",
-      "help": "AMD FSR shows a generated frame between each two the game draws. Best from 60 fps up, windowed or borderless. Direct3D 12. From the next start.",
+      "help": "AMD FSR shows a generated frame between each two the game draws. Best from 60 fps up, windowed or borderless. Windows only (Direct3D 12). From the next start.",
       "choices": [
         { "label": "Off", "set": { "RSX_FRAMEGEN": "" } },
         { "label": "FSR", "set": { "RSX_FRAMEGEN": "fsr" } }
@@ -166,7 +166,7 @@
     },
     {
       "id": "hdr", "label": "HDR", "group": "Display",
-      "help": "Needs HDR on in Windows (Settings > Display > Use HDR). The brighter highlights come from the next start.",
+      "help": "On Windows it needs HDR on in Settings > Display > Use HDR; on a Mac, an HDR display. The brighter highlights come from the next start.",
       "choices": [
         { "label": "Off", "set": { "RSX_HDR": "" } },
         { "label": "On", "set": { "RSX_HDR": "1" } }
@@ -175,7 +175,7 @@
     },
     {
       "id": "hdr_white", "label": "HDR Brightness", "group": "Display",
-      "help": "How bright white is in HDR. Default: 203 nits, as in HDR games.",
+      "help": "How bright white is in HDR. Default: 203 nits, as in HDR games; on a Mac, the system's own white.",
       "choices": [
         { "label": "Default", "set": { "RSX_HDR_WHITE": "" } },
         { "label": "As Windows", "set": { "RSX_HDR_WHITE": "windows" } },
@@ -229,7 +229,7 @@
     },
     {
       "id": "renderer", "label": "Renderer", "group": "Graphics",
-      "help": "Vulkan is experimental; the upscalers, frame generation and trophy pop-ups need Direct3D 12. From the next start.",
+      "help": "Windows only (Linux always uses Vulkan, a Mac Metal). Vulkan is experimental on Windows; the upscalers, frame generation and trophy pop-ups need Direct3D 12. From the next start.",
       "choices": [
         { "label": "Direct3D 12", "set": { "RSX_BACKEND": "" } },
         { "label": "Vulkan", "set": { "RSX_BACKEND": "vulkan" } }

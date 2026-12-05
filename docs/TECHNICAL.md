@@ -248,7 +248,8 @@ SPIR-V). What this game needed from the engine:
   whitening), and above a shoulder at a third of the display's peak rolls
   the brightest channel off toward the peak on the PQ curve. On Metal the
   plane is FP16 (the frame's colour, and how many times brighter the HDR
-  version is) and the roll-off starts at half the peak; Metal binds
+  version is) and the roll-off starts at half the peak, or at the paper
+  white if that is higher; Metal binds
   attachments per pass, so there those draws get a pass of their own.
   The display is checked again as the game runs (HDR switched in Windows,
   the window moved).
