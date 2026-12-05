@@ -165,7 +165,9 @@ version takes the Mac download too):
 
 - Their setup asks for the same files as ours: the game (the disc image, the
   disc's folder or the PSN package), the 1.01 update package and any DLC
-  packages (Quiver Launcher asks for the first two only). It runs
+  packages (Quiver Launcher asks for the first two only). Each DLC has a
+  row of its own, by name; a package put in another DLC's row is installed
+  all the same. It runs
   `dod3.exe --prepare` (`dod3 --prepare` on Linux, the app's program on a
   Mac), which installs them with no window, and on later runs leaves what is
   installed already alone.
