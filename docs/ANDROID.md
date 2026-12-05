@@ -70,6 +70,16 @@ An app is started without an environment, so `dod3.env` in the data folder
 gives it one: `KEY=VALUE` lines, `#` for comments, read before anything else.
 The test switches in `docs/DEBUGGING.md` work through it.
 
+## The launcher
+
+The port's own launcher opens before the game only with `DOD3_LAUNCHER=1`
+in `dod3.env`. It is the desktop's (`src/ui/launcher.cpp`, drawn through
+SDL's renderer) and fills the screen. A controller works it, and so does a
+tap, but a list does not scroll by dragging yet, and a drag that starts on
+a setting changes it. Its Settings leave out what has no meaning on a
+phone: the window's mode and size, V-Sync (always on), the mouse and
+keyboard rows, and Launcher at Start.
+
 ## RecompLauncher
 
 RecompLauncher for Android opens the app with `RL_SESSION` as a string extra
