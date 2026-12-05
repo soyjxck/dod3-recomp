@@ -65,7 +65,15 @@ fi
 # algorithms, the C runtime's processor check).
 allowed_fn='__std_|__isa_available|__scrt_|_Traits_find'
 awk -v ok="$allowed_fn" '$2 !~ ok' "$work/hits.txt" > "$work/left.txt"
-echo "$prog: $(cat "$work/total") instructions, $(wc -l < "$work/hits.txt") VEX/BMI/LZCNT among them, $(( $(wc -l < "$work/hits.txt") - $(wc -l < "$work/left.txt") )) in code that asks the processor first"
+asks=$(( $(wc -l < "$work/hits.txt") - $(wc -l < "$work/left.txt") ))
+# An EVEX-encoded instruction (a mask {%k1}, a broadcast {1to8}, a register
+# above 15) with no function name is data: nothing built for x86-64-v2 or v3
+# is EVEX. It goes with the other nameless data below.
+evex='\{%k[0-7]\}|\{1to[0-9]+\}|%zmm|%[xy]mm(1[6-9]|2[0-9]|3[01])\b|%r(1[6-9]|2[0-9]|3[01])[dwb]?\b'
+awk '$2 == "?"' "$work/left.txt" | grep -E "$evex" > "$work/evexdata.txt" || true
+grep -vxFf "$work/evexdata.txt" "$work/left.txt" > "$work/left2.txt" || true
+mv "$work/left2.txt" "$work/left.txt"
+echo "$prog: $(cat "$work/total") instructions, $(wc -l < "$work/hits.txt") VEX/BMI/LZCNT among them, $asks in code that asks the processor first"
 
 bad=0
 group() {   # name mnemonic-pattern
@@ -87,9 +95,9 @@ group lzcnt-movbe "$other"
 awk '$3 ~ /^v[a-z]/' "$work/left.txt" | grep -vE "$(echo "$fma" | sed 's/^\^//; s/\$$//')" > "$work/vex.txt" || true
 if [ -n "$pe" ]; then
   awk '$2 != "?"' "$work/vex.txt" > "$work/vexcode.txt"
-  awk '$2 == "?"' "$work/vex.txt" > "$work/vexdata.txt"
+  { awk '$2 == "?"' "$work/vex.txt"; cat "$work/evexdata.txt"; } > "$work/vexdata.txt"
 else
-  cp "$work/vex.txt" "$work/vexcode.txt"; : > "$work/vexdata.txt"
+  cat "$work/vex.txt" "$work/evexdata.txt" > "$work/vexcode.txt"; : > "$work/vexdata.txt"
 fi
 n=$(wc -l < "$work/vexcode.txt"); printf '  %-10s %d\n' "vex" "$n"
 if [ "$n" -gt 0 ]; then bad=1; head -5 "$work/vexcode.txt" | sed 's/^/      /'; fi
