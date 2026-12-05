@@ -10,6 +10,9 @@
  *   DOD3_DECOMP_SHOW=<n>     check: the differing calls printed per function (12)
  *   DOD3_DECOMP_FROM=<s>     check, time, record: nothing before that many
  *                            seconds
+ *   DOD3_DECOMP_TABLE=<file> check: the run's table, a line per function with
+ *                            a native body (decomp_table.tsv in the working
+ *                            folder; 0: none)
  *   DOD3_DECOMP_REC=<file>   record: the file the calls go into
  *   DOD3_DECOMP_REC_MAX=<n>  record: calls kept a function (1500)
  *   DOD3_AB=decomp           (main.cpp) the functions chosen by
@@ -28,6 +31,16 @@
  * how many functions have a native body, were called, were compared, are
  * clean, differ or are unsettled only, and the calls of each kind (`[decomp]
  * check:`).
+ *
+ * Its table has a line per function with a native body: address, name,
+ * calls, calls compared, calls that differed, calls left unsettled, calls
+ * given up, calls with memory moved under them (check() below has the
+ * three), the first difference and the first unsettled call (which register,
+ * or which address with what either body left there, and the call's first
+ * arguments), the first reason for giving up, the first address that moved.
+ * Its first line has the counts above; its last lines name the 16-byte
+ * blocks that moved most often. It is written again every 5 s, so a run that
+ * is stopped from outside has it too.
  */
 #include "util.h"
 extern "C" uint8_t* vm_base;
@@ -66,6 +79,9 @@ Check& check_state()
 
 struct Stat {
     std::atomic<uint64_t> calls{0}, checked{0}, differ{0}, unsettled{0}, moved{0}, given_up{0}, shown{0};
+    std::atomic<uint32_t> moved_at{0};
+    /* the first differing call, the first unsettled one, the first given up (s_first_lock) */
+    char first[200] = "", first_unsettled[200] = "", first_up[80] = "";
     std::atomic<uint64_t> cyc[2]{}, n[2]{};
     uint64_t last_calls = 0, last_us = 0;
     uint32_t last_give_up = 0;
@@ -82,6 +98,10 @@ std::mutex s_rec_lock;
 FILE* s_rec;
 bool s_checking;                                            /* some function is in the check */
 std::atomic<uint64_t> s_summary_next_us{0};
+std::mutex s_first_lock, s_table_lock, s_moved_lock;
+std::string s_table_path;
+std::atomic<uint64_t> s_table_next_us{0};
+std::unordered_map<uint32_t, uint64_t> s_moved_blocks;      /* 16-byte blocks that moved under a check, and how often */
 
 bool names(const DecompFn& f, const char* p, size_t n)
 {
@@ -176,17 +196,30 @@ void check(int index, ppu_context* ctx)
             s.given_up++;
             s.last_give_up = k.s.gave_up_at;
             s.last_why = k.s.why;
+            if (!s.first_up[0]) {
+                std::lock_guard<std::mutex> g(s_first_lock);
+                if (!s.first_up[0]) snprintf(s.first_up, sizeof s.first_up, "%s %08X", k.s.why ? k.s.why : "?", k.s.gave_up_at);
+            }
             break;
         }
-        uint32_t moved_at = 0;
-        for (int i = 0; i < k.seen.n && !moved_at; i++) {
+        uint32_t moved_at = 0, blocks[8];
+        int n_blocks = 0;
+        for (int i = 0; i < k.seen.n; i++) {
             const OvlBlocks::Block& b = k.seen.at(i);
             if (!b.mask || !memcmp(b.b, vm_base + b.ea, 16)) continue;
             for (uint32_t j = 0; j < 16 && !moved_at; j++)
                 if (b.b[j] != vm_base[b.ea + j]) moved_at = b.ea + j;
+            if (n_blocks < 8) blocks[n_blocks++] = b.ea;
         }
-        if (moved_at && !any_moved) s.moved++;
-        any_moved = any_moved || moved_at;
+        if (moved_at) {
+            if (!any_moved) s.moved++;
+            any_moved = true;
+            uint32_t none = 0;
+            s.moved_at.compare_exchange_strong(none, moved_at);
+            std::lock_guard<std::mutex> g(s_moved_lock);
+            for (int i = 0; i < n_blocks; i++)
+                if (s_moved_blocks.size() < 65536 || s_moved_blocks.count(blocks[i])) s_moved_blocks[blocks[i]]++;
+        }
         uint32_t at = 0;
         const char* what = "memory";
         const bool mem = ovl_same_memory(k.s, k.o[0], k.o[1], sp, &at);
@@ -194,11 +227,14 @@ void check(int index, ppu_context* ctx)
         if (!same && moved_at && tries < kTries) continue;
         s.checked++;
         if (same) break;
+        char* const first = moved_at ? s.first_unsettled : s.first;
         (moved_at ? s.unsettled : s.differ)++;
-        if (s.shown++ < (uint64_t)s_show) {
+        const bool show = s.shown++ < (uint64_t)s_show;
+        if (show || !first[0]) {
             char line[400];
             int p = snprintf(line, sizeof line, "[decomp] %s: call %llu %s in %s", f.name, (unsigned long long)s.checked.load(),
                              moved_at ? "unsettled (differs, memory moving under every try)" : "differs", what);
+            const int head = (int)strlen("[decomp] ") + (int)strlen(f.name) + 2;
             if (!mem) {
                 char l[9], n[9];
                 const bool lw = word_left(k, k.o[0], at, l), nw = word_left(k, k.o[1], at, n);
@@ -211,7 +247,11 @@ void check(int index, ppu_context* ctx)
             if (moved_at) p += snprintf(line + p, sizeof line - p, "; moved at %08X", moved_at);
             snprintf(line + p, sizeof line - p, "; in r3 %08X r4 %08X r5 %08X r6 %08X", (uint32_t)k.saved.gpr[3], (uint32_t)k.saved.gpr[4],
                      (uint32_t)k.saved.gpr[5], (uint32_t)k.saved.gpr[6]);
-            fprintf(stderr, "%s\n", line);
+            if (show) fprintf(stderr, "%s\n", line);
+            if (!first[0]) {
+                std::lock_guard<std::mutex> g(s_first_lock);
+                if (!first[0]) snprintf(first, 200, "%s", line + head);
+            }
         }
         break;
     }
@@ -330,6 +370,12 @@ void report(int index)
     }
 }
 
+const char* mode_name(unsigned char m)
+{
+    static const char* const names[] = { "lifted", "native", "check", "time", "record" };
+    return m < 5 ? names[m] : "?";
+}
+
 /* The run's counts of functions, and of calls, as one line of text. */
 void summary(char* out, size_t size)
 {
@@ -360,7 +406,50 @@ void summary(char* out, size_t size)
              (unsigned long long)given_up, (unsigned long long)moved);
 }
 
-/* From the hooks, now and then: the counts into the log every 60 s. */
+void write_table()
+{
+    if (s_table_path.empty()) return;
+    std::lock_guard<std::mutex> g(s_table_lock);
+    const std::string tmp = s_table_path + ".tmp";
+    FILE* f = fopen(tmp.c_str(), "wb");
+    if (!f) return;
+    char line[400];
+    summary(line, sizeof line);
+    fprintf(f, "# %s\n", line);
+    fprintf(f, "address\tname\tmode\tcalls\tcompared\tdiffering\tunsettled\tgiven_up\tmoved\tfirst_difference\tfirst_unsettled\t"
+               "first_given_up\tfirst_moved_at\n");
+    for (int i = 0; i < g_decomp_count && i < kMaxFns; i++) {
+        const DecompFn& fn = g_decomp_fns[i];
+        if (!fn.native) continue;
+        Stat& s = s_stat[i];
+        char first[200], uns[200], up[80], at[12] = "";
+        {
+            std::lock_guard<std::mutex> h(s_first_lock);
+            memcpy(first, s.first, sizeof first);
+            memcpy(uns, s.first_unsettled, sizeof uns);
+            memcpy(up, s.first_up, sizeof up);
+        }
+        if (s.moved_at) snprintf(at, sizeof at, "%08X", s.moved_at.load());
+        fprintf(f, "%08X\t%s\t%s\t%llu\t%llu\t%llu\t%llu\t%llu\t%llu\t%s\t%s\t%s\t%s\n", fn.addr, fn.name, mode_name(g_decomp_mode[i]),
+                (unsigned long long)s.calls.load(), (unsigned long long)s.checked.load(), (unsigned long long)s.differ.load(),
+                (unsigned long long)s.unsettled.load(), (unsigned long long)s.given_up.load(), (unsigned long long)s.moved.load(), first,
+                uns, up, at);
+    }
+    /* the memory other threads change most while a call is checked: the 40 blocks that moved most often */
+    std::vector<std::pair<uint64_t, uint32_t>> top;
+    {
+        std::lock_guard<std::mutex> h(s_moved_lock);
+        for (const auto& b : s_moved_blocks) top.push_back({ b.second, b.first });
+    }
+    std::sort(top.begin(), top.end(),
+              [](const auto& a, const auto& b) { return a.first > b.first || (a.first == b.first && a.second < b.second); });
+    for (size_t i = 0; i < top.size() && i < 40; i++) fprintf(f, "# moved\t%08X\t%llu\n", top[i].second, (unsigned long long)top[i].first);
+    fclose(f);
+    remove(s_table_path.c_str());
+    rename(tmp.c_str(), s_table_path.c_str());
+}
+
+/* From the hooks, now and then: the counts into the log every 60 s, the table every 5 s. */
 void tick()
 {
     if (!s_checking) return;
@@ -371,14 +460,17 @@ void tick()
         summary(line, sizeof line);
         fprintf(stderr, "[decomp] check: %s\n", line);
     }
+    next = s_table_next_us;
+    if (now >= next && s_table_next_us.compare_exchange_strong(next, now + 5000000)) write_table();
 }
 
-/* When the process ends by itself. */
+/* When the process ends by itself (one that is stopped from outside has the last tick's). */
 void at_exit()
 {
     char line[400];
     summary(line, sizeof line);
     fprintf(stderr, "[decomp] check: %s\n", line);
+    write_table();
 }
 
 }  // namespace
@@ -477,6 +569,9 @@ void dod3_decomp_init()
     if (n_mode[DECOMP_CHECK]) {
         s_checking = true;
         s_summary_next_us = dod3_now_us() + 60000000;
+        const char* t = getenv("DOD3_DECOMP_TABLE");
+        s_table_path = t ? t : "decomp_table.tsv";
+        if (s_table_path == "0") s_table_path.clear();
         atexit(at_exit);
     }
 }
