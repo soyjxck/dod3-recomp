@@ -3,8 +3,8 @@
 #
 #   tools/build_android_deps.sh        -> deps/android-arm64 (git-ignored)
 #
-#   SDL2          the activity, the window and its Vulkan surface, pads,
-#                 touch and audio; libSDL2.so, shipped in the APK beside
+#   SDL3          the activity, the window and its Vulkan surface, pads,
+#                 touch and audio; libSDL3.so, shipped in the APK beside
 #                 libmain.so, with SDL's own Java classes (tools/package_android.sh)
 #   glslang       HLSL -> SPIR-V for the Vulkan engine's shaders, with
 #                 SPIRV-Tools for its HLSL legalization passes (static)
@@ -20,13 +20,13 @@ NDK=${ANDROID_NDK_HOME:-$(ls -d "$HOME"/Library/Android/sdk/ndk/* 2>/dev/null | 
 API=${ANDROID_API:-31}
 PREFIX=$PWD/deps/android-arm64
 SRC=$PWD/deps/src
-SDL_TAG=release-2.32.10
+SDL_TAG=release-3.4.22
 KHR_TAG=vulkan-sdk-1.4.363.0      # glslang, SPIRV-Tools, SPIRV-Headers
 fetch() {   # repo dir tag
     [ -d "$2/.git" ] || git clone -q --depth 1 --branch "$3" "https://github.com/$1.git" "$2"
 }
 mkdir -p "$SRC" "$PREFIX"
-fetch libsdl-org/SDL               "$SRC/SDL2"                                            "$SDL_TAG"
+fetch libsdl-org/SDL               "$SRC/SDL3"                                            "$SDL_TAG"
 fetch KhronosGroup/glslang         "$SRC/glslang"                                         "$KHR_TAG"
 fetch KhronosGroup/SPIRV-Tools     "$SRC/glslang/External/spirv-tools"                    "$KHR_TAG"
 fetch KhronosGroup/SPIRV-Headers   "$SRC/glslang/External/spirv-tools/external/spirv-headers" "$KHR_TAG"
@@ -45,12 +45,13 @@ build() {   # name source-dir cmake-args...
     cmake --build "$SRC/build-android-$name" >> "$SRC/build-android-$name.log"
     cmake --install "$SRC/build-android-$name" >> "$SRC/build-android-$name.log"
 }
-build SDL2 "$SRC/SDL2" -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST=OFF -DSDL_TESTS=OFF
+build SDL3 "$SRC/SDL3" -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF \
+      -DSDL_EXAMPLES=OFF
 build glslang "$SRC/glslang" -DBUILD_SHARED_LIBS=OFF -DENABLE_OPT=ON -DGLSLANG_TESTS=OFF \
       -DENABLE_GLSLANG_BINARIES=OFF -DGLSLANG_ENABLE_INSTALL=ON -DSPIRV_SKIP_TESTS=ON \
       -DSPIRV_SKIP_EXECUTABLES=ON
-# SDL's Java side (org.libsdl.app), the same version as libSDL2.so
+# SDL's Java side (org.libsdl.app), the same version as libSDL3.so
 rm -rf "$PREFIX/java"
 mkdir -p "$PREFIX/java"
-cp -R "$SRC/SDL2/android-project/app/src/main/java/org" "$PREFIX/java/"
+cp -R "$SRC/SDL3/android-project/app/src/main/java/org" "$PREFIX/java/"
 echo "deps: $PREFIX (Android $API, arm64-v8a, NDK $(basename "$NDK"))"

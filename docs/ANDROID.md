@@ -1,7 +1,7 @@
 # Android (work in progress)
 
 An arm64 Android build of the port, made the way the Linux build is: the same
-lifted code, SDL2 for the activity, the window, controllers, touch and audio,
+lifted code, SDL3 for the activity, the window, controllers, touch and audio,
 and the draw engine's Vulkan backend (`rsx_vulkan_engine.c`). There is no
 release; this page is how it is built and tried. So far it plays: in the
 Android Emulator on an M1 Pro (Android 16, arm64) a New Game goes through the
@@ -23,7 +23,7 @@ at the title, with a controller (or `PAD_FILE`).
 ## Building
 
 ```sh
-tools/build_android_deps.sh          # SDL2 and glslang for Android -> deps/android-arm64
+tools/build_android_deps.sh          # SDL3 and glslang for Android -> deps/android-arm64
 NDK=~/Library/Android/sdk/ndk/29.0.14206865
 cmake -S . -B build-android -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DDOD3_EBOOT=101 -DRECOMP_DIR=$PWD/recompiled_101 \

@@ -4,13 +4,13 @@
 #   tools/package_android.sh [build folder]      (default build-android)
 #
 # Built from the SDK's own tools, without Gradle: SDL's Java classes (from
-# tools/build_android_deps.sh, the same SDL as libSDL2.so) compiled with javac
+# tools/build_android_deps.sh, the same SDL as libSDL3.so) compiled with javac
 # and d8, the manifest and the assets linked with aapt2, the libraries added,
 # then zipalign and apksigner with the SDK's debug key (~/.android/debug.keystore,
 # made here if it is missing). The activity is SDL's (org.libsdl.app.SDLActivity):
-# it loads libSDL2.so and libmain.so and runs SDL_main, which is main.cpp's main.
+# it loads libSDL3.so and libmain.so and runs SDL_main, which is main.cpp's main.
 #
-# Contents: lib/arm64-v8a/{libmain.so, libSDL2.so, libc++_shared.so}; assets the
+# Contents: lib/arm64-v8a/{libmain.so, libSDL3.so, libc++_shared.so}; assets the
 # data folder takes on the first run (src/os/linux/setup_linux.cpp): the default
 # dod3.ini as committed, the controller mappings, our own shaders; the licences
 # in assets/licenses. Nothing from the game: its files go into the app's data
@@ -74,6 +74,7 @@ cat > "$work/AndroidManifest.xml" <<EOF
         android:isGame="true"
         android:allowBackup="false"
         android:hardwareAccelerated="true"
+        android:enableOnBackInvokedCallback="false"
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
         <activity android:name="org.libsdl.app.SDLActivity"
             android:exported="true"
@@ -81,7 +82,7 @@ cat > "$work/AndroidManifest.xml" <<EOF
             android:alwaysRetainTaskState="true"
             android:launchMode="singleInstance"
             android:preferMinimalPostProcessing="true"
-            android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation">
+            android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -109,8 +110,8 @@ cp third_party/rl_achievements/sdk/third_party/rcheevos/LICENSE "$lic/LICENSE-rc
 cp third_party/rl_achievements/sdk/third_party/cjson/LICENSE "$lic/LICENSE-cjson.txt"
 {
   printf 'The libraries built into the app (tools/build_android_deps.sh):\n'
-  printf '\n\nSDL 2 (libSDL2.so and its Java classes: the activity, controllers, audio): zlib License\n\n'
-  cat deps/src/SDL2/LICENSE.txt
+  printf '\n\nSDL 3 (libSDL3.so and its Java classes: the activity, controllers, audio): zlib License\n\n'
+  cat deps/src/SDL3/LICENSE.txt
   printf '\n\nglslang (shader translation)\n\n'
   cat deps/src/glslang/LICENSE.txt
   printf '\n\nSPIRV-Tools (shader translation): Apache License 2.0\n\n'
@@ -123,8 +124,13 @@ cp third_party/rl_achievements/sdk/third_party/cjson/LICENSE "$lic/LICENSE-cjson
 
 # ---- libraries ------------------------------------------------------------------
 "$LLVM/bin/llvm-strip" --strip-unneeded -o "$work/lib/arm64-v8a/libmain.so" "$build/libmain.so"
-cp "$deps/lib/libSDL2.so" "$work/lib/arm64-v8a/"
+# Stripped as libmain.so: the NDK builds with -g, and the debug information
+# names the NDK's headers by their absolute paths, under a home directory.
+"$LLVM/bin/llvm-strip" --strip-unneeded -o "$work/lib/arm64-v8a/libSDL3.so" "$deps/lib/libSDL3.so"
 cp "$LLVM/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" "$work/lib/arm64-v8a/"
+if grep -rlaF -e "/Users/" -e "$HOME" "$work/lib" "$work/assets"; then
+    echo "package_android: a home directory path is in the files above"; exit 1
+fi
 if grep -qa 'spu_ovl_mp3_1A900' "$work/lib/arm64-v8a/libmain.so"; then
     echo "package_android: this build holds the firmware's MP3 decoder; run tools/lift_spu.sh without DOD3_FW_MP3 and build again"; exit 1
 fi
