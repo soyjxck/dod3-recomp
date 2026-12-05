@@ -226,6 +226,18 @@ bool install(const fs::path& base, const Plan& plan,
  * <base>/keys.txt. */
 int install_files_cli(const fs::path& base, const std::vector<fs::path>& files, const fs::path& keys_path);
 
+/* dod3 --prepare [--game=<file>] [--update=<file>] [--dlc<N>=<file>]...: the
+ * setup for a launcher that runs it with no window (RecompLauncher's and
+ * Quiver Launcher's "prepare" step, recomplauncher.json). The game is the disc
+ * (an .iso or the folder holding PS3_GAME) or the US PSN package; the update
+ * is the 1.01 package; each DLC is one pack. What is already installed is
+ * left alone, so a run with nothing new ends at once ("progress 1 ..."). It
+ * prints a line "progress <0 to 1> <what it is doing>" as it goes, and
+ * "wrong-input <argument's name> <why>" for a file that is not the one
+ * asked for. Returns 0 once the game is installed and ready to play, else 1,
+ * with the reason on the last line printed. */
+int prepare_cli(const fs::path& base, const std::vector<fs::path>& args);
+
 /* The title's game-data install, laid out under the game tree's root
  * (game/disc): on first boot the title copies COOKEDSOUND and COOKEDPS3 (5.1
  * GB) to /dev_hdd0/game/BLES00000DATA one step per frame, about 8 minutes,

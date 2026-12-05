@@ -423,6 +423,54 @@ msgstr "le Pack de voix japonaises est installé, mais ses listes de fichiers n'
 msgid "Done"
 msgstr "Terminé"
 
+#: src/install/install.cpp
+msgid "Checking your files"
+msgstr ""
+
+#: src/install/install.cpp
+msgid "this is {1}, not the game: choose the disc (a decrypted .iso, or the folder holding PS3_GAME) or the US PSN game package"
+msgstr ""
+
+#: src/install/install.cpp
+msgid "this is {1}, not the update: choose UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg"
+msgstr ""
+
+#: src/install/install.cpp
+msgid "this is {1}, not a DLC package"
+msgstr ""
+
+#: src/install/install.cpp
+msgid "The game is not installed yet: choose the disc (a decrypted .iso, or the folder holding PS3_GAME) or the US PSN game package."
+msgstr ""
+
+#: src/install/install.cpp
+msgid "The game is not installed yet: choose the disc (a decrypted .iso, or the folder holding PS3_GAME)."
+msgstr ""
+
+#: src/install/install.cpp
+msgid "The 1.01 update is not installed yet: choose UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg."
+msgstr ""
+
+#: src/install/install.cpp
+msgid "Already installed"
+msgstr ""
+
+#: src/install/install.cpp
+msgid "Not enough free space: the install needs {1} GB and the drive has {2} GB."
+msgstr ""
+
+#: src/install/install.cpp
+msgid "The install failed: {1}"
+msgstr ""
+
+#: src/install/install.cpp
+msgid "The install finished, but the game is not ready to play."
+msgstr ""
+
+#: src/install/install.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Installed"
+msgstr "Installé"
+
 #: src/install/iso.cpp
 msgid "the disc image's folders nest too deep (not an ISO 9660 image?)"
 msgstr "les dossiers de l'image disque sont imbriqués trop profondément (pas une image ISO 9660 ?)"
@@ -1256,6 +1304,10 @@ msgid "Decompression."
 msgstr "Décompression."
 
 #: src/ui/launcher.cpp
+msgid "RecompLauncher's achievements."
+msgstr "Les succès de RecompLauncher."
+
+#: src/ui/launcher.cpp
 msgid "The letters of the button prompts."
 msgstr "Les lettres des icônes des touches."
 
@@ -1266,10 +1318,6 @@ msgstr "Images, tables audio, traduction des shaders et icônes des liens."
 #: src/ui/launcher.cpp
 msgid "The full notices and each licence's text are in the files beside the game. This project is not affiliated with or endorsed by Square Enix, Access Games or Sony Interactive Entertainment."
 msgstr "Les mentions complètes et le texte de chaque licence se trouvent dans les fichiers à côté du jeu. Ce projet n'est ni affilié à Square Enix, Access Games ou Sony Interactive Entertainment, ni approuvé par eux."
-
-#: src/ui/launcher.cpp src/ui/wizard.cpp
-msgid "Installed"
-msgstr "Installé"
 
 #: src/ui/launcher.cpp src/ui/wizard.cpp
 msgid "Partly installed"

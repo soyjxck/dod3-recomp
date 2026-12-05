@@ -1,0 +1,287 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Drakengard 3 Recompiled",
+  "repo": "soyjxck/dod3-recomp",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your Drakengard 3, US release: the decrypted disc image (.iso), the disc's folder (the one holding PS3_GAME), or the PSN game package (NPUB31251, .pkg)",
+      "formats": [{ "type": "file", "extensions": ["iso", "pkg"] }, { "type": "folder" }],
+      "check": { "ids": ["BLUS31197", "NPUB31251"] }
+    },
+    {
+      "id": "update",
+      "label": "The 1.01 update package: UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg (172 MB)",
+      "role": "update",
+      "formats": [{ "type": "file", "extensions": ["pkg"] }]
+    },
+    { "id": "dlc1", "label": "A DLC package (UP0082-NPUB31251_00-..., .pkg)", "role": "dlc", "optional": true, "formats": [{ "type": "file", "extensions": ["pkg"] }] },
+    { "id": "dlc2", "label": "Another DLC package (.pkg)", "role": "dlc", "optional": true, "formats": [{ "type": "file", "extensions": ["pkg"] }] },
+    { "id": "dlc3", "label": "Another DLC package (.pkg)", "role": "dlc", "optional": true, "formats": [{ "type": "file", "extensions": ["pkg"] }] },
+    { "id": "dlc4", "label": "Another DLC package (.pkg)", "role": "dlc", "optional": true, "formats": [{ "type": "file", "extensions": ["pkg"] }] },
+    { "id": "dlc5", "label": "Another DLC package (.pkg)", "role": "dlc", "optional": true, "formats": [{ "type": "file", "extensions": ["pkg"] }] },
+    { "id": "dlc6", "label": "Another DLC package (.pkg)", "role": "dlc", "optional": true, "formats": [{ "type": "file", "extensions": ["pkg"] }] },
+    { "id": "dlc7", "label": "Another DLC package (.pkg)", "role": "dlc", "optional": true, "formats": [{ "type": "file", "extensions": ["pkg"] }] },
+    { "id": "dlc8", "label": "Another DLC package (.pkg)", "role": "dlc", "optional": true, "formats": [{ "type": "file", "extensions": ["pkg"] }] },
+    { "id": "dlc9", "label": "Another DLC package (.pkg)", "role": "dlc", "optional": true, "formats": [{ "type": "file", "extensions": ["pkg"] }] },
+    { "id": "dlc10", "label": "Another DLC package (.pkg)", "role": "dlc", "optional": true, "formats": [{ "type": "file", "extensions": ["pkg"] }] },
+    { "id": "dlc11", "label": "Another DLC package (.pkg)", "role": "dlc", "optional": true, "formats": [{ "type": "file", "extensions": ["pkg"] }] },
+    { "id": "dlc12", "label": "Another DLC package (.pkg)", "role": "dlc", "optional": true, "formats": [{ "type": "file", "extensions": ["pkg"] }] },
+    { "id": "dlc13", "label": "Another DLC package (.pkg)", "role": "dlc", "optional": true, "formats": [{ "type": "file", "extensions": ["pkg"] }] },
+    { "id": "dlc14", "label": "Another DLC package (.pkg)", "role": "dlc", "optional": true, "formats": [{ "type": "file", "extensions": ["pkg"] }] },
+    { "id": "dlc15", "label": "Another DLC package (.pkg)", "role": "dlc", "optional": true, "formats": [{ "type": "file", "extensions": ["pkg"] }] },
+    { "id": "dlc16", "label": "Another DLC package (.pkg)", "role": "dlc", "optional": true, "formats": [{ "type": "file", "extensions": ["pkg"] }] },
+    { "id": "dlc17", "label": "Another DLC package (.pkg)", "role": "dlc", "optional": true, "formats": [{ "type": "file", "extensions": ["pkg"] }] },
+    { "id": "dlc18", "label": "Another DLC package (.pkg)", "role": "dlc", "optional": true, "formats": [{ "type": "file", "extensions": ["pkg"] }] },
+    { "id": "dlc19", "label": "Another DLC package (.pkg)", "role": "dlc", "optional": true, "formats": [{ "type": "file", "extensions": ["pkg"] }] },
+    { "id": "dlc20", "label": "Another DLC package (.pkg)", "role": "dlc", "optional": true, "formats": [{ "type": "file", "extensions": ["pkg"] }] }
+  ],
+  "prepare": {
+    "program": ["dod3.exe"],
+    "args": [
+      "--prepare", "--game={input:game}", "--update={input:update}",
+      "--dlc1={input:dlc1}", "--dlc2={input:dlc2}", "--dlc3={input:dlc3}", "--dlc4={input:dlc4}", "--dlc5={input:dlc5}",
+      "--dlc6={input:dlc6}", "--dlc7={input:dlc7}", "--dlc8={input:dlc8}", "--dlc9={input:dlc9}", "--dlc10={input:dlc10}",
+      "--dlc11={input:dlc11}", "--dlc12={input:dlc12}", "--dlc13={input:dlc13}", "--dlc14={input:dlc14}", "--dlc15={input:dlc15}",
+      "--dlc16={input:dlc16}", "--dlc17={input:dlc17}", "--dlc18={input:dlc18}", "--dlc19={input:dlc19}", "--dlc20={input:dlc20}"
+    ],
+    "label": "Installing the game from your copy",
+    "done": [
+      "{install}/elf/EBOOT_101.ELF",
+      "{install}/game/disc/PS3_GAME/USRDIR/SQEX03GAME/PS3TOC.TXT",
+      "{install}/game/disc/game/BLES00000/USRDIR/PATCH/SQEX03GAME/COOKEDPS3/COALESCED_INT.BIN"
+    ],
+    "keeps_copy": true
+  },
+  "start": {
+    "program": ["dod3.exe"],
+    "env": { "DOD3_LOG_FILE": "1" }
+  },
+  "config": [
+    { "id": "main", "format": "ini", "file": [{ "path": "{install}/dod3.ini" }] }
+  ],
+  "settings": [
+    {
+      "id": "resolution", "label": "Resolution", "group": "Display",
+      "help": "What the game is drawn at. 1280x720 is the console's own.",
+      "choices": [
+        { "label": "1280x720 (console)", "set": { "RSX_SCALE": "1" } },
+        { "label": "1920x1080", "set": { "RSX_SCALE": "1.5" } },
+        { "label": "2560x1440", "set": { "RSX_SCALE": "2" } },
+        { "label": "3840x2160", "set": { "RSX_SCALE": "3" } },
+        { "label": "5120x2880", "set": { "RSX_SCALE": "4" } }
+      ],
+      "defaults": { "RSX_SCALE": "1" }
+    },
+    {
+      "id": "display", "label": "Display Mode", "group": "Display",
+      "help": "Borderless covers the screen and switches apps quickly.",
+      "choices": [
+        { "label": "Windowed", "set": { "RSX_DISPLAY": "windowed" } },
+        { "label": "Borderless", "set": { "RSX_DISPLAY": "borderless" } },
+        { "label": "Fullscreen", "set": { "RSX_DISPLAY": "fullscreen" } }
+      ],
+      "defaults": { "RSX_DISPLAY": "windowed" }
+    },
+    {
+      "id": "window", "label": "Window Size", "group": "Display",
+      "choices": [
+        { "label": "1280x720", "set": { "RSX_WINDOW": "1280x720" } },
+        { "label": "1600x900", "set": { "RSX_WINDOW": "1600x900" } },
+        { "label": "1920x1080", "set": { "RSX_WINDOW": "1920x1080" } },
+        { "label": "2560x1440", "set": { "RSX_WINDOW": "2560x1440" } },
+        { "label": "3840x2160", "set": { "RSX_WINDOW": "3840x2160" } }
+      ],
+      "defaults": { "RSX_WINDOW": "1280x720" },
+      "when": { "RSX_DISPLAY": "windowed" }
+    },
+    {
+      "id": "fps", "label": "Frame Rate", "group": "Display",
+      "help": "30 is the console's. 60 is tested and recommended; 120 works. Adaptive holds the highest rate from 120 down to 30 that the scene keeps up with.",
+      "choices": [
+        { "label": "30 (console)", "set": { "DOD3_FPS": "" } },
+        { "label": "60", "set": { "DOD3_FPS": "60" } },
+        { "label": "120", "set": { "DOD3_FPS": "120" } },
+        { "label": "Adaptive", "set": { "DOD3_FPS": "adaptive" } },
+        { "label": "Unlimited", "set": { "DOD3_FPS": "uncapped" } }
+      ],
+      "defaults": { "DOD3_FPS": "" }
+    },
+    {
+      "id": "vsync", "label": "V-Sync", "group": "Display",
+      "help": "Wait for the display's refresh. Off lets the frame rate go above it.",
+      "choices": [
+        { "label": "On", "set": { "RSX_VSYNC": "1" } },
+        { "label": "Off", "set": { "RSX_VSYNC": "0" } }
+      ],
+      "defaults": { "RSX_VSYNC": "1" }
+    },
+    {
+      "id": "aspect", "label": "Aspect Ratio", "group": "Display",
+      "help": "Your screen's shape. Wider than 16:9 shows more at the sides; the HUD keeps its 16:9 layout.",
+      "choices": [
+        { "label": "16:9", "set": { "DOD3_ASPECT": "" } },
+        { "label": "16:10", "set": { "DOD3_ASPECT": "16:10" } },
+        { "label": "21:9", "set": { "DOD3_ASPECT": "21:9" } },
+        { "label": "32:9", "set": { "DOD3_ASPECT": "32:9" } },
+        { "label": "Auto (the window's)", "set": { "DOD3_ASPECT": "auto" } }
+      ],
+      "defaults": { "DOD3_ASPECT": "" }
+    },
+    {
+      "id": "upscale", "label": "Upscaling", "group": "Display",
+      "help": "Draws the scene smaller and rebuilds it at the Resolution; the interface stays sharp. DLSS needs an NVIDIA RTX card. Direct3D 12. From the next start.",
+      "choices": [
+        { "label": "Off", "set": { "RSX_UPSCALE": "" } },
+        { "label": "DLSS", "set": { "RSX_UPSCALE": "dlss" } },
+        { "label": "FSR", "set": { "RSX_UPSCALE": "fsr3" } },
+        { "label": "XeSS", "set": { "RSX_UPSCALE": "xess" } },
+        { "label": "Built-in (TAA)", "set": { "RSX_UPSCALE": "taa" } },
+        { "label": "FSR 1.0", "set": { "RSX_UPSCALE": "fsr" } }
+      ],
+      "defaults": { "RSX_UPSCALE": "" }
+    },
+    {
+      "id": "upscale_quality", "label": "Upscaling Quality", "group": "Display",
+      "help": "How much smaller the scene is drawn. Native keeps its size and only smooths edges.",
+      "choices": [
+        { "label": "Auto", "set": { "RSX_UPSCALE_QUALITY": "" } },
+        { "label": "Native", "set": { "RSX_UPSCALE_QUALITY": "native" } },
+        { "label": "Quality", "set": { "RSX_UPSCALE_QUALITY": "quality" } },
+        { "label": "Balanced", "set": { "RSX_UPSCALE_QUALITY": "balanced" } },
+        { "label": "Performance", "set": { "RSX_UPSCALE_QUALITY": "performance" } },
+        { "label": "Ultra Performance", "set": { "RSX_UPSCALE_QUALITY": "ultra" } }
+      ],
+      "defaults": { "RSX_UPSCALE_QUALITY": "" }
+    },
+    {
+      "id": "framegen", "label": "Frame Generation", "group": "Display",
+      "help": "AMD FSR shows a generated frame between each two the game draws. Best from 60 fps up, windowed or borderless. Direct3D 12. From the next start.",
+      "choices": [
+        { "label": "Off", "set": { "RSX_FRAMEGEN": "" } },
+        { "label": "FSR", "set": { "RSX_FRAMEGEN": "fsr" } }
+      ],
+      "defaults": { "RSX_FRAMEGEN": "" }
+    },
+    {
+      "id": "hdr", "label": "HDR", "group": "Display",
+      "help": "Needs HDR on in Windows (Settings > Display > Use HDR). The brighter highlights come from the next start.",
+      "choices": [
+        { "label": "Off", "set": { "RSX_HDR": "" } },
+        { "label": "On", "set": { "RSX_HDR": "1" } }
+      ],
+      "defaults": { "RSX_HDR": "" }
+    },
+    {
+      "id": "hdr_white", "label": "HDR Brightness", "group": "Display",
+      "help": "How bright white is in HDR. Default: 203 nits, as in HDR games.",
+      "choices": [
+        { "label": "Default", "set": { "RSX_HDR_WHITE": "" } },
+        { "label": "As Windows", "set": { "RSX_HDR_WHITE": "windows" } },
+        { "label": "100 nits", "set": { "RSX_HDR_WHITE": "100" } },
+        { "label": "150 nits", "set": { "RSX_HDR_WHITE": "150" } },
+        { "label": "200 nits", "set": { "RSX_HDR_WHITE": "200" } },
+        { "label": "250 nits", "set": { "RSX_HDR_WHITE": "250" } },
+        { "label": "300 nits", "set": { "RSX_HDR_WHITE": "300" } },
+        { "label": "400 nits", "set": { "RSX_HDR_WHITE": "400" } }
+      ],
+      "defaults": { "RSX_HDR_WHITE": "" },
+      "when": { "RSX_HDR": "1" }
+    },
+    {
+      "id": "aa", "label": "Anti-Aliasing", "group": "Graphics",
+      "help": "Smooths jagged edges. FXAA softens the picture slightly; MSAA costs a lot at 4K. Left out while an upscaler is on.",
+      "choices": [
+        { "label": "Off", "set": { "RSX_AA": "" } },
+        { "label": "FXAA", "set": { "RSX_AA": "fxaa" } },
+        { "label": "MSAA 2x", "set": { "RSX_AA": "msaa2" } },
+        { "label": "MSAA 4x", "set": { "RSX_AA": "msaa4" } },
+        { "label": "MSAA 8x", "set": { "RSX_AA": "msaa8" } }
+      ],
+      "defaults": { "RSX_AA": "" }
+    },
+    {
+      "id": "aniso", "label": "Texture Filtering", "group": "Graphics",
+      "help": "Sharper ground and walls when seen at an angle.",
+      "choices": [
+        { "label": "Trilinear (console)", "set": { "RSX_ANISO": "1" } },
+        { "label": "2x Anisotropic", "set": { "RSX_ANISO": "2" } },
+        { "label": "4x Anisotropic", "set": { "RSX_ANISO": "4" } },
+        { "label": "8x Anisotropic", "set": { "RSX_ANISO": "8" } },
+        { "label": "16x Anisotropic", "set": { "RSX_ANISO": "16" } }
+      ],
+      "defaults": { "RSX_ANISO": "16" }
+    },
+    {
+      "id": "fov", "label": "Field of View", "group": "Graphics",
+      "help": "Widens the gameplay camera. Cutscenes keep their framing.",
+      "choices": [
+        { "label": "Default", "set": { "DOD3_FOV": "" } },
+        { "label": "+5", "set": { "DOD3_FOV": "5" } },
+        { "label": "+10", "set": { "DOD3_FOV": "10" } },
+        { "label": "+15", "set": { "DOD3_FOV": "15" } },
+        { "label": "+20", "set": { "DOD3_FOV": "20" } },
+        { "label": "+25", "set": { "DOD3_FOV": "25" } },
+        { "label": "+30", "set": { "DOD3_FOV": "30" } }
+      ],
+      "defaults": { "DOD3_FOV": "" }
+    },
+    {
+      "id": "renderer", "label": "Renderer", "group": "Graphics",
+      "help": "Vulkan is experimental; the upscalers, frame generation and trophy pop-ups need Direct3D 12. From the next start.",
+      "choices": [
+        { "label": "Direct3D 12", "set": { "RSX_BACKEND": "" } },
+        { "label": "Vulkan", "set": { "RSX_BACKEND": "vulkan" } }
+      ],
+      "defaults": { "RSX_BACKEND": "" }
+    },
+    {
+      "id": "language", "label": "Language", "group": "System",
+      "help": "The game's text and subtitles. The disc has English and French; the voices stay as they are.",
+      "choices": [
+        { "label": "English", "set": { "DOD3_LANGUAGE": "" } },
+        { "label": "Français", "set": { "DOD3_LANGUAGE": "fr" } }
+      ],
+      "defaults": { "DOD3_LANGUAGE": "" }
+    },
+    {
+      "id": "skip_intro", "label": "Skip Intro", "group": "System",
+      "help": "Skip the logos and the opening movie at start-up.",
+      "choices": [
+        { "label": "On", "set": { "DOD3_SKIP_INTRO": "1" } },
+        { "label": "Off", "set": { "DOD3_SKIP_INTRO": "0" } }
+      ],
+      "defaults": { "DOD3_SKIP_INTRO": "1" }
+    },
+    {
+      "id": "own_launcher", "label": "Game's Own Launcher", "group": "System",
+      "help": "On, Play opens the game's own launcher first: its Mods, DLC and Trophies pages. Holding Shift as the game starts opens it too.",
+      "choices": [
+        { "label": "Off", "set": { "DOD3_LAUNCHER": "0" } },
+        { "label": "On", "set": { "DOD3_LAUNCHER": "" } }
+      ],
+      "defaults": { "DOD3_LAUNCHER": "" }
+    }
+  ],
+  "saves": [
+    "{install}/gamedata/dev_hdd0/home/00000001/savedata",
+    "{install}/gamedata/trophies"
+  ],
+  "folders": {
+    "game": [{ "path": "{install}/game" }],
+    "saves": [{ "path": "{install}/gamedata/dev_hdd0/home/00000001/savedata" }],
+    "logs": [{ "path": "{install}" }]
+  },
+  "actions": [
+    { "id": "saves", "label": "Open Saves Folder", "help": "Your saves. The trophies are in gamedata/trophies beside them.", "open": "saves" },
+    { "id": "logs", "label": "Open Log Folder", "help": "dod3.log is the last run's log; dod3.prev.log the one before.", "open": "logs" }
+  ],
+  "looks": {
+    "allowed": false,
+    "reason": "The game has its own anti-aliasing, upscaling, frame generation, HDR and post-processing settings; screen filters have not been tried with its renderer."
+  },
+  "system": {
+    "windows": { "version": "10", "graphics": { "d3d12": "11_0" } }
+  }
+}

@@ -124,6 +124,10 @@ executable when it has no console; the previous run is `dod3.prev.log`.
 - `PS3_TROPHY_PREVIEW=<id>[,<id>]`: those trophies' pop-ups at boot, nothing
   recorded (with `PS3_GAMEDATA_ROOT` at an empty folder, your own unlocks
   are not read either). `RSX_OVERLAY=0` turns the host overlay off.
+- `DOD3_RL_ACH_PREVIEW=1`: with `RL_SESSION` set (RecompLauncher's pipe),
+  the `PS3_TROPHY_PREVIEW` trophies are also sent to it as earned, to test
+  the channel (`src/kernel/achievements.cpp`). The log's `[achievements]`
+  lines say what was sent. Without it a preview is never sent.
 - `D3D12_DBG=1` the Direct3D debug layer, its errors and warnings on stderr
   (the first three of each kind); `RSX_VK_VALIDATION=1` the Vulkan
   validation layer.

@@ -2177,4 +2177,131 @@ int install_files_cli(const fs::path& base, const std::vector<fs::path>& files, 
     return 0;
 }
 
+int prepare_cli(const fs::path& base, const std::vector<fs::path>& args)
+{
+    /* every line at once: a launcher reads them through a pipe */
+    auto line = [](const std::string& s) {
+        printf("%s\n", s.c_str());
+        fflush(stdout);
+    };
+    auto progress_line = [&](double f, const std::string& what) {
+        char num[16];
+        snprintf(num, sizeof num, "%.3f", f < 0 ? 0.0 : f > 1 ? 1.0 : f);
+        line(std::string("progress ") + num + " " + what);
+    };
+    auto failed = [&](const std::string& why) {
+        line(why);
+        return 1;
+    };
+    progress_line(0, dod3::tr("Checking your files"));
+
+    /* the files, by the name of the argument each came in: game, update, dlc1, ... */
+    struct Given {
+        std::string id;
+        fs::path path;
+        SourceKind want;
+    };
+    std::vector<Given> given;
+    for (const fs::path& a : args) {
+        const std::string s = utf8(a);
+        const size_t eq = s.find('=');
+        const std::string name = s.compare(0, 2, "--") == 0 && eq != std::string::npos ? s.substr(2, eq - 2) : "";
+        const std::string value = eq != std::string::npos ? s.substr(eq + 1) : "";
+        SourceKind want = SourceKind::Unknown;
+        if (name == "game")
+            want = SourceKind::Disc;
+        else if (name == "update")
+            want = SourceKind::Update;
+        else if (name.size() > 3 && name.compare(0, 3, "dlc") == 0 &&
+                 std::all_of(name.begin() + 3, name.end(), [](char c) { return isdigit((unsigned char)c); }))
+            want = SourceKind::Dlc;
+        if (want == SourceKind::Unknown || value.empty()) {
+            fprintf(stderr, "--prepare: %s is not an argument it takes; left out\n", s.c_str());
+            continue;
+        }
+        given.push_back({ name, fs::u8path(value), want });
+    }
+
+    Plan plan;
+    if (builtin_keys().complete()) {
+        plan.keys = builtin_keys();
+    } else {
+        std::error_code ec;
+        std::string err;
+        const fs::path kp = keys_file(base);
+        if (fs::exists(kp, ec) && !keys_load(kp, &plan.keys, &err)) return failed(utf8(kp) + ": " + err);
+    }
+    const Status have = installed(base);
+    for (const Given& g : given) {
+        Source s;
+        std::string err;
+        if (!identify(g.path, &s, &err)) {
+            line("wrong-input " + g.id + " " + one_line(err, 300));
+            return failed(utf8(g.path.filename()) + ": " + err);
+        }
+        if (s.kind != g.want) {
+            const std::string why =
+                g.want == SourceKind::Disc
+                    ? dod3::trf("this is {1}, not the game: choose the disc (a decrypted .iso, or the folder holding "
+                                "PS3_GAME) or the US PSN game package",
+                                s.name)
+                : g.want == SourceKind::Update ? dod3::trf("this is {1}, not the update: choose "
+                                                           "UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg",
+                                                           s.name)
+                                               : dod3::trf("this is {1}, not a DLC package", s.name);
+            line("wrong-input " + g.id + " " + why);
+            return failed(utf8(g.path.filename()) + ": " + why);
+        }
+        /* what is installed already stays as it is */
+        const bool done = s.kind == SourceKind::Disc     ? have.disc
+                          : s.kind == SourceKind::Update ? have.update && have.eboot
+                                                         : have.dlc.count(s.id) != 0;
+        if (done) {
+            fprintf(stderr, "--prepare: %s: %s is installed already\n", utf8(g.path).c_str(), s.name.c_str());
+            continue;
+        }
+        plan_add(plan, s);
+    }
+    if (!plan.disc.set() && !have.disc)
+        return failed(update_required()
+                          ? dod3::tr("The game is not installed yet: choose the disc (a decrypted .iso, or the "
+                                     "folder holding PS3_GAME) or the US PSN game package.")
+                          : dod3::tr("The game is not installed yet: choose the disc (a decrypted .iso, or the "
+                                     "folder holding PS3_GAME)."));
+    if (update_required() && !plan.update.set() && !have.update)
+        return failed(dod3::tr("The 1.01 update is not installed yet: choose "
+                               "UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg."));
+    if (!plan.eboot.set() && !have.eboot && !plan.keys.complete())
+        return failed(dod3::tr("the keys for the game's executable are missing"));
+    const bool nothing = !plan.disc.set() && !plan.update.set() && plan.dlc.empty();
+    if (nothing && have.ready()) {
+        progress_line(1, dod3::tr("Already installed"));
+        return 0;
+    }
+
+    const uint64_t need = plan.bytes(), space = free_bytes(base);
+    if (space && need > space)
+        return failed(dod3::trf("Not enough free space: the install needs {1} GB and the drive has {2} GB.",
+                                (need >> 30) + 1, space >> 30));
+    /* a line each time the step changes or it gets 0.5% further */
+    double shown = -1;
+    std::string step, err;
+    const bool ok = install(
+        base, plan,
+        [&](uint64_t d, uint64_t t, const std::string& what) {
+            const double f = t ? (double)d / (double)t : 1.0;
+            if (what != step || f - shown >= 0.005) {
+                step = what;
+                shown = f;
+                progress_line(f, what);
+            }
+            return true;
+        },
+        &err);
+    if (!ok) return failed(dod3::trf("The install failed: {1}", err));
+    if (!installed(base).ready()) return failed(dod3::tr("The install finished, but the game is not ready to play."));
+    progress_line(1, dod3::tr("Installed"));
+    return 0;
+}
+
 }  // namespace dod3setup

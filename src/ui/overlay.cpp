@@ -4,6 +4,7 @@
 #endif
 #include "ui/overlay.h"
 #include "photomode/photomode.h"
+#include "kernel/achievements.h"
 
 #include "trophy_host.h"   /* ps3recomp: the unlocks, as the game makes them */
 
@@ -71,7 +72,10 @@ void on_unlock(const TrophyUnlockEvent* e, void* user)
     const bool popups = user != nullptr;
     fprintf(stderr, "[trophy] %s%s: %s -- %s\n", e->preview ? "(preview) " : "", trophy_grade_name(e->grade), e->name,
             e->detail);
-    if (!popups) return;
+    dod3_achievements_trophy(e->id, e->preview != 0);   /* RecompLauncher, when it started the game */
+    /* RecompLauncher shows its own pop-up for the trophies in its list (all
+     * but the platinum) */
+    if (!popups || (e->id != 0 && dod3_achievements_quiet())) return;
     Toast t;
     t.key = std::string(e->np_comm_id) + ":" + std::to_string(e->id);
     t.name = e->name;

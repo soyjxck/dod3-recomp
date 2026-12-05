@@ -459,6 +459,12 @@ bool pick_release(const std::string& json, const std::string& current, const cha
     return any;
 }
 
+bool updates_by_other_launcher()
+{
+    const char* e = getenv("RECOMPLAUNCHER");
+    return e && *e && strcmp(e, "0") != 0;
+}
+
 std::string update_current_version()
 {
     const char* as = getenv("DOD3_UPDATE_AS");

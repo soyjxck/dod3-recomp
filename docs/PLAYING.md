@@ -135,12 +135,40 @@ launcher, or run dod3.exe --setup from a command prompt on Windows
 (./dod3 --setup on Linux).
 Everything already installed stays.
 
+### RecompLauncher and Quiver Launcher
+
+RecompLauncher (recomplauncher.com) and Quiver Launcher (quiverlauncher.com)
+can install, set up, update and start the game for you (Windows). Both read
+recomplauncher.json, which comes with each release:
+
+- Their setup asks for the same files as ours: the game (the disc image, the
+  disc's folder or the PSN package), the 1.01 update package and any DLC
+  packages (Quiver Launcher asks for the first two only). It runs
+  `dod3.exe --prepare`, which installs them with no window, and on later
+  runs leaves what is installed already alone.
+- Their Settings tab changes the main settings in dod3.ini: resolution,
+  display mode, frame rate, v-sync, aspect ratio, upscaling and frame
+  generation, HDR, anti-aliasing, texture filtering, field of view,
+  renderer, language and Skip Intro.
+- Play starts the game straight away. Our launcher, with its Mods, DLC and
+  Trophies pages, opens first when "Game's Own Launcher" is On in their
+  Settings tab, or when you hold Shift as the game starts.
+- They bring each new release themselves, so our launcher does not check for
+  updates while one of them started it (they set RECOMPLAUNCHER=1). Your
+  game, saves and dod3.ini stay as they are.
+- Their Saves page backs up gamedata/dev_hdd0/home/00000001/savedata (the
+  saves) and gamedata/trophies.
+- RecompLauncher also counts your trophies as its achievements: see Recomp
+  Achievements under Trophies.
+
 If the setup cannot open its window, it can run from a command prompt:
 
     dod3.exe --install <disc .iso or folder> <update .pkg> [DLC .pkg ...]
 
 and `dod3.exe --check <file>...` says what the setup makes of each file
-without installing anything.
+without installing anything. `dod3.exe --prepare --game=<file>
+--update=<file> [--dlc1=<file> ...]` is the same install for other
+launchers: it prints its progress as `progress <0 to 1> <step>` lines.
 
 
 ## Settings
@@ -266,7 +294,8 @@ The HUD, menus, movies and pop-ups stay at that white.
 The game's 72 trophies are earned as on the console, read from your copy's
 own trophy list, and kept in gamedata/trophies (NPWR04682.json) with your
 saves: back that folder up with them. Trophies earned with earlier versions
-of the port carry over. Nothing goes to PSN or anywhere else.
+of the port carry over. Nothing goes to PSN. Only when RecompLauncher
+starts the game are they passed on, to RecompLauncher (see below).
 
 - In the game: a pop-up at the top right as you earn one, with its icon,
   name and grade (a platinum follows the trophy that completes it). Windows
@@ -275,6 +304,26 @@ of the port carry over. Nothing goes to PSN or anywhere else.
 - In the launcher: Trophies lists them all with the date you earned each, by
   grade, filtered by earned or not; hidden trophies keep their secret until
   earned (Show Hidden reveals them).
+
+### Recomp Achievements (RecompLauncher)
+
+When RecompLauncher starts the game, your trophies also count as Recomp
+Achievements, RecompLauncher's own achievements: its pop-up, its
+Achievements tab, Beaten and Mastered, and its leaderboards. Started any
+other way, the game does none of this.
+
+- Each trophy counts as you earn it. The platinum is not in the list:
+  earning all the other trophies of the main game is "Mastered". The DLC
+  chapters' trophies are extras, as on the console: they give points but
+  are not needed for Mastered.
+- RecompLauncher then shows its own pop-up, so the game's pop-up is left
+  out (except for the platinum's).
+- Trophies you earned before (in gamedata/trophies) are sent too, marked as
+  earned earlier. RecompLauncher counts those, and the ones earned with a
+  cheat on (the launcher's Cheats tab, Final Song Auto-Play included) or
+  right after a save is loaded, as "Casual" rather than "Ranked".
+- The game only talks to RecompLauncher on your own computer, over a local
+  pipe. It never goes online itself.
 
 
 ## Controls
@@ -506,10 +555,11 @@ replaced (another program has it open), every file is put back as it was.
 To update by hand, unzip the new release into a new folder and move these
 into it from the old one: game (the installed game), gamedata (saves) and
 dod3.ini (your settings). Leave cache behind: a Windows release brings its
-own compiled shaders, newer than the old folder's. Unzipping it over
-the old folder works too, but the release's dod3.ini (the default
-settings) then replaces yours: keep a copy and put it back. To uninstall,
-delete the folder.
+own compiled shaders, newer than the old folder's. Unzipping it over the
+old folder works too. From the release after 0.7.0, a Windows release has
+its default settings as dod3.default.ini, which the game copies to dod3.ini only when there is
+none, so yours stays (from an older release, the zip's dod3.ini replaces
+yours: keep a copy and put it back). To uninstall, delete the folder.
 
 
 ## If something goes wrong

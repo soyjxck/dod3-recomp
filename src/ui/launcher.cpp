@@ -215,11 +215,13 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                      .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
 #endif
 #ifdef _WIN32
-    rows.push_back(
-        { .key = "DOD3_UPDATE_CHECK",
-          .label = TR_NOOP("Check for Updates"),
-          .desc = TR_NOOP("Ask GitHub for a newer release when this opens; Update, at the bottom, installs it."),
-          .choices = { { nullptr, TR_NOOP("On") }, { "0", TR_NOOP("Off") } } });
+    /* not while another launcher updates the game (install/update.h) */
+    if (!updates_by_other_launcher())
+        rows.push_back(
+            { .key = "DOD3_UPDATE_CHECK",
+              .label = TR_NOOP("Check for Updates"),
+              .desc = TR_NOOP("Ask GitHub for a newer release when this opens; Update, at the bottom, installs it."),
+              .choices = { { nullptr, TR_NOOP("On") }, { "0", TR_NOOP("Off") } } });
 #endif
 }
 
@@ -863,6 +865,10 @@ struct Launcher : Kit {
               "© 2016 The Inter Project Authors. SIL Open Font License 1.1." },
             { "SDL2, SDL_GameControllerDB", TR_NOOP("Controllers."), "The SDL authors and community. zlib licence." },
             { "zlib", TR_NOOP("Decompression."), "© Jean-loup Gailly and Mark Adler. zlib licence." },
+#if defined(_WIN32) || defined(__linux__)
+            { "Recomp Achievements, rcheevos, cJSON", TR_NOOP("RecompLauncher's achievements."),
+              "© 2026 Ripalda, its own licence. rcheevos, cJSON: MIT." },
+#endif
             { "Roboto, Macondo", TR_NOOP("The letters of the button prompts."),
               "© Google, Apache-2.0. © John Vargas Beltrán, SIL Open Font License 1.1." },
             { "stb, minimp3, glslang, SPIRV-Tools, SPIRV-Cross, Octicons, Simple Icons",
@@ -1778,7 +1784,10 @@ int run_launcher(const fs::path& base)
         if (update_cleanup(L.prog, &from)) L.say(trf("Updated from {1} to {2}", from, DOD3_VERSION_STRING));
         const char* e = getenv("DOD3_UPDATE_CHECK");
         const auto it = L.kv.find("DOD3_UPDATE_CHECK");
-        if (e ? strcmp(e, "0") != 0 : it == L.kv.end() || it->second != "0") L.upd.start();
+        if (updates_by_other_launcher())
+            fprintf(stderr, "[update] RECOMPLAUNCHER is set: that launcher updates the game, no check here\n");
+        else if (e ? strcmp(e, "0") != 0 : it == L.kv.end() || it->second != "0")
+            L.upd.start();
     }
 #endif
     int result = kQuit;
