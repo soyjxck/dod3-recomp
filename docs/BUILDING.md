@@ -20,9 +20,10 @@ Windows:
   vcpkg checkout builds the same ones. Nothing is installed by hand: the
   first configure builds them into the build folder (`vcpkg_installed`).
 - Optional: the Vulkan SDK (`VULKAN_SDK`) for the Vulkan renderer.
-- The 0.7 releases are built with LLVM 22.1 (clang-cl), the Visual Studio
-  2022 Build Tools, CMake 4.3, Ninja 1.13, and vcpkg's SDL2 2.32 and zlib
-  1.3.1 (zlib 1.3.2 from 0.7.2 on).
+- The 0.7 releases are built with LLVM 22.1 (clang-cl: 22.1.2 up to 0.7.1,
+  22.1.8 from 0.7.2 on, the version the toolkit's CI installs), the Visual
+  Studio 2022 Build Tools, CMake 4.3, Ninja 1.13, and vcpkg's SDL2 2.32 and
+  zlib 1.3.1 (zlib 1.3.2 from 0.7.2 on).
 
 macOS (Apple silicon):
 
@@ -177,6 +178,20 @@ To move to newer versions, change the `baseline` commit in `vcpkg.json` (and
 its `overrides`: zlib is held at 1.3.2, because zlib 1.4 renames the Windows
 DLL once more, to `libz.dll`, which `tools/package_win.sh`, the updater's
 list of obsolete files and the releases' file list would have to follow).
+
+Which LLVM: `tools\build_win.bat` takes the first `clang-cl.exe` on `PATH`,
+then the one in `C:\Program Files\LLVM`. It does not have to be an installed
+LLVM: an LLVM release unpacked into a folder of its own works as well
+(7-Zip opens the official `LLVM-<version>-win64.exe`; the toolkit's
+`.github/workflows/windows.yml` has the version CI uses and its SHA-256).
+Put that folder's `bin` first on `PATH` in the command prompt before
+`tools\build_win.bat`, or, with CMake run directly, give
+`-DCMAKE_C_COMPILER` and `-DCMAKE_CXX_COMPILER` the full path of its
+`clang-cl.exe`; CMake takes `lld-link` and the other LLVM tools from beside
+it. A build folder belongs to the compiler it was configured with: for
+another one use a new folder, or delete `CMakeCache.txt` and configure
+again (everything is compiled again). Between 22.1.2 and 22.1.8 the
+compiler's output for the whole program is the same, byte for byte.
 
 Which Visual Studio: a release is built with Visual Studio 2022's compiler
 toolset (the Build Tools are enough), because `tools/package_win.sh` ships
