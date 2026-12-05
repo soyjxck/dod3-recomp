@@ -462,7 +462,7 @@ writes itself from the installed files (`src/kernel/dlc.cpp`).
 `src/ui/wizard.cpp` is the first-run setup and `src/ui/launcher.cpp` the
 launcher every later start opens (Play, Mods, DLC, Settings, Trophies): Dear ImGui
 over a small platform layer (`ui/ui.h`: Win32 + Direct3D 12, Cocoa +
-Metal, or SDL2 on Linux). Both are drawn with the same pieces (`ui/look.*`: the Inter fonts,
+Metal, or SDL3 on Linux). Both are drawn with the same pieces (`ui/look.*`: the Inter fonts,
 the colours, the game's key art from the player's own disc or package,
 buttons, cards) and share the file checks and the install job
 (`ui/setup_shared.*`). The launcher's Settings read and write `dod3.ini`
@@ -619,7 +619,7 @@ table like the one in pull request #46, compares every value with it.
 ## Audio
 
 MultiStream runs on the SPUs as on the console; the mixer feeds WASAPI on
-Windows and SDL2's audio on macOS (CoreAudio) and Linux, paced one block per 5.33 ms by
+Windows and SDL3's audio on macOS (CoreAudio) and Linux, paced one block per 5.33 ms by
 the clock (pacing on buffer room mixed in bursts and lost blocks). The
 sound-driver threads and the mixer task run at high priority.
 

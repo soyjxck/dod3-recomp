@@ -14,25 +14,39 @@ Windows:
   dispatch relies on `musttail`, and the lifted code uses Clang builtins).
 - CMake 3.20 or later, Ninja, Python 3.11 or later, Git for Windows (the
   `tools/*.sh` scripts run under Git Bash).
-- vcpkg with `zlib:x64-windows` and `sdl2:x64-windows` (`VCPKG_ROOT`, or
-  `C:\vcpkg`). SDL2 reads the controllers.
+- vcpkg with `zlib:x64-windows` and `sdl3:x64-windows` (`VCPKG_ROOT`, or
+  `C:\vcpkg`). SDL3 reads the controllers. It can also be SDL's own package
+  for Visual C++ (`SDL3-devel-<version>-VC.zip` from
+  [SDL's releases](https://github.com/libsdl-org/SDL/releases), unpacked
+  anywhere): set `SDL3_ROOT` to its `SDL3-<version>` folder before
+  `tools\build_win.bat`. Either way the build copies `SDL3.dll` beside
+  `dod3.exe`.
 - Optional: the Vulkan SDK (`VULKAN_SDK`) for the Vulkan renderer.
 - The 0.7 releases are built with LLVM 22.1 (clang-cl), the Visual Studio
-  2022 Build Tools, CMake 4.3, Ninja 1.13, and vcpkg's SDL2 2.32 and zlib
-  1.3.1.
+  2022 Build Tools, CMake 4.3, Ninja 1.13 and vcpkg's zlib 1.3.1, with SDL
+  3.4.22 (SDL2 2.32 up to 0.7.1).
 
 macOS (Apple silicon):
 
-- Xcode's command-line tools; from Homebrew: `cmake ninja python zlib sdl2
+- Xcode's command-line tools; from Homebrew: `cmake ninja python zlib sdl3
   glslang spirv-cross`.
 
 Linux (x86-64):
 
 - Clang 18 or later, CMake 3.20 or later, Ninja, Python 3.11 or later, and
-  the development files of SDL2, zlib, the Vulkan headers and glslang built
+  the development files of SDL3, zlib, the Vulkan headers and glslang built
   with SPIRV-Tools (the game's shaders go HLSL -> SPIR-V through it). On
-  Ubuntu 24.04: `clang cmake ninja-build python3-venv libsdl2-dev
+  Ubuntu 24.04: `clang cmake ninja-build python3-venv
   zlib1g-dev libvulkan-dev glslang-dev glslang-tools spirv-tools`.
+- SDL3 (3.2 or later; the releases use 3.4.22): `libsdl3-dev` on Debian 13,
+  Ubuntu 25.04 and newer. Ubuntu 24.04 has no package of it: build SDL3 from
+  its sources into a prefix (`ps3recomp/tools/ci_sdl3.sh <prefix>` does, and
+  lists the X11, Wayland, PipeWire, PulseAudio and udev packages SDL itself
+  is built against) and configure with `-DCMAKE_PREFIX_PATH=<prefix>`.
+  `-DDOD3_SDL3_STATIC=ON` links SDL3's static library instead of the shared
+  one, which is what a release does: it then runs where the system has no
+  SDL3. (`dod3` is linked without an rpath: with the shared library of a
+  prefix of your own, run it with `LD_LIBRARY_PATH=<prefix>/lib`.)
 - A release is built in the oldest distribution it is for, since the
   executable runs on that glibc or newer: Ubuntu 24.04 (its build needs glibc 2.38) runs on
   SteamOS and on current distributions. On a Steam Deck, whose system is
@@ -180,7 +194,7 @@ cmake --build build-linux -j4
 
 The renderer there is the draw engine over Vulkan 1.3 (ps3recomp's
 `rsx_vulkan_engine.c`, which Windows runs with `RSX_BACKEND=vulkan`) in an
-SDL2 window, and the setup's window is SDL2 too (`src/ui/ui_linux.cpp`); the
+SDL3 window, and the setup's window is SDL3 too (`src/ui/ui_linux.cpp`); the
 configure step stops if glslang is missing, as there would be no shaders.
 Each lifted unit takes several GB of memory to compile at `-O3`: on a 16 GB
 machine (a Steam Deck) build with `-j4` or fewer.

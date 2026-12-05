@@ -15,8 +15,8 @@ or Sony. Drakengard 3 and its assets belong to their owners.
    - Windows 10 or 11, 64-bit, and a GPU with Direct3D 12.
    - Or a Mac with Apple silicon (M1 or newer) on macOS 13 Ventura or newer.
    - Or, experimentally, Linux on x86-64 with a Vulkan 1.3 driver (Mesa's
-     RADV or ANV, or NVIDIA's), SDL2 and glibc 2.38 or newer -- SteamOS on a
-     Steam Deck has all of it.
+     RADV or ANV, or NVIDIA's) and glibc 2.38 or newer -- SteamOS on a
+     Steam Deck has both.
 
    On Windows and Linux, the download depends on the CPU:
 
