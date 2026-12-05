@@ -38,8 +38,14 @@ rm -rf "$out" "dist/$name.tar.gz"
 mkdir -p "$out"
 
 cp "$build/dod3" "$out/"
-# the default settings as committed (a local dod3.ini may hold your own)
-git show HEAD:dod3.ini > "$out/dod3.ini"
+# The default settings as committed (a local dod3.ini may hold your own), as
+# dod3.default.ini: dod3 copies them to dod3.ini when there is none, so a
+# release unpacked over an older one -- by hand, or by a launcher's update --
+# keeps the player's dod3.ini.
+git show HEAD:dod3.ini > "$out/dod3.default.ini"
+# RecompLauncher's (and Quiver Launcher's) description of the game: how it is
+# set up, started and configured. At the top of the archive, beside dod3.
+git show HEAD:recomplauncher.json > "$out/recomplauncher.json"
 # Our own versions of a few of the title's shaders (Post-Processing
 # Quality, High, and HDR: src/main.cpp finds them beside the executable).
 mkdir -p "$out/shaders/override"

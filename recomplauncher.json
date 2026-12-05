@@ -38,7 +38,7 @@
     { "id": "dlc20", "label": "Another DLC package (.pkg)", "role": "dlc", "optional": true, "formats": [{ "type": "file", "extensions": ["pkg"] }] }
   ],
   "prepare": {
-    "program": ["dod3.exe"],
+    "program": ["dod3.exe", "dod3"],
     "args": [
       "--prepare", "--game={input:game}", "--update={input:update}",
       "--dlc1={input:dlc1}", "--dlc2={input:dlc2}", "--dlc3={input:dlc3}", "--dlc4={input:dlc4}", "--dlc5={input:dlc5}",
@@ -55,7 +55,7 @@
     "keeps_copy": true
   },
   "start": {
-    "program": ["dod3.exe"],
+    "program": ["dod3.exe", "dod3"],
     "env": { "DOD3_LOG_FILE": "1" }
   },
   "config": [
