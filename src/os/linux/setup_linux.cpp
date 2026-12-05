@@ -1,5 +1,5 @@
 /*
- * First-run setup, Linux: the installer (src/ui/wizard.cpp, in an SDL2
+ * First-run setup, Linux: the installer (src/ui/wizard.cpp, in an SDL3
  * window from src/ui/ui_linux.cpp) when something the game needs is
  * missing, or when asked for (--setup); once the game is installed, the
  * launcher (src/ui/launcher.cpp) at each start, unless dod3.ini turns it off.
@@ -28,7 +28,7 @@
 #include "install/install.h"
 #include "ui/ui.h"
 
-#include <SDL2/SDL.h>
+#include <SDL3/SDL.h>
 #include <limits.h>
 #ifdef __ANDROID__
 #include <android/log.h>
@@ -53,12 +53,18 @@ const char kTitle[] = "Drakengard 3 Recompiled";
 void copy_asset(const char* name, const std::string& dst)
 {
     if (access(dst.c_str(), F_OK) == 0) return;
-    SDL_RWops* rw = SDL_RWFromFile(name, "rb");
-    if (!rw) return;
-    const Sint64 n = SDL_RWsize(rw);
+    SDL_IOStream* io = SDL_IOFromFile(name, "rb");
+    if (!io) return;
+    const Sint64 n = SDL_GetIOSize(io);
     std::string data(n > 0 ? (size_t)n : 0, '\0');
-    const size_t got = n > 0 ? SDL_RWread(rw, data.data(), 1, (size_t)n) : 0;
-    SDL_RWclose(rw);
+    /* SDL_ReadIO may hand back less than it was asked for: until it is all here */
+    size_t got = 0;
+    while (got < data.size()) {
+        const size_t r = SDL_ReadIO(io, data.data() + got, data.size() - got);
+        if (r == 0) break;
+        got += r;
+    }
+    SDL_CloseIO(io);
     if (got != data.size()) return;
     std::ofstream(dst, std::ios::binary).write(data.data(), (std::streamsize)data.size());
 }
@@ -69,7 +75,7 @@ const std::string& android_data_dir()
 {
     static std::string dir;
     if (!dir.empty()) return dir;
-    const char* p = SDL_AndroidGetInternalStoragePath();
+    const char* p = SDL_GetAndroidInternalStoragePath();
     if (!p) return dir;
     dir = p;
     copy_asset("dod3.ini", dir + "/dod3.ini");

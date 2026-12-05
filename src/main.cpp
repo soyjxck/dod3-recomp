@@ -94,14 +94,20 @@ int dod3_setup_mac(const char* base_dir, int force);
 int dod3_mac_seed_settings(const char* base_dir);
 }
 #endif
-/* The Linux desktop port: SDL2, the setup's window, a data folder found at
+/* The Linux desktop port: SDL3, the setup's window, a data folder found at
  * start. A console build on Linux's kernel (the runtime's stand-in for a
  * console, PS3RECOMP_CONSOLE=hosttest) is not it. */
 #if defined(__linux__) && !defined(PS3RECOMP_HOST_CONSOLE)
 #define DOD3_LINUX_DESKTOP 1
 #endif
 #ifdef DOD3_LINUX_DESKTOP
-#include <SDL2/SDL.h>                     /* the message box when the game cannot load */
+#include <SDL3/SDL.h>                     /* the message box when the game cannot load */
+#ifdef __ANDROID__
+/* An app's main is SDL_main, which SDL's activity calls: SDL 3's SDL.h no
+ * longer renames it, this header does, in the one file that has main(). The
+ * desktop's main() stays main(). */
+#include <SDL3/SDL_main.h>
+#endif
 extern "C" {   /* src/os/linux/setup_linux.cpp */
 const char* dod3_linux_data_dir(void);
 const char* dod3_linux_exe_dir(void);
@@ -258,7 +264,7 @@ extern "C" int rsx_metal_backend_pump_messages(void);
 #define rsx_backend_pump    rsx_metal_backend_pump_messages
 #define RSX_BACKEND_NAME    "Metal"
 #elif defined(PS3RECOMP_VULKAN_ENGINE_SDL) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
-/* Linux: the register-file draw engine over Vulkan 1.3 in an SDL2 window
+/* Linux: the register-file draw engine over Vulkan 1.3 in an SDL3 window
  * (ps3recomp/libs/video/rsx_vulkan_engine.c), the renderer the Windows build
  * runs with RSX_BACKEND=vulkan. A present shows the buffer cellGcmSys says
  * the guest flipped to, as rsx_d3d12_backend_present does under an engine.
@@ -2294,8 +2300,8 @@ static std::vector<std::filesystem::path> cli_paths(int argc, char** argv, int f
     return out;
 }
 
-/* On Android SDL.h makes this SDL_main, which SDL's activity calls on a
- * thread of its own once libmain.so is loaded. */
+/* On Android SDL_main.h (included at the top) makes this SDL_main, which SDL's
+ * activity calls on a thread of its own once libmain.so is loaded. */
 int main(int argc, char** argv)
 {
 #ifdef PS3RECOMP_HOST_CONSOLE

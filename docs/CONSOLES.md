@@ -143,7 +143,7 @@ expects.
 
 ### A console's rules on Linux
 
-The Linux build's packages without SDL2 (`docs/BUILDING.md`).
+The Linux build's packages without SDL3 (`docs/BUILDING.md`).
 
 ```sh
 cmake -S . -B build-hosttest -G Ninja -DCMAKE_BUILD_TYPE=Release \

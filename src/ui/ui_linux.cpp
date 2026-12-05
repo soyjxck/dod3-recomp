@@ -1,6 +1,6 @@
 /*
- * The installer's and the launcher's window on Linux (src/ui/ui.h): an SDL2
- * window drawn with SDL_Renderer, Dear ImGui's SDL2 and SDL_Renderer2
+ * The installer's and the launcher's window on Linux (src/ui/ui.h): an SDL3
+ * window drawn with SDL_Renderer, Dear ImGui's SDL3 and SDL_Renderer3
  * backends, and the desktop's own file pickers. The pages (src/ui/wizard.cpp,
  * src/ui/launcher.cpp) draw; this file only gives them frames.
  *
@@ -9,8 +9,9 @@
  *     for it -- the Steam Deck's 1280x800 among them. The pages lay
  *     themselves out from the window's height (ui/look.h), so the style
  *     needs no scaling here. DOD3_UI_SCALE=<k> makes it k times the size.
- *   - Pads reach ImGui through SDL's GameController (the Deck's own
- *     controls, as Steam Input presents them, included).
+ *   - Pads reach ImGui through SDL's gamepads (the Deck's own controls, as
+ *     Steam Input presents them, included); a touch screen through the mouse
+ *     events SDL makes of a touch (its default), which ImGui takes as touch.
  *   - The pickers are kdialog or zenity, whichever the desktop has (KDE
  *     first on KDE, the Deck's desktop), run as a child while the window
  *     keeps answering its events. With neither, Add Files says so in the log
@@ -22,10 +23,10 @@
 #include "ui/ui.h"
 
 #include "imgui.h"
-#include "backends/imgui_impl_sdl2.h"
-#include "backends/imgui_impl_sdlrenderer2.h"
+#include "backends/imgui_impl_sdl3.h"
+#include "backends/imgui_impl_sdlrenderer3.h"
 
-#include <SDL2/SDL.h>
+#include <SDL3/SDL.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -62,15 +63,22 @@ void grab_if_asked()
     struct stat st;
     if (stat(req.c_str(), &st) != 0) return;
     unlink(req.c_str());
-    int w = 0, h = 0;
-    if (SDL_GetRendererOutputSize(s_ui.renderer, &w, &h) != 0 || w <= 0 || h <= 0) return;
-    std::vector<uint8_t> px((size_t)w * h * 3);
-    if (SDL_RenderReadPixels(s_ui.renderer, nullptr, SDL_PIXELFORMAT_RGB24, px.data(), w * 3) != 0) return;
-    FILE* f = fopen((out + ".tmp").c_str(), "wb");
-    if (!f) return;
-    fprintf(f, "P6\n%d %d\n255\n", w, h);
-    fwrite(px.data(), 1, px.size(), f);
+    /* SDL 3 hands the pixels back as a surface, in the renderer's own format */
+    SDL_Surface* shot = SDL_RenderReadPixels(s_ui.renderer, nullptr);
+    if (!shot) return;
+    SDL_Surface* rgb = SDL_ConvertSurface(shot, SDL_PIXELFORMAT_RGB24);
+    SDL_DestroySurface(shot);
+    if (!rgb) return;
+    FILE* f = rgb->w > 0 && rgb->h > 0 ? fopen((out + ".tmp").c_str(), "wb") : nullptr;
+    if (!f) {
+        SDL_DestroySurface(rgb);
+        return;
+    }
+    fprintf(f, "P6\n%d %d\n255\n", rgb->w, rgb->h);
+    for (int y = 0; y < rgb->h; y++)   /* a row may be longer than its pixels */
+        fwrite((const uint8_t*)rgb->pixels + (size_t)y * rgb->pitch, 1, (size_t)rgb->w * 3, f);
     fclose(f);
+    SDL_DestroySurface(rgb);
     rename((out + ".tmp").c_str(), out.c_str());
 }
 
@@ -152,7 +160,7 @@ bool run_capture(const std::vector<std::string>& args, std::string* out)
         }
         /* keep the window answering; what it is sent meanwhile is not the pages' */
         SDL_PumpEvents();
-        SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+        SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
     }
     close(fds[0]);
     int status = 0;
@@ -209,7 +217,8 @@ std::string start_dir()
 bool ui_init(const char* title, int width, int height, const std::string& font_path, float font_px)
 {
     SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");   /* a setup page is no reason to keep the screen on */
-    if (SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS) != 0) {
+    /* (true is success in SDL 3) */
+    if (!SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_EVENTS)) {
         fprintf(stderr, "[setup] SDL: %s\n", SDL_GetError());
         return false;
     }
@@ -220,29 +229,46 @@ bool ui_init(const char* title, int width, int height, const std::string& font_p
     if (const char* e = getenv("DOD3_UI_SCALE"))
         if (atof(e) >= 0.5 && atof(e) <= 4.0) k = (float)atof(e);
     SDL_Rect usable;
-    if (SDL_GetDisplayUsableBounds(0, &usable) == 0 && usable.w > 0 && usable.h > 0) {
+    const SDL_DisplayID display = SDL_GetPrimaryDisplay();   /* 0: none */
+    if (display && SDL_GetDisplayUsableBounds(display, &usable) && usable.w > 0 && usable.h > 0) {
         const float room_w = usable.w * 0.94f, room_h = usable.h * 0.90f;
         if (width * k > room_w || height * k > room_h) k = std::min(room_w / width, room_h / height);
     }
-    s_ui.window = SDL_CreateWindow(title ? title : "", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                                   (int)(width * k), (int)(height * k), SDL_WINDOW_ALLOW_HIGHDPI);
+    /* centred, in the display's own pixels where it has more than the
+     * window's size says (SDL 3 leaves the place to the desktop unless told) */
+    if (const SDL_PropertiesID props = SDL_CreateProperties()) {
+        SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, title ? title : "");
+        SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X_NUMBER, SDL_WINDOWPOS_CENTERED);
+        SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_Y_NUMBER, SDL_WINDOWPOS_CENTERED);
+        SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, (int)(width * k));
+        SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, (int)(height * k));
+        SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, (Sint64)SDL_WINDOW_HIGH_PIXEL_DENSITY);
+        s_ui.window = SDL_CreateWindowWithProperties(props);
+        SDL_DestroyProperties(props);
+    }
     if (!s_ui.window) {
         fprintf(stderr, "[setup] SDL_CreateWindow: %s\n", SDL_GetError());
-        SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS);
+        SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_EVENTS);
         return false;
     }
-    s_ui.renderer = SDL_CreateRenderer(s_ui.window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
-    if (!s_ui.renderer) s_ui.renderer = SDL_CreateRenderer(s_ui.window, -1, SDL_RENDERER_SOFTWARE);
+    /* SDL's choice of renderer: a graphics API's first, its software one last */
+    s_ui.renderer = SDL_CreateRenderer(s_ui.window, nullptr);
     if (!s_ui.renderer) {
         fprintf(stderr, "[setup] SDL_CreateRenderer: %s\n", SDL_GetError());
         SDL_DestroyWindow(s_ui.window);
+        SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_EVENTS);
         s_ui = Ui{};
         return false;
     }
+    /* v-synced presents are the frame pacing (SDL keeps the pace itself for
+     * a renderer that cannot wait for the display) */
+    if (!SDL_SetRenderVSync(s_ui.renderer, 1)) fprintf(stderr, "[setup] no v-sync: %s\n", SDL_GetError());
     {
-        SDL_RendererInfo ri;
-        if (SDL_GetRendererInfo(s_ui.renderer, &ri) == 0)
-            fprintf(stderr, "[setup] window %dx%d, renderer %s\n", (int)(width * k), (int)(height * k), ri.name);
+        const char* name = SDL_GetRendererName(s_ui.renderer);
+        const int v = SDL_GetVersion();
+        fprintf(stderr, "[setup] window %dx%d, renderer %s, SDL %d.%d.%d (%s)\n", (int)(width * k), (int)(height * k),
+                name ? name : "?", SDL_VERSIONNUM_MAJOR(v), SDL_VERSIONNUM_MINOR(v), SDL_VERSIONNUM_MICRO(v),
+                SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "?");
     }
 
     IMGUI_CHECKVERSION();
@@ -251,10 +277,20 @@ bool ui_init(const char* title, int width, int height, const std::string& font_p
     io.IniFilename = nullptr;   /* no imgui.ini in the data folder */
     io.LogFilename = nullptr;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
-    if (!ImGui_ImplSDL2_InitForSDLRenderer(s_ui.window, s_ui.renderer) || !ImGui_ImplSDLRenderer2_Init(s_ui.renderer)) {
+    if (!ImGui_ImplSDL3_InitForSDLRenderer(s_ui.window, s_ui.renderer)) {
         ImGui::DestroyContext();
         SDL_DestroyRenderer(s_ui.renderer);
         SDL_DestroyWindow(s_ui.window);
+        SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_EVENTS);
+        s_ui = Ui{};
+        return false;
+    }
+    if (!ImGui_ImplSDLRenderer3_Init(s_ui.renderer)) {
+        ImGui_ImplSDL3_Shutdown();
+        ImGui::DestroyContext();
+        SDL_DestroyRenderer(s_ui.renderer);
+        SDL_DestroyWindow(s_ui.window);
+        SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_EVENTS);
         s_ui = Ui{};
         return false;
     }
@@ -272,10 +308,9 @@ bool ui_frame_begin()
     for (;;) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
-            ImGui_ImplSDL2_ProcessEvent(&e);
-            if (e.type == SDL_QUIT) s_ui.closed = true;
-            if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_CLOSE &&
-                e.window.windowID == SDL_GetWindowID(s_ui.window))
+            ImGui_ImplSDL3_ProcessEvent(&e);
+            if (e.type == SDL_EVENT_QUIT) s_ui.closed = true;
+            if (e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && e.window.windowID == SDL_GetWindowID(s_ui.window))
                 s_ui.closed = true;
         }
         if (!s_ui.live || s_ui.closed) return false;
@@ -286,8 +321,8 @@ bool ui_frame_begin()
         }
         break;
     }
-    ImGui_ImplSDLRenderer2_NewFrame();
-    ImGui_ImplSDL2_NewFrame();
+    ImGui_ImplSDLRenderer3_NewFrame();
+    ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
     return true;
 }
@@ -296,24 +331,24 @@ void ui_frame_end()
 {
     ImGui::Render();
     ImGuiIO& io = ImGui::GetIO();
-    SDL_RenderSetScale(s_ui.renderer, io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
+    SDL_SetRenderScale(s_ui.renderer, io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
     SDL_SetRenderDrawColor(s_ui.renderer, 0, 0, 0, 255);
     SDL_RenderClear(s_ui.renderer);
-    ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), s_ui.renderer);
+    ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), s_ui.renderer);
     grab_if_asked();
-    SDL_RenderPresent(s_ui.renderer);   /* v-synced (PRESENTVSYNC): the frame pacing */
+    SDL_RenderPresent(s_ui.renderer);   /* v-synced (ui_init): the frame pacing */
 }
 
 void ui_shutdown()
 {
     if (!s_ui.live) return;
-    ImGui_ImplSDLRenderer2_Shutdown();
-    ImGui_ImplSDL2_Shutdown();
+    ImGui_ImplSDLRenderer3_Shutdown();
+    ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
     SDL_DestroyRenderer(s_ui.renderer);
     SDL_DestroyWindow(s_ui.window);
     SDL_PumpEvents();   /* the window goes now, not when the game's window is made */
-    SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS);
+    SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_EVENTS);
     s_ui = Ui{};
 }
 

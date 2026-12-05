@@ -6,7 +6,9 @@ rem builds the disc version (recompiled/, unmaintained) into build_100.
 rem
 rem Needs Visual Studio 2022 or newer (the Build Tools are enough), LLVM with
 rem clang-cl (on PATH, or in C:\Program Files\LLVM), CMake and Ninja, and
-rem vcpkg with zlib:x64-windows and sdl2:x64-windows (VCPKG_ROOT, or C:\vcpkg).
+rem vcpkg with zlib:x64-windows and sdl3:x64-windows (VCPKG_ROOT, or C:\vcpkg).
+rem SDL3 may also be SDL's own SDL3-devel-<version>-VC.zip, unpacked: set
+rem SDL3_ROOT=<its SDL3-<version> folder> in the environment (docs\BUILDING.md).
 rem PS3RECOMP_DLSS_SDK=<the DLSS folder of NVIDIA's DLSS SDK> in the environment
 rem configures a build with DLSS (docs\BUILDING.md); a build folder keeps it.
 rem DOD3_X86_LEVEL=<level> in the environment sets the lifted code's x86 level

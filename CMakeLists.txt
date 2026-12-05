@@ -23,8 +23,8 @@ else()
 endif()
 # Linux: the renderer is the draw engine over Vulkan (the runtime's
 # rsx_vulkan_engine.c, the one Windows runs with RSX_BACKEND=vulkan) in an
-# SDL2 window, and the setup's window is SDL2 too (src/ui/ui_linux.cpp).
-# Android builds the same way (it is __linux__ too): SDL2's activity, window,
+# SDL3 window, and the setup's window is SDL3 too (src/ui/ui_linux.cpp).
+# Android builds the same way (it is __linux__ too): SDL3's activity, window,
 # input and audio, the Vulkan engine, and the Linux layer's data folder with
 # Android's own (src/os/linux/setup_linux.cpp). The NDK's toolchain file and
 # tools/build_android_deps.sh's prefix make the build (docs/ANDROID.md).
@@ -128,7 +128,7 @@ message(STATUS "Lifted sources:  ${RECOMP_SOURCE_COUNT} file(s)")
 # ---------------------------------------------------------------------------
 # Built from source as a subdirectory rather than imported as a prebuilt
 # archive. A static library carries none of its own link requirements, so an
-# imported one arrives without SDL2, pthreads, the Metal frameworks or the
+# imported one arrives without SDL3, pthreads, the Metal frameworks or the
 # Winsock/XInput imports -- the link then fails on every platform for a
 # different reason. add_subdirectory hands all of that over with the target.
 # Symbols for the host code on Windows (DOD3_PROF, DOD3_STALL_MS in
@@ -139,12 +139,22 @@ option(DOD3_SYMBOLS "Debug info for the host code (Windows: /Z7 + /DEBUG)" ON)
 if(WIN32 AND DOD3_SYMBOLS)
     set(PS3RECOMP_DEBUG_INFO ON CACHE BOOL "Compile the runtime with debug info" FORCE)
 endif()
-# Controllers through SDL2 on Windows as well. The runtime's default there is
-# XInput, which sees Xbox-type pads only; SDL2 adds DualShock 4, DualSense,
+# Controllers through SDL3 on Windows as well. The runtime's default there is
+# XInput, which sees Xbox-type pads only; SDL3 adds DualShock 4, DualSense,
 # Switch Pro and the rest, wired or over Bluetooth, on the code path macOS
-# already uses. SDL2.dll comes from vcpkg (sdl2:x64-windows).
+# already uses. SDL3 comes from vcpkg (sdl3:x64-windows) or from SDL's own
+# package for Visual C++ (docs/BUILDING.md); SDL3.dll is copied beside
+# dod3.exe further down.
 if(WIN32)
-    set(PS3RECOMP_PAD_SDL2 ON CACHE BOOL "Windows: read controllers through SDL2 instead of XInput" FORCE)
+    set(PS3RECOMP_PAD_SDL3 ON CACHE BOOL "Windows: read controllers through SDL3 instead of XInput" FORCE)
+endif()
+# Linux: DOD3_SDL3_STATIC=ON links SDL3's static library (the runtime's
+# PS3RECOMP_SDL3_STATIC, which this sets): what a release does, so that it
+# runs where the system has no SDL3, or an older one. The default is the
+# shared library the SDL3 found gives (a system package's, say).
+if(DOD3_LINUX)
+    option(DOD3_SDL3_STATIC "Link SDL3 statically (a release build; needs an SDL3 built with SDL_STATIC=ON)" OFF)
+    set(PS3RECOMP_SDL3_STATIC ${DOD3_SDL3_STATIC} CACHE BOOL "Link SDL3 statically (SDL3::SDL3-static)" FORCE)
 endif()
 # Linux: the Vulkan option builds the draw engine's Vulkan backend there too
 # (it needs the Vulkan headers and glslang with SPIRV-Tools: Debian/Ubuntu
@@ -387,11 +397,11 @@ elseif(APPLE)
                         "${IMGUI_DIR}/backends/imgui_impl_metal.mm"
                  APPEND PROPERTY COMPILE_OPTIONS "-fobjc-arc")
 elseif(DOD3_LINUX)
-    # Linux's window layer (src/ui/ui_linux.cpp): an SDL2 window drawn with
-    # SDL_Renderer, ImGui's SDL2 and SDL_Renderer2 backends.
+    # Linux's window layer (src/ui/ui_linux.cpp): an SDL3 window drawn with
+    # SDL_Renderer, ImGui's SDL3 and SDL_Renderer3 backends.
     list(APPEND IMGUI_SOURCES
-        "${IMGUI_DIR}/backends/imgui_impl_sdl2.cpp"
-        "${IMGUI_DIR}/backends/imgui_impl_sdlrenderer2.cpp")
+        "${IMGUI_DIR}/backends/imgui_impl_sdl3.cpp"
+        "${IMGUI_DIR}/backends/imgui_impl_sdlrenderer3.cpp")
     list(APPEND SETUP_SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/wizard.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/launcher.cpp"
@@ -560,7 +570,7 @@ if(DOD3_HOST_CONSOLE AND DOD3_TITLE_OBJECTS)
     set(DOD3_LINKS_PROGRAM OFF)
 elseif(ANDROID)
     # An app's code is a library its activity loads: SDL's loads libmain.so
-    # and calls SDL_main (main() under SDL.h) on a thread of its own.
+    # and calls SDL_main (main() under SDL_main.h) on a thread of its own.
     add_library(${PROJECT_NAME} SHARED ${DOD3_ALL_SOURCES})
     set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME main)
     set(DOD3_LINKS_PROGRAM ON)
@@ -776,25 +786,48 @@ if(APPLE)
     target_link_libraries(${PROJECT_NAME} PRIVATE
         "-framework MetalKit" "-framework GameController" "-framework UniformTypeIdentifiers")
 endif()
-# Linux: SDL2 for the setup's window (the runtime links its own use of it
-# privately), and the threads and dlopen the runtime's backends use.
+# Linux: SDL3 for the setup's window (the runtime links its own use of it
+# privately; the same library, static with DOD3_SDL3_STATIC), and the threads
+# and dlopen the runtime's backends use.
 if(DOD3_LINUX)
-    find_package(SDL2 REQUIRED)
+    find_package(SDL3 CONFIG QUIET)
+    if(NOT SDL3_FOUND)
+        message(FATAL_ERROR "Linux: SDL3 was not found (its CMake package, SDL3Config.cmake). Debian 13 / "
+                            "Ubuntu 25.04 and newer: apt install libsdl3-dev; elsewhere build SDL3 and pass "
+                            "-DCMAKE_PREFIX_PATH=<its prefix> (docs/BUILDING.md).")
+    endif()
+    if(DOD3_SDL3_STATIC)
+        if(NOT TARGET SDL3::SDL3-static)
+            message(FATAL_ERROR "DOD3_SDL3_STATIC=ON: the SDL3 found (${SDL3_DIR}) has no static library "
+                                "(SDL3::SDL3-static); build SDL3 with -DSDL_STATIC=ON.")
+        endif()
+        set(_dod3_sdl3 SDL3::SDL3-static)
+    else()
+        set(_dod3_sdl3 SDL3::SDL3)
+    endif()
+    message(STATUS "SDL3: ${SDL3_VERSION} (${_dod3_sdl3}, ${SDL3_DIR})")
     find_package(Threads REQUIRED)
-    target_link_libraries(${PROJECT_NAME} PRIVATE SDL2::SDL2 Threads::Threads ${CMAKE_DL_LIBS})
+    target_link_libraries(${PROJECT_NAME} PRIVATE ${_dod3_sdl3} Threads::Threads ${CMAKE_DL_LIBS})
     if(ANDROID)
         target_link_libraries(${PROJECT_NAME} PRIVATE log android)   # __android_log_print
     endif()
-    # <SDL2/SDL.h>: SDL2::SDL2 exports <prefix>/include/SDL2
-    get_target_property(_sdl2_incs SDL2::SDL2 INTERFACE_INCLUDE_DIRECTORIES)
-    foreach(_inc IN LISTS _sdl2_incs)
-        get_filename_component(_parent "${_inc}" DIRECTORY)
-        target_include_directories(${PROJECT_NAME} PRIVATE "${_parent}")
-    endforeach()
     # No rpath: everything dod3 links is the system's (tools/package_linux.sh
     # checks), and an rpath CMake writes empty entries into searches the
     # current directory.
     set_target_properties(${PROJECT_NAME} PROPERTIES SKIP_BUILD_RPATH ON)
+endif()
+# Windows: SDL3.dll beside dod3.exe (the runtime reads the controllers
+# through it). vcpkg's toolchain file copies the libraries a program needs by
+# itself; this covers an SDL3 found any other way (SDL's own package).
+if(WIN32)
+    find_package(SDL3 CONFIG QUIET)
+    if(TARGET SDL3::SDL3-shared)
+        add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "$<TARGET_FILE:SDL3::SDL3-shared>" "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
+            VERBATIM)
+        message(STATUS "SDL3: ${SDL3_VERSION} (${SDL3_DIR})")
+    endif()
 endif()
 
 # The community's controller mappings (third_party/gamecontrollerdb), beside
