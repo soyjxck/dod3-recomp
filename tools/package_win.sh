@@ -5,7 +5,7 @@
 #   bash tools/package_win.sh <version> [build folder]     (v0.7.1-alpha, say)
 #
 # Contents: dod3.exe and the DLLs it needs that Windows 10/11 does not ship
-# (zlib1.dll and SDL2.dll from the build; the Visual C++ runtime, app-local,
+# (zlib's z.dll and SDL3.dll from the build; the Visual C++ runtime, app-local,
 # as Microsoft's redistribution terms allow), the default settings
 # (dod3.default.ini), recomplauncher.json, the shader cache (cache/dxbc), the
 # port's own shader (shaders/override), the controller mappings, the photo
@@ -38,7 +38,9 @@ out=dist/$name
 rm -rf "$out" "dist/$name.zip"
 mkdir -p "$out"
 
-cp "$build/dod3.exe" "$build/zlib1.dll" "$build/SDL2.dll" "$out/"
+# zlib's DLL is z.dll since zlib 1.3.2 (zlib1.dll before): the one dod3.exe is linked against.
+[ -f "$build/z.dll" ] || { echo "package_win: no z.dll in $build: a build folder from before vcpkg.json? (docs/BUILDING.md)"; exit 1; }
+cp "$build/dod3.exe" "$build/z.dll" "$build/SDL3.dll" "$out/"
 crt=$(ls -d /c/Program\ Files*/Microsoft\ Visual\ Studio/*/*/VC/Redist/MSVC/*/x64/Microsoft.VC143.CRT 2>/dev/null | sort | tail -1)
 [ -n "$crt" ] || { echo "package_win: the Visual C++ redistributable folder was not found"; exit 1; }
 for dll in msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do cp "$crt/$dll" "$out/"; done

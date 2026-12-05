@@ -151,8 +151,7 @@ Linux (x86-64; the Steam Deck included), experimental:
 1. Download `dod3-recomp-<version>-linux-x86_64.tar.gz` from the
    [releases](https://github.com/soyjxck/dod3-recomp/releases) and unpack it
    anywhere you can write to. It needs a Vulkan 1.3 driver (Mesa's RADV,
-   ANV, or NVIDIA's), SDL2 (`sdl2` or `sdl2-compat`; SteamOS has it) and
-   glibc 2.38 or newer.
+   ANV, or NVIDIA's) and glibc 2.38 or newer.
 2. Run `dod3` in the folder. The setup opens as on Windows, and the game's
    files are copied into the `game` folder beside it. Add Files uses the
    desktop's picker (kdialog or zenity); without either,
@@ -183,10 +182,10 @@ the game's executable, so you need your own copy of the game first.
 1. **Toolchain.** Windows: Visual Studio 2022 or newer (the Build Tools are
    enough, with "Desktop development with C++" and the Windows SDK), LLVM
    with clang-cl, CMake 3.20 or later, Ninja, Python 3.11 or later, Git for
-   Windows, and vcpkg with `zlib:x64-windows` and `sdl2:x64-windows`
-   (`VCPKG_ROOT`, or `C:\vcpkg`). macOS: Xcode's command-line tools and,
-   from Homebrew, `cmake ninja python zlib sdl2 glslang spirv-cross`.
-   Linux: Clang, CMake, Ninja, Python and the SDL2, zlib, Vulkan and glslang
+   Windows, and vcpkg (`VCPKG_ROOT`, or `C:cpkg`; the build takes zlib
+   and SDL3 from it as `vcpkg.json` pins them). macOS: Xcode's command-line tools and,
+   from Homebrew, `cmake ninja python zlib sdl3 glslang spirv-cross`.
+   Linux: Clang, CMake, Ninja, Python and the SDL3, zlib, Vulkan and glslang
    development files (Ubuntu 24.04 package names, and the Steam Deck's
    distrobox, in [docs/BUILDING.md](docs/BUILDING.md#prerequisites)).
 

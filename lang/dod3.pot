@@ -1496,7 +1496,7 @@ msgid "Infinite Items"
 msgstr ""
 
 #: src/ui/launcher.cpp
-msgid "Items are not used up."
+msgid "Items are not used up, and upgrading a weapon keeps its materials (the gold is still paid)."
 msgstr ""
 
 #: src/ui/launcher.cpp

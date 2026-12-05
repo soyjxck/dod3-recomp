@@ -1496,8 +1496,8 @@ msgid "Infinite Items"
 msgstr "Objets infinis"
 
 #: src/ui/launcher.cpp
-msgid "Items are not used up."
-msgstr "Les objets ne sont pas consommés."
+msgid "Items are not used up, and upgrading a weapon keeps its materials (the gold is still paid)."
+msgstr "Les objets ne sont pas consommés, et l'amélioration d'une arme conserve ses matériaux (l'or est quand même payé)."
 
 #: src/ui/launcher.cpp
 msgid "Frozen Time Limits"
@@ -2886,3 +2886,5 @@ msgstr "Le portage et votre jeu installé, en un seul dossier pour une PlayStati
 #~ msgstr "Copiez vos propres fichiers du jeu dans le dossier d'installation, ou branchez un support qui les contient."
 #~ msgid "Looks for them in the install folder, your downloads and removable drives. Works with a controller or a touch screen alone."
 #~ msgstr "Les cherche dans le dossier d'installation, vos téléchargements et les supports amovibles. Fonctionne avec une manette ou un écran tactile seuls."
+#~ msgid "Items are not used up."
+#~ msgstr "Les objets ne sont pas consommés."

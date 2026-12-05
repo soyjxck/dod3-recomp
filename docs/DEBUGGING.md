@@ -151,7 +151,8 @@ executable when it has no console; the previous run is `dod3.prev.log`.
   composite's override again.
 - `DOD3_CHEAT_LOG=1`: what each cheat's wrapped call was asked for and
   what it came to (`src/patches/cheats.cpp`): every gauge change, the
-  player's marked, each item removal and the time limit's tick.
+  player's marked, each item removal, each upgrade material put back and
+  the time limit's tick.
 - `PS3_TROPHY_PREVIEW=<id>[,<id>]`: those trophies' pop-ups at boot, nothing
   recorded (with `PS3_GAMEDATA_ROOT` at an empty folder, your own unlocks
   are not read either). `RSX_OVERLAY=0` turns the host overlay off.
@@ -163,6 +164,8 @@ executable when it has no console; the previous run is `dod3.prev.log`.
   (the first three of each kind; `D3D12_DBG_LIMIT=<n>` for more); `=2`
   GPU-based validation as well (slow); `RSX_VK_VALIDATION=1` the Vulkan
   validation layer.
+- `RSX_VK_NO_BC=1` (Vulkan): BC textures decoded on the CPU into RGBA8, as on
+  a GPU without BC compression (Mali), on any GPU.
 - `RSX_D3D12_WARP=1`: Direct3D 12 on WARP, Windows' software adapter (the
   replay tool at 1 to 2 frames a second): a second opinion on a picture
   that only one vendor's driver gets wrong. It follows the API to the
@@ -243,6 +246,7 @@ relative to the read index.
 | `DOD3_GC_PAR=<n>` | worker threads for the collector's mark phase (8; 0 serial); `DOD3_GC_DEFER=0` collects where the game asks instead of in the limiter's sleep; `DOD3_GC_PREFETCH=0` |
 | `DOD3_SPU_NATIVE=0` | the SPU hooks off; `DOD3_SPU_NATIVE_CHECK=1` runs each hooked stretch twice and compares every register and the local store |
 | `PS3_SPU_REGIONS=0` | the physics tasks' compiled form off (`spu/*/spu_regions.c`, [BUILDING.md](BUILDING.md)): the lifted SPU code runs, as on a processor without AVX2 and FMA and in a NoAVX2 build. `ps3recomp/tools/test_spu_regions.py` compares the two forms on made-up inputs |
+| `DOD3_DECOMP=native / lifted / check / time / record` | a build with native bodies (`DOD3_DECOMP_DIR`, [BUILDING.md](BUILDING.md); `src/cpu/decomp.cpp`): the native bodies (default), the lifted ones, both compared on every call (a call that differs is run through the lifted one again, and the count says how many of the differences that second run shows too: the memory changed under the pair), the cycles of either, or calls recorded for a replay. `<name>=<what>,...` for some functions only. `DOD3_DECOMP_EVERY=<n>` checks one call in n, `DOD3_DECOMP_FROM=<s>` starts after s seconds, `DOD3_DECOMP_SHOW=<n>` prints the first n differing calls of each function (12); `DOD3_AB=decomp` switches between native and lifted in one run |
 | `DOD3_SPU_PATCH_HOOK=0`, `DOD3_LZF_MEMO=0` (`DOD3_LZF_MEMO_LOG=1`), `DOD3_MSDSP_NATIVE=0` | one path at a time |
 | `DOD3_MP3_NATIVE=0` | the original SPU MP3 decoder instead of ours, for comparison; `DOD3_MP3_CHECK=1` runs both. Not in a release: both need an SPU lift made with `DOD3_FW_MP3=1` (`tools/lift_spu.sh`) and the firmware's `dev_flash` in `fw/dev_flash`, and the packaging scripts refuse such a build |
 | `DOD3_ZLIB_NATIVE=0` | the SPU zlib task instead of the native inflate |

@@ -1496,8 +1496,8 @@ msgid "Infinite Items"
 msgstr "Objetos infinitos"
 
 #: src/ui/launcher.cpp
-msgid "Items are not used up."
-msgstr "Los objetos no se gastan."
+msgid "Items are not used up, and upgrading a weapon keeps its materials (the gold is still paid)."
+msgstr "Los objetos no se gastan, y al mejorar un arma se conservan sus materiales (el oro se paga igualmente)."
 
 #: src/ui/launcher.cpp
 msgid "Frozen Time Limits"
@@ -2886,3 +2886,5 @@ msgstr "El port y tu juego instalado, en una sola carpeta para una PlayStation 5
 #~ msgstr "Copia tus propios archivos del juego a la carpeta de instalación, o conecta una unidad que los tenga."
 #~ msgid "Looks for them in the install folder, your downloads and removable drives. Works with a controller or a touch screen alone."
 #~ msgstr "Los busca en la carpeta de instalación, en tus descargas y en las unidades extraíbles. Funciona solo con un mando o una pantalla táctil."
+#~ msgid "Items are not used up."
+#~ msgstr "Los objetos no se gastan."

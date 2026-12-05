@@ -104,7 +104,8 @@ const char* const kTabNames[kTabs] = { TR_NOOP("Display"), TR_NOOP("Graphics"), 
 /* The rows only the file has (the in-game pages have the rest). */
 void extra_rows(std::vector<Dod3RowSpec>& rows)
 {
-#ifndef PS3RECOMP_HOST_CONSOLE   /* a console has no window and no mouse */
+/* a console has no window and no mouse; an app has the whole screen, and no mouse has been tried there */
+#if !defined(PS3RECOMP_HOST_CONSOLE) && !defined(__ANDROID__)
     rows.push_back({ .key = "RSX_WINDOW",
                      .label = TR_NOOP("Window Size"),
                      .desc = TR_NOOP("The window's size when the display mode is Windowed."),
@@ -185,6 +186,7 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                      .desc = TR_NOOP("Show a trophy at the top right of the game as you earn it."),
                      .choices = { { nullptr, TR_NOOP("On") }, { "0", TR_NOOP("Off") } } });
 #endif
+#ifndef __ANDROID__   /* there it opens only with DOD3_LAUNCHER=1 (dod3.env) for now */
     rows.push_back({ .key = "DOD3_LAUNCHER",
                      .label = TR_NOOP("Launcher at Start"),
 #ifdef PS3RECOMP_HOST_CONSOLE
@@ -195,6 +197,7 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                      .desc = TR_NOOP("Open this at start. Hold Shift (Option on a Mac) to open it anyway."),
 #endif
                      .choices = { { nullptr, TR_NOOP("On") }, { "0", TR_NOOP("Off") } } });
+#endif
     /* the Cheats tab (src/patches/cheats.cpp, src/patches/song_autoplay.cpp) */
 #ifdef DOD3_FN_GAUGE_SET
     rows.push_back({ .key = "DOD3_CHEAT_HEALTH",
@@ -207,7 +210,7 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                      .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
     rows.push_back({ .key = "DOD3_CHEAT_ITEMS",
                      .label = TR_NOOP("Infinite Items"),
-                     .desc = TR_NOOP("Items are not used up."),
+                     .desc = TR_NOOP("Items are not used up, and upgrading a weapon keeps its materials (the gold is still paid)."),
                      .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
     rows.push_back({ .key = "DOD3_CHEAT_TIME",
                      .label = TR_NOOP("Frozen Time Limits"),
@@ -903,7 +906,7 @@ struct Launcher : Kit {
             { "Inter", TR_NOOP("The typeface of this launcher and of the setup."),
               "© 2016 The Inter Project Authors. SIL Open Font License 1.1." },
 #ifndef PS3RECOMP_HOST_CONSOLE
-            { "SDL2, SDL_GameControllerDB", TR_NOOP("Controllers."), "The SDL authors and community. zlib licence." },
+            { "SDL3, SDL_GameControllerDB", TR_NOOP("Controllers."), "The SDL authors and community. zlib licence." },
 #endif
             { "zlib", TR_NOOP("Decompression."), "© Jean-loup Gailly and Mark Adler. zlib licence." },
 #if defined(_WIN32) || defined(__APPLE__) || defined(__linux__)
@@ -1595,6 +1598,7 @@ struct Launcher : Kit {
         /* DOD3_LAUNCHER_SCROLL=<pixels>: the list scrolled that far, for a test's grab of its lower rows */
         if (const char* sc = getenv("DOD3_LAUNCHER_SCROLL")) ImGui::SetScrollY(px((float)atof(sc)));
         for (const Dod3RowSpec* r : list) setting_row(*r);
+#ifndef __ANDROID__   /* no keyboard or mouse has been tried there */
 #ifdef PS3RECOMP_HOST_CONSOLE
         if (false) {   /* a console has no keyboard */
 #else
@@ -1611,6 +1615,7 @@ struct Launcher : Kit {
                 bind_labels_w = std::max(bind_labels_w, text_size(F.medium, 14, tr(b.label)).x);
             for (int i = 0; i < (int)std::size(kBinds); i++) bind_row(i);
         }
+#endif
         ImGui::Dummy(ImVec2(0, px(14)));
         if (button(tr("Restore Defaults"), 0, ButtonKind::Quiet, capture < 0)) {
             std::vector<std::pair<std::string, const char*>> reset;

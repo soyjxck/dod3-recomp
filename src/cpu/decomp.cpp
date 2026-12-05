@@ -7,6 +7,7 @@
  *   DOD3_DECOMP=<name>=<what>[,...]   for some (a name or an address, as in
  *                            the table); the rest stay native
  *   DOD3_DECOMP_EVERY=<n>    check: one call in n (1)
+ *   DOD3_DECOMP_SHOW=<n>     check: the differing calls printed per function (12)
  *   DOD3_DECOMP_FROM=<s>     check, time, record: nothing before that many
  *                            seconds
  *   DOD3_DECOMP_REC=<file>   record: the file the calls go into
@@ -68,7 +69,7 @@ struct Stat {
 };
 Stat s_stat[kMaxFns];
 unsigned char s_chosen[kMaxFns];
-int s_every = 1, s_rec_max = 1500;
+int s_every = 1, s_rec_max = 1500, s_show = 12;
 uint64_t s_from_us, s_start_us;
 std::atomic<bool> s_started{false};
 std::mutex s_rec_lock;
@@ -125,7 +126,7 @@ void check(int index, ppu_context* ctx)
                                !(ovl_same_memory(k.s, k.o[0], k.o[2], sp, &at2) && ovl_same_regs(f.ret, k.a, k.c, &what2));
             s.differ++;
             if (again) s.rerun++;
-            if (s.shown++ < 12) {
+            if (s.shown++ < (uint64_t)s_show) {
                 char line[400];
                 int p = snprintf(line, sizeof line, "[decomp] %s: call %llu differs%s in %s", f.name,
                                  (unsigned long long)s.checked.load(), again ? " (and the lifted one from itself)" : "", what);
@@ -301,6 +302,7 @@ void dod3_decomp_init()
 {
     s_start_us = dod3_now_us();
     if (const char* e = getenv("DOD3_DECOMP_EVERY")) s_every = atoi(e) > 0 ? atoi(e) : 1;
+    if (const char* e = getenv("DOD3_DECOMP_SHOW")) s_show = atoi(e) >= 0 ? atoi(e) : 12;
     if (const char* e = getenv("DOD3_DECOMP_FROM")) s_from_us = (uint64_t)atoi(e) * 1000000ull;
     if (const char* e = getenv("DOD3_DECOMP_REC_MAX")) s_rec_max = atoi(e);
     if (const char* e = getenv("DOD3_DECOMP_REC")) s_rec = fopen(e, "wb");

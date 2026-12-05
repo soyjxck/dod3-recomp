@@ -15,7 +15,7 @@
  * no (the damaged package is written to the system's temporary folder).
  * --names prints the bones' names.
  *
- * Build (Windows, vcpkg's zlib; zlib1.dll from vcpkg's bin beside it or on PATH):
+ * Build (Windows, vcpkg's zlib; zlib's DLL from vcpkg's bin beside it or on PATH):
  *   clang-cl /std:c++20 /EHsc /O2 /Isrc tools/facefx_check.cpp src/photomode/facefx_reader.cpp
  *            /I<vcpkg>/installed/x64-windows/include <vcpkg>/installed/x64-windows/lib/zlib.lib
  * elsewhere:

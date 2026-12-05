@@ -61,6 +61,7 @@
 #define DOD3_FN_GAUGE_SET              func_0095B0CC /* a pawn's gauge set, clamped to its range (patches/cheats.cpp) */
 #define DOD3_FN_ITEM_REMOVE            func_00A6C560 /* the inventory's RemoveItem(id, count) (patches/cheats.cpp) */
 #define DOD3_FN_TIME_LIMIT_TICK        func_009F3ED8 /* a mission's time limit counting down (patches/cheats.cpp) */
+#define DOD3_FN_INT_POST_DECREMENT     func_000ECFE8 /* UObject::execSubtractSubtract_Int, the script's `i--` (patches/cheats.cpp) */
 #define DOD3_FN_PAWN_STEP              func_009533C4 /* a pawn's 1/60 s step: its move algorithms (patches/pawn_step.cpp) */
 #define DOD3_FN_PAWN_STEP_MOVE         func_00954200 /* the step's move into the frame's, times its weight */
 #define DOD3_FN_PROJECTILE_UPDATE      func_00A4A5F8 /* a projectile's update, with its range rule (patches/projectile_expiry.cpp) */
@@ -148,6 +149,10 @@
 #define DOD3_A_GAUGE_SET              0x0095B0CCu
 #define DOD3_A_ITEM_REMOVE            0x00A6C560u
 #define DOD3_A_TIME_LIMIT_TICK        0x009F3ED8u
+#define DOD3_A_INT_POST_DECREMENT     0x000ECFE8u
+#define DOD3_A_GPROPERTY              0x0197FFB4u /* the script VM's GProperty: the property of the variable last reached ... */
+#define DOD3_A_GPROPADDR              0x0197FFD4u /* ... and GPropAddr, where that variable is */
+#define DOD3_O_OBJECT_NAME            0x2Cu /* UObject::Name: an index into FName::Names, and a number */
 #define DOD3_A_PAWN_STEP              0x009533C4u
 #define DOD3_A_PAWN_STEP_MOVE         0x00954200u
 #define DOD3_A_PROJECTILE_UPDATE      0x00A4A5F8u

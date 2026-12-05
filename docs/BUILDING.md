@@ -14,25 +14,40 @@ Windows:
   dispatch relies on `musttail`, and the lifted code uses Clang builtins).
 - CMake 3.20 or later, Ninja, Python 3.11 or later, Git for Windows (the
   `tools/*.sh` scripts run under Git Bash).
-- vcpkg with `zlib:x64-windows` and `sdl2:x64-windows` (`VCPKG_ROOT`, or
-  `C:\vcpkg`). SDL2 reads the controllers.
+- vcpkg (`VCPKG_ROOT`, or `C:cpkg`). The build takes two libraries from
+  it, zlib and SDL3 (SDL3 reads the controllers): `vcpkg.json` names them,
+  and the commit of vcpkg's registry their versions come from, so every
+  vcpkg checkout builds the same ones. Nothing is installed by hand: the
+  first configure builds them into the build folder (`vcpkg_installed`),
+  and the build copies `SDL3.dll` beside `dod3.exe`.
 - Optional: the Vulkan SDK (`VULKAN_SDK`) for the Vulkan renderer.
-- The 0.7 releases are built with LLVM 22.1 (clang-cl), the Visual Studio
-  2022 Build Tools, CMake 4.3, Ninja 1.13, and vcpkg's SDL2 2.32 and zlib
-  1.3.1.
+- The 0.7 releases are built with LLVM 22.1 (clang-cl: 22.1.2 up to 0.7.1,
+  22.1.8 from 0.7.2 on, the version the toolkit's CI installs), the Visual
+  Studio 2022 Build Tools, CMake 4.3, Ninja 1.13, and vcpkg's zlib (1.3.1
+  up to 0.7.1, 1.3.2 from 0.7.2 on) and SDL (SDL2 2.32 up to 0.7.1, SDL
+  3.4.22 from 0.7.2 on).
 
 macOS (Apple silicon):
 
-- Xcode's command-line tools; from Homebrew: `cmake ninja python zlib sdl2
+- Xcode's command-line tools; from Homebrew: `cmake ninja python zlib sdl3
   glslang spirv-cross`.
 
 Linux (x86-64):
 
 - Clang 18 or later, CMake 3.20 or later, Ninja, Python 3.11 or later, and
-  the development files of SDL2, zlib, the Vulkan headers and glslang built
+  the development files of SDL3, zlib, the Vulkan headers and glslang built
   with SPIRV-Tools (the game's shaders go HLSL -> SPIR-V through it). On
-  Ubuntu 24.04: `clang cmake ninja-build python3-venv libsdl2-dev
+  Ubuntu 24.04: `clang cmake ninja-build python3-venv
   zlib1g-dev libvulkan-dev glslang-dev glslang-tools spirv-tools`.
+- SDL3 (3.2 or later; the releases use 3.4.22): `libsdl3-dev` on Debian 13,
+  Ubuntu 25.04 and newer. Ubuntu 24.04 has no package of it: build SDL3 from
+  its sources into a prefix (`ps3recomp/tools/ci_sdl3.sh <prefix>` does, and
+  lists the X11, Wayland, PipeWire, PulseAudio and udev packages SDL itself
+  is built against) and configure with `-DCMAKE_PREFIX_PATH=<prefix>`.
+  `-DDOD3_SDL3_STATIC=ON` links SDL3's static library instead of the shared
+  one, which is what a release does: it then runs where the system has no
+  SDL3. (`dod3` is linked without an rpath: with the shared library of a
+  prefix of your own, run it with `LD_LIBRARY_PATH=<prefix>/lib`.)
 - A release is built in the oldest distribution it is for, since the
   executable runs on that glibc or newer: Ubuntu 24.04 (its build needs glibc 2.38) runs on
   SteamOS and on current distributions. On a Steam Deck, whose system is
@@ -164,6 +179,64 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release ^
 cmake --build build
 ```
 
+vcpkg's toolchain file reads `vcpkg.json` (its manifest mode): at the first
+configure it builds zlib and SDL3 as the manifest pins them -- zlib 1.3.2
+with vcpkg's fixes, SDL 3.4.22 -- into `build\vcpkg_installed`, and the
+build copies `z.dll` and `SDL3.dll` beside `dod3.exe` (zlib's DLL was
+`zlib1.dll` up to zlib 1.3.1; it is `z.dll` in 1.3.2). Libraries
+installed in vcpkg itself (`vcpkg install zlib:x64-windows`) are not used.
+To move to newer versions, change the `baseline` commit in `vcpkg.json` (and
+its `overrides`: zlib is held at 1.3.2, because zlib 1.4 renames the Windows
+DLL once more, to `libz.dll`, which `tools/package_win.sh`, the updater's
+list of obsolete files and the releases' file list would have to follow).
+
+Which LLVM: `tools\build_win.bat` takes the first `clang-cl.exe` on `PATH`,
+then the one in `C:\Program Files\LLVM`. It does not have to be an installed
+LLVM: an LLVM release unpacked into a folder of its own works as well
+(7-Zip opens the official `LLVM-<version>-win64.exe`; the toolkit's
+`.github/workflows/windows.yml` has the version CI uses and its SHA-256).
+Put that folder's `bin` first on `PATH` in the command prompt before
+`tools\build_win.bat`, or, with CMake run directly, give
+`-DCMAKE_C_COMPILER` and `-DCMAKE_CXX_COMPILER` the full path of its
+`clang-cl.exe`; CMake takes `lld-link` and the other LLVM tools from beside
+it. A build folder belongs to the compiler it was configured with: for
+another one use a new folder, or delete `CMakeCache.txt` and configure
+again (everything is compiled again). Between 22.1.2 and 22.1.8 the
+compiler's output for the whole program is the same, byte for byte.
+
+Which Visual Studio: a release is built with Visual Studio 2022's compiler
+toolset (the Build Tools are enough), because `tools/package_win.sh` ships
+that one's Visual C++ runtime (`Microsoft.VC143.CRT`) beside `dod3.exe`, and
+nothing in the package may have been built with a newer toolset than the
+runtime it runs on. Three things have to agree:
+
+- the toolset `dod3.exe` is compiled against. `tools\build_win.bat` takes
+  the newest Visual Studio installed; where a newer one than 2022 is
+  installed as well, `set DOD3_VS_PATH=<Visual Studio 2022's folder>` (the
+  folder that holds `VC\Auxiliary\Build`) before it. With CMake run
+  directly it is the prompt you start from.
+- the toolset vcpkg compiles zlib and SDL3 with. By itself vcpkg takes the
+  newest Visual Studio whatever the prompt; the environment variable
+  `VCPKG_VISUAL_STUDIO_PATH=<a Visual Studio's folder>` names another.
+  `tools\build_win.bat` sets it to the one it builds with; set it yourself
+  when you run CMake directly.
+- the runtime in the package, which `tools/package_win.sh` takes from the
+  Visual Studio 2022 installation.
+
+A package can be checked afterwards: the linker version in `z.dll`'s and
+`SDL3.dll`'s headers (`dumpbin /headers`, "linker version") must not be
+above the version of the `vcruntime140.dll` beside them.
+
+A build folder first configured before 0.7.2 is in vcpkg's other mode, with
+the libraries installed in vcpkg itself in its cache, and vcpkg does not let
+a folder change modes: `tools\build_win.bat` stops there with vcpkg's
+message (it passes `-DVCPKG_MANIFEST_MODE=ON`; without that switch such a
+folder would go on using the old libraries). Delete the folder's
+`CMakeCache.txt` -- the objects can stay -- and configure again, with the
+options the cache held given again (`DOD3_X86_LEVEL`,
+`PS3RECOMP_DLSS_SDK`). The libraries' headers are in another folder now, so
+everything is compiled once more.
+
 macOS:
 
 ```sh
@@ -180,7 +253,7 @@ cmake --build build-linux -j4
 
 The renderer there is the draw engine over Vulkan 1.3 (ps3recomp's
 `rsx_vulkan_engine.c`, which Windows runs with `RSX_BACKEND=vulkan`) in an
-SDL2 window, and the setup's window is SDL2 too (`src/ui/ui_linux.cpp`); the
+SDL3 window, and the setup's window is SDL3 too (`src/ui/ui_linux.cpp`); the
 configure step stops if glslang is missing, as there would be no shaders.
 Each lifted unit takes several GB of memory to compile at `-O3`: on a 16 GB
 machine (a Steam Deck) build with `-j4` or fewer.
@@ -235,7 +308,6 @@ CMake options:
 | `DOD3_CONSOLE` | OFF | Windows: link as a console program |
 | `DOD3_FW_LIBSRE` | OFF | also build the console's own SPURS queue routines, lifted from `LIBSRE_PRX` (`tools/gen_libsre.py`), to compare the port's with (`DOD3_LIBSRE_CHECK=1`). Holds firmware code: not for a release |
 | `LIBSRE_PRX` | the submodule's | the decrypted `libsre.prx` for `DOD3_FW_LIBSRE` |
-| `PS3RECOMP_ATRAC_LGPL` | OFF | the toolkit's: links its LGPL-2.1 ATRAC3plus decoder for `cellAtrac`. Off, a stub answers instead and the build holds no LGPL code; a release is built with it off |
 | `DOD3_RECOMP_OPT` | empty | clang-cl: extra compile options for the lifted PPU code alone, for an experiment in a build folder of its own (`-DDOD3_RECOMP_OPT=/clang:-O3`) |
 | `DOD3_DECOMP_DIR` | empty | a folder, kept outside this repository, of native bodies for hooked lifted functions (`src/cpu/decomp.h`). Empty: none, and nothing of it in the build |
 | `DOD3_PGO` | empty | profile-guided optimisation of the lifted code alone, in a build folder of its own: `generate` instruments it (the game then writes the profile named by `LLVM_PROFILE_FILE` every 30 s and on exit), `use:<profdata>` compiles it on a merged profile (`llvm-profdata merge -o lifted.profdata *.profraw`) |
@@ -287,7 +359,7 @@ in the environment wins over it.
   there: AMD's and Intel's from the build folder (or `DOD3_UPSCALER_DLLS`),
   NVIDIA's from the SDK the build was configured with (`DOD3_SHIP_DLSS=0`
   leaves it out). The script says which the package has.
-- macOS: `tools/build_mac_deps.sh` once (SDL2, glslang, SPIRV-Cross built for
+- macOS: `tools/build_mac_deps.sh` once (SDL3, glslang, SPIRV-Cross built for
   the deployment target), then `tools/package_mac.sh <version>` builds its own
   release tree and makes the signed `.app`.
 - Linux: `bash tools/package_linux.sh <version> [build folder]` packs
@@ -295,8 +367,9 @@ in the environment wins over it.
   `recomplauncher.json`, the port's own shader, the controller mappings, the
   player guide and the licences into
   `dist/dod3-recomp-<version>-linux-x86_64.tar.gz`, and refuses an executable
-  that needs a library beyond glibc, libstdc++, zlib and SDL2 (glslang and
-  SPIRV-Tools are linked in), printing the oldest glibc it runs on.
+  that needs a library beyond glibc, libstdc++ and zlib (SDL3, glslang and
+  SPIRV-Tools are linked in: the build folder must be configured with
+  `-DDOD3_SDL3_STATIC=ON`), printing the oldest glibc it runs on.
 
 `<version>` is the release's tag, such as `v0.7.1-alpha`. A NoAVX2 build
 folder gives the `-NoAVX2` package (above). All three refuse to package

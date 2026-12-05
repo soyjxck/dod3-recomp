@@ -15,8 +15,8 @@ or Sony. Drakengard 3 and its assets belong to their owners.
    - Windows 10 or 11, 64-bit, and a GPU with Direct3D 12.
    - Or a Mac with Apple silicon (M1 or newer) on macOS 13 Ventura or newer.
    - Or, experimentally, Linux on x86-64 with a Vulkan 1.3 driver (Mesa's
-     RADV or ANV, or NVIDIA's), SDL2 and glibc 2.38 or newer -- SteamOS on a
-     Steam Deck has all of it.
+     RADV or ANV, or NVIDIA's) and glibc 2.38 or newer -- SteamOS on a
+     Steam Deck has both.
 
    On Windows and Linux, the download depends on the CPU:
 
@@ -175,7 +175,9 @@ version takes the Mac download too):
 
 - Their setup asks for the same files as ours: the game (the disc image, the
   disc's folder or the PSN package), the 1.01 update package and any DLC
-  packages (Quiver Launcher asks for the first two only). It runs
+  packages (Quiver Launcher asks for the first two only). Each DLC has a
+  row of its own, by name; a package put in another DLC's row is installed
+  all the same. It runs
   `dod3.exe --prepare` (`dod3 --prepare` on Linux, the app's program on a
   Mac), which installs them with no window, and on later runs leaves what is
   installed already alone.
@@ -279,7 +281,7 @@ folder above). It explains each setting:
 | DOD3_TROPHY_POPUPS | 0 leaves out the pop-up at the top right of the game as you earn a trophy (Windows, Direct3D 12 for now). The trophies are kept either way, in gamedata/trophies, and listed on the launcher's Trophies page. In the launcher: Settings > System > Trophy Pop-ups. Unset shows them |
 | DOD3_CHEAT_HEALTH | 1 keeps your health full: Zero's, or the dragon's in the sky. Enemies are hurt as usual. In the launcher: Settings > Cheats > Infinite Health. From the next start; unset is off |
 | DOD3_CHEAT_INTONER | 1 fills the Intoner gauge at the first blood and keeps it full, in Intoner mode too. Settings > Cheats > Full Intoner Gauge |
-| DOD3_CHEAT_ITEMS | 1: items are not used up. Settings > Cheats > Infinite Items |
+| DOD3_CHEAT_ITEMS | 1: items are not used up, and upgrading a weapon at the shop keeps its materials (the gold is still paid). Settings > Cheats > Infinite Items |
 | DOD3_CHEAT_TIME | 1: a mission's time limit does not count down. Settings > Cheats > Frozen Time Limits |
 | DOD3_PROMPTS | The buttons the game shows: unset follows the controller you hold; or ps3, ps4, ps5, xbox, switch, keyboard |
 | DOD3_MOUSE_SENS | How far the mouse turns the camera; 1 is the default. DOD3_MOUSE = 0 turns the mouse off |

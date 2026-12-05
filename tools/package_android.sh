@@ -4,16 +4,17 @@
 #   tools/package_android.sh [build folder]      (default build-android)
 #
 # Built from the SDK's own tools, without Gradle: SDL's Java classes (from
-# tools/build_android_deps.sh, the same SDL as libSDL2.so) compiled with javac
+# tools/build_android_deps.sh, the same SDL as libSDL3.so) compiled with javac
 # and d8, the manifest and the assets linked with aapt2, the libraries added,
 # then zipalign and apksigner with the SDK's debug key (~/.android/debug.keystore,
 # made here if it is missing). The activity is SDL's (org.libsdl.app.SDLActivity):
-# it loads libSDL2.so and libmain.so and runs SDL_main, which is main.cpp's main.
+# it loads libSDL3.so and libmain.so and runs SDL_main, which is main.cpp's main.
 #
-# Contents: lib/arm64-v8a/{libmain.so, libSDL2.so, libc++_shared.so}; assets the
+# Contents: lib/arm64-v8a/{libmain.so, libSDL3.so, libc++_shared.so}; assets the
 # data folder takes on the first run (src/os/linux/setup_linux.cpp): the default
 # dod3.ini as committed, the controller mappings, our own shaders; the licences
-# in assets/licenses. Nothing from the game: its files go into the app's data
+# in assets/licenses; the icon, tools/make_icon.py's drawing as an adaptive icon
+# (needs Pillow). Nothing from the game: its files go into the app's data
 # folder (adb push for now).
 #
 # ANDROID_HOME picks the SDK (default ~/Library/Android/sdk); JAVA_HOME a JDK 17
@@ -68,12 +69,14 @@ cat > "$work/AndroidManifest.xml" <<EOF
          device itself (127.0.0.1, src/kernel/achievements.cpp) -->
     <uses-permission android:name="android.permission.INTERNET" />
     <application android:label="Drakengard 3 Recompiled"
+        android:icon="@mipmap/ic_launcher"
         android:hasCode="true"
         android:extractNativeLibs="true"
         android:appCategory="game"
         android:isGame="true"
         android:allowBackup="false"
         android:hardwareAccelerated="true"
+        android:enableOnBackInvokedCallback="false"
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
         <activity android:name="org.libsdl.app.SDLActivity"
             android:exported="true"
@@ -81,7 +84,7 @@ cat > "$work/AndroidManifest.xml" <<EOF
             android:alwaysRetainTaskState="true"
             android:launchMode="singleInstance"
             android:preferMinimalPostProcessing="true"
-            android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation">
+            android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -109,22 +112,51 @@ cp third_party/rl_achievements/sdk/third_party/rcheevos/LICENSE "$lic/LICENSE-rc
 cp third_party/rl_achievements/sdk/third_party/cjson/LICENSE "$lic/LICENSE-cjson.txt"
 {
   printf 'The libraries built into the app (tools/build_android_deps.sh):\n'
-  printf '\n\nSDL 2 (libSDL2.so and its Java classes: the activity, controllers, audio): zlib License\n\n'
-  cat deps/src/SDL2/LICENSE.txt
+  printf '\n\nSDL 3 (libSDL3.so and its Java classes: the activity, controllers, audio): zlib License\n\n'
+  cat deps/src/SDL3/LICENSE.txt
   printf '\n\nglslang (shader translation)\n\n'
   cat deps/src/glslang/LICENSE.txt
   printf '\n\nSPIRV-Tools (shader translation): Apache License 2.0\n\n'
   cat deps/src/glslang/External/spirv-tools/LICENSE
 } > "$lic/LICENSE-libraries.txt"
+# The icon: the flower alone on a layer of its own, over the dark square's
+# colour, which the launcher masks into its own shape.
+res=$work/res
+mkdir -p "$res/mipmap-anydpi-v26" "$res/values"
+for d in mdpi:108 hdpi:162 xhdpi:216 xxhdpi:324 xxxhdpi:432; do
+    mkdir -p "$res/mipmap-${d%%:*}"
+    "${PYTHON:-python3}" -c "import sys; sys.path.insert(0, 'tools'); import make_icon; make_icon.android_foreground(int(sys.argv[2])).save(sys.argv[1])" \
+        "$res/mipmap-${d%%:*}/ic_launcher_foreground.png" "${d##*:}"
+done
+bg=$("${PYTHON:-python3}" -c "import sys; sys.path.insert(0, 'tools'); import make_icon; print('#%02X%02X%02X' % make_icon.BACKGROUND)")
+cat > "$res/values/colors.xml" <<RES
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="icon_background">$bg</color>
+</resources>
+RES
+cat > "$res/mipmap-anydpi-v26/ic_launcher.xml" <<'RES'
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/icon_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+</adaptive-icon>
+RES
+"$BT/aapt2" compile --dir "$res" -o "$work/res.zip"
 # Debuggable while there is no installer: `adb exec-in run-as <the app>` is
 # how the game's files reach the app's internal storage (docs/ANDROID.md).
 "$BT/aapt2" link --manifest "$work/AndroidManifest.xml" -I "$PLATFORM/android.jar" --debug-mode \
-    --min-sdk-version 31 --target-sdk-version 36 -A "$work/assets" -o "$work/base.apk"
+    --min-sdk-version 31 --target-sdk-version 36 -A "$work/assets" -o "$work/base.apk" "$work/res.zip"
 
 # ---- libraries ------------------------------------------------------------------
 "$LLVM/bin/llvm-strip" --strip-unneeded -o "$work/lib/arm64-v8a/libmain.so" "$build/libmain.so"
-cp "$deps/lib/libSDL2.so" "$work/lib/arm64-v8a/"
+# Stripped as libmain.so: the NDK builds with -g, and the debug information
+# names the NDK's headers by their absolute paths, under a home directory.
+"$LLVM/bin/llvm-strip" --strip-unneeded -o "$work/lib/arm64-v8a/libSDL3.so" "$deps/lib/libSDL3.so"
 cp "$LLVM/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" "$work/lib/arm64-v8a/"
+if grep -rlaF -e "/Users/" -e "$HOME" "$work/lib" "$work/assets"; then
+    echo "package_android: a home directory path is in the files above"; exit 1
+fi
 if grep -qa 'spu_ovl_mp3_1A900' "$work/lib/arm64-v8a/libmain.so"; then
     echo "package_android: this build holds the firmware's MP3 decoder; run tools/lift_spu.sh without DOD3_FW_MP3 and build again"; exit 1
 fi

@@ -1,7 +1,7 @@
 # Android (work in progress)
 
 An arm64 Android build of the port, made the way the Linux build is: the same
-lifted code, SDL2 for the activity, the window, controllers, touch and audio,
+lifted code, SDL3 for the activity, the window, controllers, touch and audio,
 and the draw engine's Vulkan backend (`rsx_vulkan_engine.c`). There is no
 release; this page is how it is built and tried. So far it plays: in the
 Android Emulator on an M1 Pro (Android 16, arm64) a New Game goes through the
@@ -10,7 +10,11 @@ at the title, with a controller (or `PAD_FILE`).
 
 ## What it needs
 
-- An arm64 device or emulator with **Vulkan 1.3**.
+- An arm64 device or emulator with **Vulkan 1.3**. A GPU without BC texture
+  compression (Arm's Mali among them) gets the game's compressed textures
+  decoded on the CPU as they load, which takes four to eight times their
+  memory. That path has run in the emulator with `RSX_VK_NO_BC=1`, not on a
+  Mali device.
 - The Android SDK with the NDK (r29), build-tools, platform-tools and the
   Android 16 (API 36) platform, and a JDK 17 or newer. On a Mac:
   `brew install openjdk@17`, Google's command-line tools in
@@ -23,7 +27,7 @@ at the title, with a controller (or `PAD_FILE`).
 ## Building
 
 ```sh
-tools/build_android_deps.sh          # SDL2 and glslang for Android -> deps/android-arm64
+tools/build_android_deps.sh          # SDL3 and glslang for Android -> deps/android-arm64
 NDK=~/Library/Android/sdk/ndk/29.0.14206865
 cmake -S . -B build-android -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DDOD3_EBOOT=101 -DRECOMP_DIR=$PWD/recompiled_101 \
@@ -66,6 +70,16 @@ An app is started without an environment, so `dod3.env` in the data folder
 gives it one: `KEY=VALUE` lines, `#` for comments, read before anything else.
 The test switches in `docs/DEBUGGING.md` work through it.
 
+## The launcher
+
+The port's own launcher opens before the game only with `DOD3_LAUNCHER=1`
+in `dod3.env`. It is the desktop's (`src/ui/launcher.cpp`, drawn through
+SDL's renderer) and fills the screen. A controller works it, and so does a
+tap, but a list does not scroll by dragging yet, and a drag that starts on
+a setting changes it. Its Settings leave out what has no meaning on a
+phone: the window's mode and size, V-Sync (always on), the mouse and
+keyboard rows, and Launcher at Start.
+
 ## RecompLauncher
 
 RecompLauncher for Android opens the app with `RL_SESSION` as a string extra
@@ -99,5 +113,4 @@ emulator's guest then has Vulkan 1.3 with BC textures. Its data partition
   addresses), and `src/os/linux/setup_linux.cpp` opening the setup instead
   of the message it shows now.
 - Touch controls: a controller is needed.
-- GPUs without BC texture compression (Mali): the Vulkan engine needs it.
-- Releases: signing, a store or sideload package, an icon.
+- Releases: signing and a sideload package (the APK is debuggable and signed with the SDK's debug key).

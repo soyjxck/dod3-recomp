@@ -462,7 +462,7 @@ writes itself from the installed files (`src/kernel/dlc.cpp`).
 `src/ui/wizard.cpp` is the first-run setup and `src/ui/launcher.cpp` the
 launcher every later start opens (Play, Mods, DLC, Settings, Trophies): Dear ImGui
 over a small platform layer (`ui/ui.h`: Win32 + Direct3D 12, Cocoa +
-Metal, or SDL2 on Linux). Both are drawn with the same pieces (`ui/look.*`: the Inter fonts,
+Metal, or SDL3 on Linux). Both are drawn with the same pieces (`ui/look.*`: the Inter fonts,
 the colours, the game's key art from the player's own disc or package,
 buttons, cards) and share the file checks and the install job
 (`ui/setup_shared.*`). The launcher's Settings read and write `dod3.ini`
@@ -480,7 +480,11 @@ file in: the old one renamed to `<name>.old` (Windows lets a running
 program and its loaded DLLs be renamed), the new one moved into its place;
 a failed swap puts back every file swapped so far. `game/`, `gamedata/` and
 an existing `dod3.ini` are never written. The launcher then starts the new
-`dod3.exe` and closes; the new one's first start removes the `.old` files.
+`dod3.exe` and closes; the new one's first start removes the `.old` files,
+and the files an earlier release had beside `dod3.exe` that this one no
+longer ships (`kObsolete` in `install/update.cpp`: exact names, in the
+program's folder only, and never a DLL the program has loaded; `zlib1.dll`
+is the one so far, zlib's DLL being `z.dll` since 0.7.2).
 The approach follows King Kong Recompiled's updater. A Windows or Linux
 release brings its default settings as `dod3.default.ini`, which the program copies to
 `dod3.ini` only when there is none, so no update replaces the player's.
@@ -520,7 +524,11 @@ reached by vtable, at run time with `ppu_register_function`: when the game
 sets the player's health or blood gauge it is asked for the largest value
 (the game's own clamp makes it the maximum; only for the pawn the player's
 controller holds, Zero or the dragon), an item's removal takes a count of
-0, and a mission timer's tick gets no time.
+0, and a mission timer's tick gets no time. The materials of a weapon
+upgrade are not items of that kind: the shop's script counts one down in
+the save data itself, so Infinite Items also wraps the script's `i--`
+(a native, called through `GNatives`) and puts the one back where the
+variable was a material count.
 
 Each file the player adds is recognised by itself (`install/install.cpp`):
 the disc by its PARAM.SFO and the hash of its EBOOT.BIN (`install/iso.cpp`,
@@ -619,7 +627,7 @@ table like the one in pull request #46, compares every value with it.
 ## Audio
 
 MultiStream runs on the SPUs as on the console; the mixer feeds WASAPI on
-Windows and SDL2's audio on macOS (CoreAudio) and Linux, paced one block per 5.33 ms by
+Windows and SDL3's audio on macOS (CoreAudio) and Linux, paced one block per 5.33 ms by
 the clock (pacing on buffer room mixed in bursts and lost blocks). The
 sound-driver threads and the mixer task run at high priority.
 

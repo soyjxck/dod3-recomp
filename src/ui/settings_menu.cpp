@@ -568,7 +568,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      LIVE_DISPLAY,
                      nullptr,
                      PAGE_GRAPHICS });
-#ifndef PS3RECOMP_HOST_CONSOLE
+#if !defined(PS3RECOMP_HOST_CONSOLE) && !defined(__ANDROID__)   /* an Android app has the whole screen */
     rows.push_back({ "RSX_DISPLAY",
                      TR_NOOP("Display Mode"),
                      TR_NOOP("Window, borderless window or fullscreen."),
@@ -604,7 +604,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      true,
                      nullptr,
                      PAGE_GRAPHICS });
-#ifndef PS3RECOMP_HOST_CONSOLE   /* a console's display always waits for its refresh */
+#if !defined(PS3RECOMP_HOST_CONSOLE) && !defined(__ANDROID__)   /* a console's display, and Android's, always waits for its refresh */
     rows.push_back({ "RSX_VSYNC",
                      TR_NOOP("V-Sync"),
                      TR_NOOP("Wait for the display's refresh."),
@@ -694,7 +694,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                        { "ps5", "PlayStation 5" },
                        { "xbox", "Xbox" },
                        { "switch", "Nintendo Switch" },
-#ifndef PS3RECOMP_HOST_CONSOLE
+#if !defined(PS3RECOMP_HOST_CONSOLE) && !defined(__ANDROID__)
                        { "keyboard", TR_NOOP("Keyboard") },
 #endif
                      },
@@ -702,7 +702,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      true,
                      [](const char*) { dod3_prompts_poll(true); },
                      PAGE_SYSTEM });
-#ifndef PS3RECOMP_HOST_CONSOLE   /* no mouse, and one renderer */
+#if !defined(PS3RECOMP_HOST_CONSOLE) && !defined(__ANDROID__)   /* no mouse (none tried on Android) */
     rows.push_back({ "DOD3_MOUSE_SENS",
                      TR_NOOP("Mouse Sensitivity"),
                      TR_NOOP("How far the mouse turns the camera."),
@@ -720,6 +720,8 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      true,
                      [](const char*) { dod3_camera_reload(); },
                      PAGE_SYSTEM });
+#endif
+#ifndef PS3RECOMP_HOST_CONSOLE   /* one renderer */
     rows.push_back({ "RSX_BACKEND",
                      TR_NOOP("Renderer"),
                      TR_NOOP("The graphics API the game is drawn with."),

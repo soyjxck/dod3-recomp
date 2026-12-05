@@ -5,7 +5,7 @@
 #
 #   tools/build_mac_deps.sh        -> deps/macos-arm64 (git-ignored)
 #
-#   SDL2          pads and audio; a dylib, shipped inside the app
+#   SDL3          pads and audio; a dylib, shipped inside the app
 #   glslang       HLSL -> SPIR-V for the Metal backend's shader translation,
 #                 with SPIRV-Tools for its HLSL legalization passes (static)
 #   SPIRV-Cross   SPIR-V -> MSL (static, C API)
@@ -20,14 +20,14 @@ cd "$(dirname "$0")/.."
 TARGET=${MACOSX_DEPLOYMENT_TARGET:-13.0}
 PREFIX=$PWD/deps/macos-arm64
 SRC=$PWD/deps/src
-SDL_TAG=release-2.32.10
+SDL_TAG=release-3.4.22
 KHR_TAG=vulkan-sdk-1.4.363.0      # glslang, SPIRV-Tools, SPIRV-Headers, SPIRV-Cross
 
 fetch() {   # repo dir tag
     [ -d "$2/.git" ] || git clone -q --depth 1 --branch "$3" "https://github.com/$1.git" "$2"
 }
 mkdir -p "$SRC" "$PREFIX"
-fetch libsdl-org/SDL               "$SRC/SDL2"                                            "$SDL_TAG"
+fetch libsdl-org/SDL               "$SRC/SDL3"                                            "$SDL_TAG"
 fetch KhronosGroup/glslang         "$SRC/glslang"                                         "$KHR_TAG"
 fetch KhronosGroup/SPIRV-Tools     "$SRC/glslang/External/spirv-tools"                    "$KHR_TAG"
 fetch KhronosGroup/SPIRV-Headers   "$SRC/glslang/External/spirv-tools/external/spirv-headers" "$KHR_TAG"
@@ -47,7 +47,8 @@ build() {   # name source-dir cmake-args...
     cmake --install "$SRC/build-$name" >> "$SRC/build-$name.log"
 }
 
-build SDL2 "$SRC/SDL2" -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST=OFF -DSDL_TESTS=OFF
+build SDL3 "$SRC/SDL3" -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF \
+      -DSDL_EXAMPLES=OFF
 build glslang "$SRC/glslang" -DBUILD_SHARED_LIBS=OFF -DENABLE_OPT=ON -DGLSLANG_TESTS=OFF \
       -DENABLE_GLSLANG_BINARIES=OFF -DGLSLANG_ENABLE_INSTALL=ON -DSPIRV_SKIP_TESTS=ON \
       -DSPIRV_SKIP_EXECUTABLES=ON

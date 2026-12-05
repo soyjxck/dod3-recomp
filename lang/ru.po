@@ -1504,8 +1504,8 @@ msgid "Infinite Items"
 msgstr "Бесконечные предметы"
 
 #: src/ui/launcher.cpp
-msgid "Items are not used up."
-msgstr "Предметы не расходуются."
+msgid "Items are not used up, and upgrading a weapon keeps its materials (the gold is still paid)."
+msgstr "Предметы не расходуются, а при улучшении оружия материалы сохраняются (золото всё равно тратится)."
 
 #: src/ui/launcher.cpp
 msgid "Frozen Time Limits"
@@ -2899,3 +2899,5 @@ msgstr "Порт и установленная игра одной папкой 
 #~ msgstr "Скопируйте свои файлы игры в папку установки или подключите накопитель, на котором они есть."
 #~ msgid "Looks for them in the install folder, your downloads and removable drives. Works with a controller or a touch screen alone."
 #~ msgstr "Ищет их в папке установки, в загрузках и на съёмных накопителях. Достаточно одного геймпада или сенсорного экрана."
+#~ msgid "Items are not used up."
+#~ msgstr "Предметы не расходуются."
