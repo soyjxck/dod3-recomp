@@ -16,9 +16,10 @@
  *
  * The check runs the native body and a copy of the lifted one (generated,
  * with the functions it calls, on the same MemOverlay), each on an overlay of
- * its own from the same registers, and compares what they would have left:
- * every byte either wrote outside the dead stack, and the results' registers.
- * Then the lifted function runs for real.
+ * its own, from the same registers and over one picture of guest memory (a
+ * block's bytes as they were when either first read it), and compares what
+ * they would have left: every byte either wrote outside the dead stack, and
+ * the results' registers. Then the lifted function runs for real.
  */
 #pragma once
 #include "cpu/ppu.h"

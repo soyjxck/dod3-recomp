@@ -16,13 +16,13 @@
  *                            DOD3_DECOMP_AB=<name>[,...], or all, switched
  *                            between native and lifted in one run
  *
- * check compares each call (see decomp.h). time runs the two bodies by
- * turns, 64 calls each, and reports the cycles a call of either takes, with
- * what they call. record runs the lifted copy over an overlay that notes
- * what it reads, and keeps the call -- registers, memory read, memory
- * written -- for the replay program: of each path through the function a
- * few, so the file holds the rare ones too. A `[decomp]` line per function
- * every 10 s.
+ * check compares each call (see decomp.h), both bodies over one picture of
+ * guest memory (check() below). time runs the two bodies by turns, 64 calls
+ * each, and reports the cycles a call of either takes, with what they call.
+ * record runs the lifted copy over an overlay that notes what it reads, and
+ * keeps the call -- registers, memory read, memory written -- for the replay
+ * program: of each path through the function a few, so the file holds the
+ * rare ones too. A `[decomp]` line per function every 10 s.
  */
 #include "util.h"
 extern "C" uint8_t* vm_base;
@@ -47,8 +47,9 @@ namespace {
 
 struct Check {
     OvlState s;
-    OvlBlocks o[3], reads;
-    ppu_context saved, a, b, c;
+    OvlBlocks o[2], reads;
+    OvlBlocks seen;          /* check: what the pair was given of guest memory */
+    ppu_context saved, a, b;
     bool busy = false;
 };
 thread_local Check* t_check;
@@ -59,7 +60,7 @@ Check& check_state()
 }
 
 struct Stat {
-    std::atomic<uint64_t> calls{0}, checked{0}, differ{0}, rerun{0}, given_up{0}, shown{0};
+    std::atomic<uint64_t> calls{0}, checked{0}, differ{0}, unsettled{0}, moved{0}, given_up{0}, shown{0};
     std::atomic<uint64_t> cyc[2]{}, n[2]{};
     uint64_t last_calls = 0, last_us = 0;
     uint32_t last_give_up = 0;
@@ -97,6 +98,59 @@ void run_lifted(const DecompFn& f, ppu_context* ctx)
     dod3_drain(ctx);
 }
 
+/* The word at ea as a run of the check left it, in hex: the run's own bytes
+ * where it wrote, what the pair was given elsewhere. False: it wrote none. */
+bool word_left(Check& k, OvlBlocks& w, uint32_t ea, char out[9])
+{
+    bool wrote = false;
+    ea &= ~3u;
+    for (uint32_t j = 0; j < 4; j++) {
+        const uint32_t e = ea + j, block = e & ~15u, i = e & 15u;
+        const OvlBlocks::Block* b = w.find(block, false);
+        const OvlBlocks::Block* r = k.seen.find(block, false);
+        uint8_t v = vm_base[e];
+        if (b && (b->mask >> i & 1)) {
+            v = b->b[i];
+            wrote = true;
+        } else if (r && r->mask) v = r->b[i];
+        snprintf(out + j * 2, 3, "%02X", v);
+    }
+    return wrote;
+}
+
+/*
+ * The lifted copy and the native body, each on an overlay of its own, from
+ * the same registers and over ONE picture of guest memory: a block's bytes
+ * are taken from guest memory the first time either of the two reads it, and
+ * both are given those bytes from then on (k.seen). Other threads go on
+ * running during a check, and the copies do not wait for the guest's locks
+ * (a lock is a system call, which a copy cannot make): without one picture
+ * the two bodies could read a word another thread was changing -- a heap's
+ * free list under its lock, a counter -- as two different values, and the
+ * pair differed although the bodies agree (the lifted copy run twice
+ * differed from itself the same way).
+ *
+ * One picture makes the pair comparable, but it can still be of a state the
+ * function never meets: taken while another thread, holding the lock this
+ * call would have waited for, was half way through a change. So after the
+ * pair the picture is held against guest memory: where memory has moved, a
+ * difference is not counted yet and the pair runs again on a new picture, up
+ * to kTries times.
+ *
+ *   differ      the bodies left something else on a picture during which
+ *               memory stood still: the native body's fault
+ *   unsettled   they differed on every try, and memory moved under each:
+ *               not judged, and never dropped -- counted and printed
+ *   moved       calls with memory moved under at least one try
+ *
+ * Nothing is left out of the comparison: every byte either body wrote and
+ * every result register is compared as before, at every address. A wrong
+ * native body is wrong on still pictures too -- it is a function of the
+ * picture, not of what other threads do meanwhile -- so it shows under
+ * differ; what the check cannot see is what it never could, a body that is
+ * only right or wrong by WHEN it reads or writes.
+ */
+enum { kTries = 4 };
 void check(int index, ppu_context* ctx)
 {
     const DecompFn& f = g_decomp_fns[index];
@@ -105,38 +159,54 @@ void check(int index, ppu_context* ctx)
     if (k.busy || !f.lifted_check || !f.native_check) return run_lifted(f, ctx);
     k.busy = true;
     memcpy(&k.saved, ctx, sizeof *ctx);
-    k.a = k.saved;
-    k.b = k.saved;
     const uint32_t sp = (uint32_t)k.saved.gpr[1];
-    if (!ovl_run(k.s, k.o[0], nullptr, f.lifted_check, &k.a) || !ovl_run(k.s, k.o[1], nullptr, f.native_check, &k.b)) {
-        s.given_up++;
-        s.last_give_up = k.s.gave_up_at;
-        s.last_why = k.s.why;
-    } else {
-        s.checked++;
+    bool any_moved = false;
+    for (int tries = 1;; tries++) {
+        k.a = k.saved;
+        k.b = k.saved;
+        k.seen.reset(18);
+        if (!ovl_run(k.s, k.o[0], &k.seen, f.lifted_check, &k.a, true) || !ovl_run(k.s, k.o[1], &k.seen, f.native_check, &k.b, true)) {
+            s.given_up++;
+            s.last_give_up = k.s.gave_up_at;
+            s.last_why = k.s.why;
+            break;
+        }
+        uint32_t moved_at = 0;
+        for (int i = 0; i < k.seen.n && !moved_at; i++) {
+            const OvlBlocks::Block& b = k.seen.at(i);
+            if (!b.mask || !memcmp(b.b, vm_base + b.ea, 16)) continue;
+            for (uint32_t j = 0; j < 16 && !moved_at; j++)
+                if (b.b[j] != vm_base[b.ea + j]) moved_at = b.ea + j;
+        }
+        if (moved_at && !any_moved) s.moved++;
+        any_moved = any_moved || moved_at;
         uint32_t at = 0;
         const char* what = "memory";
         const bool mem = ovl_same_memory(k.s, k.o[0], k.o[1], sp, &at);
-        if (!mem || !ovl_same_regs(f.ret, k.a, k.b, &what)) {
-            /* the lifted one again: where it differs from its own first run, the memory changed under the pair */
-            k.c = k.saved;
-            uint32_t at2 = 0;
-            const char* what2 = nullptr;
-            const bool again = ovl_run(k.s, k.o[2], nullptr, f.lifted_check, &k.c) &&
-                               !(ovl_same_memory(k.s, k.o[0], k.o[2], sp, &at2) && ovl_same_regs(f.ret, k.a, k.c, &what2));
-            s.differ++;
-            if (again) s.rerun++;
-            if (s.shown++ < (uint64_t)s_show) {
-                char line[400];
-                int p = snprintf(line, sizeof line, "[decomp] %s: call %llu differs%s in %s", f.name,
-                                 (unsigned long long)s.checked.load(), again ? " (and the lifted one from itself)" : "", what);
-                if (!mem) p += snprintf(line + p, sizeof line - p, " at %08X (sp%+d)", at, (int)(at - sp));
-                else p += snprintf(line + p, sizeof line - p, ": r3 %llX/%llX f1 %.9g/%.9g", (unsigned long long)k.a.gpr[3],
-                                   (unsigned long long)k.b.gpr[3], k.a.fpr[1], k.b.fpr[1]);
-                fprintf(stderr, "%s; in r3 %08X r4 %08X r5 %08X r6 %08X\n", line, (uint32_t)k.saved.gpr[3],
-                        (uint32_t)k.saved.gpr[4], (uint32_t)k.saved.gpr[5], (uint32_t)k.saved.gpr[6]);
-            }
+        const bool same = mem && ovl_same_regs(f.ret, k.a, k.b, &what);
+        if (!same && moved_at && tries < kTries) continue;
+        s.checked++;
+        if (same) break;
+        (moved_at ? s.unsettled : s.differ)++;
+        if (s.shown++ < (uint64_t)s_show) {
+            char line[400];
+            int p = snprintf(line, sizeof line, "[decomp] %s: call %llu %s in %s", f.name, (unsigned long long)s.checked.load(),
+                             moved_at ? "unsettled (differs, memory moving under every try)" : "differs", what);
+            if (!mem) {
+                char l[9], n[9];
+                const bool lw = word_left(k, k.o[0], at, l), nw = word_left(k, k.o[1], at, n);
+                p += snprintf(line + p, sizeof line - p, " at %08X (sp%+d): lifted %s%s, native %s%s", at, (int)(at - sp), l,
+                              lw ? "" : " (no store)", n, nw ? "" : " (no store)");
+            } else
+                p += snprintf(line + p, sizeof line - p, ": r3 %llX/%llX r4 %llX/%llX f1 %.9g/%.9g", (unsigned long long)k.a.gpr[3],
+                              (unsigned long long)k.b.gpr[3], (unsigned long long)k.a.gpr[4], (unsigned long long)k.b.gpr[4], k.a.fpr[1],
+                              k.b.fpr[1]);
+            if (moved_at) p += snprintf(line + p, sizeof line - p, "; moved at %08X", moved_at);
+            snprintf(line + p, sizeof line - p, "; in r3 %08X r4 %08X r5 %08X r6 %08X", (uint32_t)k.saved.gpr[3], (uint32_t)k.saved.gpr[4],
+                     (uint32_t)k.saved.gpr[5], (uint32_t)k.saved.gpr[6]);
+            fprintf(stderr, "%s\n", line);
         }
+        break;
     }
     k.busy = false;
     run_lifted(f, ctx);
@@ -240,9 +310,9 @@ void report(int index)
         snprintf(up, sizeof up, ", %llu given up (last: %s %08X)", (unsigned long long)s.given_up.load(), s.last_why ? s.last_why : "?",
                  s.last_give_up);
     if (g_decomp_mode[index] == DECOMP_CHECK) {
-        fprintf(stderr, "[decomp] %08X %s: %.0f calls/s; %llu checked, %llu differ (%llu of them the lifted one's from itself)%s\n", f.addr,
+        fprintf(stderr, "[decomp] %08X %s: %.0f calls/s; %llu checked, %llu differ, %llu unsettled; memory moved under %llu%s\n", f.addr,
                 f.name, rate, (unsigned long long)s.checked.load(), (unsigned long long)s.differ.load(),
-                (unsigned long long)s.rerun.load(), up);
+                (unsigned long long)s.unsettled.load(), (unsigned long long)s.moved.load(), up);
     } else if (g_decomp_mode[index] == DECOMP_TIME && s.n[0] && s.n[1]) {
         const double l = (double)s.cyc[0] / (double)s.n[0], n = (double)s.cyc[1] / (double)s.n[1];
         fprintf(stderr, "[decomp] %08X %s: %.0f calls/s; lifted %.0f cycles a call, native %.0f (%.2fx), %.2f Mcycles/s saved\n", f.addr,

@@ -181,12 +181,16 @@ void dod3_ovl_call(ppu_context* ctx, uint32_t code)
     dod3_ovl_give_up(code, "a call to");
 }
 
-/* Run a body over a fresh overlay; false when it gave up. */
-static __attribute__((noinline)) bool ovl_run(OvlState& s, OvlBlocks& w, OvlBlocks* reads, void (*fn)(ppu_context*), ppu_context* ctx)
+/* Run a body over a fresh overlay; false when it gave up. With reads, what
+ * the body reads of the backing is kept there, a block's bytes as they were
+ * at its first read; keep_reads leaves in it what an earlier run kept (the
+ * caller has reset it), so this run is given the same bytes as that one. */
+static __attribute__((noinline)) bool ovl_run(OvlState& s, OvlBlocks& w, OvlBlocks* reads, void (*fn)(ppu_context*), ppu_context* ctx,
+                                              bool keep_reads = false)
 {
     OvlState* const before = t_ovl;
     w.reset(14);
-    if (reads) reads->reset(14);
+    if (reads && !keep_reads) reads->reset(14);
     s.w = &w;
     s.r = reads;
     memset(s.path, 0, sizeof s.path);
@@ -203,8 +207,10 @@ static __attribute__((noinline)) bool ovl_run(OvlState& s, OvlBlocks& w, OvlBloc
 }
 
 /* Do two runs leave the same memory? A byte only one of them wrote counts
- * with what the backing holds. Frames below sp, and the linkage area and the
- * arguments' homes above it, are scratch. */
+ * with what the backing holds: what the runs were given of it where the last
+ * of them kept its reads (s.r), the backing as it is now elsewhere. Frames
+ * below sp, and the linkage area and the arguments' homes above it, are
+ * scratch. */
 static bool ovl_same_memory(OvlState& s, OvlBlocks& x, OvlBlocks& y, uint32_t sp, uint32_t* at)
 {
     for (int pass = 0; pass < 2; pass++) {
@@ -223,7 +229,9 @@ static bool ovl_same_memory(OvlState& s, OvlBlocks& x, OvlBlocks& y, uint32_t sp
                 if (b && (b->mask >> j & 1)) vb = b->b[j];
                 else {
                     if (!have) {
-                        known = D3_OVL_BACKING(a.ea, back);
+                        const OvlBlocks::Block* r = s.r ? s.r->find(a.ea, false) : nullptr;
+                        if (r && r->mask) memcpy(back, r->b, 16);
+                        else known = D3_OVL_BACKING(a.ea, back);
                         have = true;
                     }
                     if (!known) {        /* written by one, and not recorded: they differ */
@@ -239,7 +247,6 @@ static bool ovl_same_memory(OvlState& s, OvlBlocks& x, OvlBlocks& y, uint32_t sp
             }
         }
     }
-    (void)s;
     return true;
 }
 
