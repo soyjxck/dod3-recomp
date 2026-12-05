@@ -1468,7 +1468,7 @@ struct Device : Kit {
             if (ask.draw(*this, false)) go(Page::Files);
             ImGui::End();
             toast_draw();
-            return kGoOn;
+            return script.quit ? kQuit : kGoOn;
         }
         int result = kGoOn;
         switch (page) {

@@ -195,7 +195,9 @@ bool LanguagePage::draw(look::Kit& k, bool press)
             /* clicked or tapped (not a finger's drag that began here), or
              * reached with the keyboard or a pad: selected */
             const bool by_pointer = pressed && ImGui::IsMouseReleased(0);
-            if (by_pointer || (ImGui::IsItemFocused() && io.NavVisible)) pick = i;
+            /* (a press of the pointer gives the row the focus too: that is not the keyboard's or a pad's) */
+            const bool by_nav = ImGui::IsItemFocused() && io.NavVisible && !io.MouseDown[0] && !io.MouseReleased[0];
+            if (by_pointer || by_nav) pick = i;
             if (pressed && !by_pointer) done = true; /* Enter, Space, a pad's confirm */
         }
         float& a = k.anim_of(ImGui::GetItemID());
