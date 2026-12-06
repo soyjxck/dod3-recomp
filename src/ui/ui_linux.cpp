@@ -242,7 +242,11 @@ bool ui_init(const char* title, int width, int height, const std::string& font_p
         SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_Y_NUMBER, SDL_WINDOWPOS_CENTERED);
         SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, (int)(width * k));
         SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, (int)(height * k));
-        SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, (Sint64)SDL_WINDOW_HIGH_PIXEL_DENSITY);
+        Sint64 flags = SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#ifdef __ANDROID__
+        flags |= SDL_WINDOW_FULLSCREEN;   /* the system's bars hidden, as the game's; the pages keep to the safe area */
+#endif
+        SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, flags);
         s_ui.window = SDL_CreateWindowWithProperties(props);
         SDL_DestroyProperties(props);
     }
