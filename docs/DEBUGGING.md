@@ -3,6 +3,10 @@
 Everything here is an environment variable (or a `dod3.ini` key, same
 names) and a line in the log. The game writes `dod3.log` beside the
 executable when it has no console; the previous run is `dod3.prev.log`.
+On a Mac both are in the app's data folder; on Android in the app's folder
+on the shared storage, and the switches go into `dod3.env`
+([ANDROID.md](ANDROID.md)); on a console in the title's data folder, the
+run before as `dod3.before.log` ([CONSOLES.md](CONSOLES.md)).
 
 ## Hands-off runs
 
@@ -44,8 +48,10 @@ executable when it has no console; the previous run is `dod3.prev.log`.
   (only the texture units a fragment program samples bound), `earlysubmit`
   (the frame to the GPU every `RSX_SUBMIT_EVERY` records; on Linux's Vulkan
   engine every `RSX_VK_SUBMIT_EVERY`), `slack` (Linux: every thread's timer
-  slack 1 ns against the kernel's 50 us), `none` (the control, which must
-  report no difference). `DOD3_AB_FROM=<s>` skips the boot and menus
+  slack 1 ns against the kernel's 50 us), `decomp` (a build with native
+  bodies: those `DOD3_DECOMP_AB=<name>[,...]` names, or all, native or
+  lifted; [below](#the-native-paths-and-their-checks)), `none` (the
+  control, which must report no difference). `DOD3_AB_FROM=<s>` skips the boot and menus
   (default 70).
 - `tools/replay_regress.sh`: the rendering regression. Replays RSX captures
   through the engine headlessly and compares the frames with a reference set
@@ -181,11 +187,13 @@ executable when it has no console; the previous run is `dod3.prev.log`.
   recorded (with `PS3_GAMEDATA_ROOT` at an empty folder, your own unlocks
   are not read either). `RSX_OVERLAY=0` turns the host overlay off.
 - The game's message dialogs (`src/ui/overlay.cpp`) are logged as
-  `[msgdialog]` lines and drawn in the host overlay. Where it cannot draw
-  one that stays (Vulkan, Metal), the system's message box shows it after
-  three seconds; `DOD3_MSGDIALOG_BOX=0` leaves the box out (a test's, which
-  must not take the focus). A test disc without its movies
-  (`DOD3_DISC_CHECK=0`) brings up the game's own: its disc read error.
+  `[msgdialog]` lines everywhere and drawn in the host overlay, which only
+  Direct3D 12 has. Where it does not draw one that stays (Vulkan, or no
+  frame yet), the system's message box shows it after three seconds, on
+  Windows, Linux and Android; on macOS and the consoles the log alone has
+  it. `DOD3_MSGDIALOG_BOX=0` leaves the box out (a test's, which must not
+  take the focus). A test disc without its movies (`DOD3_DISC_CHECK=0`)
+  brings up the game's own: its disc read error.
 - `DOD3_RL_ACH_PREVIEW=1`: with `RL_SESSION` set (RecompLauncher's pipe),
   the `PS3_TROPHY_PREVIEW` trophies are also sent to it as earned, to test
   the channel (`src/kernel/achievements.cpp`). The log's `[achievements]`
@@ -350,7 +358,7 @@ relative to the read index.
 | `DOD3_GC_PAR=<n>` | worker threads for the collector's mark phase (8; 0 serial); `DOD3_GC_DEFER=0` collects where the game asks instead of in the limiter's sleep; `DOD3_GC_PREFETCH=0` |
 | `DOD3_SPU_NATIVE=0` | the SPU hooks off; `DOD3_SPU_NATIVE_CHECK=1` runs each hooked stretch twice and compares every register and the local store |
 | `PS3_SPU_REGIONS=0` | the physics tasks' compiled form off (`spu/*/spu_regions.c`, [BUILDING.md](BUILDING.md)): the lifted SPU code runs, as on a processor without AVX2 and FMA and in a NoAVX2 build. `ps3recomp/tools/test_spu_regions.py` compares the two forms on made-up inputs |
-| `DOD3_DECOMP=native / lifted / check / time / record` | a build with native bodies (`-DDOD3_DECOMP=ON`: the [dod3-decomp](https://github.com/soyjxck/dod3-decomp) repository in the `decomp/` submodule, [BUILDING.md](BUILDING.md); `src/cpu/decomp.cpp`): the native bodies (default), the lifted ones, both compared on every call (the two over one picture of guest memory, a block's bytes as they were when either first read it; a difference on a picture that guest memory has moved away from meanwhile is tried again, up to four times, and counted as `unsettled`, not as a difference, if memory moved under every try: other threads run on during a check, and the copies do not wait for the guest's locks), the cycles of either, or calls recorded for a replay. `<name>=<what>,...` for some functions only. `DOD3_DECOMP_EVERY=<n>` checks one call in n, `DOD3_DECOMP_FROM=<s>` starts after s seconds, `DOD3_DECOMP_SHOW=<n>` prints the first n differing calls of each function (12); `DOD3_DECOMP_TABLE=<file>` names the table a checking run writes every 5 s (`decomp_table.tsv` in the working folder; `0`: none): per function with a native body the calls, the calls compared, differing, unsettled and given up, and the first of each; `DOD3_AB=decomp` switches between native and lifted in one run |
+| `DOD3_DECOMP=native / lifted / check / time / record` | a build with native bodies (`-DDOD3_DECOMP=ON`: the [dod3-decomp](https://github.com/soyjxck/dod3-decomp) repository in the `decomp/` submodule, [BUILDING.md](BUILDING.md); `src/cpu/decomp.cpp`): the native bodies (default), the lifted ones, both compared on every call (the two over one picture of guest memory, a block's bytes as they were when either first read it; a difference on a picture that guest memory has moved away from meanwhile is tried again, up to four times, and counted as `unsettled`, not as a difference, if memory moved under every try: other threads run on during a check, and the copies do not wait for the guest's locks), the cycles of either, or calls recorded for a replay. `<name>=<what>,...` for some functions only. `DOD3_DECOMP_EVERY=<n>` checks one call in n, `DOD3_DECOMP_FROM=<s>` starts after s seconds, `DOD3_DECOMP_SHOW=<n>` prints the first n differing calls of each function (12); `DOD3_DECOMP_TABLE=<file>` names the table a checking run writes every 5 s (`decomp_table.tsv` in the working folder; `0`: none): per function with a native body the calls, the calls compared, differing, unsettled and given up, and the first of each; `DOD3_DECOMP_REC=<file>` is the file a recording run writes the calls to, `DOD3_DECOMP_REC_MAX=<n>` the calls kept a function (1500); `DOD3_AB=decomp` switches between native and lifted in one run, for the functions `DOD3_DECOMP_AB=<name>[,...]` names or else all. The releases are built with these bodies (0.7.3: 250 functions), so these switches work in a release too |
 | `DOD3_SPU_PATCH_HOOK=0`, `DOD3_LZF_MEMO=0` (`DOD3_LZF_MEMO_LOG=1`), `DOD3_MSDSP_NATIVE=0` | one path at a time |
 | `DOD3_MP3_NATIVE=0` | the original SPU MP3 decoder instead of ours, for comparison; `DOD3_MP3_CHECK=1` runs both. Not in a release: both need an SPU lift made with `DOD3_FW_MP3=1` (`tools/lift_spu.sh`) and the firmware's `dev_flash` in `fw/dev_flash`, and the packaging scripts refuse such a build |
 | `DOD3_ZLIB_NATIVE=0` | the SPU zlib task instead of the native inflate |
@@ -398,9 +406,10 @@ buffer of its own for a reused vertex-cache entry under 64 KB),
 engine whole), `RSX_VK_ENCODER=0` (Vulkan: no encoder thread, everything
 encoded at the submit), `RSX_VK_REBIND=1` (Vulkan: every draw sets
 everything), `RSX_VP_FLOW=loop` (a vertex program that only branches forward
-as a loop over its blocks again, not straight-line code: the translucent
-materials' programs, the suspected cause of fire, smoke, blood and dust drawn
-in solid cyan, white, blue and magenta on Intel graphics under Direct3D 12).
+as a loop over its blocks again, not straight-line code, as before 0.7.2:
+the translucent materials' programs, which in that form drew fire, smoke,
+blood and dust in solid cyan, white, blue and magenta on Intel graphics
+under Direct3D 12, issue #41).
 
 Off unless asked for: `RSX_ENCODE_THREAD=1` (Direct3D 12: the command lists
 encoded and submitted on a thread of their own while the walker goes on; not
@@ -459,6 +468,12 @@ runtime's function from then on.
   `DOD3_SETUP_GRAB_AT=<frame>`): the setup driven without a hand on it.
   `DOD3_SETUP_FIND=1` presses Find My Files Automatically on its first page,
   which opens the device setup's pages (below) in its window.
+  `DOD3_SETUP_PAGE=ps5` opens the setup on Prepare for PS5, with
+  `DOD3_SETUP_PS5_PORT=<folder>` as the port's PS5 folder (by default a
+  `PPSA93100` beside the installed game, if it has an `eboot.bin`) and
+  `DOD3_SETUP_PS5_DIR=<folder>` as the folder it writes `PPSA93100` in (by
+  default `ps5` in the install's folder); [CONSOLES.md](CONSOLES.md#a-folder-the-usual-way)
+  has what it writes.
 - The device setup (`src/ui/device_setup.cpp`: the setup of a console, a
   handheld or a phone, which looks for the files instead of asking for them;
   [CONSOLES.md](CONSOLES.md#the-device-setup)) on a desktop build:
