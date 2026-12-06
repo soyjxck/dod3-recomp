@@ -68,12 +68,22 @@ executable when it has no console; the previous run is `dod3.prev.log`.
   `RSX_REPLAY_AB=1` with `--bench` runs every other pass without the
   walker's whole packets (`ps3recomp/runtime/host/rsx_replay.c` lists the
   rest).
+- `rsx_replay <capture> --out <prefix> --from <present> --hold <present> <n>`:
+  that present's frame played n more times, each written
+  (`<prefix>.<present>.h<k>.ppm`): a scene that stands still. What changes
+  from one held frame to the next is the renderer's own doing, which is how
+  to look at a temporal upscaler (`RSX_UPSCALE`, with `RSX_VIEW_CONSTANTS=0,5`
+  for this game): its sub-pixel offsets, and what it makes of them. Without
+  an upscaler the held frames are byte-identical.
 
 ## Frames
 
 - `PS3RECOMP_FRAME_GRAB=<prefix>`: creating `<prefix>.req` makes the game
   write the next presented frame to `<prefix>.ppm` (what autoplay's HUD check
-  and the installer's test hook use). `PS3RECOMP_FRAME_DUMP=<path>` with
+  and the installer's test hook use). A request file that holds a number n
+  asks for the next n presents in a row, `<prefix>.000.ppm` on (Direct3D
+  12; each grab waits for the GPU, so the game's clock runs on between
+  them). `PS3RECOMP_FRAME_DUMP=<path>` with
   `_EVERY` and `_SEQ` dumps frames on a schedule; `RSX_DUMP_FULL=1` at the
   internal resolution. `tools/ppm2png.py` converts a frame.
 - `PS3RECOMP_METAL_WINDOW_GRAB=<prefix>` (macOS): the same request file,
@@ -135,10 +145,20 @@ executable when it has no console; the previous run is `dod3.prev.log`.
   Sharpening: `RSX_UPSCALE_SHARPNESS` (0 to 1, default 0.3) after a vendor's
   upscaler, `RSX_TAA_SHARPNESS` (0 to 1, default 0.5) after the renderer's
   own, `RSX_FSR_SHARPNESS` for FSR 1.0 (stops of less sharpening, 0 the
-  most, default 0.25). `RSX_FRAMEGEN_DEBUG=1` draws the frame generation
-  library's tear lines and reset marks. The log's `[upscaler]` lines name
-  the library in use, with its version and sizes, and say why one was
-  refused.
+  most, default 0.25). `RSX_JITTER_LOG=<frame>` lists, for three frames from
+  that one, the draws that took the sub-pixel offset by target, clip and
+  viewport; `RSX_DEPTH_NOTE_LOG=<present>` says, from that present on, which
+  depth target the engine takes for the scene's and when it keeps a copy of
+  it for the upscaler. `RSX_FRAMEGEN_DEBUG=1` draws the frame generation
+  library's tear lines and reset marks; `RSX_FRAMEGEN_LOG=1` prints, for
+  every frame, whether a frame is generated before it, and its resets;
+  `RSX_FRAMEGEN_DUMP=<prefix>` writes, while the file `<prefix>.on` exists,
+  each frame three times over: as presented (`.real.ppm`), without the
+  game's interface (`.hud.ppm`, what the library moves) and the frame the
+  library made to show before it (`.gen.ppm`). A frame grab never shows a
+  generated frame, and a picture of the window only whichever frame was on
+  screen. The log's `[upscaler]` lines name the library in use, with its
+  version and sizes, and say why one was refused.
 - `DOD3_PERF_OVERLAY=fps|full`: the frame-rate read-out players have
   (PLAYING.md), drawn by the host overlay (`src/ui/overlay.cpp`).
 - `RSX_FP_OVERRIDE_DIR=<dir>`: fragment programs drawn from `<dir>/<fp-struct>.hlsl`
