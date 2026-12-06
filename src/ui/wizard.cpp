@@ -732,16 +732,7 @@ struct Wizard : Kit {
     void page_installing()
     {
         ImGui::Dummy(ImVec2(0, px(10)));
-        const uint64_t d = job.done, t = job.total;
-        std::string rate;
-        if (job.seconds() > 3 && d > 0 && d < t) {
-            const double per_s = d / job.seconds(), left = (t - d) / per_s;
-            char speed[32], sec[8];
-            snprintf(speed, sizeof speed, "%.0f", per_s / 1048576.0);
-            snprintf(sec, sizeof sec, "%02d", (int)left % 60);
-            rate = trf("  \xC2\xB7  {1} MB/s  \xC2\xB7  about {2} min {3} s left", speed, (int)left / 60, sec);
-        }
-        install_progress(job.what(), d, t, rate);
+        install_progress(job.what(), job.done, job.total, job.rate());
         if (job.cancel) para(F.regular, 13, kWarn, tr("Cancelling..."));
     }
 

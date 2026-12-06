@@ -56,6 +56,7 @@ struct InstallJob {
     bool running() const { return thread.joinable(); }
     std::string what() const;   /* the step it is on; "" before the first */
     double seconds() const;     /* since it started */
+    std::string rate() const;   /* "  ·  <speed>  ·  about <time> left", "" in its first seconds */
     void stop();                /* cancelled and waited for: the window closed mid-install */
 
     std::thread thread;

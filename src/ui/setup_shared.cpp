@@ -7,6 +7,7 @@
 
 #include <algorithm>
 
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
@@ -89,6 +90,21 @@ std::string InstallJob::what() const
 double InstallJob::seconds() const
 {
     return std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+}
+
+std::string InstallJob::rate() const
+{
+    using dod3::trf;
+    const uint64_t d = done, t = total;
+    if (seconds() <= 3 || d == 0 || d >= t) return std::string();
+    const double per_s = d / seconds();
+    const int left = (int)((t - d) / per_s);
+    char speed[32], sec[8];
+    snprintf(speed, sizeof speed, "%.0f", per_s / 1048576.0);
+    if (left < 60)   /* (no "0 min") */
+        return trf("  \xC2\xB7  {1} MB/s  \xC2\xB7  about {2} s left", speed, left);
+    snprintf(sec, sizeof sec, "%02d", left % 60);
+    return trf("  \xC2\xB7  {1} MB/s  \xC2\xB7  about {2} min {3} s left", speed, left / 60, sec);
 }
 
 void InstallJob::stop()

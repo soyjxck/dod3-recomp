@@ -1230,10 +1230,6 @@ msgstr "Выберите, где находятся ваши файлы. Пап�
 msgid "Cancelling..."
 msgstr "Отменяется..."
 
-#: src/ui/device_setup.cpp src/ui/wizard.cpp
-msgid "  ·  {1} MB/s  ·  about {2} min {3} s left"
-msgstr "  ·  {1} МБ/с  ·  осталось около {2} мин {3} с"
-
 #: src/ui/device_setup.cpp
 msgid "Leave the device on until it has finished. Cancel takes out the part that is being installed and keeps the parts before it."
 msgstr "Не выключайте устройство до завершения. Отмена убирает устанавливаемую часть и оставляет предыдущие."
@@ -2302,6 +2298,14 @@ msgstr "Качество постобработки"
 #: src/ui/settings_menu.cpp
 msgid "High: depth of field and bloom drawn smoothly above 720p."
 msgstr "«Высокое»: глубина резкости и свечение отрисовываются плавно при разрешении выше 720p."
+
+#: src/ui/setup_shared.cpp
+msgid "  ·  {1} MB/s  ·  about {2} s left"
+msgstr "  ·  {1} МБ/с  ·  осталось около {2} с"
+
+#: src/ui/setup_shared.cpp
+msgid "  ·  {1} MB/s  ·  about {2} min {3} s left"
+msgstr "  ·  {1} МБ/с  ·  осталось около {2} мин {3} с"
 
 #: src/ui/setup_shared.cpp
 msgid "Spanish Translation"

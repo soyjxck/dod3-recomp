@@ -1297,20 +1297,11 @@ struct Device : Kit {
         begin_list("##installing");
         ImGui::Dummy(ImVec2(0, px(18)));
         ImGui::Indent(px(12));
-        const uint64_t d = job.done, t = job.total;
-        std::string rate;
-        if (job.seconds() > 3 && d > 0 && d < t) {
-            const double per_s = d / job.seconds(), left_s = (t - d) / per_s;
-            char speed[32], sec[8];
-            snprintf(speed, sizeof speed, "%.0f", per_s / 1048576.0);
-            snprintf(sec, sizeof sec, "%02d", (int)left_s % 60);
-            rate = trf("  \xC2\xB7  {1} MB/s  \xC2\xB7  about {2} min {3} s left", speed, (int)left_s / 60, sec);
-        }
         const float wr = wrap_right;
         wrap_right = right() - px(20);
         ImGui::BeginChild("##bar", ImVec2(px(CW) - px(40), 0), ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_NavFlattened,
                           ImGuiWindowFlags_NoBackground);
-        install_progress(job.what(), d, t, rate);
+        install_progress(job.what(), job.done, job.total, job.rate());
         ImGui::EndChild();
         ImGui::Dummy(ImVec2(0, px(10)));
         para(F.regular, 14, kDim, tr("Leave the device on until it has finished. Cancel takes out the part that is being "

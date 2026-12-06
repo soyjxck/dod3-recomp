@@ -1225,10 +1225,6 @@ msgstr "Choisissez où se trouvent vos fichiers. Les dossiers contenus dans celu
 msgid "Cancelling..."
 msgstr "Annulation..."
 
-#: src/ui/device_setup.cpp src/ui/wizard.cpp
-msgid "  ·  {1} MB/s  ·  about {2} min {3} s left"
-msgstr "  ·  {1} Mo/s  ·  environ {2} min {3} s restantes"
-
 #: src/ui/device_setup.cpp
 msgid "Leave the device on until it has finished. Cancel takes out the part that is being installed and keeps the parts before it."
 msgstr "Laissez l'appareil allumé jusqu'à la fin. Annuler retire la partie en cours d'installation et garde les précédentes."
@@ -2292,6 +2288,14 @@ msgstr "Qualité du post-traitement"
 #: src/ui/settings_menu.cpp
 msgid "High: depth of field and bloom drawn smoothly above 720p."
 msgstr "Élevée : profondeur de champ et halo plus doux au-delà de 720p."
+
+#: src/ui/setup_shared.cpp
+msgid "  ·  {1} MB/s  ·  about {2} s left"
+msgstr "  ·  {1} Mo/s  ·  environ {2} s restantes"
+
+#: src/ui/setup_shared.cpp
+msgid "  ·  {1} MB/s  ·  about {2} min {3} s left"
+msgstr "  ·  {1} Mo/s  ·  environ {2} min {3} s restantes"
 
 #: src/ui/setup_shared.cpp
 msgid "Spanish Translation"
