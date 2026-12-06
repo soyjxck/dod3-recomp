@@ -25,8 +25,11 @@
 # every file here replaces the player's copy of it.
 #
 # A title links the payload SDK's platform layer and PS5_Vulkan's start-up
-# code, both GPL-3.0: one that is handed to anyone else is under the GPL as a
-# whole. This script makes a title for a console of your own.
+# code, both GPL-3.0-or-later: one that is handed to anyone else is under the
+# GPL as a whole, with its source (THIRD_PARTY_NOTICES.md says where), and
+# carries the GPL's text as LICENSE-GPL-3.0.txt. A title to hand out may be
+# built with DOD3_DECOMP_DIR (native bodies kept outside this repository);
+# their source, exactly as compiled, must then be published with it.
 #
 #   PS5_PAYLOAD_SDK, PS5_VULKAN_DIR   as ps3recomp/tools/ps5/link-title.sh
 #   PS5_DEPS                          where ps3recomp/tools/ps5/build-deps.sh installed
@@ -101,6 +104,12 @@ cp shaders/override/*.hlsl "$app/shaders/override/"
 cp LICENSE "$app/LICENSE.txt"
 cp THIRD_PARTY_NOTICES.md "$app/THIRD_PARTY_NOTICES.md"
 cp ps3recomp/LICENSE "$app/LICENSE-ps3recomp.txt"
+# the GPL's text, from the PS5_Vulkan checkout the title was linked with
+# (THIRD_PARTY_NOTICES.md, "The PlayStation 5 title")
+gpl="${PS5_VULKAN_DIR:?set PS5_VULKAN_DIR to a PS5_Vulkan checkout}/LICENSE"
+grep -q "GNU GENERAL PUBLIC LICENSE" "$gpl" && grep -q "Version 3, 29 June 2007" "$gpl" ||
+  { echo "package_ps5: $gpl is not the GPL-3.0's text"; exit 1; }
+cp "$gpl" "$app/LICENSE-GPL-3.0.txt"
 # how to put it on the console and update it, in plain words (CRLF: it is
 # read on a Windows computer too)
 sed 's/$/\r/' > "$app/README.txt" << 'TXT'
