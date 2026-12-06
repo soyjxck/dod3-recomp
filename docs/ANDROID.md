@@ -35,14 +35,24 @@ cmake -S . -B build-android -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-31 -DANDROID_STL=c++_shared \
     -DCMAKE_PREFIX_PATH=$PWD/deps/android-arm64 -DCMAKE_FIND_ROOT_PATH=$PWD/deps/android-arm64
 cmake --build build-android -- -j6   # the lifted files need about 1.5 GB each
-tools/package_android.sh             # -> dist/dod3-recomp-<version>-android-arm64.apk
+tools/package_android.sh             # -> dist/dod3-recomp-<version>-android-arm64-debug.apk
 ```
 
 The game is `libmain.so`; the app's activity
 (`io.github.soyjxck.dod3recomp.Dod3Activity`, SDL's with the setup's document
 picker added: `src/os/android/java`) loads it and runs `SDL_main`, which is
-`main()` in `src/main.cpp`. The APK is debuggable and signed with the SDK's
-debug key.
+`main()` in `src/main.cpp`. That APK is for testing: debuggable, and signed
+with the SDK's debug key.
+
+`tools/package_android.sh --release` makes the one to publish,
+`dist/dod3-recomp-<version>-android-arm64.apk`: not debuggable, and signed
+with the release key, which is kept outside the repository and named by
+`DOD3_ANDROID_KEYSTORE`, `DOD3_ANDROID_KEY_ALIAS` (default `dod3`) and
+`DOD3_ANDROID_KS_PASS` (`env:<variable>` or `file:<path>`; asked for if not
+given). It refuses to finish if the APK came out debuggable or signed with the
+debug key. Android takes an update only when it is signed with the installed
+app's key, so a test build and a release do not update each other: uninstall
+one (which deletes the installed game) before installing the other.
 
 ## The game's files
 
@@ -131,4 +141,5 @@ emulator's guest then has Vulkan 1.3 with BC textures. Its data partition
   game from an `.iso`.
 - The launcher opens only with `DOD3_LAUNCHER=1` (see above).
 - Touch controls: a controller is needed.
-- Releases: signing and a sideload package (the APK is debuggable and signed with the SDK's debug key).
+- No release yet. A release APK cannot be reached by `run-as`, so its player has no way to
+  edit `dod3.env` (the launcher, `DOD3_SETUP=1`) or to fetch `dod3.log` from the internal storage.

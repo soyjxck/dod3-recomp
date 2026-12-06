@@ -1,13 +1,12 @@
 #!/bin/bash
 # Package an Android build: dist/dod3-recomp-<version>-android-arm64.apk
 #
-#   tools/package_android.sh [build folder]      (default build-android)
+#   tools/package_android.sh [--release] [build folder]      (default build-android)
 #
 # Built from the SDK's own tools, without Gradle: SDL's Java classes (from
 # tools/build_android_deps.sh, the same SDL as libSDL3.so) compiled with javac
 # and d8, the manifest and the assets linked with aapt2, the libraries added,
-# then zipalign and apksigner with the SDK's debug key (~/.android/debug.keystore,
-# made here if it is missing). The activity is SDL's with the device setup's
+# then zipalign and apksigner. The activity is SDL's with the device setup's
 # document picker added (src/os/android/java/.../Dod3Activity.java): it loads
 # libSDL3.so and libmain.so and runs SDL_main, which is main.cpp's main.
 #
@@ -18,10 +17,25 @@
 # (needs Pillow). Nothing from the game: its files go into the app's data
 # folder through the app's own setup (the device setup).
 #
+# Without --release the APK is for testing, dist/...-android-arm64-debug.apk:
+# debuggable (`adb exec-in run-as` reaches its data folder) and signed with the
+# SDK's debug key (~/.android/debug.keystore, made here if it is missing).
+# With --release it is the one to publish: not debuggable, signed with the
+# release key, which is kept outside the repository and named by
+#   DOD3_ANDROID_KEYSTORE   the keystore file
+#   DOD3_ANDROID_KEY_ALIAS  the key in it (default dod3)
+#   DOD3_ANDROID_KS_PASS    its password as apksigner takes one: env:<variable>
+#                           or file:<path> (default stdin, asked for)
+# Android installs an update only if it is signed with the same key as the
+# installed app, so that key is the app's for good: a lost key means players
+# uninstall (which deletes the installed game) to get the next release.
+#
 # ANDROID_HOME picks the SDK (default ~/Library/Android/sdk); JAVA_HOME a JDK 17
 # or newer (default Homebrew's openjdk@17).
 set -euo pipefail
 cd "$(dirname "$0")/.."
+release=0
+if [ "${1:-}" = --release ]; then release=1; shift; fi
 build=${1:-build-android}
 SDK=${ANDROID_HOME:-$HOME/Library/Android/sdk}
 export JAVA_HOME=${JAVA_HOME:-/opt/homebrew/opt/openjdk@17}
@@ -39,6 +53,7 @@ maj=$(awk '/DOD3_VER_MAJOR/{print $3}' "$vh"); min=$(awk '/DOD3_VER_MINOR/{print
 ver="v$maj.$min.$pat-alpha"
 code=$((maj * 10000 + min * 100 + pat))
 name=dod3-recomp-$ver-android-arm64
+if [ $release = 1 ]; then out=dist/$name.apk; dbg=; else out=dist/$name-debug.apk; dbg=--debug-mode; fi
 work=$build/apk
 rm -rf "$work"
 mkdir -p "$work/classes" "$work/dex" "$work/assets/shaders/override" "$work/lib/arm64-v8a" dist
@@ -145,9 +160,9 @@ cat > "$res/mipmap-anydpi-v26/ic_launcher.xml" <<'RES'
 </adaptive-icon>
 RES
 "$BT/aapt2" compile --dir "$res" -o "$work/res.zip"
-# Debuggable while there is no installer: `adb exec-in run-as <the app>` is
-# how the game's files reach the app's internal storage (docs/ANDROID.md).
-"$BT/aapt2" link --manifest "$work/AndroidManifest.xml" -I "$PLATFORM/android.jar" --debug-mode \
+# The test build is debuggable: `adb exec-in run-as <the app>` reaches its
+# internal storage (docs/ANDROID.md); the release is not.
+"$BT/aapt2" link --manifest "$work/AndroidManifest.xml" -I "$PLATFORM/android.jar" $dbg \
     --min-sdk-version 31 --target-sdk-version 36 -A "$work/assets" -o "$work/base.apk" "$work/res.zip"
 
 # ---- libraries ------------------------------------------------------------------
@@ -170,14 +185,32 @@ cp "$work/base.apk" "$work/unsigned.apk"
 (cd "$work" && zip -q -X -r "unsigned.apk" lib)
 
 # ---- align and sign ---------------------------------------------------------------
-ks=$HOME/.android/debug.keystore
-if [ ! -f "$ks" ]; then
-    mkdir -p "$HOME/.android"
-    "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$ks" -storepass android -alias androiddebugkey \
-        -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-fi
 "$BT/zipalign" -f -P 16 4 "$work/unsigned.apk" "$work/aligned.apk"
-"$BT/apksigner" sign --ks "$ks" --ks-pass pass:android --key-pass pass:android \
-    --out "dist/$name.apk" "$work/aligned.apk"
-"$BT/apksigner" verify "dist/$name.apk"
-ls -la "dist/$name.apk"
+rm -f "$out" "$out.idsig"
+if [ $release = 1 ]; then
+    ks=${DOD3_ANDROID_KEYSTORE:-}
+    [ -f "$ks" ] || { echo "package_android --release: DOD3_ANDROID_KEYSTORE must name the release keystore"; exit 1; }
+    pass=${DOD3_ANDROID_KS_PASS:-stdin}
+    case $pass in env:* | file:* | stdin) ;;
+        *) echo "package_android --release: DOD3_ANDROID_KS_PASS is env:<variable> or file:<path>"; exit 1 ;;
+    esac
+    "$BT/apksigner" sign --ks "$ks" --ks-key-alias "${DOD3_ANDROID_KEY_ALIAS:-dod3}" --ks-pass "$pass" \
+        --out "$out" "$work/aligned.apk"
+else
+    ks=$HOME/.android/debug.keystore
+    if [ ! -f "$ks" ]; then
+        mkdir -p "$HOME/.android"
+        "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$ks" -storepass android -alias androiddebugkey \
+            -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+    fi
+    "$BT/apksigner" sign --ks "$ks" --ks-pass pass:android --key-pass pass:android --out "$out" "$work/aligned.apk"
+fi
+"$BT/apksigner" verify --print-certs "$out" | tee "$work/certs.txt"
+if [ $release = 1 ]; then
+    # never publish a test build: no debug key, not debuggable
+    if grep -q 'CN=Android Debug' "$work/certs.txt" || "$BT/aapt2" dump badging "$out" | grep -q application-debuggable; then
+        rm -f "$out" "$out.idsig"
+        echo "package_android --release: the APK came out debuggable or signed with the debug key"; exit 1
+    fi
+fi
+ls -la "$out"
