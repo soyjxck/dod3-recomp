@@ -174,6 +174,16 @@ stack each thread has used; `PAD_FILE` takes button presses
 (`tools/autoplay.sh`) and `PS3RECOMP_FRAME_GRAB` gives frames
 (`docs/DEBUGGING.md`).
 
+The launcher and the device setup come first, as on a console. They read the
+console's pad, not the game's: `PS3_CONSOLE_PAD_FILE=<file>` presses it (a
+line with a mask of the same buttons, `echo 0x4000 > file` for Cross; the
+file is emptied when the press is taken), and `DOD3_SETUP_GRAB=<prefix>`
+gives their pages as pictures (`<prefix>.req` asks for `<prefix>.ppm`).
+`DOD3_LAUNCHER=0` in the environment starts the game at once. This build
+keeps its command line, which a console's does not have: `dod3 --selftest`
+and `dod3 --scan <folder>` try the device setup's scan and the console's
+side of it ([below](#the-device-setup)).
+
 ### PlayStation 5
 
 The toolchain is the one `ps3recomp/docs/PS5.md` describes (the payload SDK
