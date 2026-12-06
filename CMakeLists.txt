@@ -437,7 +437,11 @@ elseif(DOD3_HOST_CONSOLE)
         ${IMGUI_SOURCES})
     set_property(SOURCE "${IMGUI_DIR}/backends/imgui_impl_vulkan.cpp" APPEND PROPERTY
                  COMPILE_DEFINITIONS IMGUI_IMPL_VULKAN_NO_PROTOTYPES)
-    if(PS3RECOMP_VULKAN_INCLUDE_DIR)
+    # The driver's Vulkan headers, where they are not in a folder the compiler
+    # looks in by itself: named again, /usr/include comes before the C++
+    # library's headers, which then do not find the C library's.
+    if(PS3RECOMP_VULKAN_INCLUDE_DIR AND
+       NOT PS3RECOMP_VULKAN_INCLUDE_DIR IN_LIST CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES)
         set_property(SOURCE "${IMGUI_DIR}/backends/imgui_impl_vulkan.cpp"
                             "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/ui_console.cpp"
                      APPEND PROPERTY INCLUDE_DIRECTORIES "${PS3RECOMP_VULKAN_INCLUDE_DIR}")
