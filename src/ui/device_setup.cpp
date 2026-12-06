@@ -992,7 +992,9 @@ struct Device : Kit {
             r.dim = true, r.min_h = kSmallRowH;
             r.mark = kDotMark, r.mark_col = gone ? kFaint : cut ? kWarn : kDim;
             r.title = rt.label;
-            r.lines.push_back({ rt.own ? folder.shown : shown(rt.id), kDim, true });
+            /* its path; a source that is not a path has nothing to show but its name, which is the title */
+            if (rt.own ? !folder.shown.empty() : source_is_path(rt.id))
+                r.lines.push_back({ rt.own ? folder.shown : shown(rt.id), kDim, true });
             if (gone && scanned) r.word = tr("Not there"), r.word_col = kFaint;
             if (cut && scanned) {
                 r.word = tr("Cut short"), r.word_col = kWarn;
@@ -1084,7 +1086,7 @@ struct Device : Kit {
             r.lines.push_back({ (game ? std::string(game_kind(f)) : std::string(tr("Package"))) + kMid +
                                     size_text(f.src.bytes) + kMid + f.where,
                                 kDim });
-            r.lines.push_back({ shown(f.id), kFaint, true });
+            if (source_is_path(f.id)) r.lines.push_back({ shown(f.id), kFaint, true });   /* (else its name, again) */
             if (r.chosen || (i == 0 && !installed && !by_id(cands, pick))) focus_next();
             ImGui::PushID((int)i);
             if (row("##cand", r)) {
