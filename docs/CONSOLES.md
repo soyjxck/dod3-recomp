@@ -404,6 +404,14 @@ phone's camera cutout (the window's safe area: `ui_set_safe_insets` in
 `src/ui/ui.h`, which the window layer calls), and a phone's Back is their
 Back.
 
+A screen under 560 units high is a compact one: a phone held sideways is
+about 914 x 411 units. There the head is one line shorter, the rows are
+lower (never under 52 units), the install folder's path is in the head only,
+and the foot is one line of buttons with its sentence beside them: Rescan,
+Look in Another Folder and Pick Files are a line of the list itself, under
+the rows that ask for a file while one is missing and at the list's end
+otherwise.
+
 The touch rules are the launcher's too, wherever a press comes from a touch
 screen. In Steam's game mode the touch screen can arrive as a plain mouse,
 so there (`GAMESCOPE_WAYLAND_DISPLAY` set, `XDG_CURRENT_DESKTOP=gamescope` or

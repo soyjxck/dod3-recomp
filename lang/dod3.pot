@@ -1272,18 +1272,18 @@ msgid "The game is installed, so the files it was installed from are not needed 
 msgstr ""
 
 #: src/ui/device_setup.cpp
+msgid "{1} file, {2}, would be deleted for good."
+msgid_plural "{1} files, {2}, would be deleted for good."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/device_setup.cpp
 msgid "{1} freed"
 msgstr ""
 
 #: src/ui/device_setup.cpp
 msgid "{1} file could not be deleted."
 msgid_plural "{1} files could not be deleted."
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/ui/device_setup.cpp
-msgid "{1} file, {2}, would be deleted for good."
-msgid_plural "{1} files, {2}, would be deleted for good."
 msgstr[0] ""
 msgstr[1] ""
 

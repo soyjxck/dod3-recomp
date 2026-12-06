@@ -1272,6 +1272,12 @@ msgid "The game is installed, so the files it was installed from are not needed 
 msgstr "Le jeu est installé : les fichiers à partir desquels il a été installé ne sont plus nécessaires. Désactivez ceux que vous voulez garder."
 
 #: src/ui/device_setup.cpp
+msgid "{1} file, {2}, would be deleted for good."
+msgid_plural "{1} files, {2}, would be deleted for good."
+msgstr[0] "{1} fichier, {2}, serait supprimé définitivement."
+msgstr[1] "{1} fichiers, {2}, seraient supprimés définitivement."
+
+#: src/ui/device_setup.cpp
 msgid "{1} freed"
 msgstr "{1} libérés"
 
@@ -1280,12 +1286,6 @@ msgid "{1} file could not be deleted."
 msgid_plural "{1} files could not be deleted."
 msgstr[0] "{1} fichier n'a pas pu être supprimé."
 msgstr[1] "{1} fichiers n'ont pas pu être supprimés."
-
-#: src/ui/device_setup.cpp
-msgid "{1} file, {2}, would be deleted for good."
-msgid_plural "{1} files, {2}, would be deleted for good."
-msgstr[0] "{1} fichier, {2}, serait supprimé définitivement."
-msgstr[1] "{1} fichiers, {2}, seraient supprimés définitivement."
 
 #: src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
 msgid "The part that was being installed has been taken out again; the parts before it stay."

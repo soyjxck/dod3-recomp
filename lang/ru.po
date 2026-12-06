@@ -1278,6 +1278,13 @@ msgid "The game is installed, so the files it was installed from are not needed 
 msgstr "Игра установлена, поэтому файлы, из которых она устанавливалась, больше не нужны. Снимите отметку с тех, что хотите оставить."
 
 #: src/ui/device_setup.cpp
+msgid "{1} file, {2}, would be deleted for good."
+msgid_plural "{1} files, {2}, would be deleted for good."
+msgstr[0] "Будет безвозвратно удалён {1} файл, {2}."
+msgstr[1] "Будут безвозвратно удалены {1} файла, {2}."
+msgstr[2] "Будут безвозвратно удалены {1} файлов, {2}."
+
+#: src/ui/device_setup.cpp
 msgid "{1} freed"
 msgstr "Освобождено {1}"
 
@@ -1287,13 +1294,6 @@ msgid_plural "{1} files could not be deleted."
 msgstr[0] "Не удалось удалить {1} файл."
 msgstr[1] "Не удалось удалить {1} файла."
 msgstr[2] "Не удалось удалить {1} файлов."
-
-#: src/ui/device_setup.cpp
-msgid "{1} file, {2}, would be deleted for good."
-msgid_plural "{1} files, {2}, would be deleted for good."
-msgstr[0] "Будет безвозвратно удалён {1} файл, {2}."
-msgstr[1] "Будут безвозвратно удалены {1} файла, {2}."
-msgstr[2] "Будут безвозвратно удалены {1} файлов, {2}."
 
 #: src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
 msgid "The part that was being installed has been taken out again; the parts before it stay."

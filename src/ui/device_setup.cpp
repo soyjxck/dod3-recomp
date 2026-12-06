@@ -448,7 +448,7 @@ struct Device : Kit {
     void header(const char* heading, const std::string& sub, const std::string& path = std::string())
     {
         ImDrawList* dl = ImGui::GetWindowDrawList();
-        const float y0 = safe_t + px(compact ? 10 : 30);
+        const float y0 = safe_t + px(compact ? 8 : 30);
         if (!compact) {
             tracked(dl, F.semibold, 12, ImVec2(left(), y0), kDim, "DRAKENGARD 3 RECOMPILED", 3.0f);
             const float w = tracked_width(F.semibold, 12, "DRAKENGARD 3 RECOMPILED", 3.0f);
@@ -456,18 +456,18 @@ struct Device : Kit {
                         trf("Version {1}  \xC2\xB7  Setup", DOD3_VERSION_SHOWN).c_str());
         }
         const float hy = compact ? y0 : y0 + px(20);
-        dl->AddText(F.display, px(compact ? 24 : 30), ImVec2(left(), hy), kText, heading);
+        dl->AddText(F.display, px(compact ? 22 : 30), ImVec2(left(), hy), kText, heading);
         if (!sub.empty()) {
             const std::string line = fit_line(F.regular, px(14), sub, px(CW));
-            dl->AddText(F.regular, px(14), ImVec2(left(), hy + px(compact ? 28 : 40)), kDim, line.c_str());
+            dl->AddText(F.regular, px(14), ImVec2(left(), hy + px(compact ? 26 : 40)), kDim, line.c_str());
         }
-        const float base_top = compact ? 66.0f : 116.0f;
+        const float base_top = compact ? 58.0f : 116.0f;
         top = base_top;
         if (!path.empty()) {
             const float h = F.medium->CalcTextSizeA(px(15), FLT_MAX, px(CW), path.c_str()).y;
-            dl->AddText(F.medium, px(15), ImVec2(left(), safe_t + px(base_top) - px(compact ? 10 : 6)), kText, path.c_str(), nullptr,
+            dl->AddText(F.medium, px(15), ImVec2(left(), safe_t + px(base_top) - px(6)), kText, path.c_str(), nullptr,
                         px(CW));
-            top = base_top + h / s + (compact ? -6.0f : 4.0f);
+            top = base_top + h / s + (compact ? -2.0f : 4.0f);
         }
     }
 
@@ -478,10 +478,11 @@ struct Device : Kit {
         const ImVec2 p0(left() - px(16), safe_t + px(top)), p1(right() + px(16), bottom() - px(foot));
         dl->AddRectFilled(p0, p1, kPanel, px(18));
         dl->AddRect(p0, p1, kLine, px(18));
-        ImGui::SetCursorScreenPos(ImVec2(left(), p0.y + px(12)));
+        const float in = px(compact ? 8 : 12);   /* the panel's own edge, above and under the list */
+        ImGui::SetCursorScreenPos(ImVec2(left(), p0.y + in));
         ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, px(14));
         if (page_new) ImGui::SetNextWindowScroll(ImVec2(0, 0));
-        ImGui::BeginChild(id, ImVec2(px(CW) + px(12), p1.y - p0.y - px(24)), ImGuiChildFlags_NavFlattened,
+        ImGui::BeginChild(id, ImVec2(px(CW) + px(12), p1.y - p0.y - 2 * in), ImGuiChildFlags_NavFlattened,
                           ImGuiWindowFlags_NoBackground);
         drag_scroll();
     }
@@ -528,7 +529,9 @@ struct Device : Kit {
             heights.push_back(h);
             text_h += px(3) + h;
         }
-        const float h = std::max(px(r.min_h), text_h + px(26));
+        /* (a compact screen: lower rows, still a finger's height and more) */
+        const float least = !compact ? r.min_h : r.min_h >= kRowH ? 56.0f : 52.0f;
+        const float h = std::max(px(least), text_h + px(compact ? 18 : 26));
         const ImVec2 p = ImGui::GetCursorScreenPos();
         if (focus_first) {
             ImGui::SetKeyboardFocusHere();
@@ -685,11 +688,53 @@ struct Device : Kit {
         return (compact ? 10.0f : 28.0f) + kButtonH + (two ? kButtonH + 8 : 0) + (note ? (compact ? 24 : 30) : 0) +
                (compact ? 10 : 14);
     }
-    /* a line above the buttons; at its right, while the focus is in the
-     * list, how a pad gets from there to the buttons */
-    void foot_note(const std::string& t, ImU32 col, float foot_h)
+    /* Buttons inside the list, on a line of their own (more lines where one
+     * is too short): where a compact screen has no room for them in the
+     * foot. The index pressed, or -1. */
+    int list_buttons(const std::vector<Btn>& bs)
+    {
+        /* (a little in from the list's edge: the focus is drawn around a button, and the list cuts what is outside it) */
+        const float gap = px(10), x0 = ImGui::GetCursorScreenPos().x + px(4), wmax = px(CW) - px(16);
+        float x = x0, y = ImGui::GetCursorScreenPos().y + px(4);
+        int pressed = -1, n = 0;
+        for (const Btn& b : bs) {
+            const float w = std::max(px(120), button_width(b.label));
+            if (x > x0 && x + w > x0 + wmax) {
+                x = x0;
+                y += px(kButtonH) + px(8);
+            }
+            ImGui::SetCursorScreenPos(ImVec2(x, y));
+            if (button(b.label, w / s, b.kind, b.enabled, kButtonH)) pressed = n;
+            n++;
+            x += w + gap;
+        }
+        ImGui::SetCursorScreenPos(ImVec2(x0 - px(4), y + px(kButtonH)));
+        ImGui::Dummy(ImVec2(0, px(8)));
+        return pressed;
+    }
+    /* A line above the buttons; at its right, while the focus is in the
+     * list, how a pad gets from there to the buttons. On a compact screen,
+     * where the foot has only the buttons at its right (`beside`), the line
+     * is at their left on their own level, and takes no height. */
+    void foot_note(const std::string& t, ImU32 col, float foot_h, const std::vector<Btn>* beside = nullptr)
     {
         ImDrawList* dl = ImGui::GetWindowDrawList();
+        if (compact && beside) {
+            float used = 0;
+            for (const Btn& b : *beside) used += std::max(px(120), button_width(b.label)) + px(10);
+            const float room = px(CW) - used - px(10);
+            const std::string line = fit_line(F.regular, px(14), t, room);
+            const ImVec2 ts = text_size(F.regular, 14, line.c_str());
+            const float y = bottom() - px(10) - px(kButtonH) / 2;
+            dl->AddText(F.regular, px(14), ImVec2(left(), y - ts.y / 2), col, line.c_str());
+            if (in_list) {   /* (the pad's way to the buttons, where the line leaves room for it) */
+                const char* hint = tr("Right: to the buttons");
+                const ImVec2 hs = text_size(F.regular, 13, hint);
+                if (ts.x + px(24) + hs.x <= room)
+                    dl->AddText(F.regular, px(13), ImVec2(left() + room - hs.x, y - hs.y / 2), kDim, hint);
+            }
+            return;
+        }
         float room = px(CW);
         if (in_list) {
             const char* hint = tr("Right: to the buttons");
@@ -733,17 +778,32 @@ struct Device : Kit {
      * has to say of its pickers. */
     void where_lines(Row& r, const char* to_folder, const char* no_folder, ImU32 col, ImU32 path_col)
     {
-        if (!folder.shown.empty()) {
+        if (folder.shown.empty()) {
+            r.lines.push_back({ no_folder, col });
+        } else if (compact) {
+            /* the path is in the page's head, a few lines above: the sentence that led to it ends here */
+            std::string t = to_folder;
+            if (!t.empty() && t.back() == ':') {
+                t.pop_back();
+                while (!t.empty() && t.back() == ' ') t.pop_back();   /* (French's space before it) */
+                t += '.';
+            }
+            r.lines.push_back({ t, col });
+        } else {
             r.lines.push_back({ to_folder, col });
             r.lines.push_back({ folder.shown, path_col });   /* (whole: it wraps, where a path elsewhere gives way in its middle) */
-        } else
-            r.lines.push_back({ no_folder, col });
+        }
+        /* what the platform has to say of its pickers: once, in the first row that asks for a file */
+        if (hint_given) return;
+        hint_given = true;
         for (DevicePick what : { DevicePick::Folder, DevicePick::Files }) {
             std::string hint = what == DevicePick::Files && !device_can_pick(what) ? std::string() : device_pick_hint(what);
             if (const char* e = getenv("DOD3_DEVICE_PICK_HINT"); e && what == DevicePick::Folder) hint = e;   /* a test's */
             if (!hint.empty()) r.lines.push_back({ hint, kDim });
         }
     }
+    bool hint_given = false;   /* this frame: a row has the platform's sentence about its pickers */
+    int list_pressed = -1;     /* this frame: the button of the list's own line that was pressed (a compact screen) */
 
     /* the game's row or the update's */
     void need_row(const char* id, const char* title, SourceKind kind, const std::vector<Found>& cands,
@@ -818,7 +878,15 @@ struct Device : Kit {
 
     void page_files(const FilesState& st)
     {
-        foot = foot_for(st.lefts, st.rights, true);
+        /* A compact screen has no room for a second line of buttons, or for a
+         * line of text above them: Rescan, Look in Another Folder and Pick
+         * Files are a line of the list -- under the rows that ask for a file
+         * while one is missing, at the list's end otherwise -- and the foot's
+         * text is beside its buttons. */
+        foot = compact ? foot_for({}, st.rights, false) : foot_for(st.lefts, st.rights, true);
+        hint_given = false;
+        list_pressed = -1;
+        const bool asks = need_game() || need_update();
         begin_list("##files");
         /* the focus: Install or Play when one can be pressed, else the first row */
         if (!(st.can || (st.ready && !st.any))) focus_next();
@@ -846,6 +914,7 @@ struct Device : Kit {
                         "install folder:"),
                      tr("Put the update package, UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg, on this "
                         "device, then point at it with the buttons below."));
+        if (compact && asks) list_pressed = list_buttons(st.lefts);
 
         section(tr("DLC"));
         if (dlcs.empty()) {
@@ -936,6 +1005,10 @@ struct Device : Kit {
             row("##root", r);
             ImGui::PopID();
         }
+        if (compact && !asks) {
+            ImGui::Dummy(ImVec2(0, px(6)));
+            list_pressed = list_buttons(st.lefts);
+        }
         end_list();
     }
 
@@ -944,27 +1017,31 @@ struct Device : Kit {
         const bool ready = st.ready, any = st.any, fits = st.fits;
         const uint64_t need = st.need, space = st.space;
         const std::vector<Btn>&lefts = st.lefts, &rights = st.rights;
+        const std::vector<Btn>* beside = compact ? &rights : nullptr;
         /* what the foot says: the picker, the scan, or the space */
         if (picking)
-            foot_note(tr("Choose in the window that has opened."), kDim, foot);
+            foot_note(tr("Choose in the window that has opened."), kDim, foot, beside);
         else if (scanning)
             foot_note(tr("Looking for your files...") + std::string("  ") +
                           trnf(progress.looked.load(), "{1} file looked at", "{1} files looked at", progress.looked.load()),
-                      kDim, foot);
+                      kDim, foot, beside);
         else if (!fits)
-            foot_note(trf("Not enough space. Free {1}, or install fewer DLC packs.", size_text(need - space)), kErr, foot);
+            foot_note(trf("Not enough space. Free {1}, or install fewer DLC packs.", size_text(need - space)), kErr,
+                      foot, beside);
         else if (scanned && (need_game() || need_update()))
             foot_note(folder.shown.empty() ? tr("Point at the missing files with the buttons below.")
                                            : tr("Copy the missing files, then press Rescan."),
-                      kDim, foot);
+                      kDim, foot, beside);
         else if (any)
             foot_note(space ? trf("Needs {1}; {2} free.", size_text(need), size_text(space))
                             : trf("Needs {1}.", size_text(need)),
-                      kDim, foot);
+                      kDim, foot, beside);
         else if (ready)
-            foot_note(tr("Everything found is installed already."), kDim, foot);
-        const int b = buttons(lefts, rights);
+            foot_note(tr("Everything found is installed already."), kDim, foot, beside);
         const int nl = (int)lefts.size();
+        /* the buttons: on a compact screen the left ones were a line of the list */
+        int b = compact ? buttons({}, rights) : buttons(lefts, rights);
+        if (compact) b = list_pressed >= 0 ? list_pressed : b < 0 ? -1 : b + nl;
         int result = kGoOn;
         if (b == 0) start_scan();
         if (b == 1) open_browse();
@@ -1123,7 +1200,7 @@ struct Device : Kit {
     {
         const std::vector<Btn> rights = { { .label = tr("Cancel") },
                                           { .label = tr("Look Here"), .kind = ButtonKind::Main, .enabled = !trail.empty() } };
-        foot = foot_for({}, rights, true);
+        foot = foot_for({}, rights, !compact);
         begin_list("##browse");
         focus_next();
         if (trail.empty()) {
@@ -1179,7 +1256,7 @@ struct Device : Kit {
         if (!trail.empty())
             foot_note(trnf(files_here, "{1} file in this folder; the folders inside it are looked through too.",
                            "{1} files in this folder; the folders inside it are looked through too.", files_here),
-                      kDim, foot);
+                      kDim, foot, compact ? &rights : nullptr);
         const int b = buttons({}, rights);
         if (b == 1) {
             add_root(trail.back().id);
@@ -1262,7 +1339,8 @@ struct Device : Kit {
             lefts.push_back({ .label = tr("Delete the Files Switched On"), .kind = ButtonKind::Danger });
         const std::vector<Btn> rights = { { .label = tr("Add More") },
                                           { .label = tr("Play"), .kind = ButtonKind::Main, .focus = true } };
-        foot = foot_for(lefts, rights, !lefts.empty());
+        /* (a compact screen: what would be deleted is said in the list, under the switches, not above the buttons) */
+        foot = foot_for(lefts, rights, !lefts.empty() && !compact);
         begin_list("##done");
         {
             Row r;
@@ -1307,6 +1385,15 @@ struct Device : Kit {
                     n++;
                 }
             }
+            if (compact && n) {
+                ImGui::Dummy(ImVec2(0, px(2)));
+                ImGui::Indent(px(6));
+                para(F.regular, 14, kDim,
+                     trnf(n, "{1} file, {2}, would be deleted for good.", "{1} files, {2}, would be deleted for good.",
+                          n, size_text(ticked))
+                         .c_str());
+                ImGui::Unindent(px(6));
+            }
         } else if (erased) {
             Row r;
             r.dim = true, r.min_h = kSmallRowH;
@@ -1330,7 +1417,7 @@ struct Device : Kit {
         }
         end_list();
         erase_ticked = n;
-        if (n && !lefts.empty())
+        if (n && !lefts.empty() && !compact)
             foot_note(trnf(n, "{1} file, {2}, would be deleted for good.", "{1} files, {2}, would be deleted for good.", n,
                            size_text(ticked)),
                       kDim, foot);
