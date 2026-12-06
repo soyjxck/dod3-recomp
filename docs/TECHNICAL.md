@@ -224,35 +224,54 @@ SPIR-V). What this game needed from the engine:
   executable, or the app's Resources) when High or HDR is on at start;
   `tools/make_postfx_override.py` writes the file again from a translation
   dump when the decompiler changes, and its DXBC ships with the cache.
-- **HDR** (`RSX_HDR`): where the display has HDR on -- D3D12: DXGI's colour
-  space for the output under the window, read with Windows' SDR white level
-  and the display's peak by `rsx_hdr_display.c`; Vulkan: the same, with the
-  surface's HDR formats; Metal: the screen's EDR headroom -- the swap chain
-  is scRGB FP16 (Vulkan falls back to HDR10 where the driver has no scRGB;
-  Metal is extended linear sRGB) and the present pass (`kPresentHdrHLSL`; on
-  Metal its MSL in `rsx_metal_backend.m`) decodes the frame with a 2.2 power
-  before its area average and scales it to the paper white: 203 nits unless
-  `RSX_HDR_WHITE` says otherwise (on Metal the system's SDR white). The
-  highlights come from the override above. For each pixel it works out an
-  HDR version (`hdr_graded`, after the way Luma's Unreal Engine 3 ports
-  grade): the scene and its bloom through the title's own encode with
-  nothing clipped; up to three quarters of white that is the SDR pixel, and
-  a brighter one is scaled down into the last quarter, graded through the
-  title's colour table there and scaled back up. Its second output writes
-  that to a host-only plane, which a pipeline gets as a second target only
-  while HDR is on. On D3D12 and Vulkan the plane is two 32-bit words a pixel:
-  the HDR colour as RGB9E5 and the 8-bit colour that went to the frame. The
-  present shows the plane's colour where the frame still holds that colour
-  (so the HUD drawn over it stays at white), keeps as much of the bright
-  light's own hue as `RSX_HDR_HUE` says (the rest is the SDR picture's
-  whitening), and above a shoulder at a third of the display's peak rolls
-  the brightest channel off toward the peak on the PQ curve. On Metal the
+- **HDR** (`RSX_HDR`; Picture Settings in the launcher and the in-game
+  settings; since 0.6.0): the title draws an SDR picture, and the HDR is
+  made from two things, that picture and the light the title clipped. Where
+  the display has HDR on -- D3D12: DXGI's colour space for the output under
+  the window, read with Windows' SDR white level and the display's peak by
+  `rsx_hdr_display.c`; Vulkan: the same, with the surface's HDR formats;
+  Metal: the screen's EDR headroom -- the swap chain is scRGB FP16 (Vulkan
+  falls back to HDR10, BT.2020 and the PQ curve, where the driver has no
+  scRGB; Metal is extended linear sRGB). The present pass
+  (`kPresentHdrHLSL` in `rsx_present_passes.h`; on Metal its MSL in
+  `rsx_metal_backend.m`) decodes each pixel of the frame with a 2.2 power,
+  what an SDR display shows it with (`RSX_HDR_GAMMA=srgb`: the sRGB curve,
+  which is how Windows composes an SDR window and lifts its shadows), and
+  scales it to the paper white: `RSX_HDR_WHITE` nits, else 203 (BT.2408's
+  reference white), `windows` for Windows' SDR content brightness; on Metal
+  the system's SDR white. Each pixel is resolved before the pass filters to
+  the window's size.
+  The highlights come from the override above, which `src/main.cpp` hands
+  over when HDR is on at start. For each pixel it works out an HDR version
+  (`hdr_graded`, after the way Luma's Unreal Engine 3 ports grade): the
+  scene and its bloom through the title's own encode with nothing clipped,
+  decoded with the same 2.2; where the brightest channel is at most three
+  quarters of white that is the SDR pixel, and a brighter one is scaled down
+  into the last quarter on a smooth shoulder, graded through the title's
+  colour table there and scaled back up, so the grade's colour is kept and
+  the light above white is not lost. Its second output writes that to a
+  host-only plane, which the pipeline gets as a second target only while
+  HDR is on (`RSX_HDR_HIGHLIGHTS=0`: never). On D3D12 and Vulkan the plane
+  is packed, two 32-bit words a pixel (R32G32 uint,
+  `RSX_HDR_PLANE_PACKED`): the HDR colour as RGB9E5 and the 8-bit colour
+  that went to the frame. The present shows the plane's colour where the
+  frame still holds that colour, within a few levels (so the HUD and menus
+  drawn over it stay at the paper white), and keeps as much of the bright
+  light's own hue as `RSX_HDR_HUE` says, 0 to 1, default 0.5: between the
+  frame pixel's colour at the plane's luminance (the SDR picture's
+  whitening, 0) and the plane's colour (1). Above a shoulder at a third of
+  the peak (at least the paper white, at most nine tenths of the peak) the
+  brightest channel rolls off toward the peak on the PQ curve, the hue
+  kept; the peak is `RSX_HDR_PEAK` nits, else the display's. On Metal the
   plane is FP16 (the frame's colour, and how many times brighter the HDR
-  version is) and the roll-off starts at half the peak, or at the paper
-  white if that is higher; Metal binds
-  attachments per pass, so there those draws get a pass of their own.
-  The display is checked again as the game runs (HDR switched in Windows,
-  the window moved).
+  version is), there is no hue setting, and the roll-off starts at half the
+  peak, or at the paper white if that is higher; Metal binds attachments
+  per pass, so there those draws get a pass of their own.
+  `RSX_HDR_DEBUG=1` shows the plane as bands of brightness. The settings
+  are read again when a settings page changes them, and the display is
+  checked again as the game runs (HDR switched in Windows, the window
+  moved). The temporal upscalers and frame generation are given the HDR
+  picture (in their HDR modes); FSR 1.0 is not used while HDR is on.
 - **Upscaling** (`RSX_UPSCALE`, D3D12): the scene is drawn smaller than the
   frame (`RSX_SCALE` stays the frame's size, `RSX_UPSCALE_QUALITY` the
   fraction), and the title's composite (the first draw of a frame into the
