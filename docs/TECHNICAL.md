@@ -8,7 +8,10 @@ command stream goes through the toolkit's draw engine to Direct3D 12, Metal
 or Vulkan. What this repository adds is the port: the runner, the pieces of
 the game's own code done natively where the lifted version was too slow, the
 settings menu, the installer, and the toolkit changes in the `ps3recomp/`
-fork.
+fork. The `decomp/` submodule adds hand-written bodies for some of the
+busiest lifted functions ([below](#native-bodies-the-decomp)). The same
+code is built for Windows, macOS, Linux, Android and, as a homebrew title,
+the PlayStation 5 ([ANDROID.md](ANDROID.md), [CONSOLES.md](CONSOLES.md)).
 
 ## The runner (`src/main.cpp`)
 
@@ -151,6 +154,42 @@ gives the SPU's result bit for bit except at the top of the range, where the
 exact integer path is taken. It is two to five times as fast as the lifted
 form. It needs AVX2 and FMA: on a processor without them, in a NoAVX2 build
 and with `PS3_SPU_REGIONS=0` the lifted code runs instead.
+
+## Native bodies (the decomp)
+
+Where a hot function's cost is the lifted form itself -- one line of C++ an
+instruction, the guest's registers and memory as the lifter keeps them -- it
+can have a hand-written body: C++ that does what the lifted code does, to
+the bit, in less time. It is not a matching decompilation; the measure is
+the same results. The bodies are the
+[dod3-decomp](https://github.com/soyjxck/dod3-decomp) repository (MIT), the
+`decomp/` submodule, built in with `-DDOD3_DECOMP=ON`
+([BUILDING.md](BUILDING.md#native-bodies-the-decomp)). 0.7.3 builds 250 of
+them, mostly the script interpreter, animation and skeletal meshes,
+particles, actors and pawns, collision, lights and shadows, and the render
+thread's passes and draw state; every release is built with them.
+
+- **The hook.** At configure time the submodule's `tools/gen.py` writes a
+  copy of the lift in which each function with a body is renamed
+  `func_<addr>_lifted`, and a hook `func_<addr>` in its place
+  (`src/cpu/decomp.h`): it runs the native body, the lifted one, both
+  compared, or either by turns with the clock on them, as `DOD3_DECOMP`
+  says (`src/cpu/decomp.cpp`, [DEBUGGING.md](DEBUGGING.md#the-native-paths-and-their-checks)).
+- **One text, two functions.** A body is a template over the memory it
+  uses: `MemDirect` is guest memory itself, with no page test, and is what
+  runs; `MemOverlay` reads guest memory through, and keeps its writes in, a
+  buffer of its own, and is what the check runs, so a wrong body shows and
+  does no harm.
+- **The check.** `DOD3_DECOMP=check` runs the native body and a generated
+  copy of the lifted one, each on an overlay of its own, from the same
+  registers and over one picture of guest memory, and compares every byte
+  either would have written outside the dead stack and the result
+  registers; then the lifted function runs for real. A body is built only
+  once it has been through the check over the game's missions without a
+  difference; the rest are marked `state=wip` and left out.
+- **What it gave**, uncapped in the chapter 1 battle: on a Steam Deck about
+  114 frames a second against about 72 without the bodies; the Linux NoAVX2
+  build about 88, against 52.6 in 0.7.2.
 
 ## Rendering
 
@@ -332,8 +371,11 @@ SPIR-V). What this game needed from the engine:
   (`DOD3_PERF_OVERLAY`), the photo mode's panel, and the game's message
   dialogs, which the console's system software draws and the HLE only
   answers (`msgdialog_host.h`; the game's disc read error is one, a dialog
-  without buttons that stays: where the layer cannot draw, it goes into the
-  system's message box). With an HDR back buffer
+  without buttons that stays). Each is logged as a `[msgdialog]` line;
+  where the layer has not drawn one that stays three seconds after it
+  opened (Vulkan, or no frame yet), it goes into the system's message box
+  on Windows, Linux and Android, and on macOS and the consoles the log alone
+  has it. With an HDR back buffer
   it draws into an RGBA8 target that is then laid over the frame at the
   paper white, so the overlay sees one format either way.
 
@@ -516,7 +558,14 @@ writes itself from the installed files (`src/kernel/dlc.cpp`).
 `src/ui/wizard.cpp` is the first-run setup and `src/ui/launcher.cpp` the
 launcher every later start opens (Play, Mods, DLC, Settings, Trophies): Dear ImGui
 over a small platform layer (`ui/ui.h`: Win32 + Direct3D 12, Cocoa +
-Metal, or SDL3 on Linux). Both are drawn with the same pieces (`ui/look.*`: the Inter fonts,
+Metal, SDL3 on Linux and Android, or Vulkan on the console's display,
+`ui/ui_console.cpp`). `src/ui/device_setup.cpp` is a second setup, for a
+pad or a touch screen alone: it finds the player's files in an `install`
+folder (and where the player points it) instead of asking for each, and is
+the whole setup on Android and a console
+([CONSOLES.md](CONSOLES.md#the-device-setup)). The desktop setup also
+writes the folder a PlayStation 5 takes, the port's title with the
+installed game in it (Prepare for PS5, `install/console_package.*`). Both are drawn with the same pieces (`ui/look.*`: the Inter fonts,
 the colours, the game's key art from the player's own disc or package,
 buttons, cards) and share the file checks and the install job
 (`ui/setup_shared.*`). The launcher's Settings read and write `dod3.ini`
@@ -569,8 +618,9 @@ registered its trophies (as `earlier`). It also says when the save is
 loaded (a wrapper on `cellSaveDataAutoLoad2`, the one load the game makes,
 at boot) and when a cheat of the Cheats tab is on (Final Song Auto-Play
 included). A thread reads the launcher's messages; its
-"quiet" leaves out the game's own pop-up. Built on Windows and Linux only
-(not yet on macOS, and never on a console).
+"quiet" leaves out the game's own pop-up. Built on Windows, macOS, Linux
+and Android (there the launcher hands the session over as an extra of the
+app's intent: [ANDROID.md](ANDROID.md#recomplauncher)); never on a console.
 
 The Cheats tab's switches (`src/patches/cheats.cpp`), after a PS3 code list
 for the Japanese release, wrap the functions those codes patched, all
@@ -591,6 +641,12 @@ package content IDs and footer checksums (`install/pkg.cpp`), a mod the
 setup knows by its packages' sizes and digests or its folder's layout (a
 `.zip` through `install/zip.cpp`); any other package whose content ID is
 for BLUS31197 or NPUB31251, debug or retail, is a mod too.
+The game is taken only whole: the disc's folder, a disc image or the PSN
+package is held against the title's own file list
+(`PS3_GAME/USRDIR/SQEX03GAME/PS3TOC.TXT`, each file with its size), and an
+image must be as long as its files reach; a copy with files missing or of
+the wrong size is refused with the first one named (`DOD3_DISC_CHECK=0`
+takes it all the same, for a test copy without its movies).
 Each part is unpacked into a staging folder and moved into place whole, so
 a failure leaves nothing half-installed. The game's executable is made from
 the update's EBOOT.BIN (`install/self.cpp`) and checked by its hash. The
@@ -681,7 +737,7 @@ table like the one in pull request #46, compares every value with it.
 ## Audio
 
 MultiStream runs on the SPUs as on the console; the mixer feeds WASAPI on
-Windows and SDL3's audio on macOS (CoreAudio) and Linux, paced one block per 5.33 ms by
+Windows and SDL3's audio on macOS (CoreAudio), Linux and Android, paced one block per 5.33 ms by
 the clock (pacing on buffer room mixed in bursts and lost blocks). The
 sound-driver threads and the mixer task run at high priority.
 
