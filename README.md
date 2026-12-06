@@ -17,6 +17,8 @@
 ![Windows x64](https://img.shields.io/badge/Windows-x64-0078D6)
 ![Linux x64](https://img.shields.io/badge/Linux-x64-FCC624?logo=linux&logoColor=black)
 ![macOS arm64](https://img.shields.io/badge/macOS-arm64-000000?logo=apple&logoColor=white)
+![Android arm64](https://img.shields.io/badge/Android-arm64%20(experimental)-3DDC84?logo=android&logoColor=white)
+![PS5](https://img.shields.io/badge/PS5-homebrew%20(experimental)-00439C)
 
 ![Direct3D 12](https://img.shields.io/badge/Direct3D-12-5E5E5E)
 ![Vulkan](https://img.shields.io/badge/Vulkan-AC162C?logo=vulkan&logoColor=white)
@@ -40,9 +42,11 @@
 
 ## About
 
-A native PC port of **Drakengard 3** (Drag-On Dragoon 3, PlayStation 3,
-BLUS31197) for Windows, macOS and Linux, made by static recompilation of the game's
-code on the [ps3recomp](https://github.com/sp00nznet/ps3recomp) toolkit.
+A native port of **Drakengard 3** (Drag-On Dragoon 3, PlayStation 3,
+BLUS31197) for Windows, macOS and Linux, with an experimental Android version
+and an experimental PlayStation 5 homebrew version, made by static
+recompilation of the game's code on the
+[ps3recomp](https://github.com/sp00nznet/ps3recomp) toolkit.
 
 The game's PowerPC and SPU code is translated to C++ ahead of time and built
 into a normal executable. No PS3 emulator and no firmware is needed to play,
@@ -67,6 +71,14 @@ side of an emulator does:
   the physics code did, about fifteen times a second in a battle: the
   translator had missed it. It is translated since, and no test run reaches
   the interpreter now.
+- **Native bodies.** 250 of the game's busiest functions also have
+  hand-written C++ versions that do exactly what the translated code does,
+  only faster: the [dod3-decomp](https://github.com/soyjxck/dod3-decomp)
+  repository (MIT), the `decomp/` submodule. Each was checked against the
+  translated code call by call while the game ran. The releases are built
+  with them on every platform since 0.7.3: on a Steam Deck the chapter 1
+  battle runs at about 114 frames a second uncapped, against about 72
+  without them.
 
 [docs/TECHNICAL.md](docs/TECHNICAL.md) has how each part works.
 
@@ -84,20 +96,27 @@ If this helped you, consider [buying me a coffee](https://ko-fi.com/soyjack)
 
 ## Installing
 
-What you need:
+Each [release](https://github.com/soyjxck/dod3-recomp/releases) has a
+download for each system:
 
-- A PC with Windows 10 or 11 (64-bit) and a GPU with Direct3D 12, or a Mac
-  with Apple silicon on macOS 13 or newer. About 16 GB of free disk space,
-  10 GB more for the Japanese voice pack and about 3 GB for the Spanish
-  translation.
-- Which Windows download: `...-win64.zip` for a CPU with AVX2 (Intel Haswell
-  from 2013, AMD Zen or Excavator, or newer). For an older CPU, take
-  `...-win64-NoAVX2.zip` instead. That covers Intel Core 1st to 3rd
-  generation (Nehalem, Sandy Bridge, Ivy Bridge), Intel Pentium and Celeron
-  without AVX, and AMD FX. It is slower (see [PLAYING](docs/PLAYING.md#what-you-need)).
-  If you are not sure, take the normal download: on a CPU without AVX2 it
-  says so and points to the other one. Linux has the same pair
-  (`...-linux-x86_64.tar.gz` and `...-linux-x86_64-NoAVX2.tar.gz`).
+| System | Download |
+|---|---|
+| Windows 10 or 11, 64-bit, with a Direct3D 12 GPU | `dod3-recomp-<version>-win64.zip` |
+| macOS 13 or newer, Apple silicon | `dod3-recomp-<version>-macos-arm64.zip` |
+| Linux on x86-64, the Steam Deck included (glibc 2.38 or newer, a Vulkan 1.3 driver: Mesa's RADV or ANV, or NVIDIA's) | `dod3-recomp-<version>-linux-x86_64.tar.gz` |
+| Android 12 or newer, arm64, Vulkan 1.3 (experimental) | `dod3-recomp-<version>-android-arm64.apk` |
+| A PlayStation 5 that runs homebrew (experimental) | `dod3-recomp-<version>-ps5.zip` |
+
+The Windows and Linux downloads need a CPU with AVX2 (Intel Haswell from
+2013, AMD Zen or Excavator, or newer). For an older CPU (Intel Core 1st to
+3rd generation, Intel Pentium and Celeron without AVX, AMD FX) take
+`...-win64-NoAVX2.zip` or `...-linux-x86_64-NoAVX2.tar.gz` instead. It is
+slower (see [PLAYING](docs/PLAYING.md#what-you-need)). If you are not sure,
+take the normal download: on a CPU without AVX2 it says so and points to the
+other one.
+
+What you need besides:
+
 - Your copy of the game, US release, as either:
   - the disc (BLUS31197), dumped to a folder or a **decrypted** `.iso`
     ([PS3 Disc Dumper](https://github.com/13xforever/ps3-disc-dumper) writes
@@ -107,7 +126,9 @@ What you need:
     downloads it (`UP0082-NPUB31251_00-DOD3MAINGAME0000`, 15.6 GB). No
     licence files are needed.
 
-  Other regions, the European PSN release among them, are refused.
+  The copy has to be whole: the setup checks every file against the game's
+  own file list and refuses a copy with files missing. Other regions, the
+  European PSN release among them, are refused.
 - The 1.01 update, as the package a PlayStation 3 downloads:
   `UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg`. This is the
   disc release's update; the PSN release takes it too.
@@ -117,28 +138,28 @@ What you need:
   voices for the DLC chapters), or any other mod that comes as a PS3
   package for the US release, which the launcher installs on its Mods page;
   see [docs/PLAYING.md](docs/PLAYING.md#mods).
+- About 16 GB of free space for the game, 10 GB more for the Japanese voice
+  pack and about 3 GB for the Spanish translation.
 
-Windows:
+### Windows
 
-1. Download `dod3-recomp-<version>-win64.zip` from the
-   [releases](https://github.com/soyjxck/dod3-recomp/releases) and unzip it
-   anywhere (not inside Program Files).
+1. Unzip the download anywhere (not inside Program Files).
 2. Run `dod3.exe`. SmartScreen may warn the first time, as the program is not
    signed: "More info", then "Run anyway".
 3. In the setup that opens, add your files (the disc image or folder, or the
    PSN game package; the update package; any DLC packages) with Add Files /
-   Add Folder, in any
-   order, then Install. The game's files are copied into the `game` folder
-   next to `dod3.exe` (a few minutes).
+   Add Folder, in any order, then Install. (Or press Find My Files
+   Automatically and copy them into the `install` folder it shows beside
+   `dod3.exe`.) The game's files are copied into the `game` folder next to
+   `dod3.exe` (a few minutes).
 4. Play. From then on `dod3.exe` opens the launcher: Play, and the game's
    mods, DLC, settings and trophies. The launcher also offers a newer
    release when there is one.
 
-macOS:
+### macOS
 
-1. Download `dod3-recomp-<version>-macos-arm64.zip` from the
-   [releases](https://github.com/soyjxck/dod3-recomp/releases), unzip it and
-   move "Drakengard 3 Recompiled.app" to Applications.
+1. Unzip the download and move "Drakengard 3 Recompiled.app" to
+   Applications.
 2. The app is not notarised, so macOS refuses it the first time. On macOS 15
    and later: open it once, then allow it in System Settings > Privacy &
    Security ("Open Anyway"). On macOS 13 and 14: Control-click the app,
@@ -146,12 +167,9 @@ macOS:
 3. The setup opens as on Windows. The game's files go into
    `~/Library/Application Support/Drakengard 3 Recompiled`.
 
-Linux (x86-64; the Steam Deck included), experimental:
+### Linux and Steam Deck (experimental)
 
-1. Download `dod3-recomp-<version>-linux-x86_64.tar.gz` from the
-   [releases](https://github.com/soyjxck/dod3-recomp/releases) and unpack it
-   anywhere you can write to. It needs a Vulkan 1.3 driver (Mesa's RADV,
-   ANV, or NVIDIA's) and glibc 2.38 or newer.
+1. Unpack the download anywhere you can write to.
 2. Run `dod3` in the folder. The setup opens as on Windows, and the game's
    files are copied into the `game` folder beside it. Add Files uses the
    desktop's picker (kdialog or zenity); without either,
@@ -159,6 +177,42 @@ Linux (x86-64; the Steam Deck included), experimental:
 3. On a Steam Deck: install from Desktop Mode, then add `dod3` to Steam as a
    non-Steam game to play it in Game Mode. `dod3.log` beside it says what
    happened if it does not start.
+
+### Android (experimental)
+
+So far the Android version has run in the Android Emulator only, never on a
+real phone or tablet. The game needs a controller: it has no touch controls
+yet.
+
+1. Install the `.apk` on the device (Android asks once to allow apps from
+   your browser or Files app).
+2. Copy your files into a folder of their own on the device, such as
+   `Download/Drakengard 3`.
+3. Open the app. Its setup asks for the files: Look in Another Folder,
+   choose that folder, then Install. The game is installed into the app's
+   own storage, so your copy and the installed game have to fit at once.
+
+### PlayStation 5 (homebrew, experimental)
+
+For a console that runs homebrew titles from `/data/homebrew`. The download
+holds the folder `PPSA93100`, the port without the game. Everything goes
+into `/data/homebrew/PPSA93100` on the console: the port, your game, your
+settings and saves.
+
+- The quick way: install the game on a computer with the Windows, macOS or
+  Linux download, press **Prepare for PS5** in its setup to make a
+  `PPSA93100` folder with the port and your game in it, and copy that folder
+  to `/data/homebrew/` on the console (with an FTP program, or with a USB
+  drive and a file manager on the console).
+- On the console alone: copy the download's `PPSA93100` folder to
+  `/data/homebrew/`, put your files into `/data/homebrew/PPSA93100/install`
+  and start the title: its setup installs the game from there. The console
+  writes slowly, so this can take hours.
+
+[docs/PLAYING.md](docs/PLAYING.md) has each of these step by step
+([Android](docs/PLAYING.md#android-experimental),
+[PlayStation 5](docs/PLAYING.md#playstation-5-homebrew)), and updating, the
+saves and the logs on each system.
 
 Settings (resolution, display mode, frame-rate cap, upscaling,
 anti-aliasing, field of view, draw distance, the language (English or the
@@ -182,14 +236,15 @@ the game's executable, so you need your own copy of the game first.
 1. **Toolchain.** Windows: Visual Studio 2022 or newer (the Build Tools are
    enough, with "Desktop development with C++" and the Windows SDK), LLVM
    with clang-cl, CMake 3.20 or later, Ninja, Python 3.11 or later, Git for
-   Windows, and vcpkg (`VCPKG_ROOT`, or `C:cpkg`; the build takes zlib
+   Windows, and vcpkg (`VCPKG_ROOT`, or `C:\vcpkg`; the build takes zlib
    and SDL3 from it as `vcpkg.json` pins them). macOS: Xcode's command-line tools and,
    from Homebrew, `cmake ninja python zlib sdl3 glslang spirv-cross`.
    Linux: Clang, CMake, Ninja, Python and the SDL3, zlib, Vulkan and glslang
    development files (Ubuntu 24.04 package names, and the Steam Deck's
    distrobox, in [docs/BUILDING.md](docs/BUILDING.md#prerequisites)).
 
-2. **The sources.**
+2. **The sources**, with the two submodules: the toolkit (`ps3recomp/`) and
+   the native bodies (`decomp/`).
 
    ```sh
    git clone --recurse-submodules https://github.com/soyjxck/dod3-recomp
@@ -249,6 +304,9 @@ the game's executable, so you need your own copy of the game first.
    ```
 
    A clean build takes about 15 minutes, nearly all of it the lifted code.
+   These builds run the lifted code everywhere. The releases are built with
+   the native bodies as well: `-DDOD3_DECOMP=ON`, in a build folder of its
+   own ([docs/BUILDING.md](docs/BUILDING.md#native-bodies-the-decomp)).
 
 7. **Run** the game installed in the repository root:
 
@@ -256,9 +314,10 @@ the game's executable, so you need your own copy of the game first.
    DOD3_INSTALL_BASE=. build/dod3
    ```
 
-[docs/BUILDING.md](docs/BUILDING.md) has the CMake options, the NoAVX2
-build, the developer run form, packaging a release and regenerating the
-committed tables;
+[docs/BUILDING.md](docs/BUILDING.md) has the CMake options, the native
+bodies, the NoAVX2 build, the developer run form, packaging a release and
+regenerating the committed tables;
+[docs/ANDROID.md](docs/ANDROID.md) the Android build;
 [docs/TECHNICAL.md](docs/TECHNICAL.md) how the port works;
 [docs/DEBUGGING.md](docs/DEBUGGING.md) the switches, profiling and the
 regression tests; [CONTRIBUTING.md](CONTRIBUTING.md) the layout of the tree
@@ -266,7 +325,7 @@ and the conventions; [docs/TRANSLATING.md](docs/TRANSLATING.md) how to
 translate the launcher and the setup into another language;
 [docs/FREECAM.md](docs/FREECAM.md) and [docs/PHOTOMODE.md](docs/PHOTOMODE.md)
 the free camera and the photo mode; [docs/CONSOLES.md](docs/CONSOLES.md) the
-console builds, which are work in progress.
+console builds (the PlayStation 5 title), which are work in progress.
 
 ## Status
 
@@ -274,8 +333,10 @@ console builds, which are work in progress.
 |---|---|
 | Windows 10/11, Direct3D 12 | Playable. 60 fps at 4K on an RTX 4090 / i9-13900K (chapter 1 through the heavy destruction scene, open areas, the village); 120 fps holds at lower resolutions |
 | Windows, Vulkan | Experimental (`RSX_BACKEND = vulkan`) |
-| Linux, Vulkan | Experimental. Tested on a Steam Deck (SteamOS, Desktop Mode): the chapter 1 battle at 55-65 fps uncapped, the heaviest moments in the 40s; Gaming Mode not yet tried |
+| Linux, Vulkan | Experimental. Tested on a Steam Deck (SteamOS, Desktop Mode): the chapter 1 battle at about 114 fps uncapped (about 72 without the native bodies); Gaming Mode not yet tried |
 | macOS 13+, Apple silicon, Metal | Playable. 60 fps at 1080p in battle on an M1 Pro |
+| Android, arm64, Vulkan | Experimental. Run in the Android Emulator only (on an M1 Pro: about 24 fps in the prologue's battle), never on a real phone or tablet. A controller is needed |
+| PlayStation 5 (homebrew), Vulkan | Experimental. Run on a console with firmware 13.60: about 60 fps at 1080p, fewer at 4K, where the console's graphics chip is the limit |
 | Game version | The 1.01 update (required) |
 | DLC | All 20 packs, including the Japanese voice pack |
 
@@ -285,7 +346,7 @@ included), windowed, borderless or full-screen display, wider screens (16:10,
 follows the scene, with the frames shown at even intervals, FXAA or MSAA,
 upscaling (DLSS, FSR, XeSS, the renderer's own, FSR 1.0) and FSR frame
 generation (Windows, Direct3D 12), ReShade with the scene's depth for its
-effects (Windows, Direct3D 12),
+effects (Windows; on Direct3D 12 the game gives ReShade the depth by itself),
 anisotropic filtering, a wider field of view, sharper shadows, a longer draw
 distance for scenery and for trees, HDR (Windows and macOS: the light the
 game clips at white goes up to your display's peak), a depth of field and
@@ -303,15 +364,22 @@ in cutscenes, and F6 a photo mode (Windows, Direct3D 12). The launcher also
 installs your
 DLC and mods (the Spanish translation, with the added pages in Spanish,
 the DLC Undub, and any other mod package for the US release), and on
-Windows updates the port from its releases. The launcher and the setup are
-in English, Russian, Spanish and French. Started by RecompLauncher, the
-game's trophies count as its Recomp Achievements.
+Windows updates the port from its releases. The setup checks that a copy
+of the game is whole before it installs it, and it also has pages that work
+with a controller or a touch screen alone, which find your files in an
+`install` folder (on Android and the PlayStation 5 they are the setup). The
+launcher and the setup are in English, Russian, Spanish and French. Started
+by RecompLauncher, the game's trophies count as its Recomp Achievements.
 
-Known issues: the game has been tested on few machines; at 16:10, 21:9
-and 32:9 some of the HUD is still out of place; nothing has been tested
-above 120 fps; and the upscalers, frame generation, the trophy pop-ups, the
-frame-rate read-out and the photo mode need Direct3D 12, so Vulkan, Linux and
-macOS do without them. Each release's notes list the rest.
+Known issues: the game has been tested on few machines; the Android version
+has only run in the Android Emulator; at 16:10, 21:9 and 32:9 some of the
+HUD is still out of place; nothing has been tested above 120 fps; the
+upscalers, frame generation, the trophy pop-ups, the frame-rate read-out
+and the photo mode need Direct3D 12, so Vulkan, Linux, macOS, Android and
+the PlayStation 5 do without them; and the game's own messages (a disc read
+error, say) are drawn on screen with Direct3D 12 and shown in a message box
+with Vulkan on Windows, Linux and Android, but on macOS and the PlayStation 5
+only written to `dod3.log`. Each release's notes list the rest.
 
 ## How it fits together
 
@@ -319,12 +387,14 @@ macOS do without them. Each release's notes list the rest.
 elf/EBOOT_101.ELF  --ppu_loader/ppu_lifter-->  recompiled_101/*.cpp  (the game's PPU code as C++)
 SPU programs       --tools/lift_spu.sh------>  spu/                  (SPURS tasks, jobs, the audio DSP)
 src/               --------------------------->  the port: the runner, native fast paths, the settings menu, the installer
+decomp/            --------------------------->  hand-written bodies for some lifted functions (-DDOD3_DECOMP=ON)
 ps3recomp/         --------------------------->  runtime, HLE libraries, the RSX draw engine and its backends
 ```
 
 The executable `dod3` installs the game from your files (a Dear ImGui
 setup, `src/install/` and `src/ui/`), then opens a launcher for its mods,
-DLC and settings, and runs it.
+DLC and settings, and runs it. The Android app and the PlayStation 5 title
+are the same program, built for those systems.
 
 ## Legal
 
@@ -335,10 +405,20 @@ only runs from a copy of the game you own; a release's executable is a
 translation of the game's own program code.
 
 The code in this repository is under the [MIT License](LICENSE). It builds on
-ps3recomp (MIT) and includes Dear ImGui (MIT), the Inter typeface (SIL
-Open Font License 1.1) and SDL_GameControllerDB's controller mappings (zlib
-licence); [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists these and
-the rest.
+ps3recomp (MIT) and the native bodies of
+[dod3-decomp](https://github.com/soyjxck/dod3-decomp) (MIT), and includes
+Dear ImGui (MIT), the Inter typeface (SIL Open Font License 1.1) and
+SDL_GameControllerDB's controller mappings (zlib licence);
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists these and the rest.
+
+The PlayStation 5 download links code of the PS5 homebrew toolchain that is
+under the GNU General Public License, version 3 or later, so that download
+as a whole is under the GPL. Its source is this repository, the
+[soyjxck/ps3recomp](https://github.com/soyjxck/ps3recomp) fork and
+[soyjxck/dod3-decomp](https://github.com/soyjxck/dod3-decomp) at the commits
+the release's submodules name, and the upstream projects
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md#the-playstation-5-title)
+lists. The repository's own code stays under the MIT License.
 
 ## Credits
 
@@ -355,6 +435,13 @@ the rest.
   [Unleashed Recompiled](https://github.com/hedge-dev/UnleashedRecomp): the
   model for a recompiled port, and for its installer.
 - King Kong Recompiled: the approach of the launcher's updater.
+- Mihawk-99's [PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan),
+  [PS5_Mesa](https://github.com/mihawk-99/PS5_Mesa) (Mesa's RADV driver
+  with a PlayStation 5 window system) and
+  [PS5_PayloadSDK](https://github.com/mihawk-99/PS5_PayloadSDK) (a fork of
+  John Törnblom's [ps5-payload-dev SDK](https://github.com/ps5-payload-dev/sdk)):
+  the toolchain, the Vulkan driver and the start-up code of the PlayStation 5
+  title.
 - Luma's Unreal Engine 3 ports: the way the HDR picture is graded.
 - The free camera and the photo mode are based on pull request
   [#46](https://github.com/soyjxck/dod3-recomp/pull/46) by dieg-go.
