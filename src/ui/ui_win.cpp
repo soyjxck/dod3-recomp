@@ -13,6 +13,12 @@
  *   - DOD3_UI_SIZE=<width>x<height>: the window's inside in pixels, whatever
  *     the screen's size and scale (a test's picture of the pages at 3840 x
  *     2160 on a smaller screen);
+ *   - the pad counts only while the window has the focus (the backend
+ *     reads it either way), and after the focus comes back only once
+ *     nothing on it is held;
+ *   - with DOD3_DEVICE_SCRIPT set, the real pointer and the real pad are
+ *     left out: the script is the pages' only input, whoever is using the
+ *     computer meanwhile;
  *   - a process started not to take the focus (SW_SHOWNOACTIVATE and its
  *     like in its start-up information) does not take it here either. */
 #include "ui/ui.h"
@@ -26,6 +32,7 @@
 #include <d3d12.h>
 #include <dxgi1_5.h>
 #include <io.h>
+#include <xinput.h>
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -33,6 +40,7 @@
 #include <vector>
 
 #include "imgui.h"
+#include "imgui_internal.h"   /* the input events (a test's script) */
 #include "backends/imgui_impl_win32.h"
 #include "backends/imgui_impl_dx12.h"
 
@@ -88,7 +96,28 @@ bool g_closed = false;
 bool g_com = false;
 float g_dpi = 1.0f;          /* the window's monitor */
 bool g_any_size = false;     /* DOD3_UI_SIZE: the window may be larger than the screen */
+const bool g_scripted = getenv("DOD3_DEVICE_SCRIPT") != nullptr;   /* a test's script is the only input */
 float g_dpi_applied = 1.0f;  /* what the style is scaled to */
+
+/* Whether anything is held on the pad the backend reads (XInput's first),
+ * read from XInput itself: what the backend sends says nothing of a pad
+ * that has not changed, nor of a button let go that ImGui never saw
+ * pressed. Loaded as the backend loads it. */
+bool pad_held()
+{
+    using GetState = DWORD(WINAPI*)(DWORD, XINPUT_STATE*);
+    static GetState get = [] {
+        for (const char* n : { "xinput1_4.dll", "xinput1_3.dll", "xinput9_1_0.dll", "xinput1_2.dll", "xinput1_1.dll" })
+            if (HMODULE dll = LoadLibraryA(n)) return (GetState)(void*)GetProcAddress(dll, "XInputGetState");
+        return (GetState) nullptr;
+    }();
+    XINPUT_STATE st = {};
+    if (!get || get(0, &st) != ERROR_SUCCESS) return false;
+    const XINPUT_GAMEPAD& g = st.Gamepad;
+    return g.wButtons != 0 || g.bLeftTrigger > XINPUT_GAMEPAD_TRIGGER_THRESHOLD ||
+           g.bRightTrigger > XINPUT_GAMEPAD_TRIGGER_THRESHOLD || std::abs(g.sThumbLX) > XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE ||
+           std::abs(g.sThumbLY) > XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE;
+}
 FrameContext g_frame[kFrames];
 UINT g_frame_index = 0;
 ID3D12Device* g_dev = nullptr;
@@ -360,7 +389,11 @@ void grab(ID3D12Resource* rt)
 
 LRESULT WINAPI wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
-    if (ImGui_ImplWin32_WndProcHandler(h, msg, wp, lp)) return 1;
+    /* a test's script is the pages' whole input (DOD3_DEVICE_SCRIPT): the
+     * real pointer, which may pass over the window meanwhile, stays out of it */
+    const bool pointer = (msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) || msg == WM_MOUSELEAVE || msg == WM_NCMOUSEMOVE ||
+                         msg == WM_NCMOUSELEAVE;
+    if (!(g_scripted && pointer) && ImGui_ImplWin32_WndProcHandler(h, msg, wp, lp)) return 1;
     switch (msg) {
     case WM_SIZE:
         if (g_dev && wp != SIZE_MINIMIZED) {
@@ -532,7 +565,37 @@ bool ui_frame_begin()
         g_dpi_applied = g_dpi;
     }
     ImGui_ImplDX12_NewFrame();
+    ImGuiContext* ctx = ImGui::GetCurrentContext();
+    const int queued = ctx->InputEventsQueue.Size;
     ImGui_ImplWin32_NewFrame();
+    if (g_scripted) {
+        /* the real pad stays out of a script's run too (the backend reads it
+         * whether or not the window has the focus), and the script's pad
+         * counts with none plugged in */
+        for (int i = ctx->InputEventsQueue.Size - 1; i >= queued; i--)
+            if (ctx->InputEventsQueue[i].Source == ImGuiInputSource_Gamepad)
+                ctx->InputEventsQueue.erase(ctx->InputEventsQueue.Data + i);
+        ImGui::GetIO().BackendFlags |= ImGuiBackendFlags_HasGamepad;
+    } else {
+        /* The pad counts only while the window has the focus: a press meant
+         * for another game must not act on a launcher left open behind it.
+         * Without the focus what the backend read is taken out again and
+         * whatever the pad held here is let go; with the focus back the pad
+         * counts again once nothing on it is held, so a button still down
+         * from the other game does not fire here (pad_held). */
+        static bool pad_live = true;
+        if (GetForegroundWindow() != g_hwnd)
+            pad_live = false;
+        else if (!pad_live && !pad_held())
+            pad_live = true;
+        if (!pad_live) {
+            for (int i = ctx->InputEventsQueue.Size - 1; i >= queued; i--)
+                if (ctx->InputEventsQueue[i].Source == ImGuiInputSource_Gamepad)
+                    ctx->InputEventsQueue.erase(ctx->InputEventsQueue.Data + i);
+            for (int k = ImGuiKey_Gamepad_BEGIN; k < ImGuiKey_Gamepad_END; k++)
+                if (ImGui::IsKeyDown((ImGuiKey)k)) ImGui::GetIO().AddKeyAnalogEvent((ImGuiKey)k, false, 0.0f);
+        }
+    }
     ImGui::NewFrame();
     return true;
 }
