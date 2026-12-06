@@ -248,6 +248,18 @@ void check(int index, ppu_context* ctx)
             snprintf(line + p, sizeof line - p, "; in r3 %08X r4 %08X r5 %08X r6 %08X", (uint32_t)k.saved.gpr[3], (uint32_t)k.saved.gpr[4],
                      (uint32_t)k.saved.gpr[5], (uint32_t)k.saved.gpr[6]);
             if (show) fprintf(stderr, "%s\n", line);
+            if (show && !mem) {      /* the words around it as either body left them: what the store belongs to */
+                char around[2][8 * 9 + 1];
+                const uint32_t from = (at & ~3u) - 16;
+                for (int which = 0; which < 2; which++)
+                    for (uint32_t i = 0; i < 8; i++) {
+                        char* const w = around[which] + i * 9;
+                        if (((from + i * 4) ^ at) & ~0xFFFu) memcpy(w, "--------", 9);      /* another page: not read */
+                        else word_left(k, k.o[which], from + i * 4, w);
+                        w[8] = i == 7 ? 0 : ' ';
+                    }
+                fprintf(stderr, "[decomp]   from %08X: lifted %s | native %s\n", from, around[0], around[1]);
+            }
             if (!first[0]) {
                 std::lock_guard<std::mutex> g(s_first_lock);
                 if (!first[0]) snprintf(first, 200, "%s", line + head);
