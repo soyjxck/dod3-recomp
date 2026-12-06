@@ -1530,11 +1530,21 @@ uint64_t Plan::bytes() const
 
 uint64_t free_bytes(const fs::path& base)
 {
+#if defined(__PROSPERO__)
+    /* Not known on a PlayStation 5: a title may not ask the kernel's statfs
+     * (only libkernel_sys exports it), and the statvfs that fs::space asks is
+     * the platform layer's stand-in (ps5platform/libc.h), which says 16 GiB
+     * free on every disk: an install of 27 GiB was refused on a console with
+     * 200 GB free. 0 = not known, which no caller refuses an install for. */
+    (void)base;
+    return 0;
+#else
     std::error_code ec;
     fs::path p = fs::absolute(base, ec);
     while (!p.empty() && !fs::exists(p, ec) && p != p.parent_path()) p = p.parent_path();
     const fs::space_info s = fs::space(p, ec);
     return ec ? 0 : s.available;
+#endif
 }
 
 Status installed(const fs::path& base)
@@ -2082,7 +2092,11 @@ bool install(const fs::path& base, const Plan& plan,
     }
     if (plan.disc.set()) {
         done += disc_read();
+#ifndef PS3RECOMP_HOST_CONSOLE
+        /* (a console has no links: its file layer answers for the game data's
+         * two folders with the disc's, src/kernel/mods.cpp) */
         gamedata_layout(final_dir);
+#endif
     }
 
     if (plan.eboot.set()) {

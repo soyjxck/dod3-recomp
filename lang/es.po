@@ -849,6 +849,10 @@ msgstr "La carpeta del juego"
 msgid "This device"
 msgstr "Este dispositivo"
 
+#: src/os/console/setup_console.cpp
+msgid "A console writes slowly after the first gigabyte: installing the whole game here can take hours. Keep the console on until it is done."
+msgstr ""
+
 #: src/os/device_desktop.cpp
 msgid "SD card ({1})"
 msgstr "Tarjeta SD ({1})"

@@ -6,13 +6,9 @@ same game, with what a console does not have left out and what it does
 differently behind one switch. This page is what the game's side of that is,
 how it is built, and what has and has not been run.
 
-The console builds are work in progress and no release has one. This page
-describes the code on `main`. Newer console work is on development branches
-that are not merged into `main`, or published, yet: the PlayStation 5 title
-as it is run today (one folder for the port, the game and the saves, a
-"Prepare for PS5" step in the setup, and the fixes its runs on the console
-needed), a PlayStation 4 build and a Nintendo Switch build. None of that is
-described below.
+The console builds are work in progress and no release has one. A
+PlayStation 4 build and a Nintendo Switch build are on development branches
+of their own and are not described here.
 
 | Console | `PS3RECOMP_CONSOLE` | State |
 | --- | --- | --- |
@@ -174,6 +170,16 @@ stack each thread has used; `PAD_FILE` takes button presses
 (`tools/autoplay.sh`) and `PS3RECOMP_FRAME_GRAB` gives frames
 (`docs/DEBUGGING.md`).
 
+The launcher and the device setup come first, as on a console. They read the
+console's pad, not the game's: `PS3_CONSOLE_PAD_FILE=<file>` presses it (a
+line with a mask of the same buttons, `echo 0x4000 > file` for Cross; the
+file is emptied when the press is taken), and `DOD3_SETUP_GRAB=<prefix>`
+gives their pages as pictures (`<prefix>.req` asks for `<prefix>.ppm`).
+`DOD3_LAUNCHER=0` in the environment starts the game at once. This build
+keeps its command line, which a console's does not have: `dod3 --selftest`
+and `dod3 --scan <folder>` try the device setup's scan and the console's
+side of it ([below](#the-device-setup)).
+
 ### PlayStation 5
 
 The toolchain is the one `ps3recomp/docs/PS5.md` describes (the payload SDK
@@ -219,7 +225,9 @@ the switches the Windows and Linux builds have (`-ffp-contract=off`,
 
 A title links the payload SDK's platform layer and PS5_Vulkan's start-up
 code, both GPL-3.0. One built for a console of your own is yours to run; one
-handed to anybody else is under the GPL as a whole.
+handed to anybody else is under the GPL as a whole and comes with its source,
+that of any native bodies (`DOD3_DECOMP_DIR`) it was built with included
+(`THIRD_PARTY_NOTICES.md`, "The PlayStation 5 title").
 
 ## The game on the console
 
@@ -235,6 +243,21 @@ console may take hours where copying an installed folder over takes
 minutes. How long it really takes has not been measured: the device setup
 has not run on a console yet. Until the title has a faster way to write,
 the computer is the better place to install.
+
+To measure it, put a file named `writetest.txt` in the title's data folder
+(on a PlayStation 5, `/data/homebrew/PPSA93100`) and start the title: before
+anything else it writes 2 GiB, 8 MiB at a time as the installer does, into
+`/data/homebrew/<the title's id>` when the title can reach that path and
+into its data folder (`/app0`), each timed every 256 MiB and without and
+with an `fsync` at the end, then deletes them, removes `writetest.txt` and
+starts as usual. Its lines in `dod3.log` begin with `[writetest]`. Removing
+`writetest.txt` while it runs stops it.
+
+The free space: a PlayStation 5 title cannot ask for it. The kernel's
+`statfs` is not exported to a title, and the `statvfs` that
+`std::filesystem::space` asks is the payload SDK platform layer's stand-in,
+which says 16 GiB free on every disk. So `free_bytes` (src/install) gives 0,
+"not known", there, and the setups do not refuse an install for space.
 
 ### One file: the image
 
@@ -526,8 +549,29 @@ no hand on it:
   phone's shape and density, in Russian and with a made-up translation a
   third longer.
 
-Not yet: the pages in a console build (`hosttest` or a PlayStation 5), a
-real pad, a real touch screen, Linux, macOS, a disc image as the game.
+In a console build, under `hosttest` (2026-12-06, 1280 x 720 on the software
+driver; every press through the console's pad, `PS3_CONSOLE_PAD_FILE`, and
+every page looked at as a picture):
+
+- `dod3 --selftest` passes, the console's side of it among the checks, and
+  `dod3 --scan` of an install folder with the US PSN package, the 1.01
+  update and two DLC packs names the four in a quarter of a second.
+- A first start in a title folder with nothing but the port's files: the
+  language page, then Game Files with the four found in the install folder.
+  The D-pad moved through the rows and the buttons, Cross switched a DLC
+  pack off and on again, Right went from a row to the buttons, and Install
+  installed all four (14.7 GB in 7 minutes, on a computer's disk). On
+  Installed, the pad deleted the four files from the install folder, and
+  Play started the game in the same process: the title screen 70 s later.
+  No links were made in the title's folder.
+- The next start opened the launcher: Game Files (the same pages, with the
+  game installed) and back with Circle, the Settings pages with R1 between
+  their tabs, then Play, a new game, and the first chapter's battle three
+  and a half minutes later at 4 to 6 frames a second on that driver.
+
+Not yet: the pages on a PlayStation 5 itself (the console's own pad, its
+display, how long an install takes there), a real touch screen, Linux,
+macOS, a disc image as the game.
 
 **PlayStation 5**: the title builds, links (no import without a module that
 exports it) and is signed: `eboot.bin`, 422 MB, 370 MiB of it code.
@@ -535,15 +579,15 @@ exports it) and is signed: `eboot.bin`, 422 MB, 370 MiB of it code.
 On a console (firmware 13.60) the game has run since 2026-12-03, copied
 there as a folder: about 60 frames a second at 1080p, and fewer at
 3840x2160, where the console's graphics chip is the limit. Those runs were
-of builds of a development branch ahead of `main`: it has the fixes the
-first runs asked for and a layout of its own (the top of this page), and
-its results are not written down here until it is merged. A sampling profiler
+of builds from before the launcher and the device setup were in a console
+title: they started the game at once. A title with both has not run on a
+console yet. A sampling profiler
 for such runs is in the runtime (`ps3recomp/runtime/platform/console_prof.h`:
 a file `prof.txt` in the data folder turns it on, and
 `ps3recomp/tools/console_prof.py` names what it wrote).
 
 The list below is what was unknown before those runs, and has not been gone
-through again for `main`'s build:
+through again since:
 
 - whether an executable of this size loads (ps3recomp's large self-test
   title has 300 MiB of code);

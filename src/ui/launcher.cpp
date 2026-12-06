@@ -1179,7 +1179,10 @@ struct Launcher : Kit {
         if (remove_legacy && plan.update.set())
             para(F.regular, 14, kDim, tr("All the installed mods are removed, and the update installed again."));
         const uint64_t need = plan.bytes(), space = free_bytes(base);
-        if (need) para(F.regular, 13, kFaint, trf("Needs {1}; {2} free.", size_text(need), size_text(space)).c_str());
+        if (need)   /* (free_bytes: 0 when the free space is not known) */
+            para(F.regular, 13, kFaint,
+                 (space ? trf("Needs {1}; {2} free.", size_text(need), size_text(space)) : trf("Needs {1}.", size_text(need)))
+                     .c_str());
         const bool full = space && need > space;
         if (full) para(F.medium, 14, kErr, tr("Not enough space on the drive."));
         ImGui::Dummy(ImVec2(0, px(14)));

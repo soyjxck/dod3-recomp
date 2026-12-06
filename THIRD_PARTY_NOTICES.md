@@ -28,3 +28,31 @@ dod3-recomp includes or links the following. Each keeps its own licence.
 Release packages carry these notices as `THIRD_PARTY_NOTICES.txt` (Windows,
 macOS) or `THIRD_PARTY_NOTICES.md` (Linux), beside the licence texts named
 above.
+
+## The PlayStation 5 title
+
+The PlayStation 5 title (`PPSA93100`, made by `tools/package_ps5.sh`) links
+these as well, none of them in this repository:
+
+| Component | Used for | Licence |
+|---|---|---|
+| [Mesa](https://mesa3d.org) RADV, from [mihawk-99/PS5_Mesa](https://github.com/mihawk-99/PS5_Mesa) (Mesa's Vulkan driver for AMD graphics with a PlayStation 5 window system), © the Mesa authors | The Vulkan driver, linked into the program | MIT (Mesa's `docs/license.rst`) |
+| The platform layer `libps5platform` of [mihawk-99/PS5_PayloadSDK](https://github.com/mihawk-99/PS5_PayloadSDK), a fork of [ps5-payload-dev/sdk](https://github.com/ps5-payload-dev/sdk), © John Törnblom and © 2026 Mihawk-99 | The C library's gaps, memory, threads and files on the console | GPL-3.0-or-later, see `LICENSE-GPL-3.0.txt` |
+| The start-up code `app_crt.cpp` and the C library module `sce_module/libc.prx` of [mihawk-99/PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan), © 2026 BlackBearReloaded (ps5-native-app-boilerplate) and © 2026 Mihawk-99 | Starting the program; the C library the console loads beside it | GPL-3.0-or-later, see `LICENSE-GPL-3.0.txt` |
+| [LLVM](https://llvm.org)'s libc++, libc++abi and libunwind, as the payload SDK builds them | The C++ runtime | Apache-2.0 WITH LLVM-exception |
+| zlib and glslang (rows above), built for the console by `ps3recomp/tools/ps5/build-deps.sh` | Decompression; shader translation | as above |
+
+Because the platform layer and the start-up code are under the GPL, the
+PlayStation 5 download as a whole is distributed under the GNU General
+Public License, version 3 or (at your option) any later version
+(`LICENSE-GPL-3.0.txt` beside it). Its complete corresponding source is
+this repository (<https://github.com/soyjxck/dod3-recomp>, the branch or tag
+the download was made from), the [soyjxck/ps3recomp](https://github.com/soyjxck/ps3recomp)
+fork at the commit that branch's `ps3recomp` submodule names, the
+upstream projects above in their own repositories (PS5_Vulkan, PS5_Mesa,
+PS5_PayloadSDK, LLVM, zlib, glslang), and the source of the native bodies
+the title is built with (hand-written functions that are not in this
+repository), exactly as compiled, in the zip
+`dod3-recomp-v0.7.2-alpha-ps5-native-src.zip` attached to the same GitHub
+release. The repository's own code stays under its MIT licence
+(`LICENSE.txt`); that licence is compatible with the GPL.
