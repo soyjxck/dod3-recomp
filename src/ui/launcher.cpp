@@ -1409,12 +1409,14 @@ struct Launcher : Kit {
         const char* desc = tr(r.desc);
         const ImVec2 ds = text_size(F.regular, 13, desc, dw);
         const float h = std::max(px(62), px(33) + ds.y + px(13));
-        hit("##row", ImVec2(w, h));
+        /* pressed as the pointer is let go on the row: hit() leaves out a
+         * finger that was dragging the list, which went down on this row */
+        const bool pressed = hit("##row", ImVec2(w, h));
         const bool hot = hot_item();
         float& a = anim_of(ImGui::GetItemID());
         approach(a, hot ? 1.0f : 0.0f);
         int dir = 0;
-        if (ImGui::IsItemClicked() && cooldown == 0) {   /* the left arrow steps back, anywhere else on */
+        if (pressed && ImGui::IsMouseReleased(0) && cooldown == 0) {   /* the left arrow steps back, anywhere else on */
             const float mx = ImGui::GetIO().MousePos.x;
             dir = mx >= sx && mx < sx + px(40) ? -1 : 1;
         }
