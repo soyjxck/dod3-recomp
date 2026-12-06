@@ -2310,13 +2310,17 @@ int main(int argc, char** argv)
 #ifdef PS3RECOMP_HOST_CONSOLE
     /* First thing on a console: its log, this thread's floating-point state.
      * The port's own lines are on standard error: they go with the rest. A
-     * console starts a title with no arguments worth reading. */
+     * console starts a title with no arguments worth reading. (A console's
+     * rules on a computer keep theirs: --scan, --selftest and --check are
+     * how the device setup's console side is tried there.) */
     ps3_console_init("dod3");
     ps3_console_log_stderr();
+#ifndef PS3RECOMP_CONSOLE_HOSTTEST
     static char s_console_arg0[] = "dod3";
     static char* s_console_argv[] = { s_console_arg0, NULL };
     argc = 1;
     argv = s_console_argv;
+#endif
 #endif
 #ifdef __ANDROID__
     dod3_android_env();   /* the environment an app is not given (src/os/linux/setup_linux.cpp) */
