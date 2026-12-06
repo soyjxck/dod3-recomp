@@ -2,7 +2,13 @@
 
 The port is built in three steps: the game's PPU code is lifted to C++, the
 SPU programs are lifted, and the whole is compiled with CMake. Lifting needs
-the game's executable, so you need your own copy of the game first.
+the game's executable, so you need your own copy of the game first. A
+release is also built with the native bodies, hand-written versions of some
+of the lifted functions ([below](#native-bodies-the-decomp)).
+
+This page is for Windows, macOS and Linux. The Android build is in
+[ANDROID.md](ANDROID.md), the PlayStation 5 title in
+[CONSOLES.md](CONSOLES.md); both need the lift described here.
 
 ## Prerequisites
 
@@ -14,7 +20,7 @@ Windows:
   dispatch relies on `musttail`, and the lifted code uses Clang builtins).
 - CMake 3.20 or later, Ninja, Python 3.11 or later, Git for Windows (the
   `tools/*.sh` scripts run under Git Bash).
-- vcpkg (`VCPKG_ROOT`, or `C:cpkg`). The build takes two libraries from
+- vcpkg (`VCPKG_ROOT`, or `C:\vcpkg`). The build takes two libraries from
   it, zlib and SDL3 (SDL3 reads the controllers): `vcpkg.json` names them,
   and the commit of vcpkg's registry their versions come from, so every
   vcpkg checkout builds the same ones. Nothing is installed by hand: the
@@ -64,6 +70,13 @@ cd dod3-recomp
 python3 -m venv .venv                    # py -3 -m venv .venv on Windows
 .venv/bin/pip install -r ps3recomp/tools/requirements.txt -r tools/requirements.txt
 ```
+
+The clone brings two submodules: `ps3recomp/`, the toolkit (the
+[soyjxck/ps3recomp](https://github.com/soyjxck/ps3recomp) fork), and
+`decomp/`, the native bodies (the public
+[soyjxck/dod3-decomp](https://github.com/soyjxck/dod3-decomp) repository).
+A clone made without `--recurse-submodules` gets them with `git submodule
+update --init`.
 
 CMake uses the venv's Python (`.venv/bin/python` or `.venv\Scripts\python.exe`)
 for the code it generates at build time.
@@ -291,9 +304,14 @@ stops, so it never crashes with an illegal instruction.
 Some of the game's hottest functions have hand-written C++ bodies that do
 exactly what the lifted code does, only faster: the
 [dod3-decomp](https://github.com/soyjxck/dod3-decomp) repository (MIT), in
-this one as the `decomp/` submodule. A build without them (the default)
-runs the lifted code everywhere. To build with them, in a build folder of
-its own (it keeps a lift of its own):
+this one as the `decomp/` submodule. 0.7.3 builds 250 of them; the
+repository has a few more, marked `state=wip`, that are left out until they
+have been through the in-game check. A build without them (the default)
+runs the lifted code everywhere. The releases are built with them, on every
+platform: on a Steam Deck they take the chapter 1 battle from about 72 to
+about 114 frames a second uncapped, and the Linux NoAVX2 build from 52.6
+(0.7.2) to about 88. To build with them, in a build folder of its own (it
+keeps a lift of its own):
 
 ```sh
 git submodule update --init decomp      # once, if the clone was not recursive
@@ -313,6 +331,10 @@ while the game runs.
 By hand, for another checkout of the decomp: run its `tools/gen.py` with
 `D3_LIFT=<the lift> D3_LIFT_OUT=<a new folder>`, then configure with
 `-DRECOMP_DIR=<that folder> -DDOD3_DECOMP_DIR=<the checkout>/src`.
+
+On Windows, `tools\build_win.bat` always builds into `build` and does not
+pass the option: configure a folder of your own with CMake as below (the
+"x64 Native Tools" form) with `-DDOD3_DECOMP=ON` added.
 
 ### Build time and options
 
@@ -347,7 +369,7 @@ the default target: `cmake --build build --target rsx_replay`, or
 
 A games console is another build of the same tree (a PlayStation 5 homebrew
 title, and a console's rules on Linux to debug it under):
-[CONSOLES.md](CONSOLES.md).
+[CONSOLES.md](CONSOLES.md). So is Android: [ANDROID.md](ANDROID.md).
 
 ## Running
 
@@ -375,6 +397,10 @@ in the environment wins over it.
 
 ## Releases
 
+A release is built with the native bodies (`-DDOD3_DECOMP=ON`, above) on
+every platform. Each packaging script takes the build folder as it was
+configured, so give it one configured with that option.
+
 - Windows: `bash tools/package_win.sh <version> [build folder]` zips
   `build/dod3.exe` with the DLLs it needs, the default settings as `dod3.default.ini` (`dod3.exe` copies
   them to `dod3.ini` when there is none, so a release unpacked over an older
@@ -400,9 +426,19 @@ in the environment wins over it.
   SPIRV-Tools are linked in: the build folder must be configured with
   `-DDOD3_SDL3_STATIC=ON`), printing the oldest glibc it runs on.
 
-`<version>` is the release's tag, such as `v0.7.1-alpha`. A NoAVX2 build
-folder gives the `-NoAVX2` package (above). All three refuse to package
-anything of the game's, and a build that holds firmware code.
+- Android: `tools/package_android.sh --release [build folder]` makes
+  `dist/dod3-recomp-<version>-android-arm64.apk`, signed with the release
+  key ([ANDROID.md](ANDROID.md)).
+- PlayStation 5: `tools/package_ps5.sh [build folder] [out folder]` links
+  the title and lays out its folder, `PPSA93100`
+  ([CONSOLES.md](CONSOLES.md#playstation-5)); the download,
+  `dod3-recomp-<version>-ps5.zip`, is that folder zipped, `PPSA93100/` at
+  its top. It is under the GPL as a whole
+  ([THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md#the-playstation-5-title)).
+
+`<version>` is the release's tag, such as `v0.7.3-alpha`. A NoAVX2 build
+folder gives the `-NoAVX2` package (above). None of them packages anything
+of the game's, and each refuses a build that holds firmware code.
 
 ## Regenerating the committed tables
 
