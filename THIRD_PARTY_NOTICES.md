@@ -5,6 +5,7 @@ dod3-recomp includes or links the following. Each keeps its own licence.
 | Component | Used for | Licence |
 |---|---|---|
 | [ps3recomp](https://github.com/sp00nznet/ps3recomp) (the [soyjxck fork](https://github.com/soyjxck/ps3recomp), as the `ps3recomp` submodule), © 2026 Ned Heller / sp00nznet | The recompiler, the runtime and the PS3 library implementations | MIT, see `ps3recomp/LICENSE` |
+| [dod3-decomp](https://github.com/soyjxck/dod3-decomp) (the `decomp` submodule), © 2026 soyjxck | The native bodies: hand-written versions of some lifted functions, in every release since 0.7.3 (`-DDOD3_DECOMP=ON`) | MIT, see `decomp/LICENSE` (the same terms and holder as this repository's `LICENSE`) |
 | [Dear ImGui](https://github.com/ocornut/imgui) 1.92.9b, © 2014-2026 Omar Cornut, in `third_party/imgui` | The installer's and the launcher's user interface | MIT, see `third_party/imgui/LICENSE.txt` |
 | [Inter](https://github.com/rsms/inter) 4.1, © 2016 The Inter Project Authors, in `third_party/fonts/inter` (Regular, Medium, SemiBold, Display Bold) | The launcher's and the setup's typeface | SIL Open Font License 1.1, see `third_party/fonts/inter/LICENSE.txt` |
 | [FidelityFX Super Resolution 1.0](https://github.com/GPUOpen-Effects/FidelityFX-FSR), © 2021 Advanced Micro Devices, Inc. (the copy in `ps3recomp/third_party/fsr1`) | The Upscaling setting's FSR 1.0 (Direct3D 12) | MIT, see `ps3recomp/third_party/fsr1/LICENSE.txt` (`LICENSE-fidelityfx-fsr.txt` in a Windows release) |
@@ -15,7 +16,8 @@ dod3-recomp includes or links the following. Each keeps its own licence.
 | stb_rectpack, stb_textedit, stb_truetype by Sean Barrett (`third_party/imgui/imstb_*.h`) | Part of Dear ImGui | MIT or public domain, see each file |
 | [zlib](https://zlib.net), © Jean-loup Gailly and Mark Adler: 1.3.2 as vcpkg builds it, `z.dll`, in a Windows release; the system's elsewhere | Decompression | zlib licence |
 | [SMAA](https://github.com/iryoku/smaa), © 2013 Jorge Jimenez, Jose I. Echevarria, Belen Masia, Fernando Navarro and Diego Gutierrez (the copy in `ps3recomp/third_party/smaa`) | An anti-aliasing pass built into the Metal renderer (macOS builds) | MIT, see `ps3recomp/third_party/smaa/LICENSE.txt` (`LICENSE-smaa.txt` in a macOS release) |
-| [SDL](https://libsdl.org) 3, © Sam Lantinga and the SDL authors: `SDL3.dll` in a Windows release, `libSDL3` inside the macOS app, built into the Linux executable | Controllers; audio on macOS and Linux; the setup's and the game's window on Linux | zlib licence |
+| [SDL](https://libsdl.org) 3, © Sam Lantinga and the SDL authors: `SDL3.dll` in a Windows release, `libSDL3` inside the macOS app, built into the Linux executable, `libSDL3.so` and its Java classes in the Android app | Controllers; audio on macOS, Linux and Android; the setup's and the game's window on Linux and Android, and Android's activity | zlib licence |
+| [LLVM](https://llvm.org)'s libc++ (`libc++_shared.so`, from the Android NDK), in the Android app | The C++ runtime there | Apache-2.0 WITH LLVM-exception |
 | The Microsoft Visual C++ runtime (`msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`), © Microsoft Corporation: in a Windows release, unmodified, beside `dod3.exe` | The C and C++ runtime `dod3.exe` is built against | Microsoft's redistributable files, shipped as the Visual Studio licence terms allow |
 | [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB), the community's controller mappings, in `third_party/gamecontrollerdb` (revision 7593c5fe) | Controllers SDL has no mapping of its own for | zlib licence, `third_party/gamecontrollerdb/LICENSE.txt` |
 | [Recomp Achievements](https://github.com/elripalda/RecompAchievements) (the `rl_achievements` library, revision ba51afdb), © 2026 Ripalda, in `third_party/rl_achievements`, with [rcheevos](https://github.com/RetroAchievements/rcheevos) (revision eea6461f, © RetroAchievements) and [cJSON](https://github.com/DaveGamble/cJSON) (© Dave Gamble and cJSON contributors) in its `sdk/third_party` | RecompLauncher's achievements, when RecompLauncher starts the game (Windows, macOS, Linux and Android) | Recomp Achievements License 1.0, see `third_party/rl_achievements/LICENSE` (`LICENSE-recomp-achievements.txt` in a release); rcheevos and cJSON MIT, see their `LICENSE` files (`LICENSE-rcheevos.txt`, `LICENSE-cjson.txt`) |
@@ -23,11 +25,11 @@ dod3-recomp includes or links the following. Each keeps its own licence.
 | [Roboto](https://github.com/googlefonts/roboto) Bold, © Google | The letters in the button-prompt atlases (`src/res/prompts`, drawn by `tools/prompt_atlas.py`) | Apache-2.0 |
 | [Macondo](https://github.com/google/fonts/tree/main/ofl/macondo) Regular, © John Vargas Beltrán | The letters of the worded prompts (`src/res/prompts/words_*.png`, drawn by `tools/prompt_words.py`) | SIL Open Font License 1.1 |
 | [minimp3](https://github.com/lieff/minimp3) by lieff | The constant tables of the MP3 decoder (`src/apu/mp3dec_tables.h`, written by `tools/gen_mp3_tables.py`) | CC0 (public domain) |
-| [glslang](https://github.com/KhronosGroup/glslang), [SPIRV-Tools](https://github.com/KhronosGroup/SPIRV-Tools), [SPIRV-Headers](https://github.com/KhronosGroup/SPIRV-Headers), [SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross) (macOS builds and the Vulkan renderer) | Shader translation | BSD-3-Clause, Apache-2.0 and MIT; see each project (a macOS or Linux release has their texts in `LICENSE-libraries.txt`) |
+| [glslang](https://github.com/KhronosGroup/glslang), [SPIRV-Tools](https://github.com/KhronosGroup/SPIRV-Tools), [SPIRV-Headers](https://github.com/KhronosGroup/SPIRV-Headers), [SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross) (macOS builds and the Vulkan renderer) | Shader translation | BSD-3-Clause, Apache-2.0 and MIT; see each project (a macOS, Linux or Android release has their texts in `LICENSE-libraries.txt`) |
 
 Release packages carry these notices as `THIRD_PARTY_NOTICES.txt` (Windows,
-macOS) or `THIRD_PARTY_NOTICES.md` (Linux), beside the licence texts named
-above.
+macOS) or `THIRD_PARTY_NOTICES.md` (Linux, the PlayStation 5 folder, and the
+Android app's `assets/licenses`), beside the licence texts named above.
 
 ## The PlayStation 5 title
 
