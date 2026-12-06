@@ -610,6 +610,8 @@ set_property(SOURCE src/ui/overlay.cpp src/ui/photomode_ui.cpp APPEND PROPERTY I
 # files that read them, so the lifted code's command lines stay as they are
 set_property(SOURCE src/ui/overlay.cpp src/ui/launcher.cpp src/ui/trophies.cpp src/kernel/achievements.cpp
              APPEND PROPERTY INCLUDE_DIRECTORIES "${PS3RECOMP_DIR}/libs/network")
+# the game's message dialogs (msgdialog_host.h), which the in-game layer draws
+set_property(SOURCE src/ui/overlay.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${PS3RECOMP_DIR}/libs/system")
 if(MSVC)   # the pages' Spanish text is UTF-8 in the source (clang reads it so anyway)
     set_property(SOURCE src/ui/settings_menu.cpp APPEND PROPERTY COMPILE_OPTIONS "/utf-8")
 endif()

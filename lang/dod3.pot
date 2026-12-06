@@ -2069,6 +2069,22 @@ msgid_plural "Checking {1} files"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/overlay.cpp
+msgid "Answered for you: {1}"
+msgstr ""
+
+#: src/ui/overlay.cpp
+msgid "No"
+msgstr ""
+
+#: src/ui/overlay.cpp
+msgid "Yes"
+msgstr ""
+
+#: src/ui/overlay.cpp
+msgid "OK"
+msgstr ""
+
 #: src/ui/settings_menu.cpp
 msgid "Resolution"
 msgstr ""

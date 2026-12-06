@@ -18,11 +18,21 @@
  * The same layer draws the performance read-out, a strip at the top left:
  * DOD3_PERF_OVERLAY=fps is the frame rate (the mean of the last half
  * second's presents), =full adds the frame time, the longest of the last 180
- * frames and their graph (the line is 16.7 ms). */
+ * frames and their graph (the line is 16.7 ms).
+ *
+ * And the game's message dialogs (ps3recomp msgdialog_host.h), which the
+ * console's system software draws and the HLE only answers: each is logged
+ * ([msgdialog]) and drawn in the middle of the window. One without buttons
+ * that the player cannot cancel -- the game's "disc read error", which stops
+ * it -- stays until the game takes it down, as on the console; one with a
+ * progress bar too; others show for a few seconds with the answer given.
+ * Where the layer cannot draw (Vulkan, Metal), one that stays goes into the
+ * system's message box after three seconds on Windows, Linux and Android
+ * (DOD3_MSGDIALOG_BOX=0 leaves it out); macOS and the consoles log it only. */
 #pragma once
 
-/* main.cpp, before the game starts: the layer, the trophy listener, and the
- * sync's client name. */
+/* main.cpp, before the game starts: the layer, the trophy and dialog
+ * listeners, and the sync's client name. */
 void dod3_overlay_install();
 /* The layer could draw in the last second (Direct3D 12, and it started).
  * False on Vulkan and Metal, which have no layer yet. Any thread. */

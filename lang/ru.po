@@ -2085,6 +2085,22 @@ msgstr[0] "Проверяется {1} файл"
 msgstr[1] "Проверяются {1} файла"
 msgstr[2] "Проверяется {1} файлов"
 
+#: src/ui/overlay.cpp
+msgid "Answered for you: {1}"
+msgstr "Ответ дан за вас: {1}"
+
+#: src/ui/overlay.cpp
+msgid "No"
+msgstr "Нет"
+
+#: src/ui/overlay.cpp
+msgid "Yes"
+msgstr "Да"
+
+#: src/ui/overlay.cpp
+msgid "OK"
+msgstr "ОК"
+
 #: src/ui/settings_menu.cpp
 msgid "Resolution"
 msgstr "Разрешение"

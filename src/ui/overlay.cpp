@@ -1,4 +1,4 @@
-/* The in-game layer and the trophy pop-up (ui/overlay.h). */
+/* The in-game layer, the trophy pop-up and the game's message dialogs (ui/overlay.h). */
 #ifndef NOMINMAX
 #define NOMINMAX   /* windows.h (through the renderer's headers) would make max() a macro */
 #endif
@@ -6,16 +6,24 @@
 #include "photomode/photomode.h"
 #include "kernel/achievements.h"
 
-#include "trophy_host.h"   /* ps3recomp: the unlocks, as the game makes them */
+#include "trophy_host.h"     /* ps3recomp: the unlocks, as the game makes them */
+#include "msgdialog_host.h"  /* ps3recomp: the message dialogs the game opens */
+#include "lang.h"
 
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
+
+#if defined(__linux__) && !defined(PS3RECOMP_HOST_CONSOLE)
+#include <SDL3/SDL.h>   /* the message box, where the layer cannot draw a dialog */
+#endif
 
 #ifdef _WIN32
 #include "ui/look.h"
@@ -28,6 +36,7 @@
 #include <algorithm>
 #include <cfloat>
 #include <chrono>
+#include <cmath>
 #include <map>
 
 namespace dod3setup {
@@ -91,6 +100,136 @@ void on_unlock(const TrophyUnlockEvent* e, void* user)
     std::lock_guard<std::mutex> lk(g_mu);
     g_queue.push_back(std::move(t));
     while (g_queue.size() > 16) g_queue.pop_front();
+}
+
+/* ---- the game's message dialogs (ps3recomp msgdialog_host.h) ----------------
+ * The console's system software draws them over the game; the HLE draws
+ * nothing and answers them in the player's place. Each is logged here
+ * ([msgdialog]) and drawn by the layer: one without buttons that the player
+ * cannot cancel -- what the game opens when it stops, on a disc read error --
+ * stays until the game takes it down, which for an error it never does, as on
+ * the console; so does one with a progress bar; any other shows for a few
+ * seconds, with the answer the HLE gave under it. Where the layer cannot draw
+ * one that stays (Vulkan, Metal, or no frame yet), it goes into the system's
+ * message box three seconds after it opened, on Windows, Linux and Android
+ * (DOD3_MSGDIALOG_BOX=0 leaves the box out: tests); on macOS and the consoles
+ * the log alone has it. */
+
+/* cellMsgDialog.h's type bits and buttons */
+constexpr uint32_t kDlgButtons = 0x30, kDlgYesNo = 0x10, kDlgOk = 0x20, kDlgNoCancel = 0x80, kDlgBars = 0x3000;
+constexpr int32_t kAnsNone = -1, kAnsWaits = 0, kAnsNo = 2;   /* (1 is yes, or OK) */
+
+struct Dialog {
+    uint64_t serial = 0;   /* the dialogs opened so far */
+    bool up = false;       /* opened and not taken down */
+    bool drawn = false;    /* the layer has drawn it */
+    uint32_t type = 0;
+    int32_t answered = kAnsWaits;
+    std::string text;
+    std::string bar_text[2];
+    uint32_t bar_pct[2] = {};
+};
+std::mutex g_dlg_mu;
+Dialog g_dlg;
+
+/* Does it stay until the game takes it down: it waits for the game (a
+ * progress bar), or it has no buttons and the player could not cancel it. */
+bool dialog_stays(uint32_t type, int32_t answered)
+{
+    return answered == kAnsWaits || (answered == kAnsNone && (type & kDlgNoCancel));
+}
+
+/* For the log: what kind of dialog, and what became of it. */
+const char* dialog_kind(uint32_t type, int32_t answered)
+{
+    if (answered == kAnsWaits)
+        return (type & kDlgBars) ? "a progress bar, up until the game closes it"
+                                 : "no buttons, up until the game closes it";
+    if ((type & kDlgButtons) == kDlgYesNo) return answered == kAnsNo ? "yes/no, answered no" : "yes/no, answered yes";
+    if ((type & kDlgButtons) == kDlgOk) return "OK, answered OK";
+    return (type & kDlgNoCancel) ? "no buttons and no cancel: kept on the screen until the game takes it down"
+                                 : "no buttons, answered at once";
+}
+
+/* The dialog in the system's message box, if it is still up and the layer has
+ * not drawn it three seconds after it opened. */
+void dialog_box_later(uint64_t serial)
+{
+#if defined(_WIN32) || (defined(__linux__) && !defined(PS3RECOMP_HOST_CONSOLE))
+    const char* e = getenv("DOD3_MSGDIALOG_BOX");
+    const bool box = !(e && e[0] == '0');
+    std::thread([serial, box] {
+        std::this_thread::sleep_for(std::chrono::seconds(3));
+        std::string text;
+        {
+            std::lock_guard<std::mutex> lk(g_dlg_mu);
+            if (!g_dlg.up || g_dlg.serial != serial || g_dlg.drawn) return;
+            text = g_dlg.text;
+        }
+        fprintf(stderr, "[msgdialog] the in-game layer has not drawn it (it draws on Direct3D 12 only): %s\n",
+                box ? "shown in a message box" : "no message box (DOD3_MSGDIALOG_BOX=0)");
+        fflush(stderr);
+        if (!box) return;
+#ifdef _WIN32
+        /* over the game's window: owned by it */
+        struct Find {
+            HWND hwnd = nullptr;
+            static BOOL CALLBACK each(HWND h, LPARAM p)
+            {
+                DWORD pid = 0;
+                char cls[64] = "";
+                GetWindowThreadProcessId(h, &pid);
+                if (pid != GetCurrentProcessId() || !IsWindowVisible(h)) return TRUE;
+                if (GetClassNameA(h, cls, sizeof cls) && !strcmp(cls, "ConsoleWindowClass")) return TRUE;
+                ((Find*)p)->hwnd = h;
+                return FALSE;
+            }
+        } find;
+        EnumWindows(Find::each, (LPARAM)&find);
+        const int n = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, nullptr, 0);
+        std::wstring w(n > 0 ? (size_t)n : 1, L'\0');
+        if (n > 0) MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, w.data(), n);
+        MessageBoxW(find.hwnd, w.c_str(), L"Drakengard 3 Recompiled", MB_OK | MB_ICONERROR);
+#else
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Drakengard 3 Recompiled", text.c_str(), nullptr);
+#endif
+    }).detach();
+#else
+    (void)serial;
+#endif
+}
+
+void on_dialog(const MsgDialogHostEvent* e, void*)
+{
+    uint64_t box = 0;
+    {
+        std::lock_guard<std::mutex> lk(g_dlg_mu);
+        if (e->event == MSGDIALOG_HOST_OPEN) {
+            const uint64_t serial = g_dlg.serial + 1;
+            g_dlg = Dialog();
+            g_dlg.serial = serial;
+            g_dlg.up = true;
+            g_dlg.type = e->type;
+            g_dlg.answered = e->answered;
+            g_dlg.text = e->text ? e->text : "";
+            fprintf(stderr, "[msgdialog] the game shows: \"%s\" (type 0x%02X: %s)\n", g_dlg.text.c_str(),
+                    (unsigned)e->type, dialog_kind(e->type, e->answered));
+            if (dialog_stays(e->type, e->answered)) box = serial;
+        } else if (e->event == MSGDIALOG_HOST_PROGRESS) {
+            if (!g_dlg.up || e->bar > 1) return;
+            if (e->text && g_dlg.bar_text[e->bar] != e->text) {
+                g_dlg.bar_text[e->bar] = e->text;
+                fprintf(stderr, "[msgdialog] its progress bar %u: \"%s\"\n", e->bar, e->text);
+            }
+            g_dlg.bar_pct[e->bar] = e->percent;
+        } else if (e->event == MSGDIALOG_HOST_CLOSE) {
+            if (!g_dlg.up) return;
+            g_dlg.up = false;
+            fprintf(stderr, "[msgdialog] %s\n",
+                    e->by_title ? "the game took its dialog down" : "the dialog was dismissed after its grace period");
+        }
+    }
+    if (box) dialog_box_later(box);
 }
 
 #ifdef _WIN32
@@ -338,6 +477,126 @@ void draw_toast(ImDrawList* dl, float W, float H, float in)
     if (!detail.empty()) dl->AddText(g_fonts.regular, px(13), ImVec2(tx, ty), alpha(kDim, a), detail.c_str(), nullptr, tx_w);
 }
 
+/* ---- the game's message dialog, as the console draws one ---- */
+
+const float kDlgIn = 0.25f, kDlgHold = 6.0f, kDlgOut = 0.4f;
+uint64_t g_dlg_serial;     /* the dialog being drawn */
+uint64_t g_dlg_done;       /* a dialog whose time on the screen is over */
+double g_dlg_at;           /* when the layer first drew it */
+
+/* `t` in lines of at most `wrap` pixels: its own line breaks, then the words that fit */
+std::vector<std::string> wrap_lines(ImFont* font, float size, const std::string& t, float wrap)
+{
+    std::vector<std::string> out;
+    size_t at = 0;
+    while (at <= t.size()) {
+        size_t nl = t.find('\n', at);
+        if (nl == std::string::npos) nl = t.size();
+        const char* p = t.c_str() + at;
+        const char* end = t.c_str() + nl;
+        if (p == end) out.emplace_back();
+        while (p < end) {
+            const char* e = font->CalcWordWrapPosition(size, p, end, wrap);
+            if (e == p) e = p + 1;
+            std::string line(p, e);
+            while (!line.empty() && line.back() == ' ') line.pop_back();
+            out.push_back(line);
+            p = e;
+            while (p < end && *p == ' ') p++;
+        }
+        at = nl + 1;
+    }
+    while (!out.empty() && out.back().empty()) out.pop_back();
+    return out;
+}
+
+/* Is there a dialog to draw (any thread but the game's is fine) */
+bool dialog_pending()
+{
+    std::lock_guard<std::mutex> lk(g_dlg_mu);
+    return g_dlg.up && g_dlg.serial != g_dlg_done;
+}
+
+/* The dialog to draw this frame and how far it is faded in; false when there is none. */
+bool dialog_now(Dialog* d, float* in)
+{
+    std::lock_guard<std::mutex> lk(g_dlg_mu);
+    if (!g_dlg.up || g_dlg.serial == g_dlg_done) return false;
+    if (g_dlg.serial != g_dlg_serial) {
+        g_dlg_serial = g_dlg.serial;
+        g_dlg_at = g_clock;
+    }
+    const float t = (float)(g_clock - g_dlg_at);
+    *in = t < kDlgIn ? ease_out(t / kDlgIn) : 1.0f;
+    if (!dialog_stays(g_dlg.type, g_dlg.answered)) {
+        if (t >= kDlgIn + kDlgHold + kDlgOut) {
+            g_dlg_done = g_dlg.serial;
+            return false;
+        }
+        if (t > kDlgIn + kDlgHold) *in = 1.0f - ease_out((t - kDlgIn - kDlgHold) / kDlgOut);
+    }
+    if (!g_dlg.drawn) {
+        g_dlg.drawn = true;
+        fprintf(stderr, "[msgdialog] drawn in the in-game layer\n");
+    }
+    *d = g_dlg;
+    return true;
+}
+
+void draw_dialog(ImDrawList* dl, float W, float H, const Dialog& d, float a)
+{
+    const float s = H / 720.0f;
+    auto px = [s](float v) { return v * s; };
+    const bool stays = dialog_stays(d.type, d.answered);
+    /* the game dimmed under a dialog that stays, as the console does */
+    if (stays) dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, H), IM_COL32(0, 0, 0, (int)(120 * a)));
+    const float w = std::min(W - px(60), px(620)), pad = px(30), fs = px(19), lh = fs * 1.38f;
+    const float tw = w - pad * 2;
+    const std::vector<std::string> lines = wrap_lines(g_fonts.regular, fs, d.text, tw);
+    const int bars = (d.type & kDlgBars) == 0x2000 ? 2 : (d.type & kDlgBars) == 0x1000 ? 1 : 0;
+    std::string note;   /* the answer the HLE gave in the player's place */
+    if ((d.type & kDlgButtons) == kDlgYesNo && d.answered != kAnsWaits)
+        note = dod3::trf("Answered for you: {1}", d.answered == kAnsNo ? dod3::tr("No") : dod3::tr("Yes"));
+    else if ((d.type & kDlgButtons) == kDlgOk && d.answered != kAnsWaits)
+        note = dod3::trf("Answered for you: {1}", dod3::tr("OK"));
+    const float bar_h = px(6), bar_gap = px(16), note_fs = px(14);
+    float h = pad * 2 + lh * (float)lines.size();
+    for (int i = 0; i < bars; i++) h += bar_gap + note_fs * 1.4f + px(6) + bar_h;
+    if (!note.empty()) h += px(14) + note_fs * 1.3f;
+    const ImVec2 p0(std::floor((W - w) / 2), std::floor((H - h) / 2)), p1(p0.x + w, p0.y + h);
+    for (int i = 3; i >= 1; i--)
+        dl->AddRectFilled(p0 + ImVec2(0, px(3)) - ImVec2(px(2) * i, px(2) * i), p1 + ImVec2(0, px(3)) + ImVec2(px(2) * i, px(2) * i),
+                          IM_COL32(0, 0, 0, (int)(26 * a)), px(14) + px(2) * i);
+    dl->AddRectFilled(p0, p1, alpha(IM_COL32(16, 16, 21, 255), 0.95f * a), px(14));
+    dl->AddRect(p0, p1, alpha(IM_COL32(255, 255, 255, 34), a), px(14), 0, std::max(1.0f, px(1)));
+    float y = p0.y + pad;
+    for (const std::string& l : lines) {   /* each line centred, as the console has them */
+        const float lw = g_fonts.regular->CalcTextSizeA(fs, FLT_MAX, 0, l.c_str()).x;
+        dl->AddText(g_fonts.regular, fs, ImVec2(std::floor((W - lw) / 2), y), alpha(kText, a), l.c_str());
+        y += lh;
+    }
+    for (int i = 0; i < bars; i++) {
+        y += bar_gap;
+        char pct[16];
+        snprintf(pct, sizeof pct, "%u%%", std::min(d.bar_pct[i], 100u));
+        const std::string bt = fit(g_fonts.regular, note_fs, d.bar_text[i], tw - px(60), 1);
+        dl->AddText(g_fonts.regular, note_fs, ImVec2(p0.x + pad, y), alpha(kDim, a), bt.c_str());
+        const float pw = g_fonts.regular->CalcTextSizeA(note_fs, FLT_MAX, 0, pct).x;
+        dl->AddText(g_fonts.regular, note_fs, ImVec2(p1.x - pad - pw, y), alpha(kDim, a), pct);
+        y += note_fs * 1.4f + px(6);
+        const ImVec2 b0(p0.x + pad, y), b1(p1.x - pad, y + bar_h);
+        dl->AddRectFilled(b0, b1, alpha(IM_COL32(255, 255, 255, 22), a), bar_h / 2);
+        const float f = (float)std::min(d.bar_pct[i], 100u) / 100.0f;
+        if (f > 0) dl->AddRectFilled(b0, ImVec2(b0.x + (b1.x - b0.x) * f, b1.y), alpha(kAccentHi, a), bar_h / 2);
+        y += bar_h;
+    }
+    if (!note.empty()) {
+        y += px(14);
+        const float nw = g_fonts.regular->CalcTextSizeA(note_fs, FLT_MAX, 0, note.c_str()).x;
+        dl->AddText(g_fonts.regular, note_fs, ImVec2(std::floor((W - nw) / 2), y), alpha(kDim, a), note.c_str());
+    }
+}
+
 std::atomic<uint64_t> g_live_at{ 0 };   /* the last frame the layer could have drawn on */
 bool g_popups = true;
 
@@ -351,8 +610,9 @@ void overlay_frame(const rsx_overlay_frame* f, void*)
         std::lock_guard<std::mutex> lk(g_mu);
         toast = !g_queue.empty();
     }
+    const bool dialog = dialog_pending();
     /* nothing showing, nothing waiting and no read-out: no frame of ours at all */
-    if (!toast && !photo && !g_perf) {
+    if (!toast && !photo && !g_perf && !dialog) {
         dod3_photomode_ui_idle(g_ctx);
         return;
     }
@@ -383,6 +643,10 @@ void overlay_frame(const rsx_overlay_frame* f, void*)
     /* the photo mode's letterbox, grid and logo under everything else */
     dod3_photomode_ui_draw_background(ImGui::GetBackgroundDrawList(), io.DisplaySize.x, io.DisplaySize.y);
     if (g_perf) draw_perf(ImGui::GetForegroundDrawList(), io.DisplaySize.y);
+    /* the game's dialog over the game, a pop-up over it */
+    Dialog dlg;
+    float dlg_in = 0;
+    if (dialog_now(&dlg, &dlg_in)) draw_dialog(ImGui::GetForegroundDrawList(), io.DisplaySize.x, io.DisplaySize.y, dlg, dlg_in);
     if (g_showing) {
         if (!g_cur.rgba.empty() && !g_cur_tex) {
             auto it = g_icons.find(g_cur.key);
@@ -413,10 +677,13 @@ void dod3_overlay_install()
     const char* e = getenv("DOD3_TROPHY_POPUPS");
     const bool popups = !(e && e[0] == '0');
     trophy_host_set_listener(on_unlock, popups ? (void*)1 : nullptr);
+    msgdialog_host_set_listener(on_dialog, nullptr);
 #ifdef _WIN32
     if (const char* p = getenv("DOD3_PERF_OVERLAY"))
         g_perf = !strcmp(p, "full") ? 2 : !strcmp(p, "fps") || !strcmp(p, "1") ? 1 : 0;
-    if (popups || g_perf || dod3_photomode_enabled()) rsx_overlay_set(overlay_frame, nullptr);
+    /* always: a dialog of the game's may come at any time (a frame with
+     * nothing to draw returns at once) */
+    rsx_overlay_set(overlay_frame, nullptr);
 #endif
 }
 
