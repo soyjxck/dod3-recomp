@@ -146,6 +146,10 @@ extern "C" int dod3_console_launcher(void)
     const fs::path content = fs::u8path(dod3_console_content_dir());
     ps3_console_pad pad;
     const bool r1 = ps3_console_pad_read(0, &pad) && (pad.buttons & PS3_CONSOLE_PAD_R1);
+    /* the install folder is there from the first start on, whichever page
+     * opens: the player's files go into it from outside the title */
+    std::error_code ec;
+    fs::create_directories(content / "install", ec);
     if (!installed(content).ready()) {
         fprintf(stderr, "[setup] the game is not installed yet: the device setup\n");
         const int r = run_device_setup(content);
@@ -262,10 +266,51 @@ std::vector<ScanRoot> device_roots(const fs::path& base)
     return { { own, dod3::tr("Install folder"), true, 2, 0 } };
 }
 
+namespace {
+/* The title's id in its sce_sys/param.json ("titleId": "PPSA93100"); "" when
+ * the text names none. */
+std::string param_title_id(const std::string& json)
+{
+    const size_t key = json.find("\"titleId\"");
+    if (key == std::string::npos) return std::string();
+    const size_t colon = json.find(':', key + 9);
+    const size_t open = colon == std::string::npos ? colon : json.find('"', colon + 1);
+    const size_t close = open == std::string::npos ? open : json.find('"', open + 1);
+    if (close == std::string::npos) return std::string();
+    const std::string id = json.substr(open + 1, close - open - 1);
+    for (const char c : id)
+        if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) return std::string();
+    return id;
+}
+
+/* A path in the title's folder as the player finds it from outside the
+ * title. A PlayStation 5 title sees its folder as /app0 whatever it is; an
+ * FTP program and the console's file managers see it where the loader took
+ * it from, which the title is not told. That is /data/homebrew/<the title's
+ * id> where the title was copied as docs/CONSOLES.md says, and it is the
+ * path given here. Any other path is the player's too. */
+std::string seen_from_outside(const std::string& path, const std::string& title_id)
+{
+    if (path.compare(0, 6, "/app0/") != 0 || title_id.empty()) return path;
+    return "/data/homebrew/" + title_id + path.substr(5);
+}
+
+std::string read_text(const fs::path& p)
+{
+    std::string s;
+    if (FILE* f = dod3::open_file(p, "rb")) {
+        char buf[4096];
+        for (size_t n; s.size() < (1u << 16) && (n = fread(buf, 1, sizeof buf, f)) > 0;) s.append(buf, n);
+        fclose(f);
+    }
+    return s;
+}
+}  // namespace
+
 InstallFolder device_install_folder(const fs::path& base)
 {
     const fs::path own = base / "install";
-    return { own, dod3::utf8(own) };
+    return { own, seen_from_outside(dod3::utf8(own), param_title_id(read_text(base / "sce_sys/param.json"))) };
 }
 
 uint64_t device_free_bytes(const fs::path& base) { return free_bytes(base); }
@@ -291,6 +336,50 @@ std::string device_pick_hint(DevicePick) { return std::string(); }
 std::string device_note(DevicePage) { return std::string(); }
 void device_keep_awake(bool) {}   /* a console does not sleep under a running title */
 float device_density() { return 0; }
-int device_selftest() { return 0; }
+
+int device_selftest()
+{
+    int bad = 0;
+    auto check = [&](bool ok, const char* what) {
+        printf("%s  %s\n", ok ? "ok  " : "FAIL", what);
+        bad += !ok;
+    };
+    const std::string json = "{\n  \"masterVersion\": \"01.00\",\n  \"titleId\": \"PPSA93100\",\n  \"versionFileUri\": \"\"\n}\n";
+    check(param_title_id(json) == "PPSA93100", "param.json: the title's id");
+    check(param_title_id("{ \"titleId\" : \"ABCD12345\" }") == "ABCD12345", "param.json: spaces around the colon");
+    check(param_title_id("{ \"contentId\": \"UP9000-PPSA93100_00-X\" }").empty(), "param.json: no title id");
+    check(param_title_id("{ \"titleId\": \"../etc\" }").empty(), "param.json: an id that is not one");
+    check(param_title_id("{ \"titleId\": \"PPSA93100").empty(), "param.json: cut off");
+    check(seen_from_outside("/app0/install", "PPSA93100") == "/data/homebrew/PPSA93100/install",
+          "the install folder as an FTP program shows it");
+    check(seen_from_outside("/app0/install", "") == "/app0/install", "no title id: the path as the title sees it");
+    check(seen_from_outside("/app0install", "PPSA93100") == "/app0install", "a folder that only begins like /app0");
+    check(seen_from_outside("/download0/install", "PPSA93100") == "/download0/install", "another folder is left as it is");
+
+    /* a made-up title folder: the install folder is made, is the only root
+     * and the scan's own; the folder list starts at the title's folder */
+    std::error_code ec;
+    const fs::path top = fs::temp_directory_path(ec) / ("dod3-selftest-console-" + std::to_string((unsigned long long)dod3_now_us()));
+    const fs::path base = top / "title";
+    fs::create_directories(base / "sce_sys", ec);
+    if (FILE* f = dod3::open_file(base / "sce_sys/param.json", "wb")) {
+        fwrite(json.data(), 1, json.size(), f);
+        fclose(f);
+    }
+    const std::vector<ScanRoot> roots = device_roots(base);
+    check(roots.size() == 1 && roots[0].id == base / "install" && roots[0].own, "the install folder is the only place looked in");
+    check(fs::is_directory(base / "install", ec), "the install folder is made");
+    const InstallFolder folder = device_install_folder(base);
+    check(folder.id == base / "install" && folder.shown == dod3::utf8(base / "install"),
+          "a title folder that is not /app0 is shown as it is");
+    const std::vector<Place> places = device_places(base);
+    check(!places.empty() && places[0].id == base, "the folder list starts at the title's folder");
+    check(!device_can_pick(DevicePick::Folder) && !device_can_pick(DevicePick::Files), "no pickers of the system's");
+    check(device_may_delete(base / "install/a.pkg", true) && !device_may_delete(top / "elsewhere/a.pkg", false),
+          "only what lies in the install folder may be deleted");
+    check(device_free_bytes(base) > 0, "free space where the game is installed to");
+    fs::remove_all(top, ec);
+    return bad;
+}
 
 }  // namespace dod3setup

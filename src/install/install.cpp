@@ -2082,7 +2082,11 @@ bool install(const fs::path& base, const Plan& plan,
     }
     if (plan.disc.set()) {
         done += disc_read();
+#ifndef PS3RECOMP_HOST_CONSOLE
+        /* (a console has no links: its file layer answers for the game data's
+         * two folders with the disc's, src/kernel/mods.cpp) */
         gamedata_layout(final_dir);
+#endif
     }
 
     if (plan.eboot.set()) {
