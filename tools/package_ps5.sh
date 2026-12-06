@@ -114,8 +114,12 @@ writes: your settings (dod3.ini), your saves (gamedata), the log
 
 The first time
 --------------
-1. On your computer, install the game with the port's setup (Windows,
-   macOS or Linux release).
+The game is installed from your own files, on a computer or on the
+console.
+
+On a computer (the quicker way):
+1. Install the game with the port's setup (Windows, macOS or Linux
+   release).
 2. In the setup (Game Files in the launcher, or dod3.exe --setup), press
    "Prepare for PS5" and choose this folder as the port. It writes a
    folder named PPSA93100 with the port and your game in it, about 31 GB
@@ -124,6 +128,29 @@ The first time
    FTP program, or to a USB drive first and then with a file manager on
    the console.
 4. Start "Drakengard 3 Recompiled" from the home screen.
+
+On the console:
+1. Copy this PPSA93100 folder to /data/homebrew/ on the console.
+2. Copy your files into /data/homebrew/PPSA93100/install (make the
+   folder, or start the title once: it makes it): the game (a decrypted
+   disc image, a folder with PS3_GAME in it, or the US PSN package), the
+   1.01 update package, and any DLC packages.
+3. Start "Drakengard 3 Recompiled". With no game installed yet it opens
+   its setup: a list of what it found in the install folder. Move with
+   the D-pad or the left stick, press Cross, go back with Circle. Choose
+   Install. When it is done it offers to delete the files in the install
+   folder, and Play starts the game.
+A console lets a title write quickly for the first gigabyte or so and
+slowly after that, so the whole game may take hours to install this way.
+DLC can be added the same way later: copy the packages into the install
+folder and open Game Files in the launcher.
+
+The launcher
+------------
+Once the game is installed, the title opens its launcher at every start:
+Play, Game Files (the setup above), the Settings pages, the trophies.
+DOD3_LAUNCHER = 0 in dod3.ini starts the game at once; holding R1 while
+the title starts opens the launcher all the same.
 
 Updating to a new version
 -------------------------
@@ -135,7 +162,8 @@ starting settings), so your dod3.ini stays as it is.
 
 Settings
 --------
-Use Settings in the game's title menu, or edit dod3.ini in the folder (a
+Use Settings in the launcher or in the game's title menu, or edit
+dod3.ini in the folder (a
 text file: fetch it with FTP, change it, send it back). With no dod3.ini,
 the game makes one from dod3.default.ini at its next start.
 
