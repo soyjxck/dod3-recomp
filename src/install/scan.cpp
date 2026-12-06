@@ -114,10 +114,23 @@ struct Walk {
             undub |= u == "GAME" || u == "NPUB31251";
         }
         SourceEntry sfo;
-        if ((disc && source_find(dir.id, "PS3_GAME/PARAM.SFO", &sfo)) ||
-            (!disc && undub && meant_as(dir.id) == SourceKind::Mod)) {
+        if (disc && source_find(dir.id, "PS3_GAME/PARAM.SFO", &sfo)) {
             take(dir, root, false);
-            return true;   /* what is under a disc is the disc's */
+            /* What is under a disc is the disc's, but a file beside its
+             * folders is the player's: the update's package put in with the
+             * disc's PS3_GAME, into the one folder Android's picker was
+             * pointed at, say. */
+            for (const SourceEntry& k : kids) {
+                if (cancelled()) return true;
+                if (k.dir) continue;
+                count();
+                if (candidate(k)) take(k, root, false);
+            }
+            return true;
+        }
+        if (!disc && undub && meant_as(dir.id) == SourceKind::Mod) {
+            take(dir, root, false);
+            return true;   /* what is under it is the Undub's */
         }
         const ScanRoot& r = roots[(size_t)root];
         for (const SourceEntry& k : kids) {
@@ -231,6 +244,9 @@ int scan_selftest()
     fake_pkg("steamapps/common/Some Game/c.pkg");
     fake_pkg("SteamApps/d.pkg");
     fake_pkg("$RECYCLE.BIN/e.pkg");
+    fake_pkg("disc/beside.pkg");               /* a disc's folder (PARAM.SFO below), a package put in beside it */
+    fake_pkg("disc/PS3_GAME/USRDIR/under.pkg");
+    if (FILE* f = dod3::open_file(top / "disc/PS3_GAME/PARAM.SFO", "wb")) fclose(f);
     fs::create_directories(top / "empty", ec);
     const std::vector<ScanRoot> roots = { { top, "test", true, 2, 0 }, { top / "not there", "gone", false, 2, 0 } };
     const ScanResult r = scan(roots, {}, nullptr);
@@ -243,6 +259,8 @@ int scan_selftest()
     check(!names.count("a.pkg") && !names.count("b.pkg"), "lost+found and a drive's trash are not looked into");
     check(!names.count("c.pkg") && !names.count("d.pkg"), "a Steam library is not looked into, however it is spelt");
     check(!names.count("e.pkg"), "Windows' recycle bin is not looked into");
+    check(names.count("beside.pkg") && !names.count("under.pkg"),
+          "beside a disc's folders a package is looked at, under them nothing is");
     check(r.unreadable.size() == 1 && r.unreadable[0] == 1, "a root that is not there is said to be so");
     check(r.cut_short.empty(), "no root cut short without a time limit");
     /* a time limit of nothing at all: the root is cut short at its first look */
