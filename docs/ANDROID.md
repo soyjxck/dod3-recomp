@@ -2,15 +2,18 @@
 
 An arm64 Android build of the port, made the way the Linux build is: the same
 lifted code, SDL3 for the activity, the window, controllers, touch and audio,
-and the draw engine's Vulkan backend (`rsx_vulkan_engine.c`). There is no
-release; this page is how it is built and tried. So far it plays: in the
+and the draw engine's Vulkan backend (`rsx_vulkan_engine.c`). From 0.7.3 a
+release has it as an experimental download,
+`dod3-recomp-<version>-android-arm64.apk` ([PLAYING.md](PLAYING.md#android-experimental)
+is how a player installs it); this page is how it is built and tried. So far it plays: in the
 Android Emulator on an M1 Pro (Android 16, arm64) a New Game goes through the
 opening movie into the prologue battle, about 24 fps there in the fight and 30
 at the title, with a controller (or `PAD_FILE`).
 
 ## What it needs
 
-- An arm64 device or emulator with **Vulkan 1.3**; on one whose Vulkan the
+- An arm64 device or emulator with Android 12 (API 31) or newer and
+  **Vulkan 1.3**; on one whose Vulkan the
   engine cannot use, the game says so in a message box and closes. A GPU without BC texture
   compression (Arm's Mali among them) gets the game's compressed textures
   decoded on the CPU as they load, which takes four to eight times their
@@ -76,8 +79,9 @@ start) or **Pick Files**. Android lets no app choose the whole storage, the
 their own, `Download/Drakengard 3` say. A file on a cloud drive that cannot be
 read at any offset is refused: it has to be copied onto the phone first. The
 whole install must fit in the internal storage beside those files; the Done
-page offers to delete them. `DOD3_SETUP=1` in `dod3.env` opens the setup with
-the game installed (the desktop's `--setup`).
+page offers to delete them. With the game installed, Game Files in the
+launcher opens the setup again (and `DOD3_SETUP=1` in `dod3.env` does, as the
+desktop's `--setup`).
 
 The app's folder on the shared storage, `Android/data/<the app>/files/install`,
 is looked in too, but the player is not sent there: the Files app cannot open
@@ -104,7 +108,11 @@ it all the same.
 
 An app is started without an environment, so `dod3.env` in the data folder
 gives it one: `KEY=VALUE` lines, `#` for comments, read before anything else.
-The test switches in `docs/DEBUGGING.md` work through it.
+The test switches in `docs/DEBUGGING.md` work through it. The data folder is
+the app's internal storage, which only a debuggable build lets anything
+outside the app write to (`adb exec-in run-as`, above): so in practice
+`dod3.env` is for test builds, and a release takes its settings from
+`dod3.ini` and the launcher alone.
 
 The log is not in the data folder: `dod3.log` (and the run before,
 `dod3.prev.log`) is in the app's folder on the shared storage,
@@ -158,4 +166,5 @@ emulator's guest then has Vulkan 1.3 with BC textures. Its data partition
   on Done, the game started. Not on a phone, not from an SD card, not a whole
   game from an `.iso`.
 - Touch controls: a controller is needed.
-- No release yet.
+- The release APK (0.7.3) has not been run on a real phone or tablet
+  either.
