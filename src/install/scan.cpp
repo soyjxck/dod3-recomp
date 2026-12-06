@@ -248,8 +248,14 @@ int scan_selftest()
     /* a time limit of nothing at all: the root is cut short at its first look */
     std::vector<ScanRoot> capped = { { top, "test", true, 2, 1 } };
     ScanResult c;
+    fs::create_directories(top / "pad", ec);
     for (int tries = 0; tries < 50 && c.cut_short.empty(); tries++) {   /* (1 ms may be enough for a tree this small) */
         fake_pkg("PS3/pad " + std::to_string(tries) + ".pkg");
+        /* (and for a few dozen packages too, where the temporary folder is
+         * in memory: a hundred more files to list each time) */
+        for (int j = 0; j < 100; j++)
+            if (FILE* f = dod3::open_file(top / "pad" / (std::to_string(tries) + "_" + std::to_string(j) + ".bin"), "wb"))
+                fclose(f);
         c = scan(capped, {}, nullptr);
     }
     check(c.cut_short.size() == 1 && c.cut_short[0] == 0, "a root whose time runs out is cut short and said to be");
