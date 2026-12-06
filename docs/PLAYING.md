@@ -17,6 +17,10 @@ or Sony. Drakengard 3 and its assets belong to their owners.
    - Or, experimentally, Linux on x86-64 with a Vulkan 1.3 driver (Mesa's
      RADV or ANV, or NVIDIA's) and glibc 2.38 or newer -- SteamOS on a
      Steam Deck has both.
+   - Or, experimentally, an Android device: see [Android](#android-experimental)
+     below.
+   - Or, experimentally, a PlayStation 5 that runs homebrew: see
+     [PlayStation 5](#playstation-5-homebrew) below.
 
    On Windows and Linux, the download depends on the CPU:
 
@@ -60,6 +64,12 @@ or Sony. Drakengard 3 and its assets belong to their owners.
    decrypted folder or image. An image ripped with an ordinary disc tool is
    still encrypted and will be refused, and so are other regions (EU, JP),
    the European PSN release among them.
+
+   The copy has to be whole. The setup checks the disc's folder, the disc
+   image or the PSN package against the game's own list of its files
+   (PS3TOC.TXT) and refuses one with files missing or of the wrong size, or
+   an image that is cut short, and says how many and which one first: copy
+   the whole disc again, or make the image again.
 
 3. The game's 1.01 update, as the package file a PlayStation 3 downloads:
    UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg (172 MB). The
@@ -132,7 +142,185 @@ what is still missing, then installs it. It looks in that folder and
 nowhere else by itself; Look in Another Folder points it at a folder of
 your choice. These pages work with a controller or a touch screen alone,
 where a file picker does not. Once the game is installed, they offer to
-delete the copies in the install folder.
+delete the copies in the install folder. On Android and the PlayStation 5
+these pages are the setup (below).
+
+## Android (experimental)
+
+The Android version has only run in the Android Emulator so far, never on a
+real phone or tablet. Reports are welcome (with dod3.log, below).
+
+What you need:
+
+- Android 12 or newer on a 64-bit Arm (arm64) device with Vulkan 1.3. On a
+  device whose Vulkan the game cannot use, it says so in a message and
+  closes.
+- A controller. The game has no touch controls yet; the setup and the
+  launcher work by touch too.
+- Your files, as for a computer (What you need, above).
+- Room for both your copy of the files and the installed game at once: the
+  game is installed into the app's own storage, about 16 GB besides the
+  copy (more with the DLC). Once it is installed, the setup offers to
+  delete the copy.
+
+Installing:
+
+1. Download dod3-recomp-<version>-android-arm64.apk on the device and open
+   it. The first time, Android asks to let your browser or Files app
+   install apps; allow it, then Install.
+2. Copy your files (the disc's folder or a decrypted .iso, or the PSN game
+   package; the 1.01 update package; any DLC packages) into a folder of
+   their own on the device, such as Download/Drakengard 3. Android does not
+   let an app look through the whole storage, the Download folder itself or
+   Android/data, so they need a folder of their own. A file on a cloud drive
+   has to be copied onto the device first.
+3. Open Drakengard 3 Recompiled. With no game installed it opens the setup.
+   Choose Look in Another Folder and pick that folder (the app keeps access
+   to it, and looks in it again at the next start), or Pick Files for single
+   files. The list says what was found and what is still missing.
+4. Install. Keep the app on the screen until it is done: Android may stop
+   an app that is not. The last page offers to delete the files you
+   installed from; then Play.
+
+The launcher (below) opens at every start on Android; it has no Launcher at
+Start setting there. Its Game Files entry opens the setup again, to add DLC
+or a mod. Its Settings leave out what a phone has no use for: the window's
+mode and size, V-Sync, the mouse and the keyboard. A controller or a finger
+works it, and Back goes back.
+
+Updating: install the newer .apk over the app. The installed game, your
+saves and your settings stay. Uninstalling the app deletes all of them,
+unless you choose to keep the app's data when Android asks.
+
+Saves and settings are in the app's own storage, which a file manager or a
+computer cannot reach. The log is dod3.log (the run before: dod3.prev.log)
+in Android/data/io.github.soyjxck.dod3recomp/files. Files apps cannot open
+Android/data from Android 13 on; from a computer with Android's adb tool:
+`adb pull /sdcard/Android/data/io.github.soyjxck.dod3recomp/files/dod3.log`.
+
+
+## PlayStation 5 (homebrew)
+
+The port also runs on a PlayStation 5 as a homebrew title, PPSA93100. It is
+experimental. It needs a console that runs homebrew titles from
+/data/homebrew (it has been run on firmware 13.60); setting a console up for
+that is not covered here.
+
+Everything goes into one folder on the console, /data/homebrew/PPSA93100:
+the port, your installed game, and what the game writes (your settings, your
+saves, the log). The download, dod3-recomp-<version>-ps5.zip, holds that
+folder with the port alone, none of the game.
+
+What you need:
+
+- A way to copy files to the console: an FTP server running on it and an
+  FTP program on your computer, or a USB drive and a file manager on the
+  console.
+- Your files, as for a computer (What you need, above): the game, the 1.01
+  update, any DLC.
+- About 31 GB free on the console for the game with all its DLC, about 15
+  GB without it. Installing on the console itself needs room for your
+  copies as well.
+
+There are two ways to install. The first is much faster.
+
+### On a computer (the faster way)
+
+1. Install the game on a Windows, macOS or Linux computer with that
+   system's download of the same version (Installing, above).
+2. Unzip the PS5 download. If you unzip it into the folder the game is
+   installed in (beside dod3.exe; on a Mac, ~/Library/Application
+   Support/Drakengard 3 Recompiled), so that the PPSA93100 folder is there,
+   the next step finds it by itself.
+3. Open the setup (Game Files in the launcher, or dod3.exe --setup) and on
+   its first page press Prepare for PS5.
+4. Choose Port: the PPSA93100 folder from the PS5 download. Choose Folder:
+   where the new PPSA93100 folder is written, by default a folder named ps5
+   in the folder the game is installed in. On the drive the game is
+   installed on, the game's files are hard links: they take no extra space,
+   and deleting the folder later does not touch your install. On another
+   drive (a USB drive, say) they are copies. Include the DLC, off, leaves the
+   DLC out.
+5. Prepare. It writes the folder (about 31 GB with the DLC) and reads every
+   file back. Stopped halfway, Prepare carries on where it left off.
+6. Copy that PPSA93100 folder to /data/homebrew/ on the console: with an
+   FTP program, or to a USB drive first and then with a file manager on the
+   console.
+7. Start Drakengard 3 Recompiled from the console's home screen.
+
+### On the console
+
+1. Copy the PPSA93100 folder from the download to /data/homebrew/ on the
+   console.
+2. Copy your files into /data/homebrew/PPSA93100/install: the game (a
+   decrypted disc image, the disc's folder that holds PS3_GAME, or the US
+   PSN package), the 1.01 update package and any DLC packages. Make the
+   install folder, or start the title once: it makes it.
+3. Start Drakengard 3 Recompiled. With no game installed it opens its setup:
+   a page for the language the first time, then a list of what it found in
+   the install folder and what is still missing. The D-pad or the left stick
+   moves, Cross presses, Circle goes back; Rescan looks again after you have
+   copied more.
+4. Install. A console lets a title write quickly for about the first
+   gigabyte and slowly after that (about 2 MB a second), so the whole game
+   can take hours to install this way. Keep the console on until it is done.
+   The setup cannot see the console's free space and shows only what the
+   install needs: make sure there is room for your copies and the installed
+   game at once.
+5. When it is done it offers to delete the files in the install folder; then
+   Play.
+
+DLC and mods can be added the same way later: copy the packages into the
+install folder and open Game Files in the launcher.
+
+### Playing on the PS5
+
+Once the game is installed, the title opens its launcher at every start:
+Play, Game Files (the setup above), Settings and Trophies. With Launcher at
+Start off (Settings > System, or DOD3_LAUNCHER = 0 in dod3.ini) the game
+starts at once; holding R1 while the title starts opens the launcher all the
+same. The game's own Settings menu has the port's pages too (Settings,
+below). The launcher does not look for updates on the console, and the
+trophies are earned and listed in the launcher without a pop-up.
+
+### Updating on the PS5
+
+Copy the new version's PPSA93100 folder over the one on the console,
+letting it replace the files it brings. Do not delete the old folder first:
+your game, settings and saves are in it, and the new version brings none of
+them. It has no dod3.ini, only dod3.default.ini (the starting settings), so
+your dod3.ini stays as it is.
+
+### Where things are on the PS5
+
+All in /data/homebrew/PPSA93100, which an FTP program reaches:
+
+- dod3.ini: the settings (a text file: fetch it, change it, send it back).
+  With no dod3.ini the title makes one from dod3.default.ini at its next
+  start.
+- gamedata: the saves (gamedata/dev_hdd0/home/00000001/savedata) and the
+  trophies (gamedata/trophies). Copy it to your computer to back them up.
+- dod3.log: the log of the last run; dod3.before.log is the run before.
+  Please include it when you report a problem.
+
+To see how fast the console writes, put an empty file named writetest.txt
+into the folder and start the title: before anything else it writes test
+files of 2 GB into the folder and times them, puts the times into dod3.log
+(the lines that begin with [writetest]), deletes the test files and
+writetest.txt, then starts as usual. Removing writetest.txt while it runs
+stops it.
+
+### The PS5 download's licence
+
+The PS5 download links code of the PS5 homebrew toolchain that is under the
+GNU General Public License, version 3 or later, so the download as a whole
+is under the GPL (LICENSE-GPL-3.0.txt in the folder). Its source is the
+project's repository (github.com/soyjxck/dod3-recomp) at the release's tag,
+the ps3recomp fork (github.com/soyjxck/ps3recomp) and the native bodies
+(github.com/soyjxck/dod3-decomp) at the commits that tag names, and the
+upstream projects that THIRD_PARTY_NOTICES.md in the folder lists. The
+project's own code stays under the MIT licence.
+
 
 ## The launcher
 
@@ -155,7 +343,9 @@ art (from your copy of the game):
   notes, and Install Update (see Your saves, and updating)
 
 It works with the mouse, the keyboard and a controller (Esc or the pad's
-back button closes a page). To start the game without it, set Settings >
+back button closes a page). On Windows the controller works it only while
+its window is in front, so a press meant for another window does not move
+through its menus. To start the game without it, set Settings >
 System > Launcher at Start to Off; holding Shift (Option on a Mac) while
 starting the game opens it anyway (on Linux, start it with DOD3_LAUNCHER=1
 in the environment; in Steam, as the launch options
@@ -196,8 +386,11 @@ version takes the Mac download too):
 - RecompLauncher also counts your trophies as its achievements: see Recomp
   Achievements under Trophies.
 - RecompLauncher's Shaders tab (its looks, on ReShade) works with Direct3D
-  12, the default renderer. With Vulkan it loads ReShade as a Vulkan layer,
-  which has not been tried with the game yet. See ReShade below.
+  12, the default renderer: the game finds ReShade and suits itself to it
+  (see ReShade below). With Vulkan (`RSX_BACKEND = vulkan`) RecompLauncher
+  loads ReShade as a Vulkan layer. ReShade's Vulkan layer works with the
+  game, with the two depth settings ReShade below gives, but RecompLauncher's
+  looks have not been tried with Vulkan yet.
 - On a Mac, a game RecompLauncher installed keeps its files, settings and
   saves in RecompLauncher's folder for it, beside the app, not in
   ~/Library/Application Support. A copy you installed yourself and one
@@ -670,7 +863,8 @@ the update's own files back.
 
 Saves, trophies and the game's own data are in the "gamedata" folder next
 to dod3.exe (on a Mac, in the Application Support folder; on Linux, next to
-dod3). Back that folder up to keep your progress.
+dod3). Back that folder up to keep your progress. On Android and the
+PlayStation 5, see their sections above.
 
 On Windows the launcher looks for a newer release on GitHub each time it
 opens (Settings > System > Check for Updates turns that off). When there is
@@ -695,11 +889,20 @@ folder.
 
 - Each run writes dod3.log next to dod3.exe (the run before is kept as
   dod3.prev.log; on a Mac both are in the Application Support folder; on
-  Linux next to dod3, or printed to the terminal when started from one).
-  Please include it when you report a problem, with your GPU and CPU.
+  Linux next to dod3, or printed to the terminal when started from one; on
+  Android and the PlayStation 5, see their sections above). Please include
+  it when you report a problem, with your GPU and CPU (or your device).
 - The setup refuses a file it cannot use and says why: an encrypted disc
   image, another region or version, a package for another game, a damaged
-  package (its checksum fails). `dod3.exe --check <file>` shows the same.
+  package (its checksum fails), a copy of the game with files missing.
+  `dod3.exe --check <file>` shows the same.
+- When the game itself shows a message, as the console's system would (a
+  disc read error, say, which stops the game), it is drawn over the game
+  with Direct3D 12 and shown in a message box with Vulkan (Windows, Linux,
+  Android). On macOS and the PlayStation 5 it is not shown yet. Everywhere
+  dod3.log has it, in a line that begins with [msgdialog]. A disc read
+  error means a file of the game could not be read: run the setup again
+  with a whole copy of the game.
 - "The game's executable could not be loaded": run dod3.exe --setup and add
   the update package again.
 
@@ -707,12 +910,20 @@ folder.
 ## Known issues
 
 - Tested on few machines so far (Windows: i9-13900K with an RTX 4090;
-  macOS: M1 Pro; Linux: a Steam Deck, in Desktop Mode). Reports from other
-  hardware are welcome.
+  macOS: M1 Pro; Linux: a Steam Deck, in Desktop Mode; Android: the Android
+  Emulator only, never a real phone or tablet; PlayStation 5: one console,
+  firmware 13.60). Reports from other hardware are welcome.
 - Trophy pop-ups show on Windows with Direct3D 12 only so far; on Vulkan,
-  macOS and Linux the trophies are earned and listed in the launcher without
-  the pop-up. The upscalers, frame generation, the performance overlay and
-  the photo mode are Direct3D 12's too.
+  macOS, Linux, Android and the PlayStation 5 the trophies are earned and
+  listed in the launcher without the pop-up. The upscalers, frame
+  generation, the performance overlay and the photo mode are Direct3D 12's
+  too.
+- The game's own messages (a disc read error, say) are written to dod3.log
+  but not shown on macOS and the PlayStation 5 yet.
+- Android has no touch controls in the game yet: a controller is needed.
+- DLSS at Native quality: shadows flickering was reported (issue #51) and
+  has not been seen here yet. If you see it, say on the issue where, with
+  your settings and dod3.log.
 - In HDR the brighter highlights come from the next start after HDR is
   switched on in the game.
 - ReShade installed with its DirectX option (`dxgi.dll` beside the game)
