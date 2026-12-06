@@ -111,13 +111,17 @@ as well: `adb logcat -s dod3`.
 
 ## The launcher
 
-The port's own launcher opens before the game only with `DOD3_LAUNCHER=1`
-in `dod3.env`. It is the desktop's (`src/ui/launcher.cpp`, drawn through
-SDL's renderer) and fills the screen. A controller works it, and so does a
-tap, but a list does not scroll by dragging yet, and a drag that starts on
-a setting changes it. Its Settings leave out what has no meaning on a
-phone: the window's mode and size, V-Sync (always on), the mouse and
-keyboard rows, and Launcher at Start.
+The port's own launcher opens at each start, as on the desktop: it is the
+player's way to the settings and, through **Game Files** in its footer, back
+to the setup (to add DLC or a mod, or to replace the game's files). It is the
+desktop's (`src/ui/launcher.cpp`, drawn through SDL's renderer), and like the
+setup it takes the whole screen with the system's bars hidden. A controller
+works it, and so does a finger: a tap presses, a drag scrolls a list (one
+that starts on a setting does not change it). Its Settings leave out what has
+no meaning on a phone: the window's mode and size, V-Sync (always on), the
+mouse and keyboard rows, and Launcher at Start, so `dod3.ini`'s
+`DOD3_LAUNCHER` is not read here; `DOD3_LAUNCHER=0` in `dod3.env` goes
+straight to the game (hands-off test runs).
 
 ## RecompLauncher
 
@@ -148,7 +152,5 @@ emulator's guest then has Vulkan 1.3 with BC textures. Its data partition
   picked, update 1.01 installed from a picked folder, the picked file deleted
   on Done, the game started. Not on a phone, not from an SD card, not a whole
   game from an `.iso`.
-- The launcher opens only with `DOD3_LAUNCHER=1` (see above).
 - Touch controls: a controller is needed.
-- No release yet. A release APK cannot be reached by `run-as`, so its player has no way to
-  edit `dod3.env` (the launcher, `DOD3_SETUP=1`).
+- No release yet.

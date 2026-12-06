@@ -210,18 +210,18 @@ extern "C" void dod3_linux_log_to_file(void)
 
 /* 0 to start the game: its files are in place under base (the installer
  * run first if not, or always with force), and the launcher said Play,
- * unless dod3.ini turns it off; nonzero if the player quit. There is no key
- * to hold here (no window to read it from yet): --setup opens the installer,
- * and DOD3_LAUNCHER=1 in the environment the launcher. */
+ * unless dod3.ini turns it off (on Android, only DOD3_LAUNCHER=0 in the
+ * environment does); nonzero if the player quit. There is no key to hold here
+ * (no window to read it from yet): --setup opens the installer, and
+ * DOD3_LAUNCHER=1 in the environment the launcher. */
 extern "C" int dod3_setup_linux(const char* base_dir, int force)
 {
     using namespace dod3setup;
     const fs::path base(base_dir);
 #ifdef __ANDROID__
     /* The installer is the device setup (src/os/android/device_android.cpp:
-     * the system's document picker); the launcher only when asked for,
-     * DOD3_LAUNCHER=1 (dod3.env), until it has been made for touch. An app
-     * has no command line: DOD3_SETUP=1 in dod3.env stands for --setup. */
+     * the system's document picker). An app has no command line: DOD3_SETUP=1
+     * in dod3.env stands for --setup. */
     if (const char* e = getenv("DOD3_SETUP"); e && e[0] == '1') force = 1;
     if (const Status st = installed(base); !st.ready() || force) {
         __android_log_print(ANDROID_LOG_INFO, "dod3", "setup: disc %d, update %d, executable %d%s", st.disc ? 1 : 0,
@@ -231,7 +231,12 @@ extern "C" int dod3_setup_linux(const char* base_dir, int force)
         no_window(base);
         return 1;
     }
-    if (const char* e = getenv("DOD3_LAUNCHER"); !e || strcmp(e, "1") != 0) return 0;
+    /* The launcher at each start: an app has no key to hold for it, and it
+     * is the player's way to the settings and, through Game Files, back to
+     * the setup. Not dod3.ini's DOD3_LAUNCHER, whose row Android's settings
+     * leave out (an install brought from a computer may have it at 0);
+     * DOD3_LAUNCHER=0 in dod3.env (a test's) goes straight to the game. */
+    if (const char* e = getenv("DOD3_LAUNCHER"); e && strcmp(e, "0") == 0) return 0;
     return run_launcher_loop(base);
 #endif
     if (!installed(base).ready() || force) {
