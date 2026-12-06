@@ -28,8 +28,9 @@
 # code, both GPL-3.0-or-later: one that is handed to anyone else is under the
 # GPL as a whole, with its source (THIRD_PARTY_NOTICES.md says where), and
 # carries the GPL's text as LICENSE-GPL-3.0.txt. A title to hand out may be
-# built with DOD3_DECOMP_DIR (native bodies kept outside this repository);
-# their source, exactly as compiled, must then be published with it.
+# built with DOD3_DECOMP=ON (native bodies from the decomp/ submodule, the
+# public dod3-decomp repository); its source is then that repository at the
+# submodule's commit, so build it from that commit as it is.
 #
 #   PS5_PAYLOAD_SDK, PS5_VULKAN_DIR   as ps3recomp/tools/ps5/link-title.sh
 #   PS5_DEPS                          where ps3recomp/tools/ps5/build-deps.sh installed

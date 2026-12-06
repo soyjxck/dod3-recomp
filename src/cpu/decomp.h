@@ -5,6 +5,8 @@
  * A hooked function's lifted body is func_<addr>_lifted; func_<addr> is a
  * hook that runs the native body, the lifted one, both compared, or either
  * by turns with the clock on them, as DOD3_DECOMP says (src/cpu/decomp.cpp).
+ * The bodies, and the tool that makes the hooks, are the dod3-decomp
+ * repository, the decomp/ submodule (docs/BUILDING.md, "Native bodies").
  *
  * A native body is a template over the memory it uses, so one text gives two
  * functions:

@@ -286,6 +286,34 @@ The normal (x86-64-v3) program checks the processor before any of its own
 code runs. On a processor without AVX2 it says which download is needed and
 stops, so it never crashes with an illegal instruction.
 
+### Native bodies (the decomp)
+
+Some of the game's hottest functions have hand-written C++ bodies that do
+exactly what the lifted code does, only faster: the
+[dod3-decomp](https://github.com/soyjxck/dod3-decomp) repository (MIT), in
+this one as the `decomp/` submodule. A build without them (the default)
+runs the lifted code everywhere. To build with them, in a build folder of
+its own (it keeps a lift of its own):
+
+```sh
+git submodule update --init decomp      # once, if the clone was not recursive
+cmake -B build-decomp <the usual options> -DDOD3_DECOMP=ON
+cmake --build build-decomp
+```
+
+Each configure runs the submodule's `tools/gen.py` (Python 3, some 20 s):
+it reads `RECOMP_DIR` and writes the lift with the hooked functions renamed
+to `<build>/recompiled_hooked` (about 600 MB), which that build compiles,
+and the hooks and the check's copies of lifted bodies to `decomp/src/gen`
+(ignored by git there). Configure again after adding a body or changing a
+`// D3FN` line. The bodies' own README has the rest, and DEBUGGING.md the
+`DOD3_DECOMP=check` mode that compares every call with the lifted body
+while the game runs.
+
+By hand, for another checkout of the decomp: run its `tools/gen.py` with
+`D3_LIFT=<the lift> D3_LIFT_OUT=<a new folder>`, then configure with
+`-DRECOMP_DIR=<that folder> -DDOD3_DECOMP_DIR=<the checkout>/src`.
+
 ### Build time and options
 
 A clean build takes about 15 minutes, nearly all of it the lifted translation
@@ -309,7 +337,8 @@ CMake options:
 | `DOD3_FW_LIBSRE` | OFF | also build the console's own SPURS queue routines, lifted from `LIBSRE_PRX` (`tools/gen_libsre.py`), to compare the port's with (`DOD3_LIBSRE_CHECK=1`). Holds firmware code: not for a release |
 | `LIBSRE_PRX` | the submodule's | the decrypted `libsre.prx` for `DOD3_FW_LIBSRE` |
 | `DOD3_RECOMP_OPT` | empty | clang-cl: extra compile options for the lifted PPU code alone, for an experiment in a build folder of its own (`-DDOD3_RECOMP_OPT=/clang:-O3`) |
-| `DOD3_DECOMP_DIR` | empty | a folder, kept outside this repository, of native bodies for hooked lifted functions (`src/cpu/decomp.h`). Empty: none, and nothing of it in the build |
+| `DOD3_DECOMP` | OFF | the native bodies of the `decomp/` submodule, generated into the build folder at configure time ([above](#native-bodies-the-decomp)) |
+| `DOD3_DECOMP_DIR` | empty | the same by hand: the `src` folder of a dod3-decomp checkout after its `tools/gen.py`, with `RECOMP_DIR` at the lift that wrote (`src/cpu/decomp.h`). Empty: none, and nothing of it in the build |
 | `DOD3_PGO` | empty | profile-guided optimisation of the lifted code alone, in a build folder of its own: `generate` instruments it (the game then writes the profile named by `LLVM_PROFILE_FILE` every 30 s and on exit), `use:<profdata>` compiles it on a merged profile (`llvm-profdata merge -o lifted.profdata *.profraw`) |
 
 The replay tool (`rsx_replay`, for the rendering regression) is not part of

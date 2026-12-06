@@ -108,6 +108,38 @@ if(NOT _dod3_lift_hit)
         "Pass -DRECOMP_DIR=<the ${DOD3_EBOOT} lift>, or configure a fresh build folder.")
 endif()
 
+# DOD3_DECOMP: native bodies for hooked lifted functions from the decomp/
+# submodule (github.com/soyjxck/dod3-decomp, src/cpu/decomp.h). Each configure
+# runs its tools/gen.py on RECOMP_DIR, which stays as it is: the lift with the
+# hooked functions renamed goes to <build>/recompiled_hooked and is what this
+# build compiles; the hooks and the check's copies go to decomp/src/gen (not
+# in git there). Configure again after adding a body or changing a D3FN line.
+# DOD3_DECOMP_DIR (below) is the same by hand, for another checkout.
+option(DOD3_DECOMP "Native bodies from the decomp/ submodule (runs its tools/gen.py on RECOMP_DIR)" OFF)
+if(DOD3_DECOMP)
+    if(DOD3_DECOMP_DIR)
+        message(FATAL_ERROR "DOD3_DECOMP and DOD3_DECOMP_DIR are two ways to the same: give one of them.")
+    endif()
+    set(_dod3_decomp_root "${CMAKE_CURRENT_SOURCE_DIR}/decomp")
+    if(NOT EXISTS "${_dod3_decomp_root}/tools/gen.py")
+        message(FATAL_ERROR "DOD3_DECOMP: no decomp/tools/gen.py. Fetch the submodule: git submodule update --init decomp")
+    endif()
+    find_package(Python3 COMPONENTS Interpreter REQUIRED)
+    set(_dod3_hooked "${CMAKE_BINARY_DIR}/recompiled_hooked")
+    message(STATUS "Native bodies:   decomp/tools/gen.py, ${RECOMP_DIR} -> ${_dod3_hooked}")
+    execute_process(
+        COMMAND "${CMAKE_COMMAND}" -E env "D3_LIFT=${RECOMP_DIR}" "D3_LIFT_OUT=${_dod3_hooked}"
+                "D3_DB=${CMAKE_BINARY_DIR}/decomp_db" "${Python3_EXECUTABLE}" -I tools/gen.py
+        WORKING_DIRECTORY "${_dod3_decomp_root}"
+        RESULT_VARIABLE _dod3_gen_result)
+    if(NOT _dod3_gen_result EQUAL 0)
+        message(FATAL_ERROR "DOD3_DECOMP: decomp/tools/gen.py failed (${_dod3_gen_result})")
+    endif()
+    # From here on the build's lift is the hooked one; the cache keeps the original.
+    set(RECOMP_DIR "${_dod3_hooked}")
+    set(_dod3_decomp_src "${_dod3_decomp_root}/src")
+endif()
+
 # The lifted translation units. A game's lift is hundreds of generated files,
 # so they are globbed rather than listed; re-run CMake after a fresh lift.
 file(GLOB RECOMP_SOURCES CONFIGURE_DEPENDS
@@ -1128,17 +1160,22 @@ if(_native_fp_opts)
     set_property(SOURCE src/patches/collision_native.cpp APPEND PROPERTY COMPILE_OPTIONS "${_native_fp_opts}")
 endif()
 # DOD3_DECOMP_DIR: a folder of native bodies for hooked lifted functions
-# (src/cpu/decomp.h), kept outside this repository: its fn/*.cpp, compiled with
-# the lifted code's floating-point options, and its gen/*.cpp (the hooks, the
-# table, and the lifted copies the check mode compares with). The lift must
-# have those functions hooked. Empty: none, and nothing of it in the build.
+# (src/cpu/decomp.h), the src/ of a dod3-decomp checkout after its
+# tools/gen.py: its fn/*.cpp, compiled with the lifted code's floating-point
+# options, and its gen/*.cpp (the hooks, the table, and the lifted copies the
+# check mode compares with). The lift must have those functions hooked
+# (gen.py's renamed lift). Empty: none, and nothing of it in the build.
+# DOD3_DECOMP=ON (above) sets both from the decomp/ submodule.
 set(DOD3_DECOMP_DIR "" CACHE PATH "Folder of native bodies for hooked lifted functions (empty: none)")
-if(DOD3_DECOMP_DIR)
-    file(GLOB DOD3_DECOMP_SOURCES CONFIGURE_DEPENDS "${DOD3_DECOMP_DIR}/fn/*.cpp")
-    file(GLOB DOD3_DECOMP_GEN CONFIGURE_DEPENDS "${DOD3_DECOMP_DIR}/gen/*.cpp")
+if(NOT DOD3_DECOMP)
+    set(_dod3_decomp_src "${DOD3_DECOMP_DIR}")
+endif()
+if(_dod3_decomp_src)
+    file(GLOB DOD3_DECOMP_SOURCES CONFIGURE_DEPENDS "${_dod3_decomp_src}/fn/*.cpp")
+    file(GLOB DOD3_DECOMP_GEN CONFIGURE_DEPENDS "${_dod3_decomp_src}/gen/*.cpp")
     target_sources(${PROJECT_NAME} PRIVATE src/cpu/decomp.cpp ${DOD3_DECOMP_SOURCES} ${DOD3_DECOMP_GEN})
     set_property(SOURCE src/cpu/decomp.cpp ${DOD3_DECOMP_SOURCES} ${DOD3_DECOMP_GEN} APPEND PROPERTY INCLUDE_DIRECTORIES
-                 "${CMAKE_CURRENT_SOURCE_DIR}/src;${DOD3_DECOMP_DIR};${PS3RECOMP_DIR}/runtime/ppu")
+                 "${CMAKE_CURRENT_SOURCE_DIR}/src;${_dod3_decomp_src};${PS3RECOMP_DIR}/runtime/ppu")
     set_property(SOURCE ${DOD3_DECOMP_SOURCES} ${DOD3_DECOMP_GEN} APPEND PROPERTY COMPILE_OPTIONS "${_native_fp_opts}")
     set_property(SOURCE ${DOD3_DECOMP_GEN} APPEND PROPERTY COMPILE_OPTIONS "-w")
     if(ANDROID)   # its files are copies of lifted code: no debug info, as the lift (above)
@@ -1146,7 +1183,7 @@ if(DOD3_DECOMP_DIR)
     endif()
     set_property(SOURCE src/main.cpp APPEND PROPERTY COMPILE_DEFINITIONS DOD3_DECOMP)
     list(LENGTH DOD3_DECOMP_SOURCES _n_decomp)
-    message(STATUS "Native bodies:   ${_n_decomp} file(s) in ${DOD3_DECOMP_DIR}")
+    message(STATUS "Native bodies:   ${_n_decomp} file(s) in ${_dod3_decomp_src}")
 endif()
 # PPU_INLINE_VM: the lifted code's loads and stores inline the runtime's fast
 # path (ps3recomp/runtime/ppu/ppu_vm_fast.h) instead of calling vm_read*/

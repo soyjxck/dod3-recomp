@@ -226,7 +226,9 @@ the switches the Windows and Linux builds have (`-ffp-contract=off`,
 A title links the payload SDK's platform layer and PS5_Vulkan's start-up
 code, both GPL-3.0. One built for a console of your own is yours to run; one
 handed to anybody else is under the GPL as a whole and comes with its source,
-that of any native bodies (`DOD3_DECOMP_DIR`) it was built with included
+that of any native bodies it was built with included: with `DOD3_DECOMP=ON`
+that is the `decomp/` submodule's commit of the public dod3-decomp
+repository, so a title to hand out is built from that commit as it is
 (`THIRD_PARTY_NOTICES.md`, "The PlayStation 5 title").
 
 ## The game on the console

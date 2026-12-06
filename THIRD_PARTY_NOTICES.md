@@ -50,9 +50,10 @@ this repository (<https://github.com/soyjxck/dod3-recomp>, the branch or tag
 the download was made from), the [soyjxck/ps3recomp](https://github.com/soyjxck/ps3recomp)
 fork at the commit that branch's `ps3recomp` submodule names, the
 upstream projects above in their own repositories (PS5_Vulkan, PS5_Mesa,
-PS5_PayloadSDK, LLVM, zlib, glslang), and the source of the native bodies
-the title is built with (hand-written functions that are not in this
-repository), exactly as compiled, in the zip
-`dod3-recomp-v0.7.2-alpha-ps5-native-src.zip` attached to the same GitHub
-release. The repository's own code stays under its MIT licence
-(`LICENSE.txt`); that licence is compatible with the GPL.
+PS5_PayloadSDK, LLVM, zlib, glslang), and, for a title built with the
+native bodies (hand-written functions for some of the lifted ones,
+`-DDOD3_DECOMP=ON`), the [soyjxck/dod3-decomp](https://github.com/soyjxck/dod3-decomp)
+repository (MIT) at the commit that branch's `decomp` submodule names, with
+its `tools/gen.py`, which makes the rest of what is compiled from the lift.
+The repository's own code stays under its MIT licence (`LICENSE.txt`); that
+licence is compatible with the GPL.
