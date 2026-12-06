@@ -371,8 +371,11 @@ runtime's function from then on.
   phone's camera cutout; `DOD3_DEVICE_PAD=1` draws the focus from the first
   frame as on a console; `DOD3_DEVICE_PICK=1` lets the system's file dialogs
   stand in for a platform's own pickers, `DOD3_DEVICE_PICK_HINT=<sentence>`
-  for the platform's sentence about them, and `DOD3_DEVICE_NO_FOLDER=1` for a
-  platform that has no install folder to point the player to.
+  for the platform's sentence about them, `DOD3_DEVICE_NO_FOLDER=1` for a
+  platform that has no install folder to point the player to, and
+  `DOD3_DEVICE_DELETE_ANY=1` lets the Done page offer every source for
+  deleting, as a phone does its picked documents (the switches of those
+  outside the install folder start off).
   `DOD3_TOUCH=1` makes the pointer a finger in every window of the launcher
   and the setup (a press counts when it is let go where it went down, a drag
   scrolls); `DOD3_TOUCH=0` never does, also where Steam's game mode would

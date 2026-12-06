@@ -324,7 +324,15 @@ std::vector<Place> device_places(const fs::path& base)
     return v;
 }
 
-bool device_may_delete(const fs::path&, bool own) { return own; }
+/* (DOD3_DEVICE_DELETE_ANY=1, a test's: any source, as a phone's picked documents) */
+bool device_may_delete(const fs::path&, bool own)
+{
+    static const bool any = [] {
+        const char* e = getenv("DOD3_DEVICE_DELETE_ANY");
+        return e && e[0] == '1';
+    }();
+    return own || any;
+}
 
 std::string device_pick_hint(DevicePick) { return std::string(); }
 

@@ -38,6 +38,8 @@
  *                                      platform that leads with its pickers
  *   DOD3_DEVICE_PICK_HINT=<sentence>   the platform's sentence about its picker
  *   DOD3_DEVICE_DENSITY=<k>            the screen's density, as a phone gives it
+ *   DOD3_DEVICE_DELETE_ANY=1           (a desktop's) every source may be deleted on Done,
+ *                                      as a phone's picked documents may
  *   DOD3_DEVICE_PAD=1                  the focus drawn from the first frame, as on a
  *                                      console (a desktop draws it once a pad is used)
  *   DOD3_DEVICE_SCRIPT=<steps>         input fed as a pad and a finger would give it,
@@ -1364,9 +1366,17 @@ struct Device : Kit {
             ImGui::Indent(px(6));
             const float wr = wrap_right;
             wrap_right = right() - px(20);
+            /* worded by how the switches start: on in the install folder only */
+            size_t own = 0;
+            for (const Found* f : can) own += f->own;
             para(F.regular, 14, alpha(kText, 0.82f),
-                 tr("The game is installed, so the files it was installed from are not needed any more. Switch off any "
-                    "you want to keep."));
+                 own == can.size() ? tr("The game is installed, so the files it was installed from are not needed any "
+                                        "more. Switch off any you want to keep.")
+                 : own == 0        ? tr("The game is installed, so the files it was installed from are not needed any "
+                                        "more. Switch on any you want deleted.")
+                                   : tr("The game is installed, so the files it was installed from are not needed any "
+                                        "more. Those in the install folder are switched on: switch off any you want "
+                                        "to keep, and on any others you want deleted."));
             wrap_right = wr;
             ImGui::Unindent(px(6));
             ImGui::Dummy(ImVec2(0, px(4)));

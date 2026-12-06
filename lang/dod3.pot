@@ -1272,6 +1272,14 @@ msgid "The game is installed, so the files it was installed from are not needed 
 msgstr ""
 
 #: src/ui/device_setup.cpp
+msgid "The game is installed, so the files it was installed from are not needed any more. Switch on any you want deleted."
+msgstr ""
+
+#: src/ui/device_setup.cpp
+msgid "The game is installed, so the files it was installed from are not needed any more. Those in the install folder are switched on: switch off any you want to keep, and on any others you want deleted."
+msgstr ""
+
+#: src/ui/device_setup.cpp
 msgid "{1} file, {2}, would be deleted for good."
 msgid_plural "{1} files, {2}, would be deleted for good."
 msgstr[0] ""

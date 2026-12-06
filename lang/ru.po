@@ -1278,6 +1278,14 @@ msgid "The game is installed, so the files it was installed from are not needed 
 msgstr "Игра установлена, поэтому файлы, из которых она устанавливалась, больше не нужны. Снимите отметку с тех, что хотите оставить."
 
 #: src/ui/device_setup.cpp
+msgid "The game is installed, so the files it was installed from are not needed any more. Switch on any you want deleted."
+msgstr "Игра установлена, поэтому файлы, из которых она устанавливалась, больше не нужны. Отметьте те, что хотите удалить."
+
+#: src/ui/device_setup.cpp
+msgid "The game is installed, so the files it was installed from are not needed any more. Those in the install folder are switched on: switch off any you want to keep, and on any others you want deleted."
+msgstr "Игра установлена, поэтому файлы, из которых она устанавливалась, больше не нужны. Файлы из папки установки отмечены: снимите отметку с тех, что хотите оставить, и отметьте другие, которые хотите удалить."
+
+#: src/ui/device_setup.cpp
 msgid "{1} file, {2}, would be deleted for good."
 msgid_plural "{1} files, {2}, would be deleted for good."
 msgstr[0] "Будет безвозвратно удалён {1} файл, {2}."
