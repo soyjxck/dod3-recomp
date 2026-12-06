@@ -8,9 +8,12 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <map>
 #include <memory>
+#include <unordered_map>
 
 namespace dod3setup {
 
@@ -274,6 +277,100 @@ std::string disc_title_id(const fs::path& source)
     return param_sfo(sfo, &tid, &ver) ? tid : std::string();
 }
 
+TocGaps toc_gaps(const std::vector<uint8_t>& toc, const std::function<int(const std::string&, uint64_t*)>& have)
+{
+    TocGaps g;
+    size_t at = 0;
+    while (at < toc.size()) {
+        size_t end = at;
+        while (end < toc.size() && toc[end] != '\n') end++;
+        std::string line((const char*)toc.data() + at, end - at);
+        at = end + 1;
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        /* "<size> <uncompressed size> <path> 0": the path between the second space and the last */
+        const size_t a = line.find(' '), b = a == std::string::npos ? a : line.find(' ', a + 1), c = line.rfind(' ');
+        if (b == std::string::npos || c <= b || a == 0) continue;
+        bool digits = true;
+        for (size_t i = 0; i < a; i++) digits &= line[i] >= '0' && line[i] <= '9';
+        if (!digits) continue;
+        const uint64_t size = strtoull(line.c_str(), nullptr, 10);
+        std::string key = line.substr(b + 1, c - b - 1);
+        for (char& ch : key) ch = ch == '\\' ? '/' : (char)toupper((unsigned char)ch);
+        if (key.compare(0, 3, "../") == 0) key.erase(0, 3);
+        if (key.compare(0, 11, "SQEX03GAME/") != 0 || key == "SQEX03GAME/PS3TOC.TXT") continue;
+        uint64_t got = 0;
+        const int h = have(key, &got);
+        if (h == 2) continue;
+        g.checked++;
+        if (h == 0) {
+            if (!g.missing++) g.first_missing = key;
+        } else if (got != size) {
+            if (!g.wrong++) g.first_wrong = key;
+        }
+    }
+    return g;
+}
+
+namespace {
+bool disc_whole(const Disc& disc, std::string* err);   /* below open_disc */
+}
+
+int toc_selftest()
+{
+    int bad = 0;
+    auto check = [&](bool ok, const char* what) {
+        printf("%s  %s\n", ok ? "ok  " : "FAIL", what);
+        bad += !ok;
+    };
+    auto list = [](const char* s) { return std::vector<uint8_t>(s, s + strlen(s)); };
+    /* a made-up list the shape of the title's, and a source holding some of it */
+    const std::vector<uint8_t> toc = list("100 0 ..\\Binaries\\PS3\\Tool.elf 0\r\n"
+                                          "200 0 ..\\Engine\\Stats\\Chart.html 0\r\n"
+                                          "300 0 ..\\Sqex03Game\\CookedPS3\\Core.xxx 0\r\n"
+                                          "400 1234 ..\\Sqex03Game\\CookedPS3\\Packed.xxx 0\r\n"
+                                          "500 0 ..\\Sqex03Game\\Movies\\Opening.bik 0\r\n"
+                                          "600 0 ..\\Sqex03Game\\Movies\\Ending.bik 0\r\n"
+                                          "700 0 ..\\Sqex03Game\\CookedPS3\\Short.xxx 0\r\n"
+                                          "800 0 ..\\Sqex03Game\\CookedPS3\\Licensed.bin.edat 0\r\n"
+                                          "10 0 ..\\Sqex03Game\\PS3TOC.txt 0\r\n"
+                                          "not a line of the list\r\n"
+                                          "900 0 ..\\Sqex03Game\\CookedSound\\Last.xxx 0");   /* no line end */
+    const std::map<std::string, uint64_t> files = { { "SQEX03GAME/COOKEDPS3/CORE.XXX", 300 },
+                                                    { "SQEX03GAME/COOKEDPS3/PACKED.XXX", 400 },
+                                                    { "SQEX03GAME/COOKEDPS3/SHORT.XXX", 650 },
+                                                    { "SQEX03GAME/COOKEDSOUND/LAST.XXX", 900 },
+                                                    { "SQEX03GAME/PS3TOC.TXT", 99999 } };
+    auto have = [&](const std::string& key, uint64_t* size) {
+        if (key.size() > 5 && key.compare(key.size() - 5, 5, ".EDAT") == 0) return 2;
+        const auto it = files.find(key);
+        if (it == files.end()) return 0;
+        *size = it->second;
+        return 1;
+    };
+    const TocGaps g = toc_gaps(toc, have);
+    check(g.missing == 2 && g.first_missing == "SQEX03GAME/MOVIES/OPENING.BIK",
+          "a disc's file list: the files it names that are not there, the first of them in its order");
+    check(g.wrong == 1 && g.first_wrong == "SQEX03GAME/COOKEDPS3/SHORT.XXX", "a disc's file list: a file of another size");
+    check(g.checked == 6,
+          "a disc's file list: the engine's and the build's lines, the list's own and the ones left to the source "
+          "are not checked; the last line is, without its line end");
+    const TocGaps whole = toc_gaps(toc, [](const std::string& key, uint64_t* size) {
+        static const std::map<std::string, uint64_t> all = {
+            { "SQEX03GAME/COOKEDPS3/CORE.XXX", 300 },  { "SQEX03GAME/COOKEDPS3/PACKED.XXX", 400 },
+            { "SQEX03GAME/MOVIES/OPENING.BIK", 500 },  { "SQEX03GAME/MOVIES/ENDING.BIK", 600 },
+            { "SQEX03GAME/COOKEDPS3/SHORT.XXX", 700 }, { "SQEX03GAME/COOKEDPS3/LICENSED.BIN.EDAT", 800 },
+            { "SQEX03GAME/COOKEDSOUND/LAST.XXX", 900 } };
+        const auto it = all.find(key);
+        if (it == all.end()) return 0;
+        *size = it->second;
+        return 1;
+    });
+    check(!whole.missing && !whole.wrong && whole.checked == 7, "a disc's file list: a whole disc passes");
+    check(toc_gaps(list(""), have).checked == 0 && toc_gaps(list("\n\n"), have).checked == 0,
+          "a disc's file list: an empty one names nothing");
+    return bad;
+}
+
 bool open_disc(const fs::path& source, Disc* disc, std::string* err)
 {
     disc->source = source;
@@ -338,8 +435,96 @@ bool open_disc(const fs::path& source, Disc* disc, std::string* err)
                               "update).");
         return false;
     }
-    return true;
+    return disc_whole(*disc, err);
 }
+
+namespace {
+
+std::string gb(uint64_t n)
+{
+    char t[32];
+    snprintf(t, sizeof t, "%.1f", (double)n / 1073741824.0);
+    return t;
+}
+
+/* Is the disc whole (open_disc): an image as long as its files reach, and the
+ * files the title's list names, each with its size. */
+bool disc_whole(const Disc& disc, std::string* err)
+{
+    if (const char* e = getenv("DOD3_DISC_CHECK"); e && e[0] == '0' && !e[1]) {
+        fprintf(stderr, "[setup] DOD3_DISC_CHECK=0: the disc's files are not checked against its file list\n");
+        return true;
+    }
+    if (disc.is_iso) {
+        /* a download or a copy cut short: the image ends before its files do */
+        uint64_t reach = 0;
+        for (const DiscFile& f : disc.files) reach = std::max(reach, f.offset + f.size);
+        const uint64_t size = source_size(disc.source);
+        if (reach > size) {
+            *err = dod3::trf("the disc image is cut short: it holds {1} GB of the {2} GB its files take. Make or "
+                             "download the image again",
+                             gb(size), gb(reach));
+            return false;
+        }
+    }
+    const char* kToc = "PS3_GAME/USRDIR/SQEX03GAME/PS3TOC.TXT";
+    std::vector<uint8_t> toc;
+    if (!read_disc_file(disc, kToc, &toc)) {
+        *err = disc.is_iso ? dod3::trf("the disc image is incomplete: it has no file list ({1}). Make the image again",
+                                       kToc)
+                           : dod3::trf("the disc is incomplete: it has no file list ({1}). Copy the whole disc again",
+                                       kToc);
+        return false;
+    }
+    /* the disc's files by their path under USRDIR, upper case */
+    std::unordered_map<std::string, uint64_t> files;
+    files.reserve(disc.files.size());
+    const std::string usrdir = "PS3_GAME/USRDIR/";
+    for (const DiscFile& f : disc.files) {
+        std::string k = f.path;
+        for (char& c : k) c = (char)toupper((unsigned char)c);
+        if (k.compare(0, usrdir.size(), usrdir) == 0) files[k.substr(usrdir.size())] = f.size;
+    }
+    const TocGaps g = toc_gaps(toc, [&](const std::string& key, uint64_t* size) {
+        const auto it = files.find(key);
+        if (it == files.end()) return 0;
+        *size = it->second;
+        return 1;
+    });
+    if (!g.missing && !g.wrong) return true;
+    if (g.missing) {
+        const std::string first = usrdir + g.first_missing;
+        *err = disc.is_iso ? dod3::trnf(g.missing,
+                                        "the disc image is incomplete: {1} file is missing ({2}). Make the image again",
+                                        "the disc image is incomplete: {1} files are missing (the first: {2}). Make "
+                                        "the image again",
+                                        g.missing, first)
+                           : dod3::trnf(g.missing,
+                                        "the disc is incomplete: {1} file is missing ({2}). Copy the whole disc again",
+                                        "the disc is incomplete: {1} files are missing (the first: {2}). Copy the "
+                                        "whole disc again",
+                                        g.missing, first);
+    } else {
+        const std::string first = usrdir + g.first_wrong;
+        *err = disc.is_iso ? dod3::trnf(g.wrong,
+                                        "the disc image is incomplete: {1} file has the wrong size ({2}). Make the "
+                                        "image again",
+                                        "the disc image is incomplete: {1} files have the wrong size (the first: {2}). "
+                                        "Make the image again",
+                                        g.wrong, first)
+                           : dod3::trnf(g.wrong,
+                                        "the disc is incomplete: {1} file has the wrong size ({2}). Copy the whole "
+                                        "disc again",
+                                        "the disc is incomplete: {1} files have the wrong size (the first: {2}). Copy "
+                                        "the whole disc again",
+                                        g.wrong, first);
+    }
+    fprintf(stderr, "[setup] %s: %zu of the %zu files its list names are missing, %zu have the wrong size\n",
+            utf8(disc.source).c_str(), g.missing, g.checked, g.wrong);
+    return false;
+}
+
+}  // namespace
 
 bool copy_disc(const Disc& disc, const fs::path& dest, const std::function<bool(uint64_t, uint64_t)>& progress,
                std::string* err)

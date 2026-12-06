@@ -10,7 +10,9 @@
  * disc when it holds PS3_GAME/PARAM.SFO, and each of those is then handed to
  * identify() (install/install.h), which reads headers only: a package's
  * header, table and footer, an image's directory, PARAM.SFO and EBOOT.BIN (26
- * MB, hashed). Nothing else of a 15 GB file is read. What identify() takes is
+ * MB, hashed), and the game's file list (PS3TOC.TXT, under 1 MB), which every
+ * file it names is checked against by its size. Nothing else of a 15 GB file
+ * is read. What identify() takes is
  * `found`; what it refuses is `refused` with its sentence and the heading it
  * belongs under (meant_as), when it has to do with this game or lies in the
  * port's own install folder -- a package for another game in a downloads
@@ -84,9 +86,10 @@ Found scan_one(const fs::path& id, const std::string& where, bool own);
  * the port's own), three levels deep, for n milliseconds each at most; a line
  * per file found or refused. 0 when the game and, if this build needs it, the
  * update were found.
- * dod3 --scan --selftest: the scan's and the platform's own checks of
- * themselves (device_selftest, install/device.h) on a made-up tree in the
- * temporary folder; 0 when they all pass. */
+ * dod3 --scan --selftest: the scan's, the disc check's (toc_selftest,
+ * install/iso.h) and the platform's own checks of themselves
+ * (device_selftest, install/device.h) on a made-up tree in the temporary
+ * folder and made-up file lists; 0 when they all pass. */
 int scan_cli(const std::vector<fs::path>& folders);
 
 }  // namespace dod3setup

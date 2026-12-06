@@ -48,6 +48,20 @@ msgid "could not write {1}"
 msgstr "не удалось записать {1}"
 
 #: src/install/install.cpp
+msgid "the PSN package is incomplete: {1} file is missing ({2})"
+msgid_plural "the PSN package is incomplete: {1} files are missing (the first: {2})"
+msgstr[0] "пакет PSN неполный: отсутствует {1} файл ({2})"
+msgstr[1] "пакет PSN неполный: отсутствуют {1} файла (первый: {2})"
+msgstr[2] "пакет PSN неполный: отсутствуют {1} файлов (первый: {2})"
+
+#: src/install/install.cpp
+msgid "the PSN package is damaged: {1} file has the wrong size ({2})"
+msgid_plural "the PSN package is damaged: {1} files have the wrong size (the first: {2})"
+msgstr[0] "пакет PSN повреждён: у {1} файла неверный размер ({2})"
+msgstr[1] "пакет PSN повреждён: у {1} файлов неверный размер (первый: {2})"
+msgstr[2] "пакет PSN повреждён: у {1} файлов неверный размер (первый: {2})"
+
+#: src/install/install.cpp
 msgid "the DLC chapters' Japanese voices need the Japanese Voice Pack: add its package too"
 msgstr "для японской озвучки глав DLC нужен «Набор японской озвучки» — добавьте и этот пакет"
 
@@ -516,6 +530,46 @@ msgstr "EBOOT.BIN в этом образе диска не соответств�
 #: src/install/iso.cpp
 msgid "this folder's EBOOT.BIN does not match the supported release (BLUS31197 v01.00, no update)."
 msgstr "EBOOT.BIN в этой папке не соответствует поддерживаемому изданию (BLUS31197 v01.00, без обновления)."
+
+#: src/install/iso.cpp
+msgid "the disc image is cut short: it holds {1} GB of the {2} GB its files take. Make or download the image again"
+msgstr "образ диска обрезан: в нём {1} ГБ из {2} ГБ, которые занимают его файлы. Создайте или скачайте образ заново"
+
+#: src/install/iso.cpp
+msgid "the disc image is incomplete: it has no file list ({1}). Make the image again"
+msgstr "образ диска неполный: в нём нет списка файлов ({1}). Создайте образ заново"
+
+#: src/install/iso.cpp
+msgid "the disc is incomplete: it has no file list ({1}). Copy the whole disc again"
+msgstr "диск неполный: на нём нет списка файлов ({1}). Скопируйте весь диск заново"
+
+#: src/install/iso.cpp
+msgid "the disc image is incomplete: {1} file is missing ({2}). Make the image again"
+msgid_plural "the disc image is incomplete: {1} files are missing (the first: {2}). Make the image again"
+msgstr[0] "образ диска неполный: отсутствует {1} файл ({2}). Создайте образ заново"
+msgstr[1] "образ диска неполный: отсутствуют {1} файла (первый: {2}). Создайте образ заново"
+msgstr[2] "образ диска неполный: отсутствуют {1} файлов (первый: {2}). Создайте образ заново"
+
+#: src/install/iso.cpp
+msgid "the disc is incomplete: {1} file is missing ({2}). Copy the whole disc again"
+msgid_plural "the disc is incomplete: {1} files are missing (the first: {2}). Copy the whole disc again"
+msgstr[0] "диск неполный: отсутствует {1} файл ({2}). Скопируйте весь диск заново"
+msgstr[1] "диск неполный: отсутствуют {1} файла (первый: {2}). Скопируйте весь диск заново"
+msgstr[2] "диск неполный: отсутствуют {1} файлов (первый: {2}). Скопируйте весь диск заново"
+
+#: src/install/iso.cpp
+msgid "the disc image is incomplete: {1} file has the wrong size ({2}). Make the image again"
+msgid_plural "the disc image is incomplete: {1} files have the wrong size (the first: {2}). Make the image again"
+msgstr[0] "образ диска неполный: у {1} файла неверный размер ({2}). Создайте образ заново"
+msgstr[1] "образ диска неполный: у {1} файлов неверный размер (первый: {2}). Создайте образ заново"
+msgstr[2] "образ диска неполный: у {1} файлов неверный размер (первый: {2}). Создайте образ заново"
+
+#: src/install/iso.cpp
+msgid "the disc is incomplete: {1} file has the wrong size ({2}). Copy the whole disc again"
+msgid_plural "the disc is incomplete: {1} files have the wrong size (the first: {2}). Copy the whole disc again"
+msgstr[0] "диск неполный: у {1} файла неверный размер ({2}). Скопируйте весь диск заново"
+msgstr[1] "диск неполный: у {1} файлов неверный размер (первый: {2}). Скопируйте весь диск заново"
+msgstr[2] "диск неполный: у {1} файлов неверный размер (первый: {2}). Скопируйте весь диск заново"
 
 #: src/install/iso.cpp
 msgid "a read failed in {1} (the disc image is truncated?)"

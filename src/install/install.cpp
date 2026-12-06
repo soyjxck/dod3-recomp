@@ -532,22 +532,68 @@ std::string psn_layout(const std::string& name)
 
 /* The PSN package's file list (PS3TOC.TXT) names COALESCED_INT.BIN as its
  * .EDAT, where the disc's names the plain file; with that line as on the
- * disc, the list is the disc's own (checked by its hash). */
+ * disc, the list is the disc's own (checked by its hash). True if it is. */
+bool psn_toc_as_disc(std::string* s)
+{
+    const std::string from = "\\CookedPS3\\COALESCED_INT.BIN.EDAT ", to = "\\CookedPS3\\Coalesced_INT.bin ";
+    if (const size_t at = s->find(from); at != std::string::npos) s->replace(at, from.size(), to);
+    return sha256_hex(s->data(), s->size()) == kDiscTocSha256;
+}
+
+/* The installed PSN package's list made the disc's (psn_toc_as_disc). */
 bool psn_fix_toc(const fs::path& disc, std::string* err)
 {
     const fs::path toc = disc / "PS3_GAME/USRDIR/SQEX03GAME/PS3TOC.TXT";
     std::vector<uint8_t> d;
     const bool read = read_file(toc, 16u << 20, &d);
     std::string s(d.begin(), d.end());
-    const std::string from = "\\CookedPS3\\COALESCED_INT.BIN.EDAT ", to = "\\CookedPS3\\Coalesced_INT.bin ";
-    const size_t at = s.find(from);
-    if (read && at != std::string::npos) s.replace(at, from.size(), to);
-    if (!read || sha256_hex(s.data(), s.size()) != kDiscTocSha256) {
+    if (!read || !psn_toc_as_disc(&s)) {
         *err = dod3::tr("the PSN package's file list (PS3TOC.TXT) is not the one expected");
         return false;
     }
     if (write_file(toc, s)) return true;
     *err = dod3::trf("could not write {1}", utf8(toc));
+    return false;
+}
+
+/* Is the PSN game package whole, before anything is installed from it: its
+ * file list is the one expected (psn_toc_as_disc, on the list in the
+ * package), and every file the list names is in the package's table with its
+ * size (toc_gaps; the licensed .EDAT aside, which the update replaces). The
+ * table and the list are all that is read. DOD3_DISC_CHECK=0 leaves the files
+ * out of it, as it does a disc's. */
+bool psn_whole(const Pkg& pkg, std::string* err)
+{
+    std::map<std::string, const PkgEntry*> by_name;   /* upper case */
+    for (const PkgEntry& e : pkg.entries)
+        if (!e.dir) by_name[upper(e.name)] = &e;
+    const auto toc_entry = by_name.find("USRDIR/SQEX03GAME/PS3TOC.TXT");
+    std::vector<uint8_t> toc;
+    std::string why;
+    std::string s;
+    if (toc_entry != by_name.end() && pkg_read_file(pkg, toc_entry->second->name, &toc, &why))
+        s.assign(toc.begin(), toc.end());
+    if (s.empty() || !psn_toc_as_disc(&s)) {
+        *err = dod3::tr("the PSN package's file list (PS3TOC.TXT) is not the one expected");
+        return false;
+    }
+    if (const char* e = getenv("DOD3_DISC_CHECK"); e && e[0] == '0' && !e[1]) return true;
+    const TocGaps g = toc_gaps(toc, [&](const std::string& key, uint64_t* size) {
+        if (key.ends_with(".EDAT")) return 2;
+        const auto it = by_name.find("USRDIR/" + key);
+        if (it == by_name.end()) return 0;
+        *size = it->second->size;
+        return 1;
+    });
+    if (!g.missing && !g.wrong) return true;
+    *err = g.missing ? dod3::trnf(g.missing, "the PSN package is incomplete: {1} file is missing ({2})",
+                                  "the PSN package is incomplete: {1} files are missing (the first: {2})", g.missing,
+                                  "USRDIR/" + g.first_missing)
+                     : dod3::trnf(g.wrong, "the PSN package is damaged: {1} file has the wrong size ({2})",
+                                  "the PSN package is damaged: {1} files have the wrong size (the first: {2})",
+                                  g.wrong, "USRDIR/" + g.first_wrong);
+    fprintf(stderr, "[setup] %s: %zu of the %zu files its list names are missing, %zu have the wrong size\n",
+            utf8(pkg.path).c_str(), g.missing, g.checked, g.wrong);
     return false;
 }
 
@@ -1742,7 +1788,7 @@ bool identify_pkg(const fs::path& p, Source* s, std::string* err)
             return false;
         }
         Pkg pkg;
-        if (!pkg_open(p, &pkg, err)) return false;
+        if (!pkg_open(p, &pkg, err) || !psn_whole(pkg, err)) return false;
         s->kind = SourceKind::Disc;
         s->psn = true;
         s->id = cid;

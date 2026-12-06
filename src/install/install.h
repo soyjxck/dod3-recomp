@@ -119,8 +119,11 @@ const std::vector<DlcInfo>& known_mods();           /* the mods the setup knows 
 bool update_required();
 
 /* What the player picked. False with `err` (one sentence, what to do) if it
- * is none of the above, or the wrong version of one. Checking a disc or an
- * ELF reads it (a hash); a package is checked again as it is installed. */
+ * is none of the above, or the wrong version of one, or the game (the disc or
+ * the PSN package) without all of its files: each file the game's own file
+ * list names must be there with its size (install/iso.h, toc_gaps). Checking
+ * a disc or an ELF reads it (a hash); a package is checked again as it is
+ * installed. */
 bool identify(const fs::path& p, Source* s, std::string* err);
 
 /* What a file or a folder identify() refused looks to have been meant as,

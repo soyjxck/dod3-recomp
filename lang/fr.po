@@ -48,6 +48,18 @@ msgid "could not write {1}"
 msgstr "impossible d'écrire {1}"
 
 #: src/install/install.cpp
+msgid "the PSN package is incomplete: {1} file is missing ({2})"
+msgid_plural "the PSN package is incomplete: {1} files are missing (the first: {2})"
+msgstr[0] "le paquet PSN est incomplet : {1} fichier manque ({2})"
+msgstr[1] "le paquet PSN est incomplet : {1} fichiers manquent (le premier : {2})"
+
+#: src/install/install.cpp
+msgid "the PSN package is damaged: {1} file has the wrong size ({2})"
+msgid_plural "the PSN package is damaged: {1} files have the wrong size (the first: {2})"
+msgstr[0] "le paquet PSN est endommagé : {1} fichier n'a pas la bonne taille ({2})"
+msgstr[1] "le paquet PSN est endommagé : {1} fichiers n'ont pas la bonne taille (le premier : {2})"
+
+#: src/install/install.cpp
 msgid "the DLC chapters' Japanese voices need the Japanese Voice Pack: add its package too"
 msgstr "les voix japonaises des chapitres DLC nécessitent le Pack de voix japonaises : ajoutez aussi son paquet"
 
@@ -514,6 +526,42 @@ msgstr "l'EBOOT.BIN de cette image disque ne correspond pas à la version prise 
 #: src/install/iso.cpp
 msgid "this folder's EBOOT.BIN does not match the supported release (BLUS31197 v01.00, no update)."
 msgstr "l'EBOOT.BIN de ce dossier ne correspond pas à la version prise en charge (BLUS31197 v01.00, sans mise à jour)."
+
+#: src/install/iso.cpp
+msgid "the disc image is cut short: it holds {1} GB of the {2} GB its files take. Make or download the image again"
+msgstr "l'image disque est tronquée : elle contient {1} Go des {2} Go qu'occupent ses fichiers. Refaites ou téléchargez de nouveau l'image"
+
+#: src/install/iso.cpp
+msgid "the disc image is incomplete: it has no file list ({1}). Make the image again"
+msgstr "l'image disque est incomplète : elle n'a pas de liste de fichiers ({1}). Refaites l'image"
+
+#: src/install/iso.cpp
+msgid "the disc is incomplete: it has no file list ({1}). Copy the whole disc again"
+msgstr "le disque est incomplet : il n'a pas de liste de fichiers ({1}). Copiez de nouveau le disque en entier"
+
+#: src/install/iso.cpp
+msgid "the disc image is incomplete: {1} file is missing ({2}). Make the image again"
+msgid_plural "the disc image is incomplete: {1} files are missing (the first: {2}). Make the image again"
+msgstr[0] "l'image disque est incomplète : {1} fichier manque ({2}). Refaites l'image"
+msgstr[1] "l'image disque est incomplète : {1} fichiers manquent (le premier : {2}). Refaites l'image"
+
+#: src/install/iso.cpp
+msgid "the disc is incomplete: {1} file is missing ({2}). Copy the whole disc again"
+msgid_plural "the disc is incomplete: {1} files are missing (the first: {2}). Copy the whole disc again"
+msgstr[0] "le disque est incomplet : {1} fichier manque ({2}). Copiez de nouveau le disque en entier"
+msgstr[1] "le disque est incomplet : {1} fichiers manquent (le premier : {2}). Copiez de nouveau le disque en entier"
+
+#: src/install/iso.cpp
+msgid "the disc image is incomplete: {1} file has the wrong size ({2}). Make the image again"
+msgid_plural "the disc image is incomplete: {1} files have the wrong size (the first: {2}). Make the image again"
+msgstr[0] "l'image disque est incomplète : {1} fichier n'a pas la bonne taille ({2}). Refaites l'image"
+msgstr[1] "l'image disque est incomplète : {1} fichiers n'ont pas la bonne taille (le premier : {2}). Refaites l'image"
+
+#: src/install/iso.cpp
+msgid "the disc is incomplete: {1} file has the wrong size ({2}). Copy the whole disc again"
+msgid_plural "the disc is incomplete: {1} files have the wrong size (the first: {2}). Copy the whole disc again"
+msgstr[0] "le disque est incomplet : {1} fichier n'a pas la bonne taille ({2}). Copiez de nouveau le disque en entier"
+msgstr[1] "le disque est incomplet : {1} fichiers n'ont pas la bonne taille (le premier : {2}). Copiez de nouveau le disque en entier"
 
 #: src/install/iso.cpp
 msgid "a read failed in {1} (the disc image is truncated?)"

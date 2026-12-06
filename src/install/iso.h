@@ -49,8 +49,36 @@ struct Disc {
 
 /* List the disc and check it is the right one: PARAM.SFO's title and version,
  * and EBOOT.BIN's hash (a disc image still under disc encryption, or another
- * release, fails here). On failure `err` says what to do. */
+ * release, fails here); then that it is whole: an image as long as its files
+ * reach, and every file the title's file list names there, with its size
+ * (toc_gaps). Sizes only, nothing of the files is read; DOD3_DISC_CHECK=0
+ * leaves that part out. On failure `err` says what to do. */
 bool open_disc(const fs::path& source, Disc* disc, std::string* err);
+
+/* The title's file list, PS3TOC.TXT in the game's folder (the disc's
+ * PS3_GAME/USRDIR/SQEX03GAME), against what a source holds. The list is a
+ * line a file, "<size> <uncompressed size> <path> 0", the path from the
+ * folder above the list's ("..\Sqex03Game\CookedPS3\CORE.xxx"), and the
+ * title takes each file's size from it: a file it names that is not there is
+ * a read error when the title gets to it (a movie, on a disc copied without
+ * its MOVIES folder). Only the game's own lines (..\Sqex03Game\...) are
+ * checked: those for ..\Engine and ..\Binaries name the build's tools and
+ * developer executables, which no released disc has, and the list's own
+ * line gives its size from before it was finished.
+ *
+ * `have(key, &size)`: does the source hold the file `key` -- its path under
+ * USRDIR, upper case, '/' between names ("SQEX03GAME/COOKEDPS3/CORE.XXX") --
+ * 0 no, 1 yes (its size in `size`), 2 it is not to be checked. */
+struct TocGaps {
+    size_t checked = 0;                      /* lines checked */
+    size_t missing = 0, wrong = 0;           /* files not there; there with another size */
+    std::string first_missing, first_wrong;  /* the first of each, in the list's order, as a key */
+};
+TocGaps toc_gaps(const std::vector<uint8_t>& toc, const std::function<int(const std::string&, uint64_t*)>& have);
+
+/* The list's checks of themselves, on made-up lists (dod3 --selftest); the
+ * number that failed. */
+int toc_selftest();
 
 /* Is the file an ISO 9660 image at all: its volume descriptor's signature,
  * nothing more (cheap; the scan's first look at a file). */

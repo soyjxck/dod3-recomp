@@ -286,7 +286,7 @@ int scan_selftest()
 int scan_cli(const std::vector<fs::path>& folders)
 {
     if (!folders.empty() && folders[0] == "--selftest") {
-        const int bad = scan_selftest() + device_selftest();
+        const int bad = scan_selftest() + toc_selftest() + device_selftest();
         printf("%s\n", bad ? "selftest FAILED" : "selftest passed");
         return bad ? 1 : 0;
     }
