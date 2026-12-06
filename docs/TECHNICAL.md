@@ -275,7 +275,15 @@ SPIR-V). What this game needed from the engine:
   is the FidelityFX library's, which shows a frame of its own making between
   each two the engine presents. It is given the frame's depth, motion and
   view, so a temporal upscaler runs while it is on (FSR at the frame's own
-  size when none is chosen). Not in exclusive full screen.
+  size when none is chosen). It is also given the frame as it was before the
+  game drew its interface, which is the picture it moves; the interface it
+  finds by comparing the two. The game goes on drawing its scene under a
+  loading screen and under a fade, behind a black layer of the interface,
+  and a hidden scene must not be that picture (where it is as black as the
+  cover the library sees no interface, and a generated frame showed what
+  was there a frame before): when the interface has changed the scene
+  nearly everywhere, the frame itself is handed over. Not in exclusive full
+  screen.
 - **A host overlay** (`rsx_overlay_set`): the port's own layer over each
   presented frame, drawn with the backend's objects after the frame is in
   the window (D3D12 so far): the trophy pop-ups, the performance read-out

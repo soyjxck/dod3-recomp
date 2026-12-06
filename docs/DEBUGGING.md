@@ -157,8 +157,10 @@ executable when it has no console; the previous run is `dod3.prev.log`.
   game's interface (`.hud.ppm`, what the library moves) and the frame the
   library made to show before it (`.gen.ppm`). A frame grab never shows a
   generated frame, and a picture of the window only whichever frame was on
-  screen. The log's `[upscaler]` lines name the library in use, with its
-  version and sizes, and say why one was refused.
+  screen. `RSX_FRAMEGEN_COVER=0` hands the library the scene under a loading
+  screen or a fade, as the first releases with frame generation did
+  (TECHNICAL.md, frame generation). The log's `[upscaler]` lines name the
+  library in use, with its version and sizes, and say why one was refused.
 - `DOD3_PERF_OVERLAY=fps|full`: the frame-rate read-out players have
   (PLAYING.md), drawn by the host overlay (`src/ui/overlay.cpp`).
 - `RSX_FP_OVERRIDE_DIR=<dir>`: fragment programs drawn from `<dir>/<fp-struct>.hlsl`
