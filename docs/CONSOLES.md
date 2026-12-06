@@ -6,14 +6,16 @@ same game, with what a console does not have left out and what it does
 differently behind one switch. This page is what the game's side of that is,
 how it is built, and what has and has not been run.
 
-The console builds are work in progress and no release has one. A
-PlayStation 4 build and a Nintendo Switch build are on development branches
-of their own and are not described here.
+The console builds are work in progress. From 0.7.3 a release has a
+PlayStation 5 download, `dod3-recomp-<version>-ps5.zip`: the title's folder,
+`PPSA93100`, built with the native bodies; [PLAYING.md](PLAYING.md#playstation-5-homebrew)
+is how a player installs it. A PlayStation 4 build and a Nintendo Switch
+build are on development branches of their own and are not described here.
 
 | Console | `PS3RECOMP_CONSOLE` | State |
 | --- | --- | --- |
 | a console's rules on Linux | `hosttest` | builds and runs: see [State](#state) |
-| PlayStation 5 (homebrew) | `ps5` | builds and links, as a folder or as one image file with the game in it. The game has run on a console (firmware 13.60) since 2026-12-03, at about 60 frames a second at 1080p, in builds of a development branch ahead of `main`: see [State](#state) |
+| PlayStation 5 (homebrew) | `ps5` | builds and links, as a folder or as one image file with the game in it. The game has run on a console (firmware 13.60) since 2026-12-03, at about 60 frames a second at 1080p; a title with the launcher and the device setup since 2026-12-06: see [State](#state) |
 
 `hosttest` is not a release: it is where the console code paths are run and
 debugged on a computer (memory committed 64 KiB at a time on first touch,
@@ -192,8 +194,11 @@ cmake -S . -B build-ps5 -G Ninja -DCMAKE_BUILD_TYPE=Release \
       -DCMAKE_TOOLCHAIN_FILE=ps3recomp/cmake/toolchains/ps5.cmake \
       -DPS3RECOMP_VULKAN_INCLUDE_DIR=$PS5_VULKAN_DIR/.deps/native/radv-release/include
 cmake --build build-ps5 -j2 --target dod3 ps3recomp_runtime
-bash tools/package_ps5.sh build-ps5 dist/ps5       # dist/ps5/PPSA93100
+DOD3_PS5_FLEXIBLE_MB=1024 bash tools/package_ps5.sh build-ps5 dist/ps5   # dist/ps5/PPSA93100
 ```
+
+The release's title is configured with `-DDOD3_DECOMP=ON` as well, as the
+desktop releases are ([BUILDING.md](BUILDING.md#native-bodies-the-decomp)).
 
 CMake builds objects there, not a program (`DOD3_TITLE_OBJECTS`, on for this
 console; `build-ps5/dod3.objects` lists them): a title is linked by the
@@ -239,12 +244,13 @@ title's folder can be written to (a folder under `/data/homebrew` on a
 PlayStation 5). Or it is installed on a computer by the port's setup
 (Windows, macOS or Linux), and gets to the console in one of the two ways
 below. On a PlayStation 5 a title's own writing is slow (the port's
-self-test wrote 8 MiB in 0.75 s there, and other projects' documents say it
-is slowed further after the first gigabyte), so installing 30 GB on the
-console may take hours where copying an installed folder over takes
-minutes. How long it really takes has not been measured: the device setup
-has not run on a console yet. Until the title has a faster way to write,
-the computer is the better place to install.
+self-test wrote 8 MiB in 0.75 s there), and it drops to about 2 MB a
+second after the first gigabyte or so, so installing 30 GB on the console
+may take hours where copying an installed folder over takes minutes (an
+FTP copy ran at 65 to 90 MB a second). The device setup has run on the
+console (2026-12-06), but a whole install there has not been timed. Until
+the title has a faster way to write, the computer is the better place to
+install, and the device setup's Installing page says so on a console.
 
 To measure it, put a file named `writetest.txt` in the title's data folder
 (on a PlayStation 5, `/data/homebrew/PPSA93100`) and start the title: before
@@ -259,7 +265,8 @@ The free space: a PlayStation 5 title cannot ask for it. The kernel's
 `statfs` is not exported to a title, and the `statvfs` that
 `std::filesystem::space` asks is the payload SDK platform layer's stand-in,
 which says 16 GiB free on every disk. So `free_bytes` (src/install) gives 0,
-"not known", there, and the setups do not refuse an install for space.
+"not known", there, and the setups do not refuse an install for space:
+the device setup shows what an install needs and no free space.
 
 ### One file: the image
 
@@ -327,7 +334,8 @@ This is how the GTA IV PS5 port does it too.
 
 1. On the computer, open the setup (Game Files in the launcher, or
    `dod3.exe --setup`), press **Prepare for PS5**, and choose the port's PS5
-   folder (the `PPSA93100` folder of a PS5 build). The setup writes a new
+   folder (the `PPSA93100` folder of the PS5 download, or of a PS5 build; a
+   `PPSA93100` beside the installed game is taken by itself). The setup writes a new
    `PPSA93100` folder with the port and the installed game in it:
    `game/disc/PS3_GAME` (15 GB), `game/disc/PS3_DISC.SFB`,
    `game/disc/game/BLES00000` (the 1.01 update, 155 MB), the DLC
@@ -571,25 +579,32 @@ every page looked at as a picture):
   their tabs, then Play, a new game, and the first chapter's battle three
   and a half minutes later at 4 to 6 frames a second on that driver.
 
-Not yet: the pages on a PlayStation 5 itself (the console's own pad, its
-display, how long an install takes there), a real touch screen, Linux,
-macOS, a disc image as the game.
+On a PlayStation 5 itself (2026-12-06, a title of 0.7.3's code): the launcher and
+its Settings pages on the console's display, driven with the console's pad,
+and the device setup in a title folder without the game. Not yet: how long
+a whole install takes there, a real touch screen, Linux, macOS, a disc
+image as the game.
 
 **PlayStation 5**: the title builds, links (no import without a module that
 exports it) and is signed: `eboot.bin`, 422 MB, 370 MiB of it code.
 
 On a console (firmware 13.60) the game has run since 2026-12-03, copied
 there as a folder: about 60 frames a second at 1080p, and fewer at
-3840x2160, where the console's graphics chip is the limit. Those runs were
-of builds from before the launcher and the device setup were in a console
-title: they started the game at once. A title with both has not run on a
-console yet. A sampling profiler
+3840x2160, where the console's graphics chip is the limit. The first runs
+were of builds from before the launcher and the device setup were in a
+console title: they started the game at once. A title of 0.7.3's code, with both, ran
+there on 2026-12-06: the launcher on the console's display, its Settings
+pages written to `dod3.ini` with the console's pad, then Play, and the
+prologue at about 60 frames a second, with dips into the high 40s. In a
+title folder with no game in it, the device setup opened in its place. A
+sampling profiler
 for such runs is in the runtime (`ps3recomp/runtime/platform/console_prof.h`:
 a file `prof.txt` in the data folder turns it on, and
 `ps3recomp/tools/console_prof.py` names what it wrote).
 
-The list below is what was unknown before those runs, and has not been gone
-through again since:
+The list below is what was unknown before those runs. The runs answered
+the first item (an executable of this size loads) and showed the pad
+working; the rest has not been gone through again since:
 
 - whether an executable of this size loads (ps3recomp's large self-test
   title has 300 MiB of code);
@@ -614,6 +629,7 @@ in an image is found. Writing an image on Linux or macOS has not been tried
 (the tool was not run there). No console has mounted one of these images:
 the runs above were from a folder.
 
-Not on a console yet: the trophy pop-ups and the performance read-out (the
-overlay is drawn by the Direct3D 12 presenter only), and the launcher's
+Not on a console yet: the trophy pop-ups, the performance read-out and the
+game's message dialogs on screen (the overlay is drawn by the Direct3D 12
+presenter only; a dialog is in `dod3.log` alone there), and the launcher's
 updates.
