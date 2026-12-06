@@ -1175,7 +1175,7 @@ msgstr "Copiez les fichiers manquants, puis appuyez sur Rechercher à nouveau."
 msgid "Needs {1}; {2} free."
 msgstr "{1} nécessaires ; {2} libres."
 
-#: src/ui/device_setup.cpp
+#: src/ui/device_setup.cpp src/ui/launcher.cpp
 msgid "Needs {1}."
 msgstr "Nécessite {1}."
 

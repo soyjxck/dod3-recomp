@@ -1175,7 +1175,7 @@ msgstr ""
 msgid "Needs {1}; {2} free."
 msgstr ""
 
-#: src/ui/device_setup.cpp
+#: src/ui/device_setup.cpp src/ui/launcher.cpp
 msgid "Needs {1}."
 msgstr ""
 

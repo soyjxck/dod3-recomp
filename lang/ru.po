@@ -1179,7 +1179,7 @@ msgstr "Скопируйте недостающие файлы и нажмите
 msgid "Needs {1}; {2} free."
 msgstr "Нужно {1}; свободно {2}."
 
-#: src/ui/device_setup.cpp
+#: src/ui/device_setup.cpp src/ui/launcher.cpp
 msgid "Needs {1}."
 msgstr "Нужно {1}."
 
