@@ -437,6 +437,12 @@ elseif(DOD3_HOST_CONSOLE)
         ${IMGUI_SOURCES})
     set_property(SOURCE "${IMGUI_DIR}/backends/imgui_impl_vulkan.cpp" APPEND PROPERTY
                  COMPILE_DEFINITIONS IMGUI_IMPL_VULKAN_NO_PROTOTYPES)
+    # ImGui's own "open in the system's shell" starts a program (fork and
+    # exec), which a console has nothing of: no module of a PlayStation 5
+    # exports fork, and its link refuses the import. Nothing here opens a link
+    # on a console.
+    set_property(SOURCE "${IMGUI_DIR}/imgui.cpp" APPEND PROPERTY
+                 COMPILE_DEFINITIONS IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS)
     # The driver's Vulkan headers, where they are not in a folder the compiler
     # looks in by itself: named again, /usr/include comes before the C++
     # library's headers, which then do not find the C library's.
