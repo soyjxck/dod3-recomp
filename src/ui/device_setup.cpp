@@ -128,10 +128,39 @@ bool erase_tree(const fs::path& dir)
     return fs::remove(dir, ec) && !ec && ok;
 }
 
+/* One entry of a source deleted: a folder that is a path with erase_tree, a
+ * provider's (Android's documents) with its own delete. */
+bool erase_entry(const fs::path& id)
+{
+    if (source_is_path(id) && source_is_dir(id)) return erase_tree(id);
+    return source_erase(id);
+}
+
+/* What a disc's folder holds of the disc's own (install.cpp's disc_entry). */
+bool disc_part(const std::string& name)
+{
+    std::string u = name;
+    for (char& c : u) c = (char)toupper((unsigned char)c);
+    return u == "PS3_GAME" || u == "PS3_DISC.SFB" || u == "PS3_UPDATE";
+}
+
 bool erase_source(const Found& f)
 {
-    if (source_is_path(f.id) && source_is_dir(f.id)) return erase_tree(f.id);
-    return source_erase(f.id);
+    if (f.src.kind != SourceKind::Disc || !source_is_dir(f.id)) return erase_entry(f.id);
+    /* A disc's folder: what is the disc's in it, then the folder itself if
+     * that left it empty. Whatever else the player keeps there stays: on
+     * Android the folder picked is often the disc's own, with the update's
+     * package beside PS3_GAME, which may be switched off to be kept. */
+    std::vector<SourceEntry> kids;
+    std::string err;
+    if (!source_list(f.id, &kids, &err)) return false;
+    bool ok = true;
+    for (const SourceEntry& k : kids)
+        if (disc_part(k.name)) ok &= erase_entry(k.id);
+    if (!ok) return false;
+    kids.clear();
+    if (source_list(f.id, &kids, &err) && kids.empty()) erase_entry(f.id);
+    return true;
 }
 
 struct Device : Kit {
@@ -1308,13 +1337,16 @@ struct Device : Kit {
         const int b = buttons(lefts, rights);
         const int nl = (int)lefts.size();
         if (nl && b == 0) {
-            for (const Found* f : can) {
-                if (!erase_on[utf8(f->id)]) continue;
-                if (erase_source(*f))
-                    erased_bytes += f->size;
-                else
-                    erase_failed++;
-            }
+            /* a disc's folder last: what is beside the disc in it, gone
+             * first, then leaves it empty to be deleted with the disc */
+            for (const bool disc : { false, true })
+                for (const Found* f : can) {
+                    if ((f->src.kind == SourceKind::Disc) != disc || !erase_on[utf8(f->id)]) continue;
+                    if (erase_source(*f))
+                        erased_bytes += f->size;
+                    else
+                        erase_failed++;
+                }
             erased = true;
             cooldown = 6;
             start_scan();   /* the list as it is now, for Add More */
