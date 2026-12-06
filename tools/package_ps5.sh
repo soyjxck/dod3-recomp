@@ -173,15 +173,32 @@ starting settings), so your dod3.ini stays as it is.
 Settings
 --------
 Use Settings in the launcher or in the game's title menu, or edit
-dod3.ini in the folder (a
-text file: fetch it with FTP, change it, send it back). With no dod3.ini,
-the game makes one from dod3.default.ini at its next start.
+dod3.ini in the folder (a text file: fetch it with FTP, change it, send
+it back). With no dod3.ini, the game makes one from dod3.default.ini at
+its next start.
 
-The one-file form
------------------
-The image (PPSA93100.ffpkg, with the game inside) still works as before.
-It keeps its settings and saves in the console's own place for the
-title's data (/download0).
+Free space
+----------
+A homebrew title cannot ask the console how much space is free, so the
+setup shows only how much the install needs. Check that there is room
+yourself: about 31 GB with all DLC, plus the files in the install folder
+while they are there.
+
+If something goes wrong
+-----------------------
+The log of the last start is dod3.log in this folder, and the one before
+it dod3.before.log. Fetch them with FTP and attach them to an issue on
+GitHub (soyjxck/dod3-recomp).
+
+Licence and source
+------------------
+This download links code under the GNU General Public License, version 3
+or later (the PS5 homebrew SDK's platform layer and the start-up code of
+PS5_Vulkan), so this folder as a whole is under the GPL:
+LICENSE-GPL-3.0.txt has its text and THIRD_PARTY_NOTICES.md the parts.
+Its source: github.com/soyjxck/dod3-recomp at this release's tag, with
+its submodules soyjxck/ps3recomp and soyjxck/dod3-decomp at the commits
+the tag names, and the projects listed in THIRD_PARTY_NOTICES.md.
 TXT
 
 # Nothing the player supplies or the title writes, and no build leftovers.
