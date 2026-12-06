@@ -10,7 +10,8 @@ at the title, with a controller (or `PAD_FILE`).
 
 ## What it needs
 
-- An arm64 device or emulator with **Vulkan 1.3**. A GPU without BC texture
+- An arm64 device or emulator with **Vulkan 1.3**; on one whose Vulkan the
+  engine cannot use, the game says so in a message box and closes. A GPU without BC texture
   compression (Arm's Mali among them) gets the game's compressed textures
   decoded on the CPU as they load, which takes four to eight times their
   memory. That path has run in the emulator with `RSX_VK_NO_BC=1`, not on a

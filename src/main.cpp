@@ -1614,6 +1614,18 @@ static DWORD WINAPI frame_clock(LPVOID)
     dod3_boot_mark("the renderer up");
     s_window_up = rsx_ok != 0;
     fprintf(stderr, "[rsx] %s backend init %s\n", RSX_BACKEND_NAME, rsx_ok ? "OK -- window open" : "FAILED");
+#ifdef __ANDROID__
+    /* A device whose Vulkan the engine cannot use: the game would go on with
+     * no window, a black screen that says nothing. */
+    if (!rsx_ok) {
+        fflush(stderr);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Drakengard 3 Recompiled",
+                                 "The game could not start its graphics on this device (it needs Vulkan 1.3). "
+                                 "dod3.log, in Android/data/io.github.soyjxck.dod3recomp/files, says why.",
+                                 NULL);
+        _exit(1);
+    }
+#endif
 
     unsigned last_flip = 0;
     /* The vblank period: 16 ms (62.5 Hz) by default, 1/(DOD3_VBLANK_MULT * n)
