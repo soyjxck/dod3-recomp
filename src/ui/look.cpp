@@ -5,7 +5,7 @@
 #include "util.h"
 #include "launcher_fonts.h"   /* generated: kFont_* */
 
-#include "imgui_internal.h"   /* RegisterUserTexture */
+#include "imgui_internal.h"   /* RegisterUserTexture, the input events */
 
 #include <algorithm>
 #include <cfloat>
@@ -343,6 +343,36 @@ bool touch_session()
     if (const char* d = getenv("SteamDeck"); d && d[0] == '1') return true;
     return false;
 }
+
+/* A finger that comes down exactly where the last one was lifted arrives as a
+ * press with no position: the window layer drops a position that has not
+ * changed. The pointer was sent nowhere when that finger was lifted (see
+ * begin_frame), so the press would land on nothing and the tap be lost.
+ * Before ImGui reads its events, such a press is given the place the pointer
+ * was last at. */
+void place_finger(ImGuiContext* ctx, ImGuiContextHook*)
+{
+    bool placed = ImGui::IsMousePosValid(&ctx->IO.MousePos);
+    for (int i = 0; i < ctx->InputEventsQueue.Size; i++) {
+        const ImGuiInputEvent e = ctx->InputEventsQueue[i];
+        if (e.Type == ImGuiInputEventType_MousePos) {
+            const ImVec2 at(e.MousePos.PosX, e.MousePos.PosY);
+            placed = ImGui::IsMousePosValid(&at);
+        } else if (e.Type == ImGuiInputEventType_MouseButton && e.MouseButton.Button == 0 && e.MouseButton.Down && !placed &&
+                   e.MouseButton.MouseSource == ImGuiMouseSource_TouchScreen) {
+            ImGuiInputEvent pos;
+            pos.Type = ImGuiInputEventType_MousePos;
+            pos.Source = ImGuiInputSource_Mouse;
+            pos.EventId = ctx->InputEventsNextEventId++;
+            pos.MousePos.PosX = ctx->MouseLastValidPos.x;
+            pos.MousePos.PosY = ctx->MouseLastValidPos.y;
+            pos.MousePos.MouseSource = ImGuiMouseSource_TouchScreen;
+            ctx->InputEventsQueue.insert(ctx->InputEventsQueue.Data + i, pos);
+            placed = true;
+            i++;
+        }
+    }
+}
 }  // namespace
 
 bool Kit::finger()
@@ -370,6 +400,17 @@ void Kit::begin_frame()
     }
     g_slop = px(8);
     if (!io.MouseDown[0] && !io.MouseReleased[0]) g_drag_window = 0;
+    {
+        ImGuiContext* ctx = ImGui::GetCurrentContext();
+        bool hooked = false;
+        for (const ImGuiContextHook& h : ctx->Hooks) hooked |= h.Callback == place_finger;
+        if (!hooked) {
+            ImGuiContextHook h;
+            h.Type = ImGuiContextHookType_NewFramePre;
+            h.Callback = place_finger;
+            ImGui::AddContextHook(ctx, &h);
+        }
+    }
     /* a finger lifted: the pointer is nowhere, so nothing stays lit under where it was */
     if (io.MouseReleased[0] && io.MouseSource == ImGuiMouseSource_TouchScreen)
         io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);

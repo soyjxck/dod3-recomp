@@ -45,6 +45,7 @@
  *       wait <frames>                   pad up|down|left|right|a|b
  *       page files|pick|browse|installing|done|failed   (wait for that page, the scan over)
  *       tap <x> <y>                     drag <x0> <y0> <x1> <y1>   (design units)
+ *       retap                           (a tap where the last one was, sent without a position)
  *       grab <name>                     (<DOD3_SETUP_GRAB>_<name>.ppm)
  *       quit
  */
@@ -1538,6 +1539,16 @@ struct Device : Kit {
                 sc.wait = 3;
             } else {
                 io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
+                io.AddMouseButtonEvent(0, false);
+                next(10);
+            }
+        } else if (!strcmp(word, "retap")) {   /* as a touch screen reports a tap where the last one was: no position */
+            io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
+            if (sc.phase == 0) {
+                io.AddMouseButtonEvent(0, true);
+                sc.phase = 1;
+                sc.wait = 3;
+            } else {
                 io.AddMouseButtonEvent(0, false);
                 next(10);
             }

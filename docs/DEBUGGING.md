@@ -382,8 +382,9 @@ runtime's function from then on.
   input as a pad and a touch screen would and takes pictures: `page
   files|pick|browse|installing|done|failed` (wait for that page), `wait
   <frames>`, `pad up|down|left|right|a|b`, `tap <x> <y>`, `drag <x0> <y0> <x1>
-  <y1>` (in the pages' units, 1280 x 720 for a window of that shape), `grab
-  <name>` (`<DOD3_SETUP_GRAB>_<name>.ppm`) and `quit`. On Windows
+  <y1>` (in the pages' units, 1280 x 720 for a window of that shape), `retap`
+  (a tap where the last one was, sent with no position, as a touch screen
+  sends it), `grab <name>` (`<DOD3_SETUP_GRAB>_<name>.ppm`) and `quit`. On Windows
   `DOD3_UI_SIZE=<width>x<height>` gives the window's inside that size in
   pixels, larger than the screen if need be. `dod3 --scan <folder>...` prints
   what the device setup would find in those folders and installs nothing
