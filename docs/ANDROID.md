@@ -100,6 +100,14 @@ An app is started without an environment, so `dod3.env` in the data folder
 gives it one: `KEY=VALUE` lines, `#` for comments, read before anything else.
 The test switches in `docs/DEBUGGING.md` work through it.
 
+The log is not in the data folder: `dod3.log` (and the run before,
+`dod3.prev.log`) is in the app's folder on the shared storage,
+`Android/data/io.github.soyjxck.dod3recomp/files`, so that it can be fetched
+from a release too: `adb pull /sdcard/Android/data/io.github.soyjxck.dod3recomp/files/dod3.log`.
+Whether a computer's USB copy (MTP) lists it on a phone is untested. A few
+start-up lines (the data folder, `dod3.env`, the setup) go to the system log
+as well: `adb logcat -s dod3`.
+
 ## The launcher
 
 The port's own launcher opens before the game only with `DOD3_LAUNCHER=1`
@@ -142,4 +150,4 @@ emulator's guest then has Vulkan 1.3 with BC textures. Its data partition
 - The launcher opens only with `DOD3_LAUNCHER=1` (see above).
 - Touch controls: a controller is needed.
 - No release yet. A release APK cannot be reached by `run-as`, so its player has no way to
-  edit `dod3.env` (the launcher, `DOD3_SETUP=1`) or to fetch `dod3.log` from the internal storage.
+  edit `dod3.env` (the launcher, `DOD3_SETUP=1`).

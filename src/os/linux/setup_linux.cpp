@@ -20,7 +20,8 @@
  * not read what `adb push` puts there (the files are the shell's). What ships
  * beside the executable on the desktop -- the default dod3.ini, the
  * controller mappings -- is in the APK's assets and copied there on the first
- * run. The game's files are installed there by the device setup, which
+ * run. dod3.log alone goes to the app's folder on the shared storage
+ * (log_dir below). The game's files are installed there by the device setup, which
  * takes the player's files through the system's document picker
  * (src/os/android/device_android.cpp); a debuggable build can also be given
  * an installed game by hand (docs/ANDROID.md, `run-as`). An app is started
@@ -85,6 +86,19 @@ const std::string& android_data_dir()
     __android_log_print(ANDROID_LOG_INFO, "dod3", "data folder: %s", dir.c_str());
     return dir;
 }
+
+/* Where dod3.log goes: the app's folder on the shared storage,
+ * Android/data/<the app>/files, which a computer reaches over USB, when it can
+ * be written to. The internal storage is the app's alone: from a release (not
+ * debuggable) a player could not get the log out to send it. */
+std::string log_dir()
+{
+    if (SDL_GetAndroidExternalStorageState() & SDL_ANDROID_EXTERNAL_STORAGE_WRITE)
+        if (const char* x = SDL_GetAndroidExternalStoragePath(); x && *x) return x;
+    return ".";
+}
+#else
+std::string log_dir() { return "."; }
 #endif
 
 std::string exe_dir()
@@ -112,7 +126,7 @@ void no_window(const dod3setup::fs::path& base)
              "The game can be installed from a terminal instead:\n\n"
              "%s/dod3 --install <disc .iso or folder> <update .pkg> [DLC .pkg ...]\n\n"
              "Details are in %s/dod3.log.",
-             exe_dir().c_str(), base.string().c_str());
+             exe_dir().c_str(), log_dir() == "." ? base.string().c_str() : log_dir().c_str());
     fprintf(stderr, "%s\n", msg);
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, kTitle, msg, nullptr);
 }
@@ -164,19 +178,26 @@ extern "C" const char* dod3_linux_data_dir(void)
 }
 
 /* Started from Steam or a desktop entry there is no terminal: the log goes to
- * dod3.log in the data folder (the current directory by now), the run before
- * kept as dod3.prev.log, as on Windows and the Mac. */
+ * dod3.log in the data folder (the current directory by now; on Android the
+ * app's folder on the shared storage, log_dir), the run before kept as
+ * dod3.prev.log, as on Windows and the Mac. */
 extern "C" void dod3_linux_log_to_file(void)
 {
     if (isatty(STDERR_FILENO)) return;
     if (const char* e = getenv("DOD3_LOG_STDERR"); e && *e == '1') return;   /* Steam's own log, say */
-    rename("dod3.log", "dod3.prev.log");
+    const std::string dir = log_dir();
+    const std::string log = dir + "/dod3.log", prev = dir + "/dod3.prev.log";
+    if (dir != ".") {   /* an earlier build's, in the data folder */
+        unlink("dod3.log");
+        unlink("dod3.prev.log");
+    }
+    rename(log.c_str(), prev.c_str());
     /* A 1 MB buffer, written out by a thread of its own every 200 ms: a log
      * line is otherwise a write() by whichever thread logs it (see the Mac's). */
     static char buf[1 << 20];
-    if (FILE* f = fopen("dod3.log", "w")) fclose(f);
-    if (freopen("dod3.log", "a", stderr)) setvbuf(stderr, buf, _IOFBF, sizeof buf);
-    if (!freopen("dod3.log", "a", stdout)) return;
+    if (FILE* f = fopen(log.c_str(), "w")) fclose(f);
+    if (freopen(log.c_str(), "a", stderr)) setvbuf(stderr, buf, _IOFBF, sizeof buf);
+    if (!freopen(log.c_str(), "a", stdout)) return;
     std::thread([] {
         pthread_setname_np(pthread_self(), "log flush");
         for (;;) {
