@@ -267,6 +267,11 @@ extern "C" void dod3_android_env(void)
     }
     /* the controller mappings: SDL has no base path to find them beside */
     if (!getenv("PAD_MAPPINGS")) setenv("PAD_MAPPINGS", (dir + "/gamecontrollerdb.txt").c_str(), 0);
+    /* The game's window over the whole screen, the system's bars hidden.
+     * Android's settings leave the window's mode out, and dod3.ini's default
+     * (windowed) left the bars over the picture; the environment wins over
+     * dod3.ini, and dod3.env (above) over this. */
+    setenv("RSX_DISPLAY", "borderless", 0);
     /* Back (the gesture, the button) as a key, AC_BACK, which the pages take
      * as Circle; untrapped, SDL's activity would finish itself on it, in the
      * middle of an install or of a game. */
