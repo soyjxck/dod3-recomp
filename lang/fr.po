@@ -805,6 +805,34 @@ msgstr "{1} est endommagé dans l'archive"
 msgid "{1} in the archive is damaged (its checksum does not match)"
 msgstr "{1} est endommagé dans l'archive (sa somme de contrôle ne correspond pas)"
 
+#: src/os/android/device_android.cpp
+msgid "it could not be opened: the app may no longer have the right to read it (pick it again)"
+msgstr "il n'a pas pu être ouvert : l'application n'a peut-être plus le droit de le lire (choisissez-le à nouveau)"
+
+#: src/os/android/device_android.cpp
+msgid "it can only be read from start to end, as a file on a cloud drive is: copy it onto the phone first, then pick that copy"
+msgstr "il ne peut être lu que du début à la fin, comme un fichier sur un stockage en ligne : copiez-le d'abord sur le téléphone, puis choisissez cette copie"
+
+#: src/os/android/device_android.cpp
+msgid "the folder could not be read"
+msgstr "le dossier n'a pas pu être lu"
+
+#: src/os/android/device_android.cpp
+msgid "The app's own folder"
+msgstr "Le dossier de l'application"
+
+#: src/os/android/device_android.cpp
+msgid "Android does not let an app look through the whole storage, the Download folder itself or Android/data: put the files in a folder of their own (in Download, say), and choose that folder."
+msgstr "Android ne laisse pas une application parcourir tout le stockage, le dossier Download lui-même ni Android/data : placez les fichiers dans un dossier à part (dans Download, par exemple), et choisissez ce dossier."
+
+#: src/os/android/device_android.cpp
+msgid "Keep this app on the screen until the install is done: Android may stop an app that is not."
+msgstr "Gardez cette application à l'écran jusqu'à la fin de l'installation : Android peut arrêter une application qui ne l'est pas."
+
+#: src/os/android/device_android.cpp
+msgid "Uninstalling the app deletes the installed game, unless you choose to keep the app's data when Android asks."
+msgstr "Désinstaller l'application supprime le jeu installé, sauf si vous choisissez de garder ses données quand Android le demande."
+
 #: src/os/console/setup_console.cpp
 msgid "USB drive {1}"
 msgstr "Clé USB {1}"

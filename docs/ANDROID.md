@@ -38,9 +38,11 @@ cmake --build build-android -- -j6   # the lifted files need about 1.5 GB each
 tools/package_android.sh             # -> dist/dod3-recomp-<version>-android-arm64.apk
 ```
 
-The game is `libmain.so`; SDL's activity (`org.libsdl.app.SDLActivity`)
-loads it and runs `SDL_main`, which is `main()` in `src/main.cpp`. The APK
-is debuggable and signed with the SDK's debug key.
+The game is `libmain.so`; the app's activity
+(`io.github.soyjxck.dod3recomp.Dod3Activity`, SDL's with the setup's document
+picker added: `src/os/android/java`) loads it and runs `SDL_main`, which is
+`main()` in `src/main.cpp`. The APK is debuggable and signed with the SDK's
+debug key.
 
 ## The game's files
 
@@ -53,8 +55,27 @@ folder on the shared storage (`/sdcard/Android/data/...`): that file system
 takes no symbolic links, which an installed game's data is made of, and the
 app may not read what `adb push` writes there (the files are the shell's).
 
-There is no installer on Android yet. An install made by the desktop build
-works as it is, streamed in as the app (which keeps the links):
+The app installs the game itself: with nothing installed it opens the
+[device setup](CONSOLES.md#the-device-setup) (its Android side is
+`src/os/android/device_android.cpp`). The player puts their files on the
+phone and points at them with the system's document picker: **Look in Another
+Folder** for a folder (its grant is kept, so it is looked in again at the next
+start) or **Pick Files**. Android lets no app choose the whole storage, the
+`Download` folder itself or `Android/data`, so the files go in a folder of
+their own, `Download/Drakengard 3` say. A file on a cloud drive that cannot be
+read at any offset is refused: it has to be copied onto the phone first. The
+whole install must fit in the internal storage beside those files; the Done
+page offers to delete them. `DOD3_SETUP=1` in `dod3.env` opens the setup with
+the game installed (the desktop's `--setup`).
+
+The app's folder on the shared storage, `Android/data/<the app>/files/install`,
+is looked in too, but the player is not sent there: the Files app cannot open
+`Android/data` from Android 13, nor the picker from Android 11, and files put
+there by `adb push` could not be read by the app. Whether a computer's USB copy
+(MTP) can is untested.
+
+A debuggable build can also be given an install made by the desktop build,
+streamed in as the app (which keeps the links):
 
 ```sh
 cd <the install> && COPYFILE_DISABLE=1 tar --no-mac-metadata -cf - dod3.ini elf gamedata game |
@@ -63,8 +84,7 @@ cd <the install> && COPYFILE_DISABLE=1 tar --no-mac-metadata -cf - dod3.ini elf 
 
 The disc's `MOVIES` folder (9.5 GB) can be left out while testing, except
 `STARTLOAD.BIK` (and `STARTLOAD_FR.BIK` for French), which the game plays as
-it starts: without it, it stops at a disc read error. The app says where the
-files go if they are missing.
+it starts: without it, it stops at a disc read error.
 
 An app is started without an environment, so `dod3.env` in the data folder
 gives it one: `KEY=VALUE` lines, `#` for comments, read before anything else.
@@ -92,7 +112,7 @@ connection is why the APK asks for the `INTERNET` permission; nothing leaves
 the device. Opened any other way, the app makes no connection. To try it
 without the launcher, listen on a port of the computer, pass it to the
 device with `adb reverse tcp:<port> tcp:<port>`, and open the app with
-`adb shell am start -n io.github.soyjxck.dod3recomp/org.libsdl.app.SDLActivity --es RL_SESSION tcp:<port>:<key>`.
+`adb shell am start -n io.github.soyjxck.dod3recomp/.Dod3Activity --es RL_SESSION tcp:<port>:<key>`.
 
 ## The Android Emulator
 
@@ -105,12 +125,10 @@ emulator's guest then has Vulkan 1.3 with BC textures. Its data partition
 
 ## Not done yet
 
-- The installer and the launcher on Android. The pages are there: the
-  [device setup](CONSOLES.md#the-device-setup) installs from an install
-  folder with a touch screen alone, and the launcher's lists scroll under a
-  finger. What Android still needs is its side of `src/install/device.h`
-  (its folders, its document picker, a `SourceProvider` for `content://`
-  addresses), and `src/os/linux/setup_linux.cpp` opening the setup instead
-  of the message it shows now.
+- The setup has run in the emulator only (Android 16): a folder and files
+  picked, update 1.01 installed from a picked folder, the picked file deleted
+  on Done, the game started. Not on a phone, not from an SD card, not a whole
+  game from an `.iso`.
+- The launcher opens only with `DOD3_LAUNCHER=1` (see above).
 - Touch controls: a controller is needed.
 - Releases: signing and a sideload package (the APK is debuggable and signed with the SDK's debug key).

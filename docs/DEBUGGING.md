@@ -389,7 +389,9 @@ runtime's function from then on.
   what the device setup would find in those folders and installs nothing
   (`--cap-ms=<n>` before the folders gives each that long at most), and
   `dod3 --selftest` (or `dod3 --scan --selftest`) checks the scan and the
-  platform's side of it on a made-up tree in the temporary folder.
+  platform's side of it on a made-up tree in the temporary folder. On
+  Android, which has no command line, `DOD3_SETUP=1` in `dod3.env` opens the
+  setup with the game installed, as `--setup` does elsewhere.
 - The launcher's: `DOD3_LAUNCHER_OPEN=mods|dlc|settings[:<tab>]|trophies|update|credits`
   (open on that page), `DOD3_LAUNCHER_SCROLL=<n>` (the settings list scrolled
   that far, for a grab of its lower rows), `DOD3_LAUNCHER_ADD=<file>|<file>...` (add those files, as Add

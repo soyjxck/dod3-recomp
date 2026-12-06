@@ -7,15 +7,16 @@
 # tools/build_android_deps.sh, the same SDL as libSDL3.so) compiled with javac
 # and d8, the manifest and the assets linked with aapt2, the libraries added,
 # then zipalign and apksigner with the SDK's debug key (~/.android/debug.keystore,
-# made here if it is missing). The activity is SDL's (org.libsdl.app.SDLActivity):
-# it loads libSDL3.so and libmain.so and runs SDL_main, which is main.cpp's main.
+# made here if it is missing). The activity is SDL's with the device setup's
+# document picker added (src/os/android/java/.../Dod3Activity.java): it loads
+# libSDL3.so and libmain.so and runs SDL_main, which is main.cpp's main.
 #
 # Contents: lib/arm64-v8a/{libmain.so, libSDL3.so, libc++_shared.so}; assets the
 # data folder takes on the first run (src/os/linux/setup_linux.cpp): the default
 # dod3.ini as committed, the controller mappings, our own shaders; the licences
 # in assets/licenses; the icon, tools/make_icon.py's drawing as an adaptive icon
 # (needs Pillow). Nothing from the game: its files go into the app's data
-# folder (adb push for now).
+# folder through the app's own setup (the device setup).
 #
 # ANDROID_HOME picks the SDK (default ~/Library/Android/sdk); JAVA_HOME a JDK 17
 # or newer (default Homebrew's openjdk@17).
@@ -42,8 +43,8 @@ work=$build/apk
 rm -rf "$work"
 mkdir -p "$work/classes" "$work/dex" "$work/assets/shaders/override" "$work/lib/arm64-v8a" dist
 
-# ---- Java: SDL's activity -----------------------------------------------------
-find "$deps/java" -name '*.java' > "$work/sources.txt"
+# ---- Java: SDL's activity, and ours on it ------------------------------------------
+find "$deps/java" src/os/android/java -name '*.java' > "$work/sources.txt"
 "$JAVA_HOME/bin/javac" -nowarn --release 11 -encoding UTF-8 -classpath "$PLATFORM/android.jar" \
     -d "$work/classes" @"$work/sources.txt"
 "$BT/d8" --release --min-api 31 --lib "$PLATFORM/android.jar" --output "$work/dex" \
@@ -77,8 +78,9 @@ cat > "$work/AndroidManifest.xml" <<EOF
         android:allowBackup="false"
         android:hardwareAccelerated="true"
         android:enableOnBackInvokedCallback="false"
+        android:hasFragileUserData="true"
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
-        <activity android:name="org.libsdl.app.SDLActivity"
+        <activity android:name="io.github.soyjxck.dod3recomp.Dod3Activity"
             android:exported="true"
             android:screenOrientation="sensorLandscape"
             android:alwaysRetainTaskState="true"

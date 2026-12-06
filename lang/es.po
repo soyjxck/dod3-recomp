@@ -805,6 +805,34 @@ msgstr "{1} del archivo comprimido está dañado"
 msgid "{1} in the archive is damaged (its checksum does not match)"
 msgstr "{1} del archivo comprimido está dañado (su suma de comprobación no coincide)"
 
+#: src/os/android/device_android.cpp
+msgid "it could not be opened: the app may no longer have the right to read it (pick it again)"
+msgstr "no se pudo abrir: puede que la aplicación ya no tenga permiso para leerlo (vuelve a elegirlo)"
+
+#: src/os/android/device_android.cpp
+msgid "it can only be read from start to end, as a file on a cloud drive is: copy it onto the phone first, then pick that copy"
+msgstr "solo se puede leer de principio a fin, como un archivo en la nube: cópialo antes al teléfono y elige esa copia"
+
+#: src/os/android/device_android.cpp
+msgid "the folder could not be read"
+msgstr "no se pudo leer la carpeta"
+
+#: src/os/android/device_android.cpp
+msgid "The app's own folder"
+msgstr "La carpeta de la aplicación"
+
+#: src/os/android/device_android.cpp
+msgid "Android does not let an app look through the whole storage, the Download folder itself or Android/data: put the files in a folder of their own (in Download, say), and choose that folder."
+msgstr "Android no deja que una aplicación mire en todo el almacenamiento, en la propia carpeta Download ni en Android/data: pon los archivos en una carpeta solo para ellos (dentro de Download, por ejemplo) y elige esa carpeta."
+
+#: src/os/android/device_android.cpp
+msgid "Keep this app on the screen until the install is done: Android may stop an app that is not."
+msgstr "Mantén esta aplicación en pantalla hasta que termine la instalación: Android puede detener una aplicación que no lo esté."
+
+#: src/os/android/device_android.cpp
+msgid "Uninstalling the app deletes the installed game, unless you choose to keep the app's data when Android asks."
+msgstr "Desinstalar la aplicación borra el juego instalado, salvo que elijas conservar los datos de la aplicación cuando Android lo pregunte."
+
 #: src/os/console/setup_console.cpp
 msgid "USB drive {1}"
 msgstr "Unidad USB {1}"

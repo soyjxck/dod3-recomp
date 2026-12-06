@@ -7,10 +7,9 @@
  *                                      macOS: the device pages in the desktop's
  *                                      own window, for a handheld and for tests
  *   src/os/console/setup_console.cpp   a games console (PS3RECOMP_HOST_CONSOLE)
- *   Android                            its own file, in place of the desktop's
- *                                      (`#ifdef __ANDROID__` in CMakeLists.txt's
- *                                      list): to be written; the notes below are
- *                                      for whoever writes it
+ *   src/os/android/device_android.cpp  Android: the system's document picker
+ *                                      through the app's activity
+ *                                      (src/os/android/java/.../Dod3Activity.java)
  *
  * THE FLOW. The player copies their files into one folder, the *install
  * folder* beside the game; the setup looks through it (install/scan.h), shows
@@ -53,18 +52,18 @@
  * children. A stream that cannot seek is refused in open() with a sentence
  * for the player; the pages show it in the file's row.
  *
- * ANDROID, as far as it is known here. The game is installed into the app's
- * internal storage (it needs symbolic links); device_install_folder is the
- * app's folder on the shared storage (SDL_AndroidGetExternalStoragePath() +
- * "/install"), which a computer and the Files app can write to (or, if
- * nothing else can write there, an empty `shown`, and the pickers lead);
- * device_free_bytes is the internal storage's (the sources are often on the
- * same partition, so the whole install must fit beside them: the Done page's
- * offer to delete them matters there); device_can_pick(kPickFiles) with the
- * system's document picker, device_can_pick(kPickFolder) only if a folder
- * picker exists; device_may_delete for what lies in the install folder, and
- * for a picked document only if the provider's erase() can really delete it;
- * device_done_note: uninstalling the app deletes the game.
+ * ANDROID (src/os/android/device_android.cpp). The game is installed into
+ * the app's internal storage (it needs symbolic links). The pickers lead: the
+ * app's folder on the shared storage (Android/data/<the app>/files/install)
+ * is looked in, but its `shown` is empty, as the Files app and the picker
+ * cannot reach Android/data. Documents are content:// URIs read through a
+ * SourceProvider; a picked folder's grant is kept, and device_roots looks in
+ * it again in later runs. device_free_bytes is the internal storage's (the
+ * sources are often on the same partition, so the whole install must fit
+ * beside them: the Done page's offer to delete them matters there);
+ * device_may_delete for what lies in the app's folder, and for a picked
+ * document the provider can delete; device_note: keep the app on the screen
+ * while installing, and uninstalling the app deletes the game.
  *
  * TESTS, on any desktop build: DOD3_DEVICE_UI=1 makes the setup the device
  * pages (docs/DEBUGGING.md has the other switches).

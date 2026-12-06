@@ -446,11 +446,14 @@ endif()
 # The device setup (src/ui/device_setup.cpp): the setup of anything with a pad
 # or a touch screen and no file dialog, on every platform that has the
 # launcher's window. Its platform side (src/install/device.h) is one file a
-# build: the desktop systems' here, a console's in
+# build: the desktop systems' here, Android's (its document picker, through
+# the app's activity) in src/os/android/device_android.cpp, a console's in
 # src/os/console/setup_console.cpp.
 if(WIN32 OR APPLE OR DOD3_LINUX OR DOD3_HOST_CONSOLE)
     list(APPEND SETUP_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/device_setup.cpp")
-    if(NOT DOD3_HOST_CONSOLE)
+    if(ANDROID)
+        list(APPEND SETUP_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/os/android/device_android.cpp")
+    elseif(NOT DOD3_HOST_CONSOLE)
         list(APPEND SETUP_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/os/device_desktop.cpp")
     endif()
 endif()

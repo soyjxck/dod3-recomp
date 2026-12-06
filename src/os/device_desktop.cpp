@@ -250,14 +250,7 @@ std::vector<fs::path> g_pick;
 
 }  // namespace
 
-bool device_mode()
-{
-#ifdef __ANDROID__
-    return true;   /* (until Android has a file of its own: install/device.h) */
-#else
-    return env_on("DOD3_DEVICE_UI");
-#endif
-}
+bool device_mode() { return env_on("DOD3_DEVICE_UI"); }
 
 std::vector<ScanRoot> device_roots(const fs::path& base)
 {

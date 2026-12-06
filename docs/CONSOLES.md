@@ -422,8 +422,10 @@ dialog does not read the pad, either way gives a setup that does.
 ### What a platform implements
 
 `src/install/device.h` is the platform's side, a dozen small functions, one
-implementation a build: `src/os/device_desktop.cpp` (Windows, Linux, macOS)
-and, for a console, the end of `src/os/console/setup_console.cpp`.
+implementation a build: `src/os/device_desktop.cpp` (Windows, Linux, macOS),
+`src/os/android/device_android.cpp` (Android: the system's document picker
+through the app's activity) and, for a console, the end of
+`src/os/console/setup_console.cpp`.
 `dod3 --scan --selftest` runs the scan's and the platform's checks of
 themselves on a made-up tree.
 
@@ -443,7 +445,8 @@ themselves on a made-up tree.
 | `device_selftest` | its own checks of itself, if it has any |
 
 Where a picker hands out something that is not a path (Android: a
-`content://` address and a display name), the platform also registers a
+`content://` address and a display name; Android's is `SafProvider`), the
+platform also registers a
 `SourceProvider` (`src/install/source.h`): the scan, the installer's
 recognition and its readers of packages, disc images, archives and folders
 all read through that one interface, which wants a name, a size, a reader

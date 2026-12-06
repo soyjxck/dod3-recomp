@@ -808,6 +808,34 @@ msgstr "{1} в архиве повреждён"
 msgid "{1} in the archive is damaged (its checksum does not match)"
 msgstr "{1} в архиве повреждён (контрольная сумма не совпадает)"
 
+#: src/os/android/device_android.cpp
+msgid "it could not be opened: the app may no longer have the right to read it (pick it again)"
+msgstr "не удалось открыть: возможно, у приложения больше нет права его читать (выберите его снова)"
+
+#: src/os/android/device_android.cpp
+msgid "it can only be read from start to end, as a file on a cloud drive is: copy it onto the phone first, then pick that copy"
+msgstr "его можно прочитать только от начала до конца, как файл в облачном хранилище: сначала скопируйте его на телефон, затем выберите эту копию"
+
+#: src/os/android/device_android.cpp
+msgid "the folder could not be read"
+msgstr "не удалось прочитать папку"
+
+#: src/os/android/device_android.cpp
+msgid "The app's own folder"
+msgstr "Папка самого приложения"
+
+#: src/os/android/device_android.cpp
+msgid "Android does not let an app look through the whole storage, the Download folder itself or Android/data: put the files in a folder of their own (in Download, say), and choose that folder."
+msgstr "Android не позволяет приложению просматривать всё хранилище, саму папку Download или Android/data: положите файлы в отдельную папку (например, внутри Download) и выберите эту папку."
+
+#: src/os/android/device_android.cpp
+msgid "Keep this app on the screen until the install is done: Android may stop an app that is not."
+msgstr "Не убирайте это приложение с экрана до конца установки: Android может остановить приложение, которого нет на экране."
+
+#: src/os/android/device_android.cpp
+msgid "Uninstalling the app deletes the installed game, unless you choose to keep the app's data when Android asks."
+msgstr "Удаление приложения удаляет установленную игру, если только вы не решите сохранить данные приложения, когда Android спросит."
+
 #: src/os/console/setup_console.cpp
 msgid "USB drive {1}"
 msgstr "USB-накопитель {1}"

@@ -20,10 +20,12 @@
  * not read what `adb push` puts there (the files are the shell's). What ships
  * beside the executable on the desktop -- the default dod3.ini, the
  * controller mappings -- is in the APK's assets and copied there on the first
- * run. The game's files are put there by hand for now (docs/ANDROID.md: a
- * debuggable build, `run-as`): the installer has no way to pick files yet. An
- * app is started without an environment, so dod3.env in the data folder
- * (KEY=VALUE lines) gives one: the test switches, PAD_FILE and the rest.
+ * run. The game's files are installed there by the device setup, which
+ * takes the player's files through the system's document picker
+ * (src/os/android/device_android.cpp); a debuggable build can also be given
+ * an installed game by hand (docs/ANDROID.md, `run-as`). An app is started
+ * without an environment, so dod3.env in the data folder (KEY=VALUE lines)
+ * gives one: the test switches, PAD_FILE and the rest.
  */
 #include "install/install.h"
 #include "ui/ui.h"
@@ -195,24 +197,17 @@ extern "C" int dod3_setup_linux(const char* base_dir, int force)
     using namespace dod3setup;
     const fs::path base(base_dir);
 #ifdef __ANDROID__
-    /* No installer yet (it picks files from a desktop's file system); the
-     * launcher only when asked for, DOD3_LAUNCHER=1 (dod3.env), until it has
-     * been made for touch. */
-    (void)force;
-    if (const Status st = installed(base); !st.ready()) {
-        /* which of them, and what the file system says of the disc's first file */
-        std::error_code ec;
-        fs::status(base / "game/disc/PS3_GAME/PARAM.SFO", ec);
-        char msg[1024];
-        snprintf(msg, sizeof msg,
-                 "The game's files are not in place.\n\nCopy an installed game's game, gamedata "
-                 "and elf folders into\n%s\n(docs/ANDROID.md), then start the app again.\n\n"
-                 "(disc %d, update %d, executable %d; PARAM.SFO: %s)",
-                 base.string().c_str(), st.disc ? 1 : 0, st.update ? 1 : 0, st.eboot ? 1 : 0,
-                 ec ? ec.message().c_str() : "found");
-        fprintf(stderr, "%s\n", msg);
-        __android_log_print(ANDROID_LOG_ERROR, "dod3", "%s", msg);
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, kTitle, msg, nullptr);
+    /* The installer is the device setup (src/os/android/device_android.cpp:
+     * the system's document picker); the launcher only when asked for,
+     * DOD3_LAUNCHER=1 (dod3.env), until it has been made for touch. An app
+     * has no command line: DOD3_SETUP=1 in dod3.env stands for --setup. */
+    if (const char* e = getenv("DOD3_SETUP"); e && e[0] == '1') force = 1;
+    if (const Status st = installed(base); !st.ready() || force) {
+        __android_log_print(ANDROID_LOG_INFO, "dod3", "setup: disc %d, update %d, executable %d%s", st.disc ? 1 : 0,
+                            st.update ? 1 : 0, st.eboot ? 1 : 0, force ? " (asked for)" : "");
+        const int r = run_installer(base);
+        if (r >= 0) return r;
+        no_window(base);
         return 1;
     }
     if (const char* e = getenv("DOD3_LAUNCHER"); !e || strcmp(e, "1") != 0) return 0;
@@ -246,5 +241,9 @@ extern "C" void dod3_android_env(void)
     }
     /* the controller mappings: SDL has no base path to find them beside */
     if (!getenv("PAD_MAPPINGS")) setenv("PAD_MAPPINGS", (dir + "/gamecontrollerdb.txt").c_str(), 0);
+    /* Back (the gesture, the button) as a key, AC_BACK, which the pages take
+     * as Circle; untrapped, SDL's activity would finish itself on it, in the
+     * middle of an install or of a game. */
+    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
 }
 #endif
