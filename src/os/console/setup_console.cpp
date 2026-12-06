@@ -333,7 +333,16 @@ std::vector<Place> device_places(const fs::path& base)
 
 bool device_may_delete(const fs::path&, bool own) { return own; }
 std::string device_pick_hint(DevicePick) { return std::string(); }
-std::string device_note(DevicePage) { return std::string(); }
+/* While installing: a console holds a title's own writing back once it has
+ * written a gigabyte or so (docs/CONSOLES.md), which the page's "a few
+ * minutes" does not allow for. Said where it is so (and under a console's
+ * rules on a computer, so the line is seen in its tests). */
+std::string device_note(DevicePage page)
+{
+    if (page != DevicePage::Installing) return std::string();
+    return dod3::tr("A console writes slowly after the first gigabyte: installing the whole game here can take hours. "
+                    "Keep the console on until it is done.");
+}
 void device_keep_awake(bool) {}   /* a console does not sleep under a running title */
 float device_density() { return 0; }
 

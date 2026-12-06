@@ -852,6 +852,10 @@ msgstr "Папка игры"
 msgid "This device"
 msgstr "Это устройство"
 
+#: src/os/console/setup_console.cpp
+msgid "A console writes slowly after the first gigabyte: installing the whole game here can take hours. Keep the console on until it is done."
+msgstr ""
+
 #: src/os/device_desktop.cpp
 msgid "SD card ({1})"
 msgstr "SD-карта ({1})"
