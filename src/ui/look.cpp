@@ -775,12 +775,16 @@ void Kit::title()
 {
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const ImVec2 p(edge_l(72), edge_t(70));
-    tracked(dl, F.display, 50, p, kText, "DRAKENGARD", 2.5f);
-    const float w = tracked_width(F.display, 50, "DRAKENGARD", 2.5f);
-    tracked(dl, F.display, 50, ImVec2(p.x + w + px(16), p.y), kAccentHi, "3", 0);
-    const float y = p.y + px(66);
+    /* smaller where the screen is too narrow for it beside a panel (panel_frame's left edge), as on a phone */
+    const float full = tracked_width(F.display, 50, "DRAKENGARD", 2.5f) + px(16) + text_size(F.display, 50, "3").x;
+    const float room = std::max(W * 0.385f, edge_l(56)) - px(28) - p.x;
+    const float k = std::clamp(room / full, 0.5f, 1.0f);
+    tracked(dl, F.display, 50 * k, p, kText, "DRAKENGARD", 2.5f * k);
+    const float w = tracked_width(F.display, 50 * k, "DRAKENGARD", 2.5f * k);
+    tracked(dl, F.display, 50 * k, ImVec2(p.x + w + px(16 * k), p.y), kAccentHi, "3", 0);
+    const float y = p.y + px(66 * k);
     dl->AddRectFilled(ImVec2(p.x, y + px(7)), ImVec2(p.x + px(34), y + px(9)), kAccent);
-    tracked(dl, F.semibold, 13, ImVec2(p.x + px(48), y), kDim, "RECOMPILED", 4.0f);
+    tracked(dl, F.semibold, 13, ImVec2(p.x + px(48), y), kDim, "RECOMPILED", 4.0f * std::max(k, 0.75f));
 }
 
 bool Kit::panel_frame(const char* heading, const char* sub, float e, bool closable, ImVec2* body, ImVec2* body_size)
@@ -793,7 +797,9 @@ bool Kit::panel_frame(const char* heading, const char* sub, float e, bool closab
     dl->AddRectFilled(ImVec2(x0, y0), ImVec2(x1, y1), alpha(kPanel, e), px(18));
     dl->AddRect(ImVec2(x0, y0), ImVec2(x1, y1), alpha(kLine, e), px(18));
     dl->AddText(F.display, px(30), ImVec2(x0 + px(36), y0 + px(28)), alpha(kText, e), heading);
-    if (sub) dl->AddText(F.regular, px(14), ImVec2(x0 + px(36), y0 + px(68)), alpha(kDim, e), sub);
+    if (sub)   /* (cut short where the panel is narrower than it: a phone's) */
+        dl->AddText(F.regular, px(14), ImVec2(x0 + px(36), y0 + px(68)), alpha(kDim, e),
+                    fit_line(F.regular, px(14), sub, x1 - x0 - px(60)).c_str());
     bool close = false;
     if (closable) {
         const float cs = px(34);

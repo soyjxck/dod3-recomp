@@ -173,17 +173,20 @@ bool LanguagePage::draw(look::Kit& k, bool press)
     ImVec2 body, size;
     k.panel_frame(tr("Language"), tr("Choose the launcher's language. You can change it later in Settings."),
                   ease_out((float)(k.now - at) / 0.3f), false, &body, &size);
-    ImDrawList* dl = ImGui::GetWindowDrawList();
+    /* A short screen (a phone held sideways) has no room for a foot under
+     * the list: Continue is at the head's right, and the rows are lower. */
+    const bool compact = (k.H - k.safe_t - k.safe_b) / k.s < 560;
     const ImGuiIO& io = ImGui::GetIO();
     bool done = press;
     int pick = sel;
     ImGui::SetCursorScreenPos(body);
-    ImGui::BeginChild("##languages", ImVec2(size.x, size.y - k.px(64)), ImGuiChildFlags_NavFlattened,
+    ImGui::BeginChild("##languages", ImVec2(size.x, size.y - (compact ? 0 : k.px(64))), ImGuiChildFlags_NavFlattened,
                       ImGuiWindowFlags_NoBackground);
     Kit::drag_scroll();
+    ImDrawList* dl = ImGui::GetWindowDrawList();   /* the list's own: what scrolls out of it is cut off */
     for (int i = 0; i < (int)list.size(); i++) {
         const std::string& name = list[(size_t)i].name;   /* each under its own name */
-        const float w = ImGui::GetContentRegionAvail().x - k.px(4), h = k.px(54);
+        const float w = ImGui::GetContentRegionAvail().x - k.px(4), h = k.px(compact ? 48 : 54);
         const ImVec2 p = ImGui::GetCursorScreenPos();
         const bool on = i == sel;
         ImGui::PushID(i);
@@ -221,9 +224,10 @@ bool LanguagePage::draw(look::Kit& k, bool press)
         sel = pick;
         dod3::set_language(list[(size_t)sel].code);
     }
-    /* the foot: the way on */
-    const float y = body.y + size.y - k.px(44), right = body.x + size.x;
-    dl->AddLine(ImVec2(body.x, y - k.px(16)), ImVec2(right, y - k.px(16)), kLine);
+    /* the foot: the way on (on a short screen, at the head's right) */
+    dl = ImGui::GetWindowDrawList();
+    const float y = compact ? body.y - k.px(84) : body.y + size.y - k.px(44), right = body.x + size.x;
+    if (!compact) dl->AddLine(ImVec2(body.x, y - k.px(16)), ImVec2(right, y - k.px(16)), kLine);
     const char* go = tr("Continue");
     const float bw = std::max(k.px(136), k.button_width(go));
     ImGui::SetCursorScreenPos(ImVec2(right - bw, y));
