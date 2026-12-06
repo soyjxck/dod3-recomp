@@ -9,7 +9,10 @@
 # other VEX/EVEX-encoded instruction is listed. Some are allowed: on Windows
 # the C++ library's vectorised algorithms (__std_find_trivial and friends)
 # and the C runtime's own start-up, which ask the processor first and are
-# named through the PDB beside the program. TZCNT is allowed everywhere:
+# named through the PDB beside the program; on Linux SDL3's two AVX2
+# blitters (Blit8888to8888Pixel[Alpha]SwizzleAVX2, linked in with
+# -DDOD3_SDL3_STATIC=ON), which SDL picks only when SDL_HasAVX2() says the
+# processor has it (SDL_blit_N.c, SDL_blit_A.c). TZCNT is allowed everywhere:
 # compilers write it for a BSF whose input is not zero, and a processor
 # without BMI1 runs it as that BSF. The exit status is 1 when anything else
 # is found; the first few are printed with their addresses.
@@ -62,8 +65,8 @@ if [ -n "$pe" ] && [ -s "$work/hits.txt" ]; then
 fi
 
 # Allowed: code that asks the processor first (the C++ library's vectorised
-# algorithms, the C runtime's processor check).
-allowed_fn='__std_|__isa_available|__scrt_|_Traits_find'
+# algorithms, the C runtime's processor check, SDL3's AVX2 blitters).
+allowed_fn='__std_|__isa_available|__scrt_|_Traits_find|^Blit8888to8888Pixel(Alpha)?SwizzleAVX2$'
 awk -v ok="$allowed_fn" '$2 !~ ok' "$work/hits.txt" > "$work/left.txt"
 asks=$(( $(wc -l < "$work/hits.txt") - $(wc -l < "$work/left.txt") ))
 # An EVEX-encoded instruction (a mask {%k1}, a broadcast {1to8}, a register
