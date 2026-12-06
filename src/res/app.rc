@@ -1,7 +1,10 @@
 // Windows resources for dod3.exe: the application icon (src/res/app.ico, an
 // original design drawn by tools/make_icon.py; resource 101, which the
 // game's and the installer's windows load) and the version block, from the
-// project version in CMakeLists.txt (gen/app_version.h).
+// project version in CMakeLists.txt (gen/app_version.h). ReShade's setup
+// reads the copyright's year to choose its depth direction for a game it
+// does not know (reversed from 2012 on), which is the direction the renderer
+// gives ReShade its depth in (RSX_RESHADE, docs/PLAYING.md).
 #include <winver.h>
 #include "app_version.h"
 
@@ -23,7 +26,7 @@ BEGIN
             VALUE "OriginalFilename", "dod3.exe"
             VALUE "ProductName", "Drakengard 3 Recompiled"
             VALUE "ProductVersion", DOD3_VERSION_SHOWN
-            VALUE "LegalCopyright", "MIT License. No game files are included; Drakengard 3 belongs to its owners."
+            VALUE "LegalCopyright", "Copyright (c) 2026 soyjxck and the dod3-recomp contributors. MIT License. No game files are included; Drakengard 3 belongs to its owners."
         END
     END
     BLOCK "VarFileInfo"

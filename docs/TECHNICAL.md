@@ -303,6 +303,29 @@ SPIR-V). What this game needed from the engine:
   was there a frame before): when the interface has changed the scene
   nearly everywhere, the frame itself is handed over. Not in exclusive full
   screen.
+- **ReShade** (`RSX_RESHADE`, D3D12; `rsx_d3d12_engine.c`, "ReShade"):
+  ReShade works in the swap chain's Present, and its Generic Depth add-on
+  takes, of the depth buffers about the back buffer's size and shape, the
+  one the most vertices were drawn against. Three things defeated it: the
+  game clears its scene depth between its world and its foreground groups,
+  so at Present the buffer holds the foreground at most; the buffer is the
+  internal resolution's size, not the window's, with the picture placed in
+  the window by the present layout (bars when the shapes differ); and with a
+  frame cap the present is made on a thread of its own while the walker
+  submits the next frame to the same queue. When a loaded module exports
+  `ReShadeRegisterAddon` (`auto`, the default) the engine: holds a
+  submit while the present before it is still waiting its turn (waited for,
+  not hurried, so the pacing stays); leaves frame generation and the encoder
+  thread off; keeps the scene's depth before the clear, as for the temporal
+  upscalers; and before each present draws it into a host-only `D32_FLOAT`
+  target of the back buffer's size, placed by the present layout's viewport
+  and rectangle, far in the bars and in frames without the scene. The depth
+  is written reversed (1 near, 0 far), ReShade.fxh's default. The depth is
+  one strip of four vertices, followed by two draws of instanced points
+  (dropped before rasterisation) that bring the target's vertex count above
+  everything else the frame drew: three draws, because the add-on weighs a
+  target drawn fewer than three times by its draw count. So the game's own
+  depth buffers lose to it whatever their size.
 - **A host overlay** (`rsx_overlay_set`): the port's own layer over each
   presented frame, drawn with the backend's objects after the frame is in
   the window (D3D12 so far): the trophy pop-ups, the performance read-out

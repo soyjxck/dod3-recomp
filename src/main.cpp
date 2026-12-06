@@ -1303,6 +1303,8 @@ static void ab_fifopackets(int on) { g_gcm_fifo_packets = on; }
 #ifdef _WIN32
 extern "C" int g_rsx_encode_thread;         /* rsx_d3d12_engine.c: RSX_ENCODE_THREAD */
 static void ab_encthread(int on) { g_rsx_encode_thread = on; }
+extern "C" int g_rsx_reshade_depth;         /* rsx_d3d12_engine.c: the depth target ReShade is given (RSX_RESHADE) */
+static void ab_rsdepth(int on) { g_rsx_reshade_depth = on; }
 /* The C runtime's fma()/fmaf() take the processor's FMA3 instruction when it
  * has one, else a software routine. In a build below x86-64-v3 every lifted
  * fmadd is such a call: off here is what a processor without FMA3 runs
@@ -1328,7 +1330,7 @@ static const struct {
 #ifdef _WIN32
     { "snapincr", ab_snapincr }, { "mstwin", ab_mstwin }, { "usleepspin", ab_usleepspin },
     { "kickhr", ab_kickhr },
-    { "encthread", ab_encthread }, { "crtfma3", ab_crtfma3 },
+    { "encthread", ab_encthread }, { "crtfma3", ab_crtfma3 }, { "rsdepth", ab_rsdepth },
 #endif
 #if defined(_WIN32) || defined(PS3RECOMP_VULKAN_ENGINE_SDL) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
     { "earlysubmit", ab_earlysubmit },

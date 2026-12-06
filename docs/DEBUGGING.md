@@ -36,7 +36,9 @@ executable when it has no console; the previous run is `dod3.prev.log`.
   `usleepspin`, `pumpsleep`, `kickhr`, `hleindex`, `fifopackets` (the
   walker's plain packets handed to the draw engine whole), `mstwin`
   (Direct3D 12: the MSAA twins), `encthread` (Direct3D 12: command lists
-  encoded on a thread of their own, `RSX_ENCODE_THREAD`), `crtfma3`
+  encoded on a thread of their own, `RSX_ENCODE_THREAD`), `rsdepth`
+  (Direct3D 12 with `RSX_RESHADE` on: the depth target ReShade is given,
+  and the copy of the scene's depth kept for it), `crtfma3`
   (Windows: the C runtime's `fma()` with the FMA3 instruction; off is what a
   processor without it runs in a NoAVX2 build), `texreads`
   (only the texture units a fragment program samples bound), `earlysubmit`
@@ -199,6 +201,80 @@ executable when it has no console; the previous run is `dod3.prev.log`.
   that only one vendor's driver gets wrong. It follows the API to the
   letter; captures of fire and smoke came out as they do on NVIDIA.
 
+## ReShade
+
+`RSX_RESHADE` (PLAYING.md, ReShade) is on by itself when ReShade is loaded
+(`ReShade mode on (RSX_RESHADE=auto, ReShade loaded as dxgi.dll)` in the
+log); `RSX_RESHADE=1` turns it on without ReShade, to test the game's side
+alone. Its switches (Direct3D 12):
+
+- `RSX_RESHADE_DUMP=<prefix>`: while the file `<prefix>.req` exists, the next
+  present writes the depth target ReShade is given (`<prefix>.depth.pfm`,
+  32-bit float, the window's size) and the back buffer as ReShade gets it
+  (`<prefix>.window.ppm`, SDR only), then removes the request. In the PFM
+  the scene is above 0 (1 is the nearest), the bars and a frame without the
+  scene are 0.
+- `RSX_PRESENT_ORDER_LOG=1`: every 600 presents, how many submits waited for
+  the present before them, and (mode off) how many went to the queue while
+  it was still to be made. Presents go to a thread of their own only while
+  the pacing is on (a frame-rate cap, or `RSX_PRESENT_PACE=1`).
+- `RSX_DEPTH_NOTE_LOG=<present>`: from that present on, also a
+  `[reshade-depth]` line a frame: the vertices the frame drew, the depth
+  draw's count, and the draws in the kept copy of the scene's depth (0: the
+  frame had no scene).
+- `RSX_RESHADE_DEPTH_WEIGHT=0` draws the depth target's strip alone,
+  without the two draws of points that give it the frame's vertex count
+  (ReShade then picks the game's own depth buffer whenever that one is
+  about the window's size and shape);
+  `RSX_RESHADE_DEPTH_REVERSED=0` writes the depth as the game has it, 0
+  near and 1 far (`RESHADE_DEPTH_INPUT_IS_REVERSED=0` then).
+
+### Checking it with ReShade
+
+On Windows, with the renderer on Direct3D 12 and frame generation either
+way:
+
+1. Install ReShade for `dod3.exe` (setup: Microsoft DirectX 10/11/12) with
+   its standard effects, and an ambient occlusion effect (MXAO from the
+   qUINT package, or any other).
+2. Start a new game and play to the first fight (or load a save in an open
+   area). The log has the `ReShade mode on` line, and
+   `ReShade: depth target <window size> (D32_FLOAT)`.
+3. Home > Add-ons > Generic Depth: the list holds the game's depth buffers
+   (D32S8 at the internal resolution: 1280x720 times the Resolution) and
+   one D32 at the window's size whose vertex count is the largest; that one
+   is ticked.
+4. Turn on DisplayDepth (Home tab). Expected, with the depth input
+   definitions as the setup writes them (reversed 1, upside down 0,
+   logarithmic 0): the right half is the depth map, the whole scene from
+   Zero to the horizon, near dark and far light, lined up with the picture
+   (its "Blend Depth map into the image" option shows the outlines over
+   it); the left half the normals, smooth, the ground greenish. Black bars,
+   where the window is not the picture's shape, are white (far), and so
+   are movies and loading screens; the title screen shows the depth of the
+   scene it draws behind its menu.
+5. Again at another window shape (a 1280x960 window: bars above and
+   below) and at a Resolution other than the window's (Resolution 2 in a
+   1280x720 window): the same, lined up.
+6. With `RSX_RESHADE = 0` in dod3.ini, DisplayDepth shows what ReShade
+   finds without the game's help: at a Resolution about the window's, the
+   game's own depth buffer, which at the present holds only what was drawn
+   after the game cleared it partway through the frame, and runs the other
+   way (0 near): with the depth input above, nearly all black; at other
+   sizes no depth at all. (ReShade 6.8.0, at 1280x720: the depth map
+   blended into the picture was black all over until the game's target
+   won ReShade's pick.)
+7. Turn DisplayDepth off and MXAO on: soft shading where walls meet the
+   ground, under Zero's feet, between rocks and under the enemies, which
+   stays put as the camera turns; none on the sky or in the bars. Its
+   debug view (AO/IL channel) shows the same in black and white.
+8. Frame rate: the depth target and the kept copy cost nothing we could
+   measure (the first fight at 1280x720, uncapped, on an RTX 4090: about
+   200 to 230 fps with the mode off, unset and forced on, within the
+   runs' own spread); with a frame-rate cap, presenting each frame before
+   the next one starts may cost a few frames a second where the game has
+   little to spare. ReShade's own effects cost what they cost.
+
 ## Profiling
 
 - `DOD3_PROF=<ms>` (Windows, `src/os/win32/prof.cpp`; macOS,
@@ -328,7 +404,7 @@ in solid cyan, white, blue and magenta on Intel graphics under Direct3D 12).
 
 Off unless asked for: `RSX_ENCODE_THREAD=1` (Direct3D 12: the command lists
 encoded and submitted on a thread of their own while the walker goes on; not
-used while an upscaler or frame generation is on). To look: `RSX_SUBMIT_TRACE=<ms>`
+used while an upscaler, frame generation or ReShade is on). To look: `RSX_SUBMIT_TRACE=<ms>`
 (Direct3D 12: every frame longer than that, submit by submit, with each wait
 of the walker's; 0 for every frame) and `RSX_VK_STATS=<n>` (Vulkan: every n
 presents, the driver calls a frame came to and the time spent encoding,

@@ -195,6 +195,9 @@ version takes the Mac download too):
   saves) and gamedata/trophies.
 - RecompLauncher also counts your trophies as its achievements: see Recomp
   Achievements under Trophies.
+- RecompLauncher's Shaders tab (its looks, on ReShade) works with Direct3D
+  12, the default renderer; with Vulkan it uses ReShade's Vulkan layer,
+  which has crashed the game on AMD cards. See ReShade below.
 - On a Mac, a game RecompLauncher installed keeps its files, settings and
   saves in RecompLauncher's folder for it, beside the app, not in
   ~/Library/Application Support. A copy you installed yourself and one
@@ -277,6 +280,7 @@ folder above). It explains each setting:
 | RSX_UPSCALE | Upscaling: the scene is drawn smaller than the Resolution and rebuilt at it from several frames, while the game's interface is drawn at the Resolution itself; at Native quality it is anti-aliasing only. dlss: NVIDIA DLSS (RTX cards); fsr3: AMD FSR (any card; a newer FSR where the driver offers one); xess: Intel XeSS (any recent card); taa: the renderer's own, softer; fsr: FSR 1.0, which works on a single frame. The first three need their library beside dod3.exe (a release has them), and the launcher offers only those it finds, DLSS only on a system with an NVIDIA card. A character or effect that moves fast can leave a faint trail. Windows, Direct3D 12; with HDR on all of them work but FSR 1.0; MSAA and FXAA are left out while one is on. In the launcher: Settings > Display > Upscaling. From the next start; unset is off |
 | RSX_UPSCALE_QUALITY | How much smaller the scene is drawn: native (the same size), quality (1.5 times smaller each way), balanced (1.7), performance (2), ultra (3), or a fraction from 0.25 to 1. Unset: quality; for FSR 1.0 native, where it enlarges a Resolution smaller than the window. Settings > Display > Upscaling Quality |
 | RSX_FRAMEGEN | fsr: frame generation by AMD FSR (any card): a generated frame is shown between each two the game draws, so the frame rate shown is twice the game's. The game's own rate is held to half the display's. It works best from 60 frames a second up; fast effects can smear in the generated frames. It runs FSR upscaling at Native quality when no upscaler is chosen. A window or borderless, not exclusive full screen; with HDR on as well. Settings > Display > Frame Generation. From the next start; unset is off |
+| RSX_RESHADE | ReShade (Windows, Direct3D 12): unset or auto suits the game to ReShade when ReShade is loaded with it: each frame presented before the next starts, frame generation off, and the scene's depth given to ReShade's depth effects. 1 does it without ReShade, 0 never. See ReShade below |
 | DOD3_PERF_OVERLAY | fps: the frame rate at the top left of the game (Windows, Direct3D 12 for now); full: with the frame time, the longest of the last 180 frames and their graph, whose line is 16.7 ms. In the launcher: Settings > Display > Performance Overlay. From the next start; unset is off |
 | DOD3_TROPHY_POPUPS | 0 leaves out the pop-up at the top right of the game as you earn a trophy (Windows, Direct3D 12 for now). The trophies are kept either way, in gamedata/trophies, and listed on the launcher's Trophies page. In the launcher: Settings > System > Trophy Pop-ups. Unset shows them |
 | DOD3_CHEAT_HEALTH | 1 keeps your health full: Zero's, or the dragon's in the sky. Enemies are hurt as usual. In the launcher: Settings > Cheats > Infinite Health. From the next start; unset is off |
@@ -328,6 +332,78 @@ The HUD, menus, movies and pop-ups stay at that white.
   start. `RSX_HDR_HIGHLIGHTS = 0` keeps the picture within white.
 - On a Mac the room above white follows the brightness setting, and macOS
   takes it back while the game's window is covered.
+
+
+## ReShade
+
+ReShade (reshade.me) lays effects of its own over the game's picture:
+sharpening, colour, ambient occlusion, depth of field. On Windows it works
+with the game's default renderer, Direct3D 12:
+
+1. Run ReShade's setup, choose `dod3.exe`, then "Microsoft DirectX
+   10/11/12". It puts its `dxgi.dll` and `ReShade.ini` beside `dod3.exe`.
+   Pick the effects you want (or later, from its menu).
+2. Start the game. ReShade's banner shows at the top; Home opens its menu.
+   `dod3.log` has the line `ReShade mode on (RSX_RESHADE=auto, ReShade
+   loaded as dxgi.dll)`.
+3. To take ReShade out again, delete `dxgi.dll` and `ReShade.ini` (and the
+   `reshade-shaders` folder) from beside `dod3.exe`.
+
+Keep the renderer on Direct3D 12 (Renderer in the launcher's Settings, or
+`RSX_BACKEND` unset). With Vulkan, ReShade's Vulkan layer has crashed the
+game at start on AMD cards (issue #44), and nothing below applies to
+Vulkan.
+
+While ReShade is loaded the game suits itself to it (`RSX_RESHADE`, unset or
+`auto`; `0` turns this off, `1` turns it on without ReShade):
+
+- Each frame is presented before the next one starts, so ReShade's effects
+  see one whole frame. With a frame-rate cap the frames still come at even
+  intervals; the game may lose a few frames a second where it has little to
+  spare.
+- Frame generation is off: ReShade cannot see into its swap chain.
+  `dod3.log` says so when `RSX_FRAMEGEN` asks for it. The upscalers work.
+- The scene's depth goes to ReShade's depth effects (ambient occlusion such
+  as MXAO, depth of field, DisplayDepth): the game clears its own depth
+  buffer partway through a frame, and its size is the internal resolution's,
+  not the window's, so ReShade found nothing usable in it. The game now draws
+  the scene's depth, just before each present, into a depth buffer of the
+  window's size, placed where the picture is (the bars around a picture of
+  another shape are far away), and ReShade's Generic Depth add-on picks that
+  one by itself. Movies and loading screens have no depth: everything is
+  far. (The title screen draws a scene behind its menu, and that scene's
+  depth is what effects see there.)
+
+ReShade's settings for the depth:
+
+- Add-ons > Generic Depth: the defaults work. Its list shows the game's own
+  depth buffers (D32S8, at the internal resolution) and this one (D32, the
+  window's size), which is ticked. If another is ticked (settings carried
+  over from another game), set "Filter by depth buffer format" to D32: only
+  this one is D32. Leave "Copy depth buffer before clear operations" off.
+- Depth input (Edit global preprocessor definitions, or DisplayDepth's
+  options): the defaults are right. `RESHADE_DEPTH_INPUT_IS_REVERSED` 1 (the
+  depth is reversed: near is 1, far 0), `RESHADE_DEPTH_INPUT_IS_UPSIDE_DOWN`
+  0, `RESHADE_DEPTH_INPUT_IS_LOGARITHMIC` 0, no offset, scale 1.
+  `RESHADE_DEPTH_LINEARIZATION_FAR_PLANE` (1000) only sets how fast the
+  depth effects fade with distance. ReShade's setup chooses the direction
+  for a game by the year in the program's copyright, which `dod3.exe` has
+  from 0.7.3 on: a ReShade set up for an earlier version wrote
+  `RESHADE_DEPTH_INPUT_IS_REVERSED=0` into ReShade.ini; set it to 1 (with
+  0, DisplayDepth shows near things white and the sky black).
+
+Effects are laid over the whole picture: the HUD, menus, subtitles and the
+trophy pop-ups too, as in any game, and under the HUD the depth is the
+scene's.
+
+HDR: with HDR on, ReShade gets the HDR picture (scRGB, 16 bits a channel,
+highlights above 1.0), which most effects are not made for: they darken,
+clip or tint it. Turn HDR off while you use ReShade, or use effects made for
+HDR.
+
+RecompLauncher's Shaders tab (its "looks") uses ReShade the same way, put
+beside the game for one start: with Direct3D 12 the game finds it and suits
+itself as above.
 
 
 ## Trophies
@@ -629,6 +705,8 @@ folder.
   the photo mode are Direct3D 12's too.
 - In HDR the brighter highlights come from the next start after HDR is
   switched on in the game.
+- ReShade with the Vulkan renderer has crashed the game at start on AMD
+  cards (issue #44); use Direct3D 12 with ReShade (see ReShade).
 - At an aspect ratio other than 16:9 (21:9, 32:9, 16:10) the HUD keeps its
   16:9 layout in the middle of the screen, and some of it can still be out
   of place: the pause screen's frosted background stays 16:9, and not every

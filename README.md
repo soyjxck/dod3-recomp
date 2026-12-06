@@ -284,7 +284,8 @@ included), windowed, borderless or full-screen display, wider screens (16:10,
 21:9, 32:9), a frame-rate cap of your choice (60 and 120 tested) or one that
 follows the scene, with the frames shown at even intervals, FXAA or MSAA,
 upscaling (DLSS, FSR, XeSS, the renderer's own, FSR 1.0) and FSR frame
-generation (Windows, Direct3D 12),
+generation (Windows, Direct3D 12), ReShade with the scene's depth for its
+effects (Windows, Direct3D 12),
 anisotropic filtering, a wider field of view, sharper shadows, a longer draw
 distance for scenery and for trees, HDR (Windows and macOS: the light the
 game clips at white goes up to your display's peak), a depth of field and
