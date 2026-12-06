@@ -225,7 +225,9 @@ the switches the Windows and Linux builds have (`-ffp-contract=off`,
 
 A title links the payload SDK's platform layer and PS5_Vulkan's start-up
 code, both GPL-3.0. One built for a console of your own is yours to run; one
-handed to anybody else is under the GPL as a whole.
+handed to anybody else is under the GPL as a whole and comes with its source,
+that of any native bodies (`DOD3_DECOMP_DIR`) it was built with included
+(`THIRD_PARTY_NOTICES.md`, "The PlayStation 5 title").
 
 ## The game on the console
 
@@ -241,6 +243,21 @@ console may take hours where copying an installed folder over takes
 minutes. How long it really takes has not been measured: the device setup
 has not run on a console yet. Until the title has a faster way to write,
 the computer is the better place to install.
+
+To measure it, put a file named `writetest.txt` in the title's data folder
+(on a PlayStation 5, `/data/homebrew/PPSA93100`) and start the title: before
+anything else it writes 2 GiB, 8 MiB at a time as the installer does, into
+`/data/homebrew/<the title's id>` when the title can reach that path and
+into its data folder (`/app0`), each timed every 256 MiB and without and
+with an `fsync` at the end, then deletes them, removes `writetest.txt` and
+starts as usual. Its lines in `dod3.log` begin with `[writetest]`. Removing
+`writetest.txt` while it runs stops it.
+
+The free space: a PlayStation 5 title cannot ask for it. The kernel's
+`statfs` is not exported to a title, and the `statvfs` that
+`std::filesystem::space` asks is the payload SDK platform layer's stand-in,
+which says 16 GiB free on every disk. So `free_bytes` (src/install) gives 0,
+"not known", there, and the setups do not refuse an install for space.
 
 ### One file: the image
 
