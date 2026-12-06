@@ -278,8 +278,10 @@
     { "id": "logs", "label": "Open Log Folder", "help": "dod3.log is the last run's log; dod3.prev.log the one before.", "open": "logs" }
   ],
   "looks": {
-    "allowed": false,
-    "reason": "The game has its own anti-aliasing, upscaling, frame generation, HDR and post-processing settings; screen filters have not been tried with its renderer."
+    "allowed": true,
+    "graphics": "d3d12",
+    "graphics_key": "RSX_BACKEND",
+    "in": "main"
   },
   "system": {
     "windows": { "version": "10", "graphics": { "d3d12": "11_0" } },
