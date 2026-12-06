@@ -89,6 +89,7 @@ fs::path home_dir()
 #endif
 }
 
+#ifdef __linux__   /* (what reads a text file here is Linux's) */
 /* a small text file whole; "" if it cannot be read */
 std::string read_text(const fs::path& p)
 {
@@ -100,6 +101,7 @@ std::string read_text(const fs::path& p)
     }
     return s;
 }
+#endif
 
 /* One of the user's own folders: where the desktop says it is
  * (~/.config/user-dirs.dirs: `key` is XDG_DOWNLOAD_DIR or XDG_DESKTOP_DIR),
