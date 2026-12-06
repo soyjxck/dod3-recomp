@@ -196,8 +196,8 @@ version takes the Mac download too):
 - RecompLauncher also counts your trophies as its achievements: see Recomp
   Achievements under Trophies.
 - RecompLauncher's Shaders tab (its looks, on ReShade) works with Direct3D
-  12, the default renderer; with Vulkan it uses ReShade's Vulkan layer,
-  which has crashed the game on AMD cards. See ReShade below.
+  12, the default renderer. With Vulkan it loads ReShade as a Vulkan layer,
+  which has not been tried with the game yet. See ReShade below.
 - On a Mac, a game RecompLauncher installed keeps its files, settings and
   saves in RecompLauncher's folder for it, beside the app, not in
   ~/Library/Application Support. A copy you installed yourself and one
@@ -350,9 +350,19 @@ with the game's default renderer, Direct3D 12:
    `reshade-shaders` folder) from beside `dod3.exe`.
 
 Keep the renderer on Direct3D 12 (Renderer in the launcher's Settings, or
-`RSX_BACKEND` unset). With Vulkan, ReShade's Vulkan layer has crashed the
-game at start on AMD cards (issue #44), and nothing below applies to
-Vulkan.
+`RSX_BACKEND` unset): everything below is for Direct3D 12.
+
+With Vulkan, install ReShade with its Vulkan option instead, and make sure
+there is no `dxgi.dll` beside `dod3.exe`. `dod3.exe` also loads Direct3D,
+so ReShade's setup suggests its DirectX option; with that `dxgi.dll` beside
+the game, a Vulkan run crashed at start on an AMD card (issue #44). The
+game's ReShade mode below is for Direct3D 12 only. ReShade's Vulkan layer
+itself works with the game (tried on an NVIDIA card), and its depth effects
+need two settings there that ReShade does not make by itself: in Add-ons >
+Generic Depth, tick "Copy depth buffer before clear operations"; and in
+"Edit global preprocessor definitions", set
+`RESHADE_DEPTH_INPUT_IS_REVERSED` to 0 (on Vulkan the game's depth runs from
+0 near to 1 far).
 
 While ReShade is loaded the game suits itself to it (`RSX_RESHADE`, unset or
 `auto`; `0` turns this off, `1` turns it on without ReShade):
@@ -705,8 +715,9 @@ folder.
   the photo mode are Direct3D 12's too.
 - In HDR the brighter highlights come from the next start after HDR is
   switched on in the game.
-- ReShade with the Vulkan renderer has crashed the game at start on AMD
-  cards (issue #44); use Direct3D 12 with ReShade (see ReShade).
+- ReShade installed with its DirectX option (`dxgi.dll` beside the game)
+  crashed a Vulkan run at start on an AMD card (issue #44). Use Direct3D 12
+  with ReShade, or ReShade's Vulkan option for Vulkan (see ReShade).
 - At an aspect ratio other than 16:9 (21:9, 32:9, 16:10) the HUD keeps its
   16:9 layout in the middle of the screen, and some of it can still be out
   of place: the pause screen's frosted background stays 16:9, and not every
