@@ -71,10 +71,20 @@
 
 #include "host_console.h"
 
+#include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#if defined(__linux__)
+#include <sys/vfs.h>   /* statfs (the write test, under a console's rules on Linux) */
+#endif
+#include <chrono>
 #include <string>
 #include <system_error>
+#include <vector>
 
 #ifndef PS3RECOMP_HOST_CONSOLE
 #error "src/os/console is for a console build (the runtime's PS3RECOMP_CONSOLE)"
@@ -386,9 +396,173 @@ int device_selftest()
     check(!device_can_pick(DevicePick::Folder) && !device_can_pick(DevicePick::Files), "no pickers of the system's");
     check(device_may_delete(base / "install/a.pkg", true) && !device_may_delete(top / "elsewhere/a.pkg", false),
           "only what lies in the install folder may be deleted");
+#if defined(__PROSPERO__)
+    check(device_free_bytes(base) == 0, "the free space is not known (install.h: free_bytes)");
+#else
     check(device_free_bytes(base) > 0, "free space where the game is installed to");
+#endif
     fs::remove_all(top, ec);
     return bad;
 }
 
 }  // namespace dod3setup
+
+/* ---- the write test -----------------------------------------------------------
+ * A measurement, started by hand: with a file named writetest.txt in the
+ * title's data folder (put there by FTP), the next start first writes 2 GiB,
+ * 8 MiB at a time (the installer's piece), into the title's folder as the
+ * console's file system names it (/data/homebrew/<the title's id>), when the
+ * title can reach it, then into the data folder (/app0 for a title run from
+ * its folder). Each is timed every 256 MiB, without and with the fsync at its
+ * end, and deleted afterwards; the free space is logged each way it can be
+ * asked. Then writetest.txt is removed and the game starts as always. Removing
+ * writetest.txt while the test runs stops it. Its lines in the log begin with
+ * [writetest]. */
+namespace dod3setup {
+namespace {
+
+constexpr uint64_t kTestPiece = 8ull << 20, kTestStep = 256ull << 20, kTestSize = 2048ull << 20;
+
+double seconds_since(std::chrono::steady_clock::time_point t)
+{
+    return std::chrono::duration<double>(std::chrono::steady_clock::now() - t).count();
+}
+
+double mib_per_s(uint64_t bytes, double s) { return s > 0 ? bytes / 1048576.0 / s : 0; }
+
+bool file_there(const std::string& p)
+{
+    struct stat st;   /* (access() is refused to a PlayStation 5 title) */
+    return stat(p.c_str(), &st) == 0;
+}
+
+void log_space(const std::string& dir)
+{
+    std::error_code ec;
+    const fs::space_info s = fs::space(fs::u8path(dir), ec);
+    if (ec)
+        fprintf(stderr, "[writetest] %s: fs::space: %s\n", dir.c_str(), ec.message().c_str());
+    else
+        fprintf(stderr, "[writetest] %s: fs::space: %.2f GiB available, %.2f GiB free of %.2f GiB\n", dir.c_str(),
+                s.available / 1073741824.0, s.free / 1073741824.0, s.capacity / 1073741824.0);
+#if defined(__linux__)
+    struct statfs f;
+    if (statfs(dir.c_str(), &f) != 0)
+        fprintf(stderr, "[writetest] %s: statfs: %s\n", dir.c_str(), strerror(errno));
+    else
+        fprintf(stderr, "[writetest] %s: statfs: %.2f GiB available (%llu blocks of %llu bytes)\n", dir.c_str(),
+                (double)f.f_bavail * f.f_bsize / 1073741824.0, (unsigned long long)f.f_bavail,
+                (unsigned long long)f.f_bsize);
+#elif defined(__PROSPERO__)
+    fprintf(stderr, "[writetest] %s: statfs: not open to a title (only libkernel_sys exports it); statvfs, which "
+                    "fs::space asks, is the platform layer's stand-in: 16 GiB free on every disk\n", dir.c_str());
+#endif
+}
+
+/* 2 GiB into a new file in dir, then the file deleted. false when the test
+ * was stopped (writetest.txt removed). */
+bool write_leg(const std::string& dir, const char* name, const std::string& switch_file, const std::vector<char>& buf)
+{
+    const std::string path = dir + "/" + name;
+    const int fd = open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (fd < 0) {
+        fprintf(stderr, "[writetest] %s cannot be made: %s\n", path.c_str(), strerror(errno));
+        return true;
+    }
+    fprintf(stderr, "[writetest] %s: %llu MiB, %llu MiB a write\n", path.c_str(),
+            (unsigned long long)(kTestSize >> 20), (unsigned long long)(kTestPiece >> 20));
+    const auto start = std::chrono::steady_clock::now();
+    auto step = start;
+    uint64_t done = 0;
+    int err = 0;
+    bool stopped = false;
+    while (done < kTestSize && !err) {
+        if (!file_there(switch_file)) {
+            stopped = true;
+            break;
+        }
+        for (size_t off = 0; off < kTestPiece;) {
+            const ssize_t n = write(fd, buf.data() + off, kTestPiece - off);
+            if (n < 0 && errno == EINTR) continue;
+            if (n <= 0) {
+                err = n < 0 ? errno : EIO;
+                break;
+            }
+            off += (size_t)n;
+        }
+        if (err) break;
+        done += kTestPiece;
+        if (done % kTestStep == 0) {
+            fprintf(stderr, "[writetest]   %5llu MiB  %7.1f MiB/s for these 256 MiB, %7.1f MiB/s so far, %.1f s\n",
+                    (unsigned long long)(done >> 20), mib_per_s(kTestStep, seconds_since(step)),
+                    mib_per_s(done, seconds_since(start)), seconds_since(start));
+            step = std::chrono::steady_clock::now();
+        }
+    }
+    const double written = seconds_since(start);
+    double synced = written;
+    if (!err && !stopped) {
+        if (fsync(fd) != 0) fprintf(stderr, "[writetest]   fsync: %s\n", strerror(errno));
+        synced = seconds_since(start);
+    }
+    close(fd);
+    if (err)
+        fprintf(stderr, "[writetest]   the write failed after %llu MiB: %s\n", (unsigned long long)(done >> 20),
+                strerror(err));
+    else if (stopped)
+        fprintf(stderr, "[writetest]   stopped after %llu MiB: writetest.txt was removed\n",
+                (unsigned long long)(done >> 20));
+    else
+        fprintf(stderr,
+                "[writetest]   %llu MiB: %.1f s, %.1f MiB/s without the fsync; %.1f s, %.1f MiB/s with it "
+                "(the fsync %.2f s)\n",
+                (unsigned long long)(done >> 20), written, mib_per_s(done, written), synced,
+                mib_per_s(done, synced), synced - written);
+    const bool gone = unlink(path.c_str()) == 0 || !file_there(path);
+    fprintf(stderr, "[writetest]   %s %s\n", path.c_str(), gone ? "deleted" : "COULD NOT BE DELETED");
+    return !stopped;
+}
+
+}  // namespace
+}  // namespace dod3setup
+
+extern "C" void dod3_console_writetest(void)
+{
+    using namespace dod3setup;
+    const std::string data = dod3_console_data_dir();
+    const std::string switch_file = data + "/writetest.txt";
+    if (!file_there(switch_file)) return;
+    fprintf(stderr, "[writetest] %s is there: the write test (remove the file to stop it)\n", switch_file.c_str());
+    const std::string id =
+        param_title_id(read_text(fs::u8path(dod3_console_content_dir()) / "sce_sys/param.json"));
+    const std::string real = id.empty() ? std::string() : "/data/homebrew/" + id;
+    struct stat st;
+    const int found = real.empty() ? -1 : stat(real.c_str(), &st);
+    const int why = errno;
+    const bool reachable = found == 0 && S_ISDIR(st.st_mode);
+    if (real.empty())
+        fprintf(stderr, "[writetest] no title id in sce_sys/param.json: the title's folder by its own name is not known\n");
+    else if (!reachable)
+        fprintf(stderr, "[writetest] %s cannot be reached from the title (%s): only the data folder is measured\n",
+                real.c_str(), found == 0 ? "not a folder" : strerror(why));
+    log_space(data);
+    log_space("/data");
+    if (reachable) log_space(real);
+
+    std::vector<char> buf(kTestPiece);
+    uint64_t x = 0x9E3779B97F4A7C15ull;   /* bytes that are not all alike */
+    for (size_t i = 0; i < buf.size(); i += 8) {
+        x ^= x << 13, x ^= x >> 7, x ^= x << 17;
+        memcpy(&buf[i], &x, 8);
+    }
+    bool go = true;
+    if (reachable) go = write_leg(real, "writetest-1.tmp", switch_file, buf);
+    if (go) go = write_leg(data, "writetest-2.tmp", switch_file, buf);
+    if (go) {
+        const bool removed = unlink(switch_file.c_str()) == 0;
+        fprintf(stderr, "[writetest] done%s; the game starts\n",
+                removed ? ", writetest.txt removed" : " (writetest.txt could not be removed: it runs again next time)");
+    } else {
+        fprintf(stderr, "[writetest] stopped; the game starts\n");
+    }
+}

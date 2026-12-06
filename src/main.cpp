@@ -129,6 +129,7 @@ extern "C" {   /* src/os/console/setup_console.cpp */
 const char* dod3_console_content_dir(void);
 const char* dod3_console_data_dir(void);
 void dod3_console_settings(void);
+void dod3_console_writetest(void);
 int dod3_console_launcher(void);
 int dod3_console_setup(void);
 }
@@ -2489,6 +2490,7 @@ int main(int argc, char** argv)
          * get there with no launcher to write them). */
         s_exe_path = data_path("dod3");   /* dod3.ini is the title's folder's */
         dod3_console_settings();          /* dod3.ini from dod3.default.ini, the first time */
+        dod3_console_writetest();         /* only with writetest.txt in the data folder */
         init_ui_language();
         /* the launcher, with its Setup page when there is no game yet */
         if (dod3_console_launcher() != 0) ps3_console_exit(0);
