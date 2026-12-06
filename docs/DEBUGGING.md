@@ -178,6 +178,12 @@ executable when it has no console; the previous run is `dod3.prev.log`.
 - `PS3_TROPHY_PREVIEW=<id>[,<id>]`: those trophies' pop-ups at boot, nothing
   recorded (with `PS3_GAMEDATA_ROOT` at an empty folder, your own unlocks
   are not read either). `RSX_OVERLAY=0` turns the host overlay off.
+- The game's message dialogs (`src/ui/overlay.cpp`) are logged as
+  `[msgdialog]` lines and drawn in the host overlay. Where it cannot draw
+  one that stays (Vulkan, Metal), the system's message box shows it after
+  three seconds; `DOD3_MSGDIALOG_BOX=0` leaves the box out (a test's, which
+  must not take the focus). A test disc without its movies
+  (`DOD3_DISC_CHECK=0`) brings up the game's own: its disc read error.
 - `DOD3_RL_ACH_PREVIEW=1`: with `RL_SESSION` set (RecompLauncher's pipe),
   the `PS3_TROPHY_PREVIEW` trophies are also sent to it as earned, to test
   the channel (`src/kernel/achievements.cpp`). The log's `[achievements]`
@@ -417,8 +423,13 @@ runtime's function from then on.
   pixels, larger than the screen if need be. `dod3 --scan <folder>...` prints
   what the device setup would find in those folders and installs nothing
   (`--cap-ms=<n>` before the folders gives each that long at most), and
-  `dod3 --selftest` (or `dod3 --scan --selftest`) checks the scan and the
-  platform's side of it on a made-up tree in the temporary folder. On
+  `dod3 --selftest` (or `dod3 --scan --selftest`) checks the scan, the
+  reading of the disc's file list and the platform's side of it on a
+  made-up tree in the temporary folder. The game -- a disc, an image, the
+  PSN package -- is taken only whole: each file its own list
+  (`PS3_GAME/USRDIR/SQEX03GAME/PS3TOC.TXT`) names, with its size, and an
+  image as long as its files reach; `DOD3_DISC_CHECK=0` takes it without
+  that (a test copy without its movies). On
   Android, which has no command line, `DOD3_SETUP=1` in `dod3.env` opens the
   setup with the game installed, as `--setup` does elsewhere.
 - The launcher's: `DOD3_LAUNCHER_OPEN=mods|dlc|settings[:<tab>]|trophies|update|credits`

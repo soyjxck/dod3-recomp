@@ -93,9 +93,14 @@ cd <the install> && COPYFILE_DISABLE=1 tar --no-mac-metadata -cf - dod3.ini elf 
     adb exec-in run-as io.github.soyjxck.dod3recomp sh -c 'mkdir -p files && cd files && tar xf -'
 ```
 
-The disc's `MOVIES` folder (9.5 GB) can be left out while testing, except
-`STARTLOAD.BIK` (and `STARTLOAD_FR.BIK` for French), which the game plays as
-it starts: without it, it stops at a disc read error.
+The disc's `MOVIES` folder (9.5 GB) can be left out of a copy made this way
+while testing, except `STARTLOAD.BIK` (and `STARTLOAD_FR.BIK` for French),
+which the game plays as it starts: without it, it stops at a disc read
+error at once. Without the rest it stops at the first other movie it plays
+(a logo of the intro, or the opening), with the same error, shown in a
+message box (the in-game layer has no Vulkan side yet). The setup refuses
+such a disc as incomplete; `DOD3_DISC_CHECK=0` in `dod3.env` makes it take
+it all the same.
 
 An app is started without an environment, so `dod3.env` in the data folder
 gives it one: `KEY=VALUE` lines, `#` for comments, read before anything else.

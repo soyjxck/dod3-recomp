@@ -306,7 +306,11 @@ SPIR-V). What this game needed from the engine:
 - **A host overlay** (`rsx_overlay_set`): the port's own layer over each
   presented frame, drawn with the backend's objects after the frame is in
   the window (D3D12 so far): the trophy pop-ups, the performance read-out
-  (`DOD3_PERF_OVERLAY`) and the photo mode's panel. With an HDR back buffer
+  (`DOD3_PERF_OVERLAY`), the photo mode's panel, and the game's message
+  dialogs, which the console's system software draws and the HLE only
+  answers (`msgdialog_host.h`; the game's disc read error is one, a dialog
+  without buttons that stays: where the layer cannot draw, it goes into the
+  system's message box). With an HDR back buffer
   it draws into an RGBA8 target that is then laid over the frame at the
   paper white, so the overlay sees one format either way.
 
