@@ -81,8 +81,8 @@ toolchain file sets it) and in the sources by `PS3RECOMP_HOST_CONSOLE`:
   small files the game writes there, in the data folder.
 
 - **The end.** The process ends by asking the console to close the title
-  (`ps3_console_exit`), from Quit Game in the Settings menu as from anywhere
-  else.
+  (`ps3_console_exit`), from Quit to Desktop on the title menu or the
+  Select menu as from anywhere else.
 
 ## Settings
 
@@ -95,11 +95,11 @@ rows a console has no use for. Besides them:
   file. The title never ships a `dod3.ini` of its own: a new version is
   copied over the old folder (below), and must not overwrite the player's
   settings;
-- the game's own Settings menu writes the data folder's file (Graphics
-  Settings, System Settings, Advanced Graphics, Picture Settings), and makes
-  it when it is missing. On a console the Graphics page has the display's
-  mode in place of the window's, and the rows for a window, a mouse and a
-  choice of renderer are left out;
+- the game's own Settings menu writes the data folder's file (PC Graphics,
+  System Settings, and the rows after the game's own on Visual Settings),
+  and makes it when it is missing. On a console PC Graphics has the
+  display's mode in place of the window's, and the rows for a window, a
+  mouse and a choice of renderer are left out;
 - it is a text file: fetch it, edit it, send it back (where the data folder
   can be reached: below).
 
@@ -518,7 +518,8 @@ frame rate uncapped, an empty save folder, started from an empty folder):
   given; the frame clock used 108 KiB of its 16 MiB, the game's first thread
   104 KiB. Nothing came near the cap.
 - The Settings menu's pages open and write `dod3.ini` in the title's folder;
-  Quit Game ends the process through the console's exit.
+  its Quit Game page (Quit to Desktop on the title and Select menus now)
+  ended the process through the console's exit.
 - Everything written was under the title's folder (17 MB after a new game:
   the translated shaders, the script package, the save).
 - With the two folders apart: the content mounted read-only by the kernel (a

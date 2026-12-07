@@ -15,8 +15,8 @@
  *                                         LODBias, Filter, NumStreamedMips,
  *                                         MipGenSettings}, read by 0x002C4B00
  *
- * The Advanced Graphics page (src/ui/settings_menu.cpp) offers the ones
- * that change something worth having on this renderer (dod3_sysset_rows):
+ * The PC Graphics page (src/ui/settings_menu.cpp) offers the ones that
+ * change something worth having on this renderer (dod3_sysset_rows):
  *   DOD3_SHADOWS=high|ultra  higher shadow-map resolution caps and texel
  *       density, a finer filter, shadows kept on smaller and farther objects.
  *       The engine sizes its shadow buffers once, so it takes effect at the
@@ -42,7 +42,7 @@
  *   DOD3_TREE_LOD=<x>        the distances at which a tree gives way to a
  *       flat picture of itself and then to nothing, times x (the tree detail
  *       section below; from the next level loaded)
- * and the System Settings page one:
+ * and the title's Visual Settings page one, after the title's own rows:
  *   DOD3_SCREEN_BLOOD=border|0  blood over the screen in combat: no splashes,
  *       or no splashes and no near-death border (below; live)
  * Tried and left out: Bloom, AmbientOcclusion, LensFlares, light shafts,
@@ -308,7 +308,7 @@ void dump()
     }
 }
 
-/* ---- the Advanced Graphics page ------------------------------------------ */
+/* ---- the engine's switches' rows ------------------------------------------ */
 
 const char* const kShadows[][2] = {
     { "high", "MaxShadowResolution=1536,MaxWholeSceneDominantShadowResolution=2048,ShadowTexelsPerPixel=2,"
@@ -593,7 +593,7 @@ void dod3_sysset_rows(std::vector<Dod3RowSpec>& rows)
                      0,
                      true,
                      set_screen_blood,
-                     PAGE_SYSTEM });
+                     PAGE_VISUAL });
 #endif
 }
 

@@ -1,39 +1,40 @@
-/* The Graphics Settings, System Settings, Advanced Graphics and Picture
- * Settings pages in the title's own Settings menu.
+/* The PC Graphics and System Settings pages in the title's own Settings menu,
+ * and the port's rows on its Visual Settings page.
  *
  * tools/menu_patch.py rewrites a few script functions in SQEX03GAME.XXX (the
  * copy served through PS3_VFS_OVERLAY): the Settings root gets two more
- * entries, "Graphics Settings" and "System Settings", above Restore
- * Defaults. Both open the page the title shipped unused
- * (Sqex03GameHUDOptionDisplay, with its layout
- * HUD_Pause.menu.select_option_display), rewritten as a list of rows whose
- * count, text and values come from here; the root says which page it opens.
- * The script reaches this file through two natives:
+ * entries, "PC Graphics" and "System Settings", above Restore Defaults.
+ * Both open the page the title shipped unused (Sqex03GameHUDOptionDisplay,
+ * with its layout HUD_Pause.menu.select_option_display), rewritten as a list
+ * of rows whose count, text and values come from here; the root says which
+ * page it opens. The layout places seven rows; a page shows up to kShown at
+ * once, the ones past the seventh drawn with its sprites lower down, and
+ * scrolls through the rest (s_top: the first one shown). The title's own
+ * Visual Settings page (Sqex03GameHUDOptionBrightness) shows the port's
+ * Visual rows after its Brightness, Gamma and Blood Splatter. The script
+ * reaches this file through two natives:
  *
  *   Sqex03DataMessage.GetString(i)   i in [MAGIC, MAGIC + 1000): text from here
- *     MAGIC+0 / +1         Graphics Settings: the root entry's label / description
+ *     MAGIC+0 / +1         PC Graphics: the root entry's label / description
  *     MAGIC+2 / +3         System Settings: the same
- *     MAGIC+4 / +5         Advanced Graphics (rows from src/patches/sysset.cpp)
- *     MAGIC+6 / +7         Picture Settings
- *     MAGIC+8 / +9         Quit Game
- *     MAGIC+20 / +29       the title menu's Quit Game entry / its description
+ *     MAGIC+20 / +29       the title menu's Quit to Desktop entry / its description
  *     MAGIC+21 / +22       the Select menu's Quit to Desktop entry / description
  *     MAGIC+23 / +24       their questions, in the title's Yes/No window
- *     MAGIC+100+row        a row's label (of the open page)
- *     MAGIC+200+row        its value (the one being edited)
- *     MAGIC+300+row        its description
+ *     MAGIC+100+k          the label of the row shown k-th (of the open page)
+ *     MAGIC+200+k          its value (the one being edited)
+ *     MAGIC+300+row        a row's description
+ *     MAGIC+400+row        a Visual row's label; +500 its value, +600 its description
  *   Sqex03GameOption.UpdateDisplayParam(cmd, a, b) -> int
  *     the settings bridge; its only script caller was the unused page
- *     0 begin   1 change(row, dir)   2 is-default(row)   3 reset
- *     4 apply   5 changed?   6 skip the intro? (the title's version-check
- *     page then hands straight to "Press START": no company, middleware
- *     or UE3 logos, no opening movie; DOD3_SKIP_INTRO=0 keeps them)
- *     7 open(root entry): 3 Graphics, 4 System, 5 Advanced Graphics,
- *     6 Picture, 7 Restore Defaults (the reset and apply that follow cover
- *     every page)
+ *     0 begin   1 change(row, dir)   2 is-default(the row shown a-th)
+ *     3 reset   4 apply   5 changed?   6 skip the intro? (the title's
+ *     version-check page then hands straight to "Press START": no company,
+ *     middleware or UE3 logos, no opening movie; DOD3_SKIP_INTRO=0 keeps them)
+ *     7 open(root entry): 3 PC Graphics, 4 System, 5 Restore Defaults (the
+ *     reset and apply that follow cover every page, Visual's rows too)
  *     8 the page's rows
- *     9 the camera's FOV   10 is the Graphics page on screen? (in play,
- *     the pause screen's dimming and frost are then left out)
+ *     9 the camera's FOV   10 is PC Graphics or Visual Settings on
+ *     screen? (in play, the pause screen's dimming and frost are then left out)
  *     11 to 14: the camera's stick and the view's rotation, for
  *     src/input/camera.cpp
  *     15 to 17: the view's aspect ratio, its FOV and the HUD (DOD3_ASPECT)
@@ -41,7 +42,17 @@
  *     19 quit the game
  *     20 to 23: the free camera (src/input/freecam.cpp): every view's POV,
  *     and the location, rotation and FOV to put in its place
+ *     24 the selected row (the page scrolls to it) -> where it is shown
+ *     25 the rows shown at once
+ *     26 to 32: the Visual rows: their count, begin, reset, apply,
+ *     changed?, change(row, dir), is-default(row)
  *   (tools/menu_patch.py has the same numbers, as CMD_*; Cmd below)
+ *
+ * A mod's script package that this version's functions could not be put
+ * into may have an earlier version's pages (dod3_menu_pages() false): they
+ * get the rows as 0.7.3 had them (Graphics, System, Advanced Graphics and
+ * Picture Settings, seven rows at most, Quit Game's row on System) -- see
+ * kOld below.
  *
  * Both natives' exec thunks are replaced in the function registry the
  * script VM calls them through. A thunk evaluates its own arguments from the
@@ -78,6 +89,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <algorithm>
 #include <chrono>
 #include <iterator>
 #include <string>
@@ -138,6 +150,15 @@ enum Cmd {
     CMD_FREECAM_LOC,
     CMD_FREECAM_ROT,
     CMD_FREECAM_FOV,
+    CMD_SCROLL,
+    CMD_SHOWN,
+    CMD_V_ROWS,
+    CMD_V_BEGIN,
+    CMD_V_RESET,
+    CMD_V_APPLY,
+    CMD_V_CHANGED,
+    CMD_V_CHANGE,
+    CMD_V_ISDEF,
 };
 
 /* The script passes floats as their bits in an int. */
@@ -209,11 +230,23 @@ const struct {
     const char* fr;
 } kTexts[] = {
     /* the Settings root's entries */
+    { "PC Graphics", "Gráficos de PC", "Graphismes PC" },
+    { "Adjust the resolution, frame rate, picture quality and effects.",
+      "Ajustes de resolución, fotogramas, calidad de imagen y efectos.",
+      "Modifiez la résolution, les images par seconde, la qualité et les effets." },
+    { "System Settings", "Ajustes del sistema", "Réglages système" },
+    { "Adjust the start-up, focus, prompt and mouse options.",
+      "Ajustes del inicio, el segundo plano, los botones y el ratón.",
+      "Modifiez le démarrage, l'arrière-plan, les touches et la souris." },
+    { "Close the game and return to the desktop.",
+      "Cierra el juego y vuelve al escritorio.",
+      "Fermez le jeu et revenez au bureau." },
+    { "Quit to Desktop", "Salir al escritorio", "Retour au bureau" },
+    /* an earlier version's pages, in a mod's package (kOld) */
     { "Graphics Settings", "Ajustes gráficos", "Réglages graphiques" },
     { "Adjust settings related to graphics and the display.",
       "Ajustes relacionados con los gráficos y la pantalla.",
       "Modifiez les paramètres des graphismes et de l'affichage." },
-    { "System Settings", "Ajustes del sistema", "Réglages système" },
     { "Adjust the start-up, focus, prompt, mouse and renderer options.",
       "Ajustes del inicio, el segundo plano, los botones y el ratón.",
       "Modifiez le démarrage, l'arrière-plan, les touches et la souris." },
@@ -222,13 +255,7 @@ const struct {
       "Ajustes de sombras, desenfoque de movimiento y posprocesado.",
       "Modifiez les ombres, le flou de mouvement et le post-traitement." },
     { "Picture Settings", "Ajustes de imagen", "Réglages de l'image" },
-    { "Quit Game", "Salir del juego", "Quitter le jeu" },
-    { "Close the game and return to the desktop.",
-      "Cierra el juego y vuelve al escritorio.",
-      "Fermez le jeu et revenez au bureau." },
-    /* Quit Game */
-    { "Exit to Desktop", "Salir al escritorio", "Retour au bureau" },
-    { "Quit to Desktop", "Salir al escritorio", "Retour au bureau" },
+    /* Quit to Desktop (the title menu, the Select menu; an earlier version's page) */
     { "Quit the game and return to the desktop?",
       "¿Salir del juego y volver al escritorio?",
       "Quitter le jeu et revenir au bureau ?" },
@@ -243,7 +270,7 @@ const struct {
     { "Adjust the post-processing quality and HDR.",
       "Ajustes de la calidad del posprocesado y del HDR.",
       "Modifiez la qualité du post-traitement et le HDR." },
-    /* Picture Settings */
+    /* HDR (Visual Settings) and Post-Processing Quality (PC Graphics) */
     { "On a display with HDR on in Windows. Direct3D 12.",
       "En una pantalla con el HDR activado en Windows. Direct3D 12.",
       "Sur un écran avec le HDR activé dans Windows. Direct3D 12." },
@@ -280,7 +307,7 @@ const struct {
     { "Original", "Original", "D'origine" },
     { "Default", "Predeterminado", "Par défaut" },
     { "Auto", "Auto", "Auto" },
-    /* Graphics Settings */
+    /* PC Graphics */
     { "Resolution", "Resolución", "Résolution" },
     { "The resolution the game is drawn at.",
       "La resolución a la que se dibuja el juego.",
@@ -343,7 +370,7 @@ const struct {
     { "The graphics API the game is drawn with.",
       "La API gráfica con la que se dibuja el juego.",
       "L'API graphique utilisée pour afficher le jeu." },
-    /* Advanced Graphics (src/patches/sysset.cpp) */
+    /* PC Graphics: the engine's switches (src/patches/sysset.cpp), and Blood on Screen (Visual Settings) */
     { "Aspect Ratio", "Relación de aspecto", "Format d'image" },
     { "Your screen's shape. Auto follows the window.",
       "La forma de tu pantalla. Auto sigue a la ventana.",
@@ -377,7 +404,7 @@ const struct {
     { "How far trees show and stay detailed. From the next area.",
       "Distancia de detalle de los árboles. Desde la próxima zona.",
       "La distance de détail des arbres. Dès la prochaine zone." },
-    /* Picture Settings on a Mac */
+    /* HDR on a Mac */
     { "On a display with HDR (EDR) headroom, such as a MacBook Pro's.",
       "En una pantalla con margen HDR (EDR), como la de un MacBook Pro.",
       "Sur un écran avec une marge HDR (EDR), comme celui d'un MacBook Pro." },
@@ -454,16 +481,48 @@ struct Row {
     bool live;                /* applied at once (else on the next start) */
     int running, saved, pending;   /* choice indices; -1 = a value not in the list */
     std::string other;        /* that value */
-    int page;                 /* PAGE_GRAPHICS, PAGE_SYSTEM, PAGE_ADVANCED, PAGE_PICTURE, PAGE_QUIT */
+    int page;                 /* PAGE_GRAPHICS, PAGE_SYSTEM, PAGE_VISUAL (an earlier version's pages: kOld) */
     void (*apply_fn)(const char* value);   /* a live row's own apply (src/patches/sysset.cpp) */
 };
 
-const char* const kQuitKey = "DOD3_QUIT";   /* Quit Game's row: a name only, never in dod3.ini */
+/* An earlier version's pages in a mod's script package (dod3_menu_pages()
+ * false: this version's could not be put into it). Theirs are 0.7.3's: the
+ * root's entries 3 to 7 open Graphics, System, Advanced Graphics, Picture
+ * Settings and Quit Game, each page shows seven rows at most and does not
+ * scroll, and the Visual Settings page is the title's alone. They get the rows
+ * as 0.7.3 had them, in the order rows are made (build_rows); Quit Game's one
+ * row, Yes to quit, on System Settings as 0.7.3 put it with such a package. */
+enum { OLD_GRAPHICS, OLD_SYSTEM, OLD_ADVANCED, OLD_PICTURE, OLD_QUIT, OLD_PAGES };
+const struct {
+    const char* key;
+    int page;
+} kOld[] = {
+    { "DOD3_ASPECT", OLD_ADVANCED },   { "DOD3_SHADOWS", OLD_ADVANCED },       { "DOD3_MOTION_BLUR", OLD_ADVANCED },
+    { "DOD3_POSTFX", OLD_ADVANCED },   { "DOD3_DOF", OLD_ADVANCED },           { "DOD3_DRAW_DISTANCE", OLD_ADVANCED },
+    { "DOD3_TREE_LOD", OLD_ADVANCED }, { "RSX_BACKEND", OLD_SYSTEM },          { "DOD3_SCREEN_BLOOD", OLD_SYSTEM },
+    { "RSX_HDR", OLD_PICTURE },        { "RSX_HDR_WHITE", OLD_PICTURE },       { "RSX_HDR_PEAK", OLD_PICTURE },
+    { "RSX_HDR_HUE", OLD_PICTURE },    { "DOD3_POSTFX_QUALITY", OLD_PICTURE },
+};
+const char* const kQuitKey = "DOD3_QUIT";   /* that Quit Game row: a name only, never in dod3.ini */
+const size_t kOldRows = 7;                  /* their pages' rows, at most */
+
+/* PC Graphics, most wanted first: the screen, the frame rate, the camera,
+ * then how the picture is made and its effects; the renderer, which waits for
+ * the next start, last. A row not listed goes after these. */
+const char* const kGraphicsOrder[] = {
+    "RSX_SCALE",       "RSX_DISPLAY",        "PS3_CONSOLE_MODE", "DOD3_ASPECT",         "DOD3_FPS",
+    "RSX_VSYNC",       "DOD3_FOV",           "RSX_AA",           "RSX_ANISO",           "DOD3_SHADOWS",
+    "DOD3_DRAW_DISTANCE", "DOD3_TREE_LOD",   "DOD3_POSTFX_QUALITY", "DOD3_MOTION_BLUR", "DOD3_DOF",
+    "DOD3_POSTFX",     "RSX_BACKEND",
+};
+
 std::vector<Row> s_rows;            /* every page's */
-const int NPAGES = 5;
-const size_t MAX_ROWS = 7;    /* a page's, the layout's (tools/menu_patch.py) */
-std::vector<int> s_page_rows[NPAGES];   /* each page's, in order */
+const int NPAGES = 2;               /* the root's entries: PC Graphics, System */
+const int kShown = 10;              /* a page's rows on screen at once (tools/menu_patch.py draws as many as asked) */
+std::vector<int> s_page_rows[OLD_PAGES];   /* each page's, in order (PAGE_VISUAL: the Visual rows) */
 int s_page;                         /* the page open; -1: every page (Restore Defaults) */
+int s_top;                          /* the open page's first row on screen */
+bool s_old;                         /* an earlier version's pages (kOld) */
 bool s_init;
 float s_fov_k = 1.0f;               /* DOD3_FOV as a zoom factor on tan(FOV/2) */
 float s_aspect;                     /* DOD3_ASPECT: the screen's width over its height; 0: the title's 16:9 */
@@ -503,17 +562,49 @@ void set_aspect(const char* v)
     rsx_present_set_screen_aspect(s_aspect_auto ? 0.0f : s_aspect > 0.0f ? s_aspect : 16.0f / 9.0f);
 }
 
-/* The rows a command covers: the open page's, or every page's. */
-template <class F> void each(F f)
+/* The rows a command covers: a page's (the open one's), or every page's (-1). */
+template <class F> void each_on(int page, F f)
 {
     for (Row& r : s_rows)
-        if (s_page < 0 || r.page == s_page) f(r);
+        if (page < 0 || r.page == page) f(r);
 }
+template <class F> void each(F f) { each_on(s_page, f); }
+
+const std::vector<int>& open_rows() { return s_page_rows[s_page > 0 ? s_page : 0]; }
 
 Row* row_at(int k)
 {
-    const std::vector<int>& v = s_page_rows[s_page > 0 ? s_page : 0];
+    const std::vector<int>& v = open_rows();
     return k >= 0 && k < (int)v.size() ? &s_rows[v[k]] : nullptr;
+}
+
+/* The Visual rows, after the title's own on its Visual Settings page. */
+Row* visual_at(int k)
+{
+    if (s_old) return nullptr;
+    const std::vector<int>& v = s_page_rows[PAGE_VISUAL];
+    return k >= 0 && k < (int)v.size() ? &s_rows[v[k]] : nullptr;
+}
+
+/* The open page's rows on screen at once. */
+int shown_rows()
+{
+    const int n = (int)open_rows().size();
+    return n < kShown ? n : kShown;
+}
+
+/* The selected row is `sel`: the first row on screen moves so that it is
+ * shown, with the row beyond it when there is one. Where it is shown. */
+int scroll_to(int sel)
+{
+    const int n = (int)open_rows().size(), shown = shown_rows();
+    if (sel < 0 || sel >= n) return 0;
+    const int margin = shown >= 3 ? 1 : 0;
+    if (sel - margin < s_top) s_top = sel - margin;
+    if (sel + margin > s_top + shown - 1) s_top = sel + margin - (shown - 1);
+    if (s_top > n - shown) s_top = n - shown;
+    if (s_top < 0) s_top = 0;
+    return sel - s_top;
 }
 
 int find_choice(const Row& r, const char* v)
@@ -552,8 +643,10 @@ void read_current(Row& r, int& idx)
 #define LIVE_DISPLAY false
 #endif
 
-/* Every page's rows, in order: what each is, not what it is set to. The
- * launcher (src/ui/launcher.cpp) shows the same list. */
+/* Every page's rows: what each is, not what it is set to, in the order they
+ * are made (0.7.3's, which an earlier version's pages show: kOld); by_priority
+ * puts PC Graphics' in its order. The launcher (src/ui/launcher.cpp) shows the
+ * same list. */
 void build_rows(std::vector<Dod3RowSpec>& rows)
 {
     rows.push_back({ "RSX_SCALE",
@@ -652,8 +745,6 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      true,
                      [](const char* v) { set_fov(v); },
                      PAGE_GRAPHICS });
-    /* Advanced Graphics: the aspect ratio, then the engine's own switches
-     * (below). The Graphics page has the layout's seven rows. */
     rows.push_back({ "DOD3_ASPECT",
                      TR_NOOP("Aspect Ratio"),
                      TR_NOOP("Your screen's shape. Auto follows the window."),
@@ -665,7 +756,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      0,
                      true,
                      [](const char* v) { set_aspect(v); },
-                     PAGE_ADVANCED });
+                     PAGE_GRAPHICS });
     /* System Settings */
     rows.push_back({ "DOD3_SKIP_INTRO",
                      TR_NOOP("Skip Intro"),
@@ -722,6 +813,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      PAGE_SYSTEM });
 #endif
 #ifndef PS3RECOMP_HOST_CONSOLE   /* one renderer */
+    /* (on PC Graphics; made here, where it was on System Settings, for kOld) */
     rows.push_back({ "RSX_BACKEND",
                      TR_NOOP("Renderer"),
                      TR_NOOP("The graphics API the game is drawn with."),
@@ -735,11 +827,12 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      0,
                      false,
                      nullptr,
-                     PAGE_SYSTEM });
+                     PAGE_GRAPHICS });
 #endif /* !PS3RECOMP_HOST_CONSOLE */
-    /* Advanced Graphics: the engine's own switches (src/patches/sysset.cpp) */
+    /* the engine's own switches (src/patches/sysset.cpp): PC Graphics, and
+     * Blood on Screen on Visual Settings */
     dod3_sysset_rows(rows);
-    /* Picture Settings */
+    /* HDR: on Visual Settings */
 #if defined(_WIN32) || defined(__APPLE__)
     rows.push_back({ "RSX_HDR",
                      TR_NOOP("HDR"),
@@ -752,7 +845,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      0,
                      LIVE_DISPLAY,
                      nullptr,
-                     PAGE_PICTURE });
+                     PAGE_VISUAL });
     rows.push_back({ "RSX_HDR_WHITE",
                      TR_NOOP("HDR Brightness"),
 #ifdef __APPLE__
@@ -772,7 +865,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      0,
                      LIVE_DISPLAY,
                      nullptr,
-                     PAGE_PICTURE });
+                     PAGE_VISUAL });
 #endif
 #ifdef _WIN32
     /* The reworked HDR's (Direct3D 12 and Vulkan): the peak the highlights
@@ -791,7 +884,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      0,
                      LIVE_DISPLAY,
                      nullptr,
-                     PAGE_PICTURE });
+                     PAGE_VISUAL });
     rows.push_back({ "RSX_HDR_HUE",
                      TR_NOOP("HDR Highlight Colour"),
                      TR_NOOP("How much colour the brightest light, such as fire, keeps."),
@@ -799,7 +892,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      0,
                      LIVE_DISPLAY,
                      nullptr,
-                     PAGE_PICTURE });
+                     PAGE_VISUAL });
 #endif
     rows.push_back({ "DOD3_POSTFX_QUALITY",
                      TR_NOOP("Post-Processing Quality"),
@@ -808,16 +901,20 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      0,
                      false,
                      nullptr,
-                     PAGE_PICTURE });
-    /* Quit Game: not a setting -- Yes, confirmed, ends the game (apply). */
-    rows.push_back({ kQuitKey,
-                     "Exit to Desktop",
-                     "Unsaved progress is lost. Choose Yes, then confirm.",
-                     { { NULL, "No" }, { "1", "Yes" } },
-                     0,
-                     true,
-                     nullptr,
-                     PAGE_QUIT });
+                     PAGE_GRAPHICS });
+}
+
+/* PC Graphics' rows first, in kGraphicsOrder; the others after them, in the
+ * order they were made. */
+void by_priority(std::vector<Dod3RowSpec>& rows)
+{
+    auto rank = [](const Dod3RowSpec& r) {
+        size_t i = 0;
+        while (i < std::size(kGraphicsOrder) && strcmp(kGraphicsOrder[i], r.key)) i++;
+        return r.page == PAGE_GRAPHICS ? (int)i : (int)std::size(kGraphicsOrder) + 1;
+    };
+    std::stable_sort(rows.begin(), rows.end(),
+                     [&](const Dod3RowSpec& a, const Dod3RowSpec& b) { return rank(a) < rank(b); });
 }
 
 void init_rows()
@@ -829,17 +926,34 @@ void init_rows()
         const char* l = dod3_menu_language();
         s_lang = !strcmp(l, "fr") ? LANG_FR : !strcmp(l, "es") ? LANG_ES : LANG_EN;
     }
+    s_old = !dod3_menu_pages();
     std::vector<Dod3RowSpec> specs;
     build_rows(specs);
+    if (s_old) {
+        /* Quit Game's row, not a setting: Yes, confirmed, ends the game (apply) */
+        specs.push_back({ kQuitKey,
+                          "Quit to Desktop",
+                          "Unsaved progress is lost. Choose Yes, then confirm.",
+                          { { NULL, "No" }, { "1", "Yes" } },
+                          0,
+                          true,
+                          nullptr,
+                          OLD_QUIT });
+    } else {
+        by_priority(specs);
+    }
     for (const Dod3RowSpec& a : specs) {
         Row r{ a.key, a.label, a.desc, {}, a.def, a.live };
         for (const auto& c : a.choices) r.choices.push_back({ c.first, c.second });
         r.page = a.page;
         r.apply_fn = a.apply;
-        /* a mod's script package that this version's pages could not be put into has no Quit Game
-         * page, but may have an earlier version's pages: the row is on System Settings then */
-        if (r.page == PAGE_QUIT && !dod3_menu_pages() && s_page_rows[PAGE_SYSTEM].size() < MAX_ROWS)
-            r.page = PAGE_SYSTEM;
+        if (s_old) {
+            if (r.page != OLD_QUIT) r.page = r.page == PAGE_SYSTEM ? OLD_SYSTEM : OLD_GRAPHICS;
+            for (const auto& o : kOld)
+                if (!strcmp(o.key, r.key)) r.page = o.page;
+            if (r.page == OLD_QUIT && s_page_rows[OLD_SYSTEM].size() < kOldRows) r.page = OLD_SYSTEM;
+            if (s_page_rows[r.page].size() >= kOldRows) continue;   /* (none has more) */
+        }
         read_current(r, r.running);
         r.saved = r.pending = r.running;
         s_page_rows[r.page].push_back((int)s_rows.size());
@@ -865,30 +979,44 @@ bool menu_text(int i, std::string& out)
     if (i < MAGIC || i >= MAGIC + 1000) return false;
     init_rows();
     const int k = i - MAGIC;
-    const Row* r = row_at(k % 100);
+    /* the label and the value are asked for by the place the row is shown at;
+     * the description of the selected row, by its number */
+    const Row* r = k < 300 ? row_at(s_top + k % 100) : k < 400 ? row_at(k % 100) : visual_at(k % 100);
     static const char* const kRoot[] = {   /* the Settings root's entries: label, description */
+        "PC Graphics",     "Adjust the resolution, frame rate, picture quality and effects.",
+        "System Settings", "Adjust the start-up, focus, prompt and mouse options.",
+    };
+    static const char* const kRootOld[] = {   /* an earlier version's (kOld) */
         "Graphics Settings", "Adjust settings related to graphics and the display.",
         "System Settings",   "Adjust the start-up, focus, prompt, mouse and renderer options.",
         "Advanced Graphics", "Adjust the engine's shadows, motion blur and post-processing.",
         "Picture Settings",  "Adjust the post-processing quality and HDR.",
-        "Quit Game",         "Close the game and return to the desktop.",
+        "Quit to Desktop",   "Close the game and return to the desktop.",
     };
     static const char* const kQuit[] = {   /* the title menu's and the Select menu's entries, and their questions */
-        "Quit Game", "Quit to Desktop", "Close the game and return to the desktop.",
+        "Quit to Desktop", "Quit to Desktop", "Close the game and return to the desktop.",
         "Quit the game and return to the desktop?", "Quit to the desktop? Unsaved progress is lost.",
     };
-    if (k >= 0 && k < (int)std::size(kRoot))
+    if (!s_old && k >= 0 && k < (int)std::size(kRoot))
         out = page_text(kRoot[k]);
+    else if (s_old && k >= 0 && k < (int)std::size(kRootOld))
+        out = page_text(kRootOld[k]);
     else if (k >= 20 && k < 25)
         out = page_text(kQuit[k - 20]);
     else if (k == 29)   /* the title menu looks for an entry's description nine on */
         out = page_text(kQuit[2]);
-    else if (k >= 100 && k < 200)
-        out = r ? page_text(r->label) : "";
-    else if (k >= 200 && k < 300)
-        out = r ? value_text(*r, r->pending) : "";
-    else if (k >= 300 && k < 400)
-        out = r ? desc_text(*r) : "";
+    else if (k >= 100 && k < 200 && r)
+        out = page_text(r->label);
+    else if (k >= 200 && k < 300 && r)
+        out = value_text(*r, r->pending);
+    else if (k >= 300 && k < 400 && r)
+        out = desc_text(*r);
+    else if (k >= 400 && k < 500 && r)
+        out = page_text(r->label);
+    else if (k >= 500 && k < 600 && r)
+        out = value_text(*r, r->pending);
+    else if (k >= 600 && k < 700 && r)
+        out = desc_text(*r);
     else
         out = "";
     return true;
@@ -900,14 +1028,16 @@ void write_ini(const std::vector<std::pair<std::string, const char*>>& kv)
     dod3::ini_write(std::filesystem::u8path(dod3_settings_path()), kv);   /* the file main.cpp found */
 }
 
-void apply()
+/* A page's rows (-1: every page's) as they are being edited: to dod3.ini, and
+ * the live ones applied now. */
+void apply(int page)
 {
     std::vector<std::pair<std::string, const char*>> kv;
     bool display = false, fps = false, unfocused = false;
-    each([&](Row& r) {
+    each_on(page, [&](Row& r) {
         if (r.pending == r.saved) return;
         const char* v = r.pending >= 0 ? r.choices[r.pending].value : r.other.c_str();
-        if (!strcmp(r.key, kQuitKey)) {   /* Exit to Desktop: Yes, and nothing to keep */
+        if (!strcmp(r.key, kQuitKey)) {   /* Quit Game's row (kOld): Yes, and nothing to keep */
             r.pending = r.saved;
             if (v) dod3_quit();
             return;
@@ -948,7 +1078,32 @@ void apply()
     if (!kv.empty()) write_ini(kv);
 }
 
-std::chrono::steady_clock::time_point s_page_drawn;   /* the page's last is-default query */
+std::chrono::steady_clock::time_point s_page_drawn;     /* the page's last is-default query */
+std::chrono::steady_clock::time_point s_visual_drawn;   /* Visual Settings' */
+
+/* A row's value one step on in direction `dir`, round. */
+int step(Row* r, int dir)
+{
+    if (!r) return 0;
+    const int m = (int)r->choices.size();
+    int i = r->pending < 0 ? (dir > 0 ? 0 : m - 1) : r->pending + (dir > 0 ? 1 : -1);
+    if (i < 0) i = m - 1;
+    if (i >= m) i = 0;
+    r->pending = i;
+    return 1;
+}
+
+int changed_on(int page)
+{
+    int changed = 0;
+    each_on(page, [&](Row& r) {
+        if (r.pending != r.saved) changed = 1;
+    });
+    return changed;
+}
+
+bool drawn_lately(std::chrono::steady_clock::time_point t)
+{ return std::chrono::steady_clock::now() - t < std::chrono::milliseconds(250); }
 
 /* The object the script's bridge call is made on: the GameInfo's
  * m_xOption, a USqex03GameOption, which holds the title's own camera
@@ -972,57 +1127,65 @@ float camera_pitch_gain()
 
 int bridge(int cmd, int a, int b)
 {
-    if ((cmd < CMD_CAM_DT || cmd > CMD_CAM_VIEW) && cmd < CMD_FREECAM_POV)
+    if ((cmd < CMD_CAM_DT || cmd > CMD_CAM_VIEW) && (cmd < CMD_FREECAM_POV || cmd > CMD_FREECAM_FOV))
         init_rows();   /* the cameras' come every frame and need no rows */
     switch (cmd) {
     case CMD_BEGIN: /* edit the saved values */ each([](Row& r) { r.pending = r.saved; }); return 0;
-    case CMD_CHANGE: { /* row a, a step in direction b */
-        Row* r = row_at(a);
-        if (!r) return 0;
-        const int m = (int)r->choices.size();
-        int i = r->pending < 0 ? (b > 0 ? 0 : m - 1) : r->pending + (b > 0 ? 1 : -1);
-        if (i < 0) i = m - 1;
-        if (i >= m) i = 0;
-        r->pending = i;
-        return 1;
-    }
-    case CMD_ISDEF: { /* is row a at its default? (asked for every row every frame the page is drawn) */
+    case CMD_CHANGE: /* row a, a step in direction b */ return step(row_at(a), b);
+    case CMD_ISDEF: { /* is the row shown a-th at its default? (asked for each every frame the page is drawn) */
         s_page_drawn = std::chrono::steady_clock::now();
-        const Row* r = row_at(a);
+        const Row* r = row_at(s_top + a);
         return (r && r->pending == r->def) ? 1 : 0;
     }
     case CMD_RESET: each([](Row& r) { r.pending = r.def; }); return 0;
-    case CMD_APPLY: apply(); return 0;
-    case CMD_CHANGED: {
-        int changed = 0;
-        each([&](Row& r) {
-            if (r.pending != r.saved) changed = 1;
-        });
-        return changed;
-    }
+    case CMD_APPLY: apply(s_page); return 0;
+    case CMD_CHANGED: return changed_on(s_page);
     case CMD_SKIPINTRO: { /* skip the boot logos and the opening movie? DOD3_SKIP_INTRO, on unless 0 */
         const char* e = getenv("DOD3_SKIP_INTRO");
         return (e && e[0] == '0') ? 0 : 1;
     }
-    case CMD_OPEN:   /* the root opens entry a: 3 + page, then Restore Defaults (every page) */
-        if (a >= 3 && a < 3 + NPAGES)
+    case CMD_OPEN: { /* the root opens entry a: 3 + page, then Restore Defaults (every page) */
+        const int pages = s_old ? (int)OLD_PAGES : NPAGES;
+        if (a >= 3 && a < 3 + pages)
             s_page = a - 3;
-        else if (a == 3 + NPAGES)
+        else if (a == 3 + pages)
             s_page = -1;
+        s_top = 0;
         return 0;
-    case CMD_ROWS: /* the open page's rows */ return (int)s_page_rows[s_page > 0 ? s_page : 0].size();
+    }
+    case CMD_ROWS: /* the open page's rows */ return (int)open_rows().size();
+    case CMD_SCROLL: /* the selected row a -> where it is shown (the page scrolls to it) */ return scroll_to(a);
+    case CMD_SHOWN: /* the open page's rows on screen at once */ return shown_rows();
+    /* the Visual rows, after the title's own on its Visual Settings page */
+    case CMD_V_ROWS: return s_old ? 0 : (int)s_page_rows[PAGE_VISUAL].size();
+    case CMD_V_BEGIN:
+        if (!s_old) each_on(PAGE_VISUAL, [](Row& r) { r.pending = r.saved; });
+        return 0;
+    case CMD_V_RESET:
+        if (!s_old) each_on(PAGE_VISUAL, [](Row& r) { r.pending = r.def; });
+        return 0;
+    case CMD_V_APPLY:
+        if (!s_old) apply(PAGE_VISUAL);
+        return 0;
+    case CMD_V_CHANGED: return s_old ? 0 : changed_on(PAGE_VISUAL);
+    case CMD_V_CHANGE: /* Visual row a, a step in direction b */ return step(visual_at(a), b);
+    case CMD_V_ISDEF: { /* is Visual row a at its default? */
+        s_visual_drawn = std::chrono::steady_clock::now();
+        const Row* r = visual_at(a);
+        return (r && r->pending == r->def) ? 1 : 0;
+    }
     case CMD_FOV: { /* the camera's field of view (float bits); b: the gameplay camera's */
         float fov = as_float(a);
         if (!b || s_fov_k == 1.0f || !(fov > 0.0f && fov < 170.0f)) return a;
         fov = (float)(2.0 * atan(tan(fov * kRadian / 2) * s_fov_k) / kRadian);
         return as_bits(fov > 150.0f ? 150.0f : fov);
     }
-    case CMD_GRAPHICS_SHOWN:   /* is a graphics page on screen? The pause screen's dimming and
-                                * frost are left out while it is, so changes can be seen. */
-        return ((s_page == PAGE_GRAPHICS || s_page == PAGE_ADVANCED || s_page == PAGE_PICTURE) &&
-                std::chrono::steady_clock::now() - s_page_drawn < std::chrono::milliseconds(250))
-                   ? 1
-                   : 0;
+    case CMD_GRAPHICS_SHOWN:   /* is PC Graphics or Visual Settings on screen? The pause screen's
+                                * dimming and frost are left out while it is, so changes can be seen. */
+        if (s_old)
+            return (s_page == OLD_GRAPHICS || s_page == OLD_ADVANCED || s_page == OLD_PICTURE) &&
+                   drawn_lately(s_page_drawn);
+        return (s_page == PAGE_GRAPHICS && drawn_lately(s_page_drawn)) || drawn_lately(s_visual_drawn);
     /* the camera's stick on its way to the pawn (src/input/camera.cpp) */
     case CMD_CAM_DT: /* the frame's fDelta (float bits); b: the pawn is the dragon */
         dod3_camera_frame(as_float(a), b, camera_pitch_gain());
@@ -1186,5 +1349,5 @@ void dod3_settings_menu_install()
 void dod3_setting_rows(std::vector<Dod3RowSpec>& rows)
 {
     build_rows(rows);
-    std::erase_if(rows, [](const Dod3RowSpec& r) { return r.page == PAGE_QUIT; });   /* the settings alone */
+    by_priority(rows);
 }

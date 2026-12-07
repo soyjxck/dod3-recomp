@@ -412,22 +412,22 @@ In the launcher: Settings, in five tabs (Display, Graphics, Controls,
 System, Cheats), sets the settings below and saves them to dod3.ini as you change
 them; the game uses them from its next start.
 
-In the game: Settings > Graphics Settings (on the title menu, next to
-Audio Settings) sets the resolution, display mode, frame rate, v-sync,
-anti-aliasing (FXAA, or MSAA 2x/4x/8x), texture filtering and field of
-view. Settings > System Settings sets whether the logos and opening movie
-are skipped, what the game does while its window is in the background
-(keep running, mute, or pause), which controller's buttons the game shows,
-the mouse's sensitivity, the renderer and the blood on the screen.
-Settings > Advanced Graphics sets the aspect ratio and the engine's own
-shadow quality, motion blur, post-processing, depth of field, draw distance
-and tree detail. Settings > Picture Settings sets the post-processing
-quality and HDR (Windows and macOS). The title menu's last entry, Quit
-Game, closes the game, and in play the Select menu's last entry, Quit to
-Desktop, does: each asks first, with No under the cursor (what you did
-since the last save is lost, as when the window is closed). Settings > Quit
-Game is the same from any Settings menu: set Exit to Desktop to Yes and
-confirm.
+In the game: Settings > PC Graphics (on the title menu, below Audio
+Settings) sets, in this order, the resolution, display mode, aspect ratio,
+frame rate, v-sync, field of view, anti-aliasing (FXAA, or MSAA 2x/4x/8x),
+texture filtering, the engine's own shadow quality, draw distance and tree
+detail, the post-processing quality, motion blur, depth of field,
+post-processing and the renderer. It shows ten rows at a time and scrolls
+as the cursor moves past them. Settings > Visual Settings, the game's own
+brightness, gamma and blood splatter page, has the blood on the screen
+and HDR (Windows and macOS) after them. Settings > System Settings sets
+whether the logos and opening movie are skipped, what the game does while
+its window is in the background (keep running, mute, or pause), which
+controller's buttons the game shows and the mouse's sensitivity. The title
+menu's last entry, Quit to Desktop, closes the game, and in play so does
+the Select menu's last entry, Quit to Desktop: each asks first, with No
+under the cursor (what you did since the last save is lost, as when the
+window is closed).
 Confirm with X to save them; everything but the renderer, Skip
 Intro, Shadow Quality and Post-Processing Quality changes at once (a second
 of black while the resolution or display mode switches; Tree Detail in the
@@ -718,8 +718,8 @@ Every key can be changed in dod3.ini, which lists them, and the prompts
 show the keys you chose. Settings > System Settings > Mouse Sensitivity
 sets how far the mouse turns the camera; the game's own camera settings
 apply to the mouse as they do to the stick. Escape pauses, so it no longer
-closes the game: Quit Game on the title menu does, Quit to Desktop on the
-Select menu, or Alt+F4 (Cmd+Q on a Mac).
+closes the game: Quit to Desktop on the title menu or on the Select menu
+does, or Alt+F4 (Cmd+Q on a Mac).
 
 On the dragon in the sky, the mouse moves the aiming cursor (the red ring
 of the lock-on) and the cursor stays where you leave it; moving the mouse
@@ -830,17 +830,19 @@ every mod that is on.
 
 A mod may bring a script package of its own (SQEX03GAME.XXX), as some
 translations do; the card says when one does. The port's additions are made
-to that package, so the port puts them into the mod's: the Graphics
-Settings, System Settings, Advanced Graphics and Picture Settings pages,
-Quit Game and Quit to Desktop, and what works through them (the wider field
-of view, the free camera and the photo mode, the Aspect Ratio setting's
-wider view, the mouse on the camera, skipping the intro). The
+to that package, so the port puts them into the mod's: the PC Graphics
+and System Settings pages and the rows on Visual Settings, Quit to Desktop
+on the title and Select menus, Change Outfits/Music without Purchase
+Content, and what works through them (the wider field of view, the free
+camera and the photo mode, the Aspect Ratio setting's wider view, the
+mouse on the camera, skipping the intro). The
 mod's own changes stay. Where the mod has changed one of the parts an
 addition needs, that addition is left out, and dod3.log says which (the
 lines that start with "[menu]"). A package that is too different is played
 as it is. If the Settings pages of this version cannot go in but the mod's
-package has those of an earlier one, System Settings there has a row Exit
-to Desktop.
+package has those of an earlier one, those show the settings as 0.7.3 did
+(Graphics Settings, System Settings, Advanced Graphics and Picture
+Settings), and System Settings there has a row Quit to Desktop.
 
 To play without a mod for a while -- the game in English again, say --
 turn the switch on its card in the launcher's Mods page to Off: its files

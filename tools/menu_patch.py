@@ -15,27 +15,34 @@ one is in the original, and the SHA-1s of the bodies earlier versions of this
 patch gave it -- a mod may be made on one of those. A header written over
 leaves its own bodies' hashes in the new one; --past adds an older header's.
 
-Settings root: PAGES more entries, "Graphics Settings", "System Settings",
-"Advanced Graphics", "Picture Settings" and "Quit Game" (a page of one row, Exit to
-Desktop), from the empty row between Audio Settings and
-Restore Defaults down (Restore Defaults moves below them). All open the title's unused
-Display page (Sqex03GameHUDOptionDisplay, layout
-HUD_Pause.menu.select_option_display), rewritten as a list of rows whose
-count, text and values come from the port -- the root tells it which page:
+Settings root: PAGES more entries, "PC Graphics" and "System Settings", from
+the empty row between Audio Settings and Restore Defaults down (Restore
+Defaults moves below them). Both open the title's unused Display page
+(Sqex03GameHUDOptionDisplay, layout HUD_Pause.menu.select_option_display),
+rewritten as a list of rows whose count, text and values come from the port
+-- the root tells it which page:
 
   GetString(MAGIC + k)            text the port supplies (see below)
   m_xOption.UpdateDisplayParam(cmd, a, b) -> int
                                   the port's settings bridge (the native's
                                   only caller was this page)
-Text: MAGIC+2p/+2p+1 page p's root label and description (0 Graphics, 1
-System, 2 Advanced Graphics, 3 Picture, 4 Quit Game),
-MAGIC+100+row row label, MAGIC+200+row value, MAGIC+300+row row description.
-Bridge: 0 begin (pending = current), 1 change(row, dir), 2 is-default(row),
-3 reset (pending = defaults), 4 apply, 5 changed?, 6 skip the intro?,
+The layout places seven rows (MAX_ROWS): its sprites, and the positions of
+each row's label, value, arrows and cursor, are there for seven. A page
+shows up to the port's count of rows at once (bridge 25), the ones past the
+seventh drawn with the seventh's sprites a row lower each, and scrolls: the
+port keeps the first row shown and says, for the selected row, which of the
+shown ones it is (bridge 24). A page can have any number of rows.
+Text: MAGIC+2p/+2p+1 page p's root label and description (0 PC Graphics,
+1 System), MAGIC+100+k the label of the row shown k-th, MAGIC+200+k its
+value, MAGIC+300+row a row's description.
+Bridge: 0 begin (pending = current), 1 change(row, dir), 2 is-default(the
+row shown k-th), 3 reset (pending = defaults), 4 apply, 5 changed?, 6 skip
+the intro?,
 7 open(root entry: 3 + page, or 3 + PAGES = Restore Defaults = every page),
-8 the open page's row count, 9 the camera's field of view, 10 is the
-Graphics page on screen? (in play the pause screen's dimming and frost are
-left out while it is, so what a setting changes can be seen behind it),
+8 the open page's row count, 9 the camera's field of view, 10 is PC
+Graphics or Visual Settings on screen? (in play the pause screen's dimming
+and frost are left out while it is, so what a setting changes can be seen
+behind it),
 11 the frame's fDelta (and: is the pawn the dragon?), 12 is the mouse
 turning the camera?, 13 the camera
 stick's value (axis, the title's own) -> the one to use, 14 the view's
@@ -47,7 +54,15 @@ rectangle; 4 and 5 around the radar; 7 and 8 around the pause screen),
 game (Yes to the title menu's or the Select menu's question), 20 the free
 camera: the view's POV (and: is it the gameplay camera's? the view's pawn)
 -> does the free camera have the view?, 21 to 23 the free camera's
-location, rotation (an axis each) and FOV.
+location, rotation (an axis each) and FOV, 24 the selected row (scrolls the
+page to it) -> the place it is shown at, 25 the rows shown at once, 26 to 32
+the port's rows on the title's Visual Settings page (below): their count,
+begin, reset, apply, changed?, change(row, dir), is-default(row).
+
+Also: the title's own Visual Settings page (Sqex03GameHUDOptionBrightness:
+Brightness, Gamma, Blood Splatter) gets the port's rows after its own three
+(visual_page below): text MAGIC+400+row label, MAGIC+500+row value,
+MAGIC+600+row description.
 
 Also: Sqex03GameCamera.UpdateViewTarget hands every view's final FOV to the
 port (bridge(9, FOV, the gameplay camera made it)) and takes back the one to
@@ -76,9 +91,12 @@ VersionCheck, Rogo -- the company, middleware and UE3 logos -- Moive -- the
 opening movie -- then Top, "Press START") goes from VersionCheck straight to
 Top when the bridge says to skip (DOD3_SKIP_INTRO, on unless 0).
 
-Also: a last entry on the title menu, Quit Game, and on the Select menu's
-root, Quit to Desktop (quit_entries below). Each asks first, in the title's
-Yes/No window, and Yes ends the game through the port (bridge 19).
+Also: a last entry on the title menu and on the Select menu's root, Quit to
+Desktop (quit_entries below). Each asks first, in the title's Yes/No
+window, and Yes ends the game through the port (bridge 19).
+
+Also: Change Outfits/Music (Sqex03GameHUDDLCTop) leaves out Purchase Content,
+which opens the PlayStation Store (no_purchase below).
 
 Also (1.01): entering a DLC mission from the book, a player who chose
 Japanese voices is switched to English (Sqex03GameHUDBook.UpdateFadeOut;
@@ -94,12 +112,17 @@ from ue3.build import Pkg, clone, subst, remove, findnode, inner_call
 from ue3.script import Node
 
 MAGIC = 900000
-MAX_ROWS = 7     # the layout's
-PAGES = 5        # our root entries: Graphics, System, Advanced Graphics, Picture, Quit Game
+MAX_ROWS = 7     # the rows the layout places (HUD_Pause.menu.select_option_display)
+ROW_H = 40.0     # their spacing; a row past them is drawn with the last one's sprites, this much lower each
+PAGES = 2        # our root entries: PC Graphics, System
+VISUAL_ROWS = 3  # the title's own rows on its Visual Settings page (Brightness, Gamma, Blood Splatter)
+VISUAL_ROW_H = 36.0
 CMD_BEGIN, CMD_CHANGE, CMD_ISDEF, CMD_RESET, CMD_APPLY, CMD_CHANGED, CMD_SKIPINTRO, CMD_OPEN, CMD_ROWS, CMD_FOV, \
     CMD_GRAPHICS_SHOWN, CMD_CAM_DT, CMD_CAM_ACTIVE, CMD_CAM_AXIS, CMD_CAM_VIEW, \
     CMD_ASPECT, CMD_ASPECT_FOV, CMD_HUD, CMD_DLC_JPVOICE, CMD_QUIT, \
-    CMD_FREECAM_POV, CMD_FREECAM_LOC, CMD_FREECAM_ROT, CMD_FREECAM_FOV = range(24)
+    CMD_FREECAM_POV, CMD_FREECAM_LOC, CMD_FREECAM_ROT, CMD_FREECAM_FOV, \
+    CMD_SCROLL, CMD_SHOWN, CMD_V_ROWS, CMD_V_BEGIN, CMD_V_RESET, CMD_V_APPLY, CMD_V_CHANGED, CMD_V_CHANGE, \
+    CMD_V_ISDEF = range(33)
 
 # The functions that go into a mod's package (one that replaces the game's)
 # together: a key, what it is for the log, whether it goes in whole or not at
@@ -114,13 +137,15 @@ GROUPS = (
     ('behind', "the view left clear behind the Graphics page", False, None),
     ('dlc', "the DLC chapters' Japanese voices", False, None),
     ('ask', "the question before quitting", False, None),
-    ('title', "Quit Game on the title menu", True, 'ask'),
+    ('title', "Quit to Desktop on the title menu", True, 'ask'),
     ('select', "Quit to Desktop on the Select menu", True, 'ask'),
+    ('outfits', "Purchase Content left out of Change Outfits/Music", False, None),
 )
 # Each function's group, by its name or its class's. The rest are 'full':
 # functions with a full-screen rectangle (FULL in main) and nothing else.
 GROUP_OF = {
     'Sqex03GameHUDOption': 'menu', 'Sqex03GameHUDOptionRoot': 'menu', 'Sqex03GameHUDOptionDisplay': 'menu',
+    'Sqex03GameHUDOptionBrightness': 'menu',
     'Sqex03GameCamera.DoUpdateCamera': 'hud', 'Sqex03GameHUD.DrawHUD': 'hud', 'Sqex03GameHUDMap.Draw': 'hud',
     'Sqex03GameCamera.UpdateViewTarget': 'fov',
     'Sqex03GamePlayerController': 'stick',
@@ -130,6 +155,7 @@ GROUP_OF = {
     'Sqex03GameHUDCommonSelect.DrawYesNo': 'ask',
     'Sqex03GameHUDTitleMenu': 'title',
     'Sqex03GameHUDSelectMenu_Root': 'select',
+    'Sqex03GameHUDDLCTop.SetIn': 'outfits',
 }
 
 GAME = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'game', 'disc')
@@ -169,8 +195,8 @@ def main():
         return c
 
     # ---- in play, the pause screen's dimming (a black rectangle) and frost
-    # (HUD_Pause's pause_bg) are left out while the Graphics page is on
-    # screen, so what a setting changes can be seen behind it ----
+    # (HUD_Pause's pause_bg) are left out while PC Graphics or Visual
+    # Settings is on screen, so what a setting changes can be seen behind it ----
     def unless_graphics(cls, fn, text):
         f = pk.func(cls, fn); st = pk.parse(f)
         i = pk.find(st, text)
@@ -505,6 +531,8 @@ def main():
         new[f] = st
 
     quit_entries(pk, new, bridge)
+    visual_page(pk, new, bridge)
+    no_purchase(pk, new)
 
     if show:
         for f, st in new.items():
@@ -889,8 +917,278 @@ def quit_entries(pk, new, bridge):
     new[f] = st
 
 
+def find_prefix(pk, st, prefix):
+    """The one statement whose text starts so."""
+    hits = [i for i, s in enumerate(st) if pk.text(s).startswith(prefix)]
+    assert len(hits) == 1, (prefix, hits)
+    return hits[0]
+
+
+def to_float(n):
+    """IntToFloat(n)"""
+    return Node(0x38, [('u8', 0x3F), ('e', n)])
+
+
+def call_args(call, change):
+    """A function call's arguments, changed by change(list of ('e', node)) in place."""
+    assert call.op in (0x1B, 0x1C), call.op
+    args = [x for x in call.parts if x[0] == 'e']
+    change(args)
+    call.parts = call.parts[:1] + args + [('u8', 0x16)]
+    return call
+
+
+def scrolling(pk, st, f, bridge):
+    """The Display page's Draw, as graphics_page leaves it (a loop over the page's rows), made to show as many
+    rows as the port says (bridge 25) from the port's first shown one on: the row shown k-th is drawn at the
+    layout's row k, or past its last (MAX_ROWS) with the last one's sprites, ROW_H lower each, and its text and
+    is-default are asked for by k. The port moves the first shown row so that the selected one is shown (bridge
+    24, first thing), and says where it is: there go its arrows and the cursor."""
+    I = pk.local(f, 'I')
+    sel = pk.inst('Sqex03GameHUDOptionBase', 'm_iSelect')
+    last = MAX_ROWS - 1
+
+    def place(n):     # the layout's row a row shown n-th is drawn with
+        return pk.native('Min', clone(n), pk.int_(last))
+
+    def past(n):      # how many rows past the layout's last it is
+        return pk.native('Max', pk.int_(0), pk.native('Subtract_IntInt', clone(n), pk.int_(last)))
+
+    def lower(n):     # that, in pixels
+        return pk.native('Multiply_FloatFloat', pk.float_(ROW_H), to_float(past(n)))
+
+    def shown_at():   # the selected row's place among the shown ones
+        return bridge(CMD_SCROLL, clone(sel))
+
+    loop = find_prefix(pk, st, 'if !(Less_IntInt(I, ')
+    st[loop].parts[1] = ('e', pk.native('Less_IntInt', clone(I), bridge(CMD_SHOWN)))
+    for k in (0, 9):  # the row's bar and icon
+        c = inner_call(st[pk.find(st, 'self.m_xMenu.Draw(Add_IntInt(%d, I), self.m_xHUD.self.Canvas, <empty>, <empty>, '
+                                      '<empty>, <empty>, <empty>, <empty>)' % k)])
+
+        def put(args, k=k):
+            args[0] = ('e', pk.native('Add_IntInt', pk.int_(k), place(I)))
+            args[3] = ('e', lower(I))
+        call_args(c, put)
+    posy = findnode(st[find_prefix(pk, st, 'DrawString(sText, xParam.m_fPosX, xParam.m_fPosY, <empty>, <empty>,')],
+                    'xParam.m_fPosY')
+    for base in (25, 32):   # the label's and the value's place
+        i = pk.find(st, 'xParam = self.m_xMenu.GetFrameAnimParam(Add_IntInt(%d, I), <empty>)' % base)
+        subst(st[i], lambda n, base=base: pk.text(n) == 'Add_IntInt(%d, I)' % base,
+              lambda n, base=base: pk.native('Add_IntInt', pk.int_(base), place(I)))
+        st.insert(i + 1, pk.let(clone(posy), pk.native('Add_FloatFloat', clone(posy), lower(I))))
+
+    def arrows(args):       # DrawArrow(100 x past + 32 + place, sText, the selected row is shown here)
+        args[0] = ('e', pk.native('Add_IntInt', pk.native('Multiply_IntInt', pk.int_(100), past(I)),
+                                  pk.native('Add_IntInt', pk.int_(32), place(I))))
+        args[2] = ('e', pk.native('EqualEqual_IntInt', shown_at(), clone(I)))
+    call_args(st[find_prefix(pk, st, 'DrawArrow(Add_IntInt(32, I), sText, ')], arrows)
+    # the cursor
+    i = pk.find(st, 'xParam = self.m_xMenu.GetFrameAnimParam(Add_IntInt(16, self.m_iSelect), <empty>)')
+    subst(st[i], lambda n: pk.text(n) == 'Add_IntInt(16, self.m_iSelect)',
+          lambda n: pk.native('Add_IntInt', pk.int_(16), place(shown_at())))
+    st.insert(i + 1, pk.let(clone(posy), pk.native('Add_FloatFloat', clone(posy), lower(shown_at()))))
+    # first of all: the port follows the selected row
+    st.insert(0, shown_at())
+
+
+def arrow_rows(pk, st, f, row_h):
+    """A page's DrawArrow(iIndex, ...): an iIndex of 100 x k + n draws the arrows at layout param n's place, k
+    rows (row_h pixels each) lower. The title's own calls (n alone) draw where they did."""
+    idx = pk.local(f, 'iIndex')
+    i = pk.find(st, 'xParam = self.m_xMenu.GetFrameAnimParam(iIndex, <empty>)')
+    subst(st[i], lambda n: pk.text(n) == 'iIndex', lambda n: pk.native('Percent_IntInt', clone(idx), pk.int_(100)))
+    j = pk.find(st, 'fY = xParam.m_fPosY')
+    st[j].parts[1] = ('e', pk.native('Add_FloatFloat', st[j].parts[1][1],
+                                     pk.native('Multiply_FloatFloat', pk.float_(row_h),
+                                               to_float(pk.native('Divide_IntInt', clone(idx), pk.int_(100))))))
+
+
+def visual_page(pk, new, bridge):
+    """The title's Visual Settings page (Sqex03GameHUDOptionBrightness: Brightness, Gamma and Blood
+    Splatter) gets the port's rows after its own three (bridge 26 to 32; Blood on Screen and the HDR
+    rows), each drawn with the third row's sprites VISUAL_ROW_H lower than the one before. Text:
+    MAGIC+400+row label, MAGIC+500+row value, MAGIC+600+row description. Up and down go over all of
+    them; left and right change ours through the port; the page's begin, reset, apply and changed?
+    take ours along."""
+    VIS = 'Sqex03GameHUDOptionBrightness'
+    N = VISUAL_ROWS
+    sel = pk.inst('Sqex03GameHUDOptionBase', 'm_iSelect')
+
+    def rows():
+        return pk.native('Add_IntInt', pk.int_(N), bridge(CMD_V_ROWS))
+
+    def unless(cond, target):
+        return Node(0x07, [('jmp', target), ('e', cond)])
+
+    def label(s, name):
+        s.label = (s.label or []) + [name]
+        return name
+
+    def is3(n):
+        return n.op == 0x2C and n.parts == [('u8', N)]
+
+    # UpdateSelect: up and down over every row; left and right on ours too
+    f = pk.func(VIS, 'UpdateSelect'); st = pk.parse(f)
+    for t in ('self.m_iSelect = AddValueLimit(self.m_iSelect, -1, 3, <empty>)',
+              'self.m_iSelect = AddValueLimit(self.m_iSelect, 1, 3, <empty>)'):
+        subst(st[pk.find(st, t)], is3, lambda n: rows())
+    hits = [i for i, s in enumerate(st) if pk.text(s).startswith('if !(Less_IntInt(self.m_iSelect, 3)) goto')]
+    assert len(hits) == 2, hits
+    for i in hits:
+        subst(st[i], is3, lambda n: rows())
+    new[f] = st
+
+    # OperateValue(iSelect, iValue): a row of ours is changed by the port; the arrows flash as for the others
+    f = pk.func(VIS, 'OperateValue'); st = pk.parse(f)
+    isel, ival = pk.local(f, 'iSelect'), pk.local(f, 'iValue')
+    assert pk.text(st[0]).startswith('switch(iSelect)'), pk.text(st[0])
+    lft = clone(st[pk.find(st, 'bLeftChange = Less_IntInt(iValue, 0)')])
+    rgt = clone(st[pk.find(st, 'bRightChange = Greater_IntInt(iValue, 0)')])
+    flash = pk.find(st, 'if !(bLeftChange) goto 0x020d')
+    st[0:0] = [unless(pk.native('GreaterEqual_IntInt', clone(isel), pk.int_(N)), label(st[0], 'theirs')),
+               lft, rgt, bridge(CMD_V_CHANGE, pk.native('Subtract_IntInt', clone(isel), pk.int_(N)), clone(ival)),
+               Node(0x06, [('jmp', label(st[flash], 'flash'))])]
+    new[f] = st
+
+    # InitValue, ResetValue, ReflectValue: ours too
+    for fn, cmd in (('InitValue', CMD_V_BEGIN), ('ResetValue', CMD_V_RESET), ('ReflectValue', CMD_V_APPLY)):
+        f = pk.func(VIS, fn); st = pk.parse(f)
+        i = pk.find(st, 'return nothing')
+        s = bridge(cmd)
+        s.mem = st[i].mem
+        st.insert(i, s)
+        new[f] = st
+
+    # IsChangeValue: the title's own changed ? true : ours changed
+    f = pk.func(VIS, 'IsChangeValue'); st = pk.parse(f)
+    assert pk.text(st[0]).startswith('return OrOr_BoolBool('), pk.text(st[0])
+    st[0].parts[0] = ('e', pk.cond(st[0].parts[0][1], Node(0x27, []),
+                                   pk.native('NotEqual_IntInt', bridge(CMD_V_CHANGED), pk.int_(0))))
+    new[f] = st
+
+    # Draw: our rows after the title's, then the cursor on the selected one
+    f = pk.func(VIS, 'Draw'); st = pk.parse(f)
+    I = pk.local(f, 'I')
+    ia = pk.find(st, 'DrawArrow(33, sText, EqualEqual_IntInt(self.m_iSelect, 2))')
+    cursor = st[ia + 1]
+    assert pk.text(cursor).startswith('if !(AndAnd_BoolBool(EqualEqual_IntInt(cast58(self.m_eHudState)'), pk.text(cursor)
+    bar = st[pk.find(st, 'self.m_xMenu.Draw(Add_IntInt(0, I), self.m_xHUD.self.Canvas, <empty>, <empty>, <empty>, '
+                         '<empty>, <empty>, <empty>)')]
+    icon = st[pk.find(st, 'self.m_xMenu.Draw(Add_IntInt(5, I), self.m_xHUD.self.Canvas, <empty>, <empty>, <empty>, '
+                          '<empty>, <empty>, <empty>)')]
+    at_label = st[pk.find(st, 'xParam = self.m_xMenu.GetFrameAnimParam(iNull, <empty>)')]
+    alpha = st[pk.find(st, 'fAlpha = Divide_FloatFloat(cast60(xParam.m_bColA), 255f)', 2)[0]]
+    text = st[pk.find(st, 'sText = self.m_xParent.self.m_MessageData.GetString(21)')]
+    show_label = st[pk.find(st, 'DrawString(sText, xParam.m_fPosX, xParam.m_fPosY, <empty>, <empty>, false, fAlpha, b0, '
+                                '14f, <empty>, <empty>)')]
+    at_value = st[pk.find(st, 'xParam = self.m_xMenu.GetFrameAnimParam(33, <empty>)')]
+    show_value = st[pk.find(st, 'DrawString(sText, xParam.m_fPosX, xParam.m_fPosY, <empty>, <empty>, false, fAlpha, b1, '
+                                '14f, <empty>, <empty>)')]
+    posy = findnode(show_label, 'xParam.m_fPosY')
+
+    def lower(n):     # our row n: n + 1 rows below the title's third
+        return pk.native('Multiply_FloatFloat', pk.float_(VISUAL_ROW_H), to_float(n))
+
+    def ours():
+        return pk.native('Add_IntInt', clone(I), pk.int_(1))
+
+    def lowered():
+        return pk.let(clone(posy), pk.native('Add_FloatFloat', clone(posy), lower(ours())))
+
+    def sprite(tpl, k):
+        s = clone(tpl)
+
+        def put(args):
+            args[0] = ('e', pk.int_(k))
+            args[3] = ('e', lower(ours()))
+        call_args(inner_call(s), put)
+        return s
+
+    def text_of(base):
+        s = clone(text)
+        subst(s, lambda n: n.op == 0x2C and n.parts == [('u8', 21)],
+              lambda n: pk.native('Add_IntInt', pk.int_(MAGIC + base), clone(I)))
+        return s
+
+    def value():
+        s = clone(show_value)
+
+        def put(args):   # not at its default: the colour the port's other rows have then
+            args[3] = ('e', pk.cond(pk.native('EqualEqual_IntInt', bridge(CMD_V_ISDEF, clone(I)), pk.int_(0)),
+                                    pk.byte_(6), pk.byte_(0)))
+        return call_args(s, put)
+
+    def arrow():
+        s = clone(st[ia])
+
+        def put(args):
+            args[0] = ('e', pk.native('Add_IntInt', pk.int_(33), pk.native('Multiply_IntInt', pk.int_(100), ours())))
+            args[2] = ('e', pk.native('EqualEqual_IntInt', clone(sel),
+                                      pk.native('Add_IntInt', clone(I), pk.int_(N))))
+        return call_args(s, put)
+    start = pk.let(clone(I), pk.int_(0))
+    start.mem = cursor.mem            # (a jump to the cursor's block would pass our rows by)
+    test = unless(pk.native('Less_IntInt', clone(I), bridge(CMD_V_ROWS)), label(cursor, 'cursor'))
+    test.label = ['ours']
+    at = clone(at_label)
+    subst(at, lambda n: pk.text(n) == 'iNull', lambda n: pk.int_(38))   # the third row's label
+    loop = [start, test, sprite(bar, N - 1), sprite(icon, 5 + N - 1),
+            at, lowered(), clone(alpha), text_of(400), clone(show_label),
+            clone(at_value), lowered(), clone(alpha), text_of(500), value(), arrow(),
+            clone(st[pk.find(st, 'AddAdd_PreInt(I)', 2)[0]]), Node(0x06, [('jmp', 'ours')])]
+    st[ia + 1:ia + 1] = loop
+    i = pk.find(st, 'xParam = self.m_xMenu.GetFrameAnimParam(Add_IntInt(28, self.m_iSelect), <empty>)')
+    subst(st[i], lambda n: pk.text(n) == 'Add_IntInt(28, self.m_iSelect)',
+          lambda n: pk.native('Add_IntInt', pk.int_(28), pk.native('Min', clone(sel), pk.int_(N - 1))))
+    st.insert(i + 1, pk.let(clone(posy), pk.native(
+        'Add_FloatFloat', clone(posy),
+        lower(pk.native('Max', pk.int_(0), pk.native('Subtract_IntInt', clone(sel), pk.int_(N - 1)))))))
+    new[f] = st
+
+    # DrawArrow: the arrows on a row of ours (index 100 x k + 33)
+    f = pk.func(VIS, 'DrawArrow'); st = pk.parse(f)
+    arrow_rows(pk, st, f, VISUAL_ROW_H)
+    new[f] = st
+
+    # DrawDetail: a row of ours has the port's description
+    f = pk.func(VIS, 'DrawDetail'); st = pk.parse(f)
+    sw = pk.find(st, 'switch(self.m_iSelect)')
+    shown = next(k for k in range(sw, len(st)) if pk.text(st[k]).startswith('DrawString(sText,'))
+    desc = clone(st[pk.find(st, 'sText = self.m_xParent.self.m_MessageData.GetString(15)')])
+    subst(desc, lambda n: n.op == 0x2C and n.parts == [('u8', 15)],
+          lambda n: pk.native('Add_IntInt', pk.int_(MAGIC + 600), pk.native('Subtract_IntInt', clone(sel), pk.int_(N))))
+    test = unless(pk.native('GreaterEqual_IntInt', clone(sel), pk.int_(N)), label(st[sw], 'theirs'))
+    test.mem = st[sw].mem             # the jump past the fading-in text lands on this
+    st[sw:sw] = [test, desc, Node(0x06, [('jmp', label(st[shown], 'shown'))])]
+    new[f] = st
+
+
+def no_purchase(pk, new):
+    """Change Outfits/Music (Sqex03GameHUDDLCTop) without Purchase Content. SetIn makes the menu's list
+    of entries -- 0 Purchase Content (a sign-in to the PlayStation Network, then the Store's page,
+    Sqex03GameHUDDLCBuy), then 1 outfits, 2 the dragon, 3 music and 4 voices, each if there is
+    something for it -- and the menu draws, moves over and opens the list's entries by their number,
+    so one left out of the list is gone from all of that. A list with none of the others keeps it: the
+    menu has to have an entry."""
+    TOP = 'Sqex03GameHUDDLCTop'
+    f = pk.func(TOP, 'SetIn'); st = pk.parse(f)
+    i = pk.find(st, 'self.m_xList.AddItem(0)')
+    purchase = clone(st[i])
+    remove(st, i, i + 1)
+    j = pk.find(st, 'self.m_xHUD.self.m_Common.SetCommonCursorMode(b0)')
+    st2 = pk.parse(pk.func(TOP, 'UpdateDraw'))
+    length = findnode(st2[pk.find(st2, 'self.m_iSelectValue = AddValueLimit(self.m_iSelectValue, -1, '
+                                       'self.m_xList.Length, <empty>)')], 'self.m_xList.Length')
+    test = Node(0x07, [('jmp', 'cursor'), ('e', pk.native('EqualEqual_IntInt', clone(length), pk.int_(0)))])
+    test.mem = st[j].mem              # the jump past the voices' entry lands on this
+    st[j].label = (st[j].label or []) + ['cursor']
+    st[j:j] = [test, purchase]
+    new[f] = st
+
+
 def graphics_page(pk, new, show):
-    """Sqex03GameHUDOptionDisplay -> the Graphics and System pages."""
+    """Sqex03GameHUDOptionDisplay -> the PC Graphics and System pages."""
     DISP = 'Sqex03GameHUDOptionDisplay'
 
     # the bridge call, from ReflectValue's `self.m_xGameInfo.self.m_xOption.UpdateDisplayParam()`
@@ -934,10 +1232,11 @@ def graphics_page(pk, new, show):
               'self.m_iSelect = AddValueLimit(self.m_iSelect, 1, 2, <empty>)'):
         i = pk.find(st, t)
         subst(st[i], lambda n: n.op == 0x2C and n.parts == [('u8', 2)], lambda n: bridge(CMD_ROWS))
+    sel = pk.inst('Sqex03GameHUDOptionBase', 'm_iSelect')
     for t in ('if !(LessEqual_IntInt(self.m_iSelect, 1)) goto 0x011e',
               'if !(LessEqual_IntInt(self.m_iSelect, 1)) goto 0x0164'):
         i = pk.find(st, t)
-        subst(st[i], lambda n: n.op == 0x26, lambda n: pk.int_(MAX_ROWS - 1))
+        st[i].parts[1] = ('e', pk.native('Less_IntInt', clone(sel), bridge(CMD_ROWS)))
     new[f] = st
 
     # Draw: every row in the loop -- bar, icon, label, value, arrows
@@ -980,6 +1279,13 @@ def graphics_page(pk, new, show):
     v0 += len(block); w0 += len(block); v1 += len(block); w1 += len(block)
     remove(st, w0, w1 + 1)
     remove(st, v0, v1 + 1)
+    scrolling(pk, st, f, bridge)
+    new[f] = st
+
+    # DrawArrow(index, ...): an index of 100 x k + n is param n's place k rows lower
+    # (a row past the layout's, drawn with its last row's sprites)
+    f = pk.func(DISP, 'DrawArrow'); st = pk.parse(f)
+    arrow_rows(pk, st, f, ROW_H)
     new[f] = st
 
     # DrawDetail: the description of the selected row

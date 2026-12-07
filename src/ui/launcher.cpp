@@ -235,7 +235,8 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
 }
 
 /* Each row's tab, in the order it is shown there; a row not listed goes on
- * Graphics, after these. */
+ * Graphics, after these, in the order of the list (dod3_setting_rows: the
+ * in-game PC Graphics page's, then Visual Settings' rows). */
 const struct {
     const char* key;
     Tab tab;
@@ -244,11 +245,10 @@ const struct {
     { "DOD3_ASPECT", kDisplay },    { "DOD3_FPS", kDisplay },        { "RSX_VSYNC", kDisplay },
     { "RSX_UPSCALE", kDisplay },    { "RSX_UPSCALE_QUALITY", kDisplay }, { "RSX_FRAMEGEN", kDisplay },
     { "DOD3_PERF_OVERLAY", kDisplay },
-    { "RSX_AA", kGraphics },        { "RSX_ANISO", kGraphics },      { "DOD3_FOV", kGraphics },
     { "DOD3_PROMPTS", kControls },  { "DOD3_MOUSE", kControls },     { "DOD3_MOUSE_SENS", kControls },
     { "DOD3_CAMERA_SPEED", kControls }, { "DOD3_LANGUAGE", kSystem }, { "DOD3_UI_LANGUAGE", kSystem },
     { "DOD3_SKIP_INTRO", kSystem }, { "DOD3_UNFOCUSED", kSystem },
-    { "DOD3_TROPHY_POPUPS", kSystem }, { "RSX_BACKEND", kSystem }, { "DOD3_LAUNCHER", kSystem },
+    { "DOD3_TROPHY_POPUPS", kSystem }, { "DOD3_LAUNCHER", kSystem },
     { "DOD3_UPDATE_CHECK", kSystem },
     { "DOD3_CHEAT_HEALTH", kCheats }, { "DOD3_CHEAT_INTONER", kCheats }, { "DOD3_CHEAT_ITEMS", kCheats },
     { "DOD3_CHEAT_TIME", kCheats }, { "DOD3_SONG_AUTOPLAY", kCheats },

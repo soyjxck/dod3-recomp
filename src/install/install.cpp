@@ -1465,7 +1465,7 @@ std::vector<std::string> mod_notes(const ModInfo& m)
                                    m.skipped));
     if (m.script)
         notes.push_back(dod3::tr("It has a script package of its own (SQEX03GAME.XXX). The port adds its menu pages "
-                                 "and entries to it (the Settings pages, Quit Game, Quit to Desktop) and what works "
+                                 "and entries to it (the Settings pages, Quit to Desktop) and what works "
                                  "through them, but leaves out any that need a part the mod has changed itself; "
                                  "dod3.log says which."));
     return notes;

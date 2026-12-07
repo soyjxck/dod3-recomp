@@ -626,8 +626,8 @@ flowchart TD
 Each step is skipped when its switch is off, and FXAA under a temporal
 upscaler.
 
-- **HDR** (`RSX_HDR`; Picture Settings in the launcher and the in-game
-  settings; since 0.6.0): the title draws an SDR picture, and the HDR is
+- **HDR** (`RSX_HDR`; the launcher's Graphics settings and the in-game
+  Visual Settings; since 0.6.0): the title draws an SDR picture, and the HDR is
   made from two things, that picture and the light the title clipped. Where
   the display has HDR on -- D3D12: DXGI's colour space for the output under
   the window, read with Windows' SDR white level and the display's peak by
@@ -757,14 +757,17 @@ The replay tool (`rsx_replay`) replays captured command streams
 
 ## The settings menu
 
-The game's own Settings menu gains Graphics Settings, System Settings,
-Advanced Graphics and Picture Settings. The menu is UnrealScript in `SQEX03GAME.XXX`;
-`tools/menu_patch.py` rewrites 60 script functions of the 1.01 update's
-package (the root list, an unused page the title shipped with its layout,
-the title's page chain for skip intro, the camera for the field of view, the
-aspect ratio and the free camera, the camera stick, the HUD's full-screen
-layers for a wider view, the title menu's and the Select menu's Quit
-entries) and records them as edits of the
+The game's own Settings menu gains PC Graphics and System Settings, and its
+Visual Settings page the port's HDR and blood rows after its own. The menu is
+UnrealScript in `SQEX03GAME.XXX`; `tools/menu_patch.py` rewrites 71 script
+functions of the 1.01 update's package (the root list, an unused page the
+title shipped with its layout, made to scroll through any number of rows --
+the layout places seven, rows past them are drawn with its last row's
+sprites -- the Visual Settings page, the title's page chain for skip intro,
+the camera for the field of view, the aspect ratio and the free camera, the
+camera stick, the HUD's full-screen layers for a wider view, the title
+menu's and the Select menu's Quit to Desktop entries, Change Outfits/Music
+without Purchase Content) and records them as edits of the
 original functions in `src/patches/menu_patch_data*.h`: ranges copied from the
 original body plus the new bytes. Nothing of the game's bytecode is in the
 repository.

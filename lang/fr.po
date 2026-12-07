@@ -132,8 +132,8 @@ msgstr[0] "{1} fichier qu'il contient n'a pas d'utilité ici et est laissé de c
 msgstr[1] "{1} fichiers qu'il contient n'ont pas d'utilité ici et sont laissés de côté (fichiers système, ou dossier que le jeu ne lit pas)."
 
 #: src/install/install.cpp
-msgid "It has a script package of its own (SQEX03GAME.XXX). The port adds its menu pages and entries to it (the Settings pages, Quit Game, Quit to Desktop) and what works through them, but leaves out any that need a part the mod has changed itself; dod3.log says which."
-msgstr "Il a son propre paquet de scripts (SQEX03GAME.XXX). Le portage y ajoute ses pages et ses entrées de menu (les pages de réglages, Quitter le jeu, Retour au bureau) et ce qui passe par elles, sauf celles qui ont besoin d'une partie que le mod a lui-même modifiée ; dod3.log dit lesquelles."
+msgid "It has a script package of its own (SQEX03GAME.XXX). The port adds its menu pages and entries to it (the Settings pages, Quit to Desktop) and what works through them, but leaves out any that need a part the mod has changed itself; dod3.log says which."
+msgstr "Il a son propre paquet de scripts (SQEX03GAME.XXX). Le portage y ajoute ses pages et ses entrées de menu (les pages de réglages, Retour au bureau) et ce qui passe par elles, sauf celles qui ont besoin d'une partie que le mod a lui-même modifiée ; dod3.log dit lesquelles."
 
 #: src/install/install.cpp
 msgid "this mod was installed without a list of its files; install it again to switch it on and off"

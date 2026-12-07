@@ -1,13 +1,14 @@
-/* The engine's graphics switches (src/patches/sysset.cpp): the rows of the
- * Advanced Graphics page, the poll that applies them at start-up, and the
- * hook behind the tree detail row. */
+/* The engine's graphics switches (src/patches/sysset.cpp): their rows on the
+ * PC Graphics page, the poll that applies them at start-up, and the hook
+ * behind the tree detail row. */
 #pragma once
 #include <utility>
 #include <vector>
 
-/* The in-game Settings pages a row is on (PAGE_QUIT: Quit Game's one row, which is not a
- * setting and not in the launcher's list). */
-enum { PAGE_GRAPHICS, PAGE_SYSTEM, PAGE_ADVANCED, PAGE_PICTURE, PAGE_QUIT };
+/* The in-game Settings pages a row is on: the port's two (PC Graphics,
+ * System Settings) and the title's own Visual Settings, whose rows are
+ * followed by the port's there. */
+enum { PAGE_GRAPHICS, PAGE_SYSTEM, PAGE_VISUAL };
 
 struct Dod3RowSpec {
     const char* key;      /* the dod3.ini key */
@@ -17,14 +18,15 @@ struct Dod3RowSpec {
     int def = 0;          /* the default choice */
     bool live = false;    /* applied at once; otherwise at the next start */
     void (*apply)(const char* value) = nullptr;   /* a live row's own way of applying it */
-    int page = PAGE_ADVANCED;
+    int page = PAGE_GRAPHICS;
 };
 
-/* The Advanced Graphics page's rows. */
+/* The engine's switches' rows (PC Graphics; Blood on Screen on Visual Settings). */
 void dod3_sysset_rows(std::vector<Dod3RowSpec>& rows);
 
-/* Every Settings page's rows, in order (src/ui/settings_menu.cpp): the
- * in-game pages' and the launcher's. Making the list changes nothing. */
+/* Every Settings page's rows, each page's in the order it shows them
+ * (src/ui/settings_menu.cpp): the in-game pages' and the launcher's. Making
+ * the list changes nothing. */
 void dod3_setting_rows(std::vector<Dod3RowSpec>& rows);
 
 /* From the vblank loop, often: once the title has read its INI (and before
