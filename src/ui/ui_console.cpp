@@ -89,7 +89,29 @@ bool g_imgui = false, g_backend = false, g_first_present = true;
 std::chrono::steady_clock::time_point g_last;
 uint16_t g_buttons = 0;   /* the pad's buttons the frame before */
 
-PFN_vkVoidFunction vk_fn(const char* name, void*) { return g.gipa(g.instance, name); }
+/* A driver none of whose memory types is device-local (NVK on the Switch:
+ * one memory, the processor's and the GPU's) leaves ImGui's backend with no
+ * type for its textures: it asks for DEVICE_LOCAL, gets index 0xFFFFFFFF,
+ * and the driver reads its type table out of bounds with it. On such a
+ * device every type is the device's own memory, so ImGui is shown them as
+ * device-local; a driver with a device-local type is left as it is. */
+PFN_vkGetPhysicalDeviceMemoryProperties g_driver_memory_properties = nullptr;
+VKAPI_ATTR void VKAPI_CALL memory_properties(VkPhysicalDevice phys, VkPhysicalDeviceMemoryProperties* p)
+{
+    g_driver_memory_properties(phys, p);
+    for (uint32_t i = 0; i < p->memoryTypeCount; i++)
+        if (p->memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) return;
+    for (uint32_t i = 0; i < p->memoryTypeCount; i++) p->memoryTypes[i].propertyFlags |= VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+}
+
+PFN_vkVoidFunction vk_fn(const char* name, void*)
+{
+    if (!strcmp(name, "vkGetPhysicalDeviceMemoryProperties")) {
+        g_driver_memory_properties = (PFN_vkGetPhysicalDeviceMemoryProperties)g.gipa(g.instance, name);
+        return g_driver_memory_properties ? (PFN_vkVoidFunction)memory_properties : nullptr;
+    }
+    return g.gipa(g.instance, name);
+}
 
 bool check(VkResult r, const char* what)
 {
