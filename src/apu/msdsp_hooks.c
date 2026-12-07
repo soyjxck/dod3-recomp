@@ -377,6 +377,56 @@ static void reverb_forward(spu_context* ctx)
     g[23] = s1; g[25] = s2; g[17] = i17; g[34] = i34; g[27] = out; g[35] = cnt;
 }
 
+/* 0x37218: a two-coefficient recursive filter (k21, k20 in r21, r20; its state in r17 and r18), three samples a pass
+ * at q (r15, 16 bytes a pass) and one at p (r16, the same), the count in r19 (+4 a pass) up to r22:
+ *     y0 = k20*s18 + (k21*s17 + p)          -> p
+ *     y1 = k20*s17 + (k21*y0 + q0)          -> q0
+ *     y2 = k20*y0  + (k21*y1 + q1)          -> q1    (the next s18)
+ *     y3 = k20*y1  + (k21*y2 + q2)          -> q2    (the next s17)
+ * on the four words each read sees (its word and the rest of its quadword, as the SPU rotates them), through the SPU
+ * helpers, so every lane of the state comes out as the lifted loop's; reads and writes in its order. Every pass but
+ * the last. */
+static inline u128 ls_at(spu_context* ctx, uint32_t a)   /* the quadword at a, rotated to a: its word first */
+{
+    return spu_rotqby(spu_ls_read128(ctx, a), lanes4(a, a, a, a));
+}
+static void filter2_forward(spu_context* ctx)
+{
+    uint8_t* ls = ctx->ls;
+    u128* const g = ctx->gpr;
+    if ((g[15]._u32[0] | g[16]._u32[0]) & 3u) return;
+    const u128 k20 = g[20], k21 = g[21];
+    const int32_t lim = (int32_t)g[22]._u32[0];
+    u128 s17 = g[17], s18 = g[18], q = g[15], p = g[16], n = g[19];
+    while (lim > (int32_t)(n._u32[0] + 4)) {   /* the loop goes on after this pass: not the last */
+        const uint32_t pa = p._u32[0], qa = q._u32[0];
+        const u128 a = ls_at(ctx, pa), x0 = ls_at(ctx, qa);
+        const u128 y0 = spu_fma(k20, s18, spu_fma(k21, s17, a));
+        wr32(ls, pa, y0._u32[0]);
+        const u128 x1 = ls_at(ctx, qa + 4);
+        const u128 y1 = spu_fma(k20, s17, spu_fma(k21, y0, x0));
+        wr32(ls, qa, y1._u32[0]);
+        const u128 x2 = ls_at(ctx, qa + 8);
+        const u128 y2 = spu_fma(k20, y0, spu_fma(k21, y1, x1));
+        wr32(ls, qa + 4, y2._u32[0]);
+        const u128 y3 = spu_fma(k20, y1, spu_fma(k21, y2, x2));
+        wr32(ls, qa + 8, y3._u32[0]);
+        s17 = y3;
+        s18 = y2;
+        for (int l = 0; l < 4; l++) { p._u32[l] += 16; q._u32[l] += 16; n._u32[l] += 4; }
+    }
+    g[17] = s17; g[18] = s18; g[15] = q; g[16] = p; g[19] = n;
+}
+
+void spu_ovl_msdsp_37000_spu_func_00037218(spu_context* ctx);
+int dod3_msdsp_filter2_hook(spu_context* ctx)
+{
+    if (t_mode == 2 || !msdsp_on()) return 0;
+    if (t_mode == 0 && msdsp_checking()) return check(ctx, spu_ovl_msdsp_37000_spu_func_00037218, 0x372C8u);
+    filter2_forward(ctx);
+    return 0;   /* the lifted body runs the last pass */
+}
+
 void spu_ovl_msdsp_37000_spu_func_00037C38(spu_context* ctx);
 static int reverb_on(void)
 {
