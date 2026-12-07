@@ -510,6 +510,12 @@ elseif(DOD3_LINUX)
     list(APPEND IMGUI_SOURCES
         "${IMGUI_DIR}/backends/imgui_impl_sdl3.cpp"
         "${IMGUI_DIR}/backends/imgui_impl_sdlrenderer3.cpp")
+    if(NOT ANDROID)
+        # the in-game layer over the Vulkan engine's frames (src/ui/overlay_vulkan.cpp)
+        list(APPEND IMGUI_SOURCES "${IMGUI_DIR}/backends/imgui_impl_vulkan.cpp")
+        set_property(SOURCE "${IMGUI_DIR}/backends/imgui_impl_vulkan.cpp" APPEND PROPERTY
+                     COMPILE_DEFINITIONS IMGUI_IMPL_VULKAN_NO_PROTOTYPES)
+    endif()
     list(APPEND SETUP_SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/wizard.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/launcher.cpp"
@@ -673,10 +679,12 @@ set(PORT_PATCH_SOURCES               # native replacements of the game's own cod
 set(PORT_UI_SOURCES                  # the in-game settings pages
     src/ui/settings_menu.cpp
     src/ui/overlay.cpp               # the in-game layer (ImGui over the frames): the trophy pop-ups
+    src/ui/overlay_vulkan.cpp        # ... on Linux's Vulkan engine: the "Preparing shaders" bar
     src/ui/photomode_ui.cpp          # ... and the photo mode's panel (Direct3D 12)
     src/ui/ini.cpp)                  # dod3.ini, edited in place (the pages' and the launcher's)
-set_property(SOURCE src/ui/overlay.cpp src/ui/photomode_ui.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
+set_property(SOURCE src/ui/overlay.cpp src/ui/overlay_vulkan.cpp src/ui/photomode_ui.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
              "${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui")
+set_property(SOURCE src/ui/overlay_vulkan.cpp APPEND PROPERTY COMPILE_DEFINITIONS IMGUI_IMPL_VULKAN_NO_PROTOTYPES)
 # the trophies (trophy_pack.h, trophy_host.h): only for the
 # files that read them, so the lifted code's command lines stay as they are
 set_property(SOURCE src/ui/overlay.cpp src/ui/launcher.cpp src/ui/trophies.cpp src/kernel/achievements.cpp

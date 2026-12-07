@@ -24,6 +24,7 @@
 #if defined(__linux__) && !defined(PS3RECOMP_HOST_CONSOLE)
 #include <SDL3/SDL.h>   /* the message box, where the layer cannot draw a dialog */
 #endif
+#include "ui/overlay_vulkan.h"   /* Linux: the shader bar over the Vulkan engine's frames */
 
 #ifdef _WIN32
 #include "ui/look.h"
@@ -688,6 +689,9 @@ void dod3_overlay_install()
     /* always: a dialog of the game's may come at any time (a frame with
      * nothing to draw returns at once) */
     rsx_overlay_set(overlay_frame, nullptr);
+#else
+    /* Linux's Vulkan engine: the "Preparing shaders" bar (overlay_vulkan.cpp) */
+    dod3_overlay_vulkan_install();
 #endif
 }
 
