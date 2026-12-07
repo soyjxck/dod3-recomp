@@ -507,6 +507,18 @@ configured, so give it one configured with that option.
   that needs a library beyond glibc, libstdc++ and zlib (SDL3, glslang and
   SPIRV-Tools are linked in: the build folder must be configured with
   `-DDOD3_SDL3_STATIC=ON`), printing the oldest glibc it runs on.
+  It also ships the shader cache, `cache/spirv`: every shader of the whole
+  game already translated to SPIR-V, so a player's machine does not
+  translate them while playing (about 30 ms each on a Steam Deck, a hitch
+  each the first time). Make it with the build being packaged and the
+  maintainers' guest list (docs/TECHNICAL.md), which stays outside the
+  repository: `bash tools/spirv_cache_linux.sh <build folder> <guest list
+  folder> <out folder>` (about 25 s), then package with
+  `DOD3_SPIRV_CACHE=<out folder>`. The script refuses files made by another
+  translator than the source's (the key is a hash of ps3recomp's
+  `rsx_shader_spirv.cpp` and `.h`, so a cache stays valid across builds that
+  leave them alone); `DOD3_SPIRV_CACHE=none` packages a test build without
+  one.
 
 - Android: `tools/package_android.sh --release [build folder]` makes
   `dist/dod3-recomp-<version>-android-arm64.apk`, signed with the release

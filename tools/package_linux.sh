@@ -8,8 +8,10 @@
 #   bash tools/package_linux.sh <version> [build folder]     (v0.7.1-alpha, say)
 #
 # Contents: dod3, the default settings (dod3.default.ini), recomplauncher.json,
-# the port's own shader (shaders/override), the controller mappings, the
-# player guide as README.md, and the licences. Nothing from the game: players
+# the port's own shader (shaders/override), the shader cache (cache/spirv,
+# from DOD3_SPIRV_CACHE: the game's shaders translated, as the Windows zip's
+# cache/dxbc), the controller mappings, the player guide as README.md, and
+# the licences. Nothing else from the game: players
 # install their own files with dod3's setup, into the folder the archive
 # unpacks to.
 #
@@ -58,6 +60,34 @@ cp shaders/override/*.hlsl "$out/shaders/override/"
 # The controller mappings the pad code reads from beside the executable.
 cp third_party/gamecontrollerdb/gamecontrollerdb.txt "$out/"
 cp docs/PLAYING.md "$out/README.md"
+# The shader cache (cache/spirv beside dod3, where the game keeps its own):
+# the whole game's shaders already translated to SPIR-V, so a player's
+# machine does not translate them while playing, about 30 ms each on a Steam
+# Deck. DOD3_SPIRV_CACHE=<folder> made by tools/spirv_cache_linux.sh with this
+# build; each file must carry the translator key this source gives
+# (ps3recomp's rsx_shader_spirv.cpp and .h), or the game would not use it.
+# DOD3_SPIRV_CACHE=none packages without one (a test build).
+spv=${DOD3_SPIRV_CACHE:?package_linux: set DOD3_SPIRV_CACHE=<folder> (tools/spirv_cache_linux.sh) or DOD3_SPIRV_CACHE=none}
+if [ "$spv" != none ]; then
+  id=$({ tr -d '\r' < ps3recomp/libs/video/rsx_shader_spirv.cpp; tr -d '\r' < ps3recomp/libs/video/rsx_shader_spirv.h; } |
+       sha256sum | cut -c1-23)
+  n=0; stale=0
+  for f in "$spv"/*.spv; do
+    [ -f "$f" ] || continue
+    n=$((n + 1))
+    # bytes 20-42 of the header: the translator key (rsx_shader_spirv.cpp, cache_header)
+    [ "$(dd if="$f" bs=1 skip=20 count=23 2>/dev/null)" = "$id" ] || stale=$((stale + 1))
+  done
+  [ "$n" -gt 0 ] || { echo "package_linux: no .spv files in $spv"; exit 1; }
+  if [ "$stale" -gt 0 ]; then
+    echo "package_linux: $stale of $n files in $spv are for another translator than $id; make the cache again with this build"; exit 1
+  fi
+  mkdir -p "$out/cache/spirv"
+  cp "$spv"/*.spv "$out/cache/spirv/"
+  echo "package_linux: shader cache, $n translations (translator $id)"
+else
+  echo "package_linux: no shader cache (DOD3_SPIRV_CACHE=none)"
+fi
 cp LICENSE "$out/LICENSE.txt"
 cp THIRD_PARTY_NOTICES.md "$out/THIRD_PARTY_NOTICES.md"
 cp ps3recomp/LICENSE "$out/LICENSE-ps3recomp.txt"
@@ -109,7 +139,7 @@ glibc=$(objdump -T "$out/dod3" | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -t. -k2,
 echo "package_linux: needs $glibc or newer"
 
 # Nothing the player supplies, and no build leftovers.
-for bad in EBOOT.ELF EBOOT_101.ELF EBOOT.BIN flashMP3.pic PARAM.SFO keys.txt guest_programs.bin libsre.prx; do
+for bad in EBOOT.ELF EBOOT_101.ELF EBOOT.BIN flashMP3.pic PARAM.SFO keys.txt guest_programs.bin guest_pipelines.txt libsre.prx; do
   if find "$out" -iname "$bad" | grep -q .; then echo "package_linux: $bad in the package"; exit 1; fi
 done
 # No firmware code in the program: the console's own MP3 decoder is lifted
