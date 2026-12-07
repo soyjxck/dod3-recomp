@@ -26,15 +26,14 @@
 #endif
 #include "ui/overlay_vulkan.h"   /* Linux: the shader bar over the Vulkan engine's frames */
 
-#ifdef _WIN32
+/* The layer itself: Direct3D 12 on Windows, Metal on macOS (overlay_metal.mm). */
+#if defined(_WIN32) || defined(__APPLE__)
+#define DOD3_OVERLAY_LAYER 1
 #include "ui/look.h"
-#include "ui/photomode_ui.h"
 #include "ui/warmup_bar.h"
-#include "backends/imgui_impl_dx12.h"
 #include "rsx_draw_engine.h"   /* rsx_overlay_set */
 #include "util.h"
 
-#include <d3d12.h>
 #include <algorithm>
 #include <cfloat>
 #include <chrono>
@@ -44,6 +43,11 @@
 namespace dod3setup {
 bool png_rgba(const std::vector<uint8_t>& file, std::vector<uint8_t>* rgba, int* w, int* h);   /* ui/png.cpp */
 }
+#endif
+#ifdef _WIN32
+#include "ui/photomode_ui.h"
+#include "backends/imgui_impl_dx12.h"
+#include <d3d12.h>
 #endif
 
 namespace {
@@ -92,7 +96,7 @@ void on_unlock(const TrophyUnlockEvent* e, void* user)
     t.name = e->name;
     t.detail = e->detail;
     t.grade = e->grade;
-#ifdef _WIN32
+#ifdef DOD3_OVERLAY_LAYER
     if (e->icon_png && e->icon_size) {
         const std::vector<uint8_t> file(e->icon_png, e->icon_png + e->icon_size);
         if (dod3setup::png_rgba(file, &t.rgba, &t.w, &t.h)) halve(t);
@@ -112,10 +116,10 @@ void on_unlock(const TrophyUnlockEvent* e, void* user)
  * stays until the game takes it down, which for an error it never does, as on
  * the console; so does one with a progress bar; any other shows for a few
  * seconds, with the answer the HLE gave under it. Where the layer cannot draw
- * one that stays (Vulkan, Metal, or no frame yet), it goes into the system's
- * message box three seconds after it opened, on Windows, Linux and Android
- * (DOD3_MSGDIALOG_BOX=0 leaves the box out: tests); on macOS and the consoles
- * the log alone has it. */
+ * one that stays (Vulkan, or no frame yet), it goes into the system's message
+ * box three seconds after it opened, on Windows, Linux and Android
+ * (DOD3_MSGDIALOG_BOX=0 leaves the box out: tests); on the consoles the log
+ * alone has it. The layer draws on Direct3D 12 and Metal. */
 
 /* cellMsgDialog.h's type bits and buttons */
 constexpr uint32_t kDlgButtons = 0x30, kDlgYesNo = 0x10, kDlgOk = 0x20, kDlgNoCancel = 0x80, kDlgBars = 0x3000;
@@ -168,7 +172,7 @@ void dialog_box_later(uint64_t serial)
             if (!g_dlg.up || g_dlg.serial != serial || g_dlg.drawn) return;
             text = g_dlg.text;
         }
-        fprintf(stderr, "[msgdialog] the in-game layer has not drawn it (it draws on Direct3D 12 only): %s\n",
+        fprintf(stderr, "[msgdialog] the in-game layer has not drawn it (it draws on Direct3D 12 and Metal): %s\n",
                 box ? "shown in a message box" : "no message box (DOD3_MSGDIALOG_BOX=0)");
         fflush(stderr);
         if (!box) return;
@@ -234,7 +238,7 @@ void on_dialog(const MsgDialogHostEvent* e, void*)
     if (box) dialog_box_later(box);
 }
 
-#ifdef _WIN32
+#ifdef DOD3_OVERLAY_LAYER
 using namespace dod3setup::look;
 
 /* ---- the layer: ImGui on the renderer's thread ---------------------------- */
@@ -243,10 +247,12 @@ constexpr int kSrvHeapSize = 160;   /* the font atlas and every icon, never free
 
 ImGuiContext* g_ctx;
 Fonts g_fonts;
+#ifdef _WIN32
 ID3D12DescriptorHeap* g_heap;
 UINT g_inc;
 std::vector<int> g_free;
 DXGI_FORMAT g_fmt = DXGI_FORMAT_UNKNOWN;
+#endif
 bool g_failed;
 std::chrono::steady_clock::time_point g_last;
 
@@ -337,6 +343,28 @@ void draw_perf(ImDrawList* dl, float H)
     }
 }
 
+/* The ImGui context, its look and fonts, the first time; made current. Every
+ * renderer's layer. */
+bool context_ready()
+{
+    if (g_failed) return false;
+    if (!g_ctx) {
+        IMGUI_CHECKVERSION();
+        g_ctx = ImGui::CreateContext();
+        ImGui::SetCurrentContext(g_ctx);
+        ImGuiIO& io = ImGui::GetIO();
+        io.IniFilename = nullptr;
+        io.LogFilename = nullptr;
+        io.ConfigFlags |= ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoKeyboard;   /* shows, takes nothing */
+        style();
+        load_fonts(g_fonts);
+        g_last = std::chrono::steady_clock::now();
+    }
+    ImGui::SetCurrentContext(g_ctx);
+    return true;
+}
+
+#ifdef _WIN32
 void srv_alloc(ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE* c, D3D12_GPU_DESCRIPTOR_HANDLE* g)
 {
     IM_ASSERT(!g_free.empty());
@@ -356,16 +384,8 @@ bool layer_ready(const rsx_overlay_frame* f)
 {
     if (g_failed) return false;
     ID3D12Device* dev = (ID3D12Device*)f->device;
-    if (!g_ctx) {
-        IMGUI_CHECKVERSION();
-        g_ctx = ImGui::CreateContext();
-        ImGui::SetCurrentContext(g_ctx);
-        ImGuiIO& io = ImGui::GetIO();
-        io.IniFilename = nullptr;
-        io.LogFilename = nullptr;
-        io.ConfigFlags |= ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoKeyboard;   /* shows, takes nothing */
-        style();
-        load_fonts(g_fonts);
+    if (!g_heap) {
+        if (!context_ready()) return false;
         D3D12_DESCRIPTOR_HEAP_DESC hd = {};
         hd.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
         hd.NumDescriptors = kSrvHeapSize;
@@ -377,7 +397,6 @@ bool layer_ready(const rsx_overlay_frame* f)
         }
         g_inc = dev->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
         for (int n = kSrvHeapSize; n > 0; n--) g_free.push_back(n - 1);
-        g_last = std::chrono::steady_clock::now();
     }
     ImGui::SetCurrentContext(g_ctx);
     if (g_fmt != (DXGI_FORMAT)f->format) {
@@ -401,6 +420,7 @@ bool layer_ready(const rsx_overlay_frame* f)
     }
     return true;
 }
+#endif   /* _WIN32: the Direct3D 12 heap and backend */
 
 /* `t` cut to at most `lines` lines of `wrap` pixels, an ellipsis at the end if it was cut */
 std::string fit(ImFont* font, float size, const std::string& t, float wrap, int lines)
@@ -602,24 +622,39 @@ void draw_dialog(ImDrawList* dl, float W, float H, const Dialog& d, float a)
 std::atomic<uint64_t> g_live_at{ 0 };   /* the last frame the layer could have drawn on */
 bool g_popups = true;
 
-void overlay_frame(const rsx_overlay_frame* f, void*)
+/* What this frame has to show. The one dod3_warmup_bar_wanted() of the
+ * frame; with nothing showing, nothing waiting and no read-out, false: no
+ * frame of ours at all (photo mode told it is idle). */
+struct Wants {
+    bool photo = false, toast = false, dialog = false, shaders = false;
+};
+bool overlay_wants(Wants* w)
 {
-    if (f->api != RSX_OVERLAY_D3D12 || !f->width || !f->height) return;
     if (!g_failed) g_live_at.store(dod3_now_us(), std::memory_order_relaxed);
-    const bool photo = dod3_photomode_ui_prepare();
-    bool toast = g_showing;
-    if (!toast) {
+#ifdef _WIN32
+    w->photo = dod3_photomode_ui_prepare();
+#endif
+    w->toast = g_showing;
+    if (!w->toast) {
         std::lock_guard<std::mutex> lk(g_mu);
-        toast = !g_queue.empty();
+        w->toast = !g_queue.empty();
     }
-    const bool dialog = dialog_pending();
-    const bool shaders = dod3_warmup_bar_wanted();
-    /* nothing showing, nothing waiting and no read-out: no frame of ours at all */
-    if (!toast && !photo && !g_perf && !dialog && !shaders) {
+    w->dialog = dialog_pending();
+    w->shaders = dod3_warmup_bar_wanted();
+    if (!w->toast && !w->photo && !g_perf && !w->dialog && !w->shaders) {
+#ifdef _WIN32
         dod3_photomode_ui_idle(g_ctx);
-        return;
+#endif
+        return false;
     }
-    if (!layer_ready(f)) return;
+    return true;
+}
+
+/* The frame's ImGui, from its clock to ImGui::Render: the renderer's own
+ * NewFrame (new_frame) just before ImGui's; then the backend draws
+ * ImGui::GetDrawData(). The context is current (context_ready). */
+void overlay_compose(const rsx_overlay_frame* f, const Wants& w, void (*new_frame)(void*), void* arg)
+{
     ImGuiIO& io = ImGui::GetIO();
     const auto now = std::chrono::steady_clock::now();
     float dt = std::chrono::duration<float>(now - g_last).count();
@@ -629,7 +664,9 @@ void overlay_frame(const rsx_overlay_frame* f, void*)
     g_clock += dt;
     io.DeltaTime = dt;
     io.DisplaySize = ImVec2((float)f->width, (float)f->height);
+#ifdef _WIN32
     dod3_photomode_ui_begin_frame(f, io);
+#endif
 
     if (!g_showing) {
         std::lock_guard<std::mutex> lk(g_mu);
@@ -641,13 +678,15 @@ void overlay_frame(const rsx_overlay_frame* f, void*)
             g_cur_tex = nullptr;
         }
     }
-    ImGui_ImplDX12_NewFrame();
+    new_frame(arg);
     ImGui::NewFrame();
+#ifdef _WIN32
     /* the photo mode's letterbox, grid and logo under everything else */
     dod3_photomode_ui_draw_background(ImGui::GetBackgroundDrawList(), io.DisplaySize.x, io.DisplaySize.y);
+#endif
     if (g_perf) draw_perf(ImGui::GetForegroundDrawList(), io.DisplaySize.y);
     /* the start's "Preparing shaders" under the rest */
-    if (shaders) dod3_warmup_bar_draw(g_fonts, io.DisplaySize.x, io.DisplaySize.y);
+    if (w.shaders) dod3_warmup_bar_draw(g_fonts, io.DisplaySize.x, io.DisplaySize.y);
     /* the game's dialog over the game, a pop-up over it */
     Dialog dlg;
     float dlg_in = 0;
@@ -666,16 +705,53 @@ void overlay_frame(const rsx_overlay_frame* f, void*)
         draw_toast(ImGui::GetForegroundDrawList(), io.DisplaySize.x, io.DisplaySize.y, std::clamp(in, 0.0f, 1.0f));
         if (t >= kIn + kHold + kOut) g_showing = false;   /* the next one, if any, from the next frame */
     }
+#ifdef _WIN32
     dod3_photomode_ui_draw_panel(g_fonts, io.DisplaySize.x, io.DisplaySize.y);
-
+#endif
     ImGui::Render();
+}
+
+#ifdef _WIN32
+void dx12_new_frame(void*) { ImGui_ImplDX12_NewFrame(); }
+void overlay_frame(const rsx_overlay_frame* f, void*)
+{
+    if (f->api != RSX_OVERLAY_D3D12 || !f->width || !f->height) return;
+    Wants w;
+    if (!overlay_wants(&w)) return;
+    if (!layer_ready(f)) return;
+    overlay_compose(f, w, dx12_new_frame, nullptr);
     ID3D12GraphicsCommandList* list = (ID3D12GraphicsCommandList*)f->list;
     list->SetDescriptorHeaps(1, &g_heap);
     ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), list);
 }
 #endif
+#endif   /* DOD3_OVERLAY_LAYER */
 
 }  // namespace
+
+#ifdef __APPLE__
+/* For overlay_metal.mm, on the presenting thread (one a process): the same
+ * steps as Direct3D 12's overlay_frame, the Metal backend's calls around them
+ * there. begin: is there anything to draw (and the context ready)? compose:
+ * the frame's ImGui, up to ImGui::Render. */
+namespace {
+Wants g_metal_wants;
+}
+bool dod3_overlay_metal_begin()
+{
+    g_metal_wants = Wants();
+    return overlay_wants(&g_metal_wants) && context_ready();
+}
+void dod3_overlay_metal_compose(const rsx_overlay_frame* f, void (*new_frame)(void*), void* arg)
+{
+    overlay_compose(f, g_metal_wants, new_frame, arg);
+}
+void dod3_overlay_metal_failed()
+{
+    g_failed = true;
+}
+void dod3_overlay_metal_frame(const rsx_overlay_frame* f, void* user);   /* overlay_metal.mm */
+#endif
 
 void dod3_overlay_install()
 {
@@ -683,12 +759,16 @@ void dod3_overlay_install()
     const bool popups = !(e && e[0] == '0');
     trophy_host_set_listener(on_unlock, popups ? (void*)1 : nullptr);
     msgdialog_host_set_listener(on_dialog, nullptr);
-#ifdef _WIN32
+#ifdef DOD3_OVERLAY_LAYER
     if (const char* p = getenv("DOD3_PERF_OVERLAY"))
         g_perf = !strcmp(p, "full") ? 2 : !strcmp(p, "fps") || !strcmp(p, "1") ? 1 : 0;
     /* always: a dialog of the game's may come at any time (a frame with
      * nothing to draw returns at once) */
+#ifdef _WIN32
     rsx_overlay_set(overlay_frame, nullptr);
+#else
+    rsx_overlay_set(dod3_overlay_metal_frame, nullptr);
+#endif
 #else
     /* Linux's Vulkan engine: the "Preparing shaders" bar (overlay_vulkan.cpp) */
     dod3_overlay_vulkan_install();
@@ -697,7 +777,7 @@ void dod3_overlay_install()
 
 bool dod3_overlay_live()
 {
-#ifdef _WIN32
+#ifdef DOD3_OVERLAY_LAYER
     const uint64_t at = g_live_at.load(std::memory_order_relaxed);
     return at && dod3_now_us() - at < 1000000;
 #else

@@ -496,11 +496,14 @@ elseif(APPLE)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/setup_shared.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/png.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/ui_mac.mm"
+        # the in-game layer over the Metal renderer's frames (src/ui/overlay.cpp composes it)
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/overlay_metal.mm"
         # the game as a folder for a console (the setup's "Prepare for PS5")
         "${CMAKE_CURRENT_SOURCE_DIR}/src/install/console_package.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/install/package_ps5.cpp"
         ${IMGUI_SOURCES})
     set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/ui_mac.mm"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/overlay_metal.mm"
                         "${IMGUI_DIR}/backends/imgui_impl_osx.mm"
                         "${IMGUI_DIR}/backends/imgui_impl_metal.mm"
                  APPEND PROPERTY COMPILE_OPTIONS "-fobjc-arc")
@@ -678,7 +681,7 @@ set(PORT_PATCH_SOURCES               # native replacements of the game's own cod
     src/patches/sysset.cpp)
 set(PORT_UI_SOURCES                  # the in-game settings pages
     src/ui/settings_menu.cpp
-    src/ui/overlay.cpp               # the in-game layer (ImGui over the frames): the trophy pop-ups
+    src/ui/overlay.cpp               # the in-game layer (ImGui over the frames, Direct3D 12 and Metal): the trophy pop-ups
     src/ui/overlay_vulkan.cpp        # ... on Linux's Vulkan engine: the "Preparing shaders" bar
     src/ui/photomode_ui.cpp          # ... and the photo mode's panel (Direct3D 12)
     src/ui/ini.cpp)                  # dod3.ini, edited in place (the pages' and the launcher's)

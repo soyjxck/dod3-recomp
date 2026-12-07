@@ -904,8 +904,8 @@ folder.
   `dod3.exe --check <file>` shows the same.
 - When the game itself shows a message, as the console's system would (a
   disc read error, say, which stops the game), it is drawn over the game
-  with Direct3D 12 and shown in a message box with Vulkan (Windows, Linux,
-  Android). On macOS and the PlayStation 5 it is not shown yet. Everywhere
+  with Direct3D 12 and on macOS, and shown in a message box with Vulkan
+  (Windows, Linux, Android). On the PlayStation 5 it is not shown yet. Everywhere
   dod3.log has it, in a line that begins with [msgdialog]. A disc read
   error means a file of the game could not be read: run the setup again
   with a whole copy of the game.
@@ -919,13 +919,12 @@ folder.
   macOS: M1 Pro; Linux: a Steam Deck, in Desktop Mode; Android: the Android
   Emulator only, never a real phone or tablet; PlayStation 5: one console,
   firmware 13.60). Reports from other hardware are welcome.
-- Trophy pop-ups show on Windows with Direct3D 12 only so far; on Vulkan,
-  macOS, Linux, Android and the PlayStation 5 the trophies are earned and
-  listed in the launcher without the pop-up. The upscalers, frame
-  generation, the performance overlay and the photo mode are Direct3D 12's
-  too.
+- Trophy pop-ups and the performance overlay show on Windows with Direct3D
+  12 and on macOS; on Vulkan, Linux, Android and the PlayStation 5 the
+  trophies are earned and listed in the launcher without the pop-up. The
+  upscalers, frame generation and the photo mode are Direct3D 12's.
 - The game's own messages (a disc read error, say) are written to dod3.log
-  but not shown on macOS and the PlayStation 5 yet.
+  but not shown on the PlayStation 5 yet.
 - Android has no touch controls in the game yet: a controller is needed.
 - DLSS at Native quality: shadows flickering was reported (issue #51) and
   has not been seen here yet. If you see it, say on the issue where, with

@@ -173,6 +173,8 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                          .label = TR_NOOP("Frame Generation"),
                          .desc = TR_NOOP("Shows a generated frame between each two the game draws: twice the frame rate shown."),
                          .choices = { { nullptr, TR_NOOP("Off") }, { "fsr", "FSR" } } });
+#endif
+#if defined(_WIN32) || defined(__APPLE__)   /* the in-game layer: Direct3D 12 and Metal */
     rows.push_back({ .key = "DOD3_PERF_OVERLAY",
                      .label = TR_NOOP("Performance Overlay"),
                      .desc = TR_NOOP("The frame rate at the top left of the game. Detailed adds the frame times."),

@@ -359,8 +359,9 @@ the screen each on or off, skipping the intro logos and movie, pausing or
 muting when the window is in the background, keyboard and mouse,
 third-party pads through the community's mapping list,
 quitting to the desktop from the title menu and in play, trophies (their list in the
-launcher and, on Windows, a pop-up as you earn one), cheats, the
-button prompts of the pad you hold, and a frame-rate read-out (Windows) --
+launcher and, on Windows and macOS, a pop-up as you earn one), cheats, the
+button prompts of the pad you hold, and a frame-rate read-out (Windows and
+macOS) --
 set in the launcher, or in a PC Graphics
 and a System Settings page added to the game's own Settings menu (HDR and
 the blood on the screen join its Visual Settings). F5 is a free camera, in play and
@@ -378,12 +379,13 @@ by RecompLauncher, the game's trophies count as its Recomp Achievements.
 Known issues: the game has been tested on few machines; the Android version
 has only run in the Android Emulator; at 16:10, 21:9 and 32:9 some of the
 HUD is still out of place; nothing has been tested above 120 fps; the
-upscalers, frame generation, the trophy pop-ups, the frame-rate read-out
-and the photo mode need Direct3D 12, so Vulkan, Linux, macOS, Android and
-the PlayStation 5 do without them; and the game's own messages (a disc read
-error, say) are drawn on screen with Direct3D 12 and shown in a message box
-with Vulkan on Windows, Linux and Android, but on macOS and the PlayStation 5
-only written to `dod3.log`. Each release's notes list the rest.
+upscalers, frame generation and the photo mode need Direct3D 12, so Vulkan,
+Linux, macOS, Android and the PlayStation 5 do without them (the trophy
+pop-ups and the frame-rate read-out are on macOS too); and the game's own
+messages (a disc read error, say) are drawn on screen with Direct3D 12 and
+on macOS, and shown in a message box
+with Vulkan on Windows, Linux and Android, but on the PlayStation 5 only
+written to `dod3.log`. Each release's notes list the rest.
 
 ## How it fits together
 
