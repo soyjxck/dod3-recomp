@@ -311,7 +311,8 @@ way:
   the steps of the start-up, timed from the process's launch; when packages
   became pending and when the last was done, with the frames between, the
   longest of them, and how many of the loader's reads took the native path
-  (`DOD3_ARCHIVE_NATIVE`); and every frame over 100 ms, a blocking load's. With
+  (`DOD3_ARCHIVE_NATIVE`); and every frame over 100 ms, a blocking load's. `DOD3_SLOW_FRAME_MS=<n>`
+  reports frames over n ms instead (a hitch in play is 35-90 ms). With
   `DOD3_PROF` and `DOD3_PROF_TREE` each such frame gets `[slow-frame]` lines,
   what the matched threads did in it, and on macOS each load is a report
   window of its own.
@@ -423,6 +424,15 @@ as a loop over its blocks again, not straight-line code, as before 0.7.2:
 the translucent materials' programs, which in that form drew fire, smoke,
 blood and dust in solid cyan, white, blue and magenta on Intel graphics
 under Direct3D 12, issue #41).
+
+On by default where the renderer has `submit_fenced` (Metal): `RSX_QUERY_ASYNC` (0 waits at the fence as before; the label of a fence that follows
+occlusion queries is held back until the GPU is past the queries and their
+counts are written, and lands from the backend's completion, while the walker
+goes on; any later label, semaphore, reference or flip waits for it to land,
+so the title sees them in FIFO order. Metal only for now: a backend with
+`submit_fenced`. Chapter 5's "One", uncapped on an M1 Pro: 78 fps against 73,
+frames over 25 ms 9.7 per 1000 against 22.2; the chapter 1 battle at 60 fps:
+3.0 against 10.1. `DOD3_AB=queryasync` switches it in a run).
 
 Off unless asked for: `RSX_ENCODE_THREAD=1` (Direct3D 12: the command lists
 encoded and submitted on a thread of their own while the walker goes on; not

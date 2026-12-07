@@ -1219,6 +1219,9 @@ static void* cpu_watch(void*)
  *            end of a drain pass only
  *   querysync  the GPU round trip for occlusion counts before their fence
  *            lands / the fence at once (RSX_QUERY_NOSYNC: objects flicker)
+ *   queryasync  the query fence's label held back until the GPU is past the
+ *            queries while the walker goes on / the walker waits there
+ *            (RSX_QUERY_ASYNC)
  *   jcpar    SPURS job chains: jobs on 4 pool workers / one after another
  *            on the calling thread (SPURS_JC_PAR)
  *   mstwin   MSAA: snapshots read the multisampled twin and passes without
@@ -1342,6 +1345,8 @@ static void ab_rsdepth(int on) { g_rsx_reshade_depth = on; }
  * (DOD3_CRT_FMA3=0 does the same from the start). */
 static void ab_crtfma3(int on) { _set_FMA3_enable(on); }
 #endif
+extern "C" int g_rsx_query_async;            /* rsx_draw_engine.c: RSX_QUERY_ASYNC */
+static void ab_queryasync(int on) { g_rsx_query_async = on; }
 static void ab_none(int) {}
 static const struct {
     const char* name;
@@ -1372,6 +1377,7 @@ static const struct {
 #if defined(_WIN32) || defined(__APPLE__)
     { "aniso", ab_aniso },
 #endif
+    { "queryasync", ab_queryasync },
 #ifdef DOD3_DECOMP
     { "decomp", ab_decomp },
 #endif
