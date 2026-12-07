@@ -2553,6 +2553,24 @@ msgstr ""
 msgid "Show Hidden"
 msgstr ""
 
+#. the mark between groups of three digits in a count ("2,031"): a comma in English, a full stop or a space in many languages.
+#: src/ui/warmup_bar.cpp
+msgctxt "digit grouping"
+msgid ","
+msgstr ""
+
+#: src/ui/warmup_bar.cpp
+msgid "Preparing shaders"
+msgstr ""
+
+#: src/ui/warmup_bar.cpp
+msgid "Esc to skip"
+msgstr ""
+
+#: src/ui/warmup_bar.cpp
+msgid "Preparing shaders: {1} / {2}"
+msgstr ""
+
 #: src/ui/wizard.cpp
 msgid "The folder that holds PS3_GAME, or a mod's folder"
 msgstr ""

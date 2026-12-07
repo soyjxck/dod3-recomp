@@ -20,6 +20,10 @@
  * second's presents), =full adds the frame time, the longest of the last 180
  * frames and their graph (the line is 16.7 ms).
  *
+ * And the "Preparing shaders" bar at the bottom left while the renderer
+ * builds its pipeline list at start-up (ui/warmup_bar.h; DOD3_SHADER_BAR=0
+ * leaves it out).
+ *
  * And the game's message dialogs (ps3recomp msgdialog_host.h), which the
  * console's system software draws and the HLE only answers: each is logged
  * ([msgdialog]) and drawn in the middle of the window. One without buttons

@@ -28,6 +28,7 @@
 #ifdef _WIN32
 #include "ui/look.h"
 #include "ui/photomode_ui.h"
+#include "ui/warmup_bar.h"
 #include "backends/imgui_impl_dx12.h"
 #include "rsx_draw_engine.h"   /* rsx_overlay_set */
 #include "util.h"
@@ -611,8 +612,9 @@ void overlay_frame(const rsx_overlay_frame* f, void*)
         toast = !g_queue.empty();
     }
     const bool dialog = dialog_pending();
+    const bool shaders = dod3_warmup_bar_wanted();
     /* nothing showing, nothing waiting and no read-out: no frame of ours at all */
-    if (!toast && !photo && !g_perf && !dialog) {
+    if (!toast && !photo && !g_perf && !dialog && !shaders) {
         dod3_photomode_ui_idle(g_ctx);
         return;
     }
@@ -643,6 +645,8 @@ void overlay_frame(const rsx_overlay_frame* f, void*)
     /* the photo mode's letterbox, grid and logo under everything else */
     dod3_photomode_ui_draw_background(ImGui::GetBackgroundDrawList(), io.DisplaySize.x, io.DisplaySize.y);
     if (g_perf) draw_perf(ImGui::GetForegroundDrawList(), io.DisplaySize.y);
+    /* the start's "Preparing shaders" under the rest */
+    if (shaders) dod3_warmup_bar_draw(g_fonts, io.DisplaySize.x, io.DisplaySize.y);
     /* the game's dialog over the game, a pop-up over it */
     Dialog dlg;
     float dlg_in = 0;

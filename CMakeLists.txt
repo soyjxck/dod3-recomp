@@ -566,6 +566,9 @@ if(WIN32 OR APPLE OR DOD3_LINUX OR DOD3_HOST_CONSOLE)
     elseif(NOT DOD3_HOST_CONSOLE)
         list(APPEND SETUP_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/os/device_desktop.cpp")
     endif()
+    # the "Preparing shaders" bar, which each platform's in-game layer draws
+    # (src/ui/warmup_bar.h); the keyboard's Escape skips it (src/input/kbm.cpp)
+    list(APPEND SETUP_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/warmup_bar.cpp")
 endif()
 # The retail PKG key, read from the submodule's tools/pkg_extract.py
 # (PS3_GPKG_KEY) into a header in the build tree: this repository carries no

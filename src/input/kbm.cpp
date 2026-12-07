@@ -44,8 +44,19 @@
  * Option key, and CapsLock cannot be bound (it reports its lock, not the
  * key).
  *
+ * While the "Preparing shaders" bar is on the screen (ui/warmup_bar.h),
+ * Escape skips what it waits for, and that press is the bar's: not Start
+ * until the key is let go.
+ *
  *   DOD3_KEYBOARD=0   the toolkit's built-in keys instead (no mouse)
  *   DOD3_KBM_LOG=1    a line whenever what the keys hold changes
+ *   DOD3_KBM_FILE=<path>   tests: keys pressed through a file, as the pad's
+ *                     PAD_FILE presses buttons. A line of key names as
+ *                     dod3.ini writes them, and "#<polls>" for how long
+ *                     (40 pad polls when not given): "Esc #10". The file is
+ *                     emptied when its keys are taken; they count whether
+ *                     or not the window is in front, so a test needs
+ *                     neither the focus nor the system's keyboard.
  */
 #include <algorithm>
 #include <stdint.h>
@@ -59,6 +70,7 @@
 #include "input/kbm.h"
 #include "photomode/photomode.h"
 #include "rsx_host_mouse.h"
+#include "ui/warmup_bar.h"
 #include "util.h"
 
 #if defined(_WIN32) || defined(__APPLE__) || defined(PS3RECOMP_VULKAN_ENGINE_SDL)
@@ -337,9 +349,69 @@ void parse(int b, const char* list)
  * menu scrolls by itself, in every run until the key is pressed again. */
 std::vector<int> s_stale;
 bool s_front;   /* the window was in front at the last poll */
+bool s_focused;   /* it is now: the system's keys are read */
+
+/* DOD3_KBM_FILE's keys, held for so many more polls */
+std::string s_file;
+std::vector<int> s_file_keys;
+int s_file_polls;
+uint64_t s_file_read_at;
+
+/* Escape, for the "Preparing shaders" bar: held at the last poll, and the
+ * bar's (not Start) until it is let go */
+int s_esc = kNoSuchKey;
+bool s_esc_was, s_esc_bar;
+
+/* The file read for keys (at most every 30 ms), or a poll of those it gave
+ * counted off. */
+void file_poll(uint64_t now)
+{
+    if (s_file.empty()) return;
+    if (s_file_polls > 0) {
+        if (--s_file_polls == 0) s_file_keys.clear();
+        return;
+    }
+    if (now - s_file_read_at < 30000) return;
+    s_file_read_at = now;
+    FILE* f = fopen(s_file.c_str(), "rb");
+    if (!f) return;
+    char line[256] = "";
+    const bool got = fgets(line, sizeof line, f) != nullptr;
+    fclose(f);
+    if (!got) return;
+    std::vector<int> keys;
+    int polls = 40;
+    std::string word, names;
+    for (const char* p = line;; p++) {
+        if (*p && *p != ',' && *p != ' ' && *p != '\t' && *p != '\r' && *p != '\n') {
+            word += *p;
+            continue;
+        }
+        if (word.size() > 1 && word[0] == '#') {
+            polls = (std::max)(1, atoi(word.c_str() + 1));
+        } else if (!word.empty()) {
+            Key k;
+            if (lookup(word, k) && k.vk != kNoSuchKey && k.vk != kWheelUp && k.vk != kWheelDown) {
+                keys.push_back(k.vk);
+                names += (names.empty() ? "" : " ") + k.name;
+            } else {
+                fprintf(stderr, "[keyboard] DOD3_KBM_FILE: \"%s\" is not a key that can be held\n", word.c_str());
+            }
+        }
+        word.clear();
+        if (!*p) break;
+    }
+    if (keys.empty()) return;
+    s_file_keys = keys;
+    s_file_polls = polls;
+    if (FILE* w = fopen(s_file.c_str(), "wb")) fclose(w);
+    fprintf(stderr, "[keyboard] DOD3_KBM_FILE: %s held for %d polls\n", names.c_str(), polls);
+}
 
 bool held(int vk)
 {
+    if (std::find(s_file_keys.begin(), s_file_keys.end(), vk) != s_file_keys.end()) return true;
+    if (!s_focused) return false;
     const bool is = key_held(vk);
     const auto it = std::find(s_stale.begin(), s_stale.end(), vk);
     if (it == s_stale.end()) return is;
@@ -369,8 +441,13 @@ bool mouse_button(int vk)
 }
 
 /* The photo mode's own keys, and the mouse's buttons while its panel has the
- * mouse: not the game's, also with Player Control on. */
-bool taken(int vk) { return dod3_photomode_owns_key(vk) || (mouse_button(vk) && dod3_freecam_cursor_free()); }
+ * mouse: not the game's, also with Player Control on. Nor is Escape while
+ * the shaders' bar has it. */
+bool taken(int vk)
+{
+    return dod3_photomode_owns_key(vk) || (mouse_button(vk) && dod3_freecam_cursor_free()) ||
+           (s_esc_bar && vk == s_esc);
+}
 
 bool down(int b, uint64_t now)
 {
@@ -398,19 +475,28 @@ void stick(bool up, bool dn, bool lf, bool rt, uint8_t& x, uint8_t& y)
 int host_input(void*, int focused, CellPadHostInput* out)
 {
     const uint64_t now = dod3_now_us();
+    file_poll(now);
+    s_focused = focused != 0;
     if (!focused) {   /* keys held while another window is in front are not ours */
         s_front = false;
         rsx_host_mouse_take_wheel();   /* and neither are its notches */
-        return 0;
-    }
-    if (!s_front) {
+        if (s_file_keys.empty()) return 0;   /* a test's keys from the file still count */
+    } else if (!s_front) {
         s_front = true;
         note_stale();
     }
     if (dod3_freecam_has_input()) return 0;   /* the free camera's keys and wheel: none reach the game */
-    const int wheel = dod3_freecam_cursor_free() ? 0 : rsx_host_mouse_take_wheel();   /* the photo panel's */
+    /* the wheel: the photo panel's while it has the cursor, nobody's out of focus (taken above) */
+    const int wheel = !focused || dod3_freecam_cursor_free() ? 0 : rsx_host_mouse_take_wheel();
     if (wheel > 0) s_wheel_until[0] = now + 70000;
     if (wheel < 0) s_wheel_until[1] = now + 70000;
+    /* Escape pressed while the shaders' bar is up: the bar's until let go */
+    const bool esc = s_esc != kNoSuchKey && held(s_esc);
+    if (!esc)
+        s_esc_bar = false;
+    else if (!s_esc_was && dod3_warmup_bar_escape())
+        s_esc_bar = true;
+    s_esc_was = esc;
 
     bool on[kBinds];
     bool any = false;
@@ -480,6 +566,9 @@ void dod3_kbm_install()
     }
     if (const char* e = getenv("DOD3_MOUSE")) s_mouse_look = strcmp(e, "0") != 0;
     s_log = getenv("DOD3_KBM_LOG") != nullptr;
+    Key esc;
+    if (lookup("Esc", esc)) s_esc = esc.vk;
+    if (const char* e = getenv("DOD3_KBM_FILE")) s_file = e;
     s_installed = true;
     cellPad_set_host_input(host_input, nullptr);
     rsx_host_window_escape_closes(0);

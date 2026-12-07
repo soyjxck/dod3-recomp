@@ -241,7 +241,23 @@ SPIR-V). What this game needed from the engine:
   and builds the states before they are needed; a player's sessions add what
   the list missed. `tools/shader_cache.py` builds the
   bytecode cache from shader dumps (`PS3RECOMP_SHADER_DUMP`) and checks and
-  merges lists.
+  merges lists. The builders themselves find the cache's programs (each
+  file's header names its checksum), reading the files in parallel: on a
+  first start every file's first open is slow, an antivirus reading it,
+  and the 1,717 read one after another by the thread that starts the
+  engine had kept the window black for 6 to 8 s (the first picture at
+  8.2-8.9 s after the start; read by the builders, 0.8 to 1.0 s, the first
+  picture at 2.4-2.6 s). The engine reports its progress through the
+  toolkit's `rsx_warmup.h`, and the host overlay draws it as a "Preparing
+  shaders" bar (`src/ui/warmup_bar.cpp`) once the builds have gone on for
+  0.75 s and more than a second is left at their pace: with the driver's
+  own cache cold the warm-up takes about 8 s at the start, and the bar is
+  up over the black frames, the "Now Loading..." and the
+  downloadable-content check; with it warm (1.6 s on a first start, 0.7 s
+  after) there is no bar. Esc skips the rest (`DOD3_SHADER_BAR=0` leaves
+  the bar out). The bar's drawing uses only ImGui and the launcher's look,
+  so another platform's layer, or its launcher's footer (the compact form),
+  draws the same.
 - **The cache made again without playing**: both lists above hold what the
   decompilers made, so a decompiler change leaves them stale. The draw
   engine also records what the game gave -- each pipeline's programs and
@@ -378,7 +394,8 @@ SPIR-V). What this game needed from the engine:
 - **A host overlay** (`rsx_overlay_set`): the port's own layer over each
   presented frame, drawn with the backend's objects after the frame is in
   the window (D3D12 so far): the trophy pop-ups, the performance read-out
-  (`DOD3_PERF_OVERLAY`), the photo mode's panel, and the game's message
+  (`DOD3_PERF_OVERLAY`), the "Preparing shaders" bar, the photo mode's
+  panel, and the game's message
   dialogs, which the console's system software draws and the HLE only
   answers (`msgdialog_host.h`; the game's disc read error is one, a dialog
   without buttons that stays). Each is logged as a `[msgdialog]` line;

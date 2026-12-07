@@ -171,6 +171,16 @@ run before as `dod3.before.log` ([CONSOLES.md](CONSOLES.md)).
   library in use, with its version and sizes, and say why one was refused.
 - `DOD3_PERF_OVERLAY=fps|full`: the frame-rate read-out players have
   (PLAYING.md), drawn by the host overlay (`src/ui/overlay.cpp`).
+- `DOD3_SHADER_BAR=0`: no "Preparing shaders" bar (`src/ui/warmup_bar.cpp`,
+  over the toolkit's `rsx_warmup.h`). Its `[shaders]` lines say when it
+  came, how far the build had got, and when it ended or Esc skipped it; the
+  engine's `pipeline list:` lines give the warm-up's own time and, after a
+  skip, where it stopped; `DOD3_SHADER_BAR_LOG=1` adds a line a frame (its
+  phase and fade) from the warm-up's first sighting until the bar is over.
+  `DOD3_KBM_FILE=<path>` presses keys through a
+  file without the window's focus, for tests (`src/input/kbm.cpp`): a line
+  such as `Esc #10` holds Esc for ten pad polls; the file is emptied when
+  read. The pad's host input has to be on for it (no `PAD_NO_HOST`).
 - `RSX_FP_OVERRIDE_DIR=<dir>`: fragment programs drawn from `<dir>/<fp-struct>.hlsl`
   where such a file exists (the game sets it to `shaders/override` when
   Post-Processing Quality is High or HDR is on at start);
