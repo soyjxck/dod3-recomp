@@ -908,7 +908,7 @@ msgstr "Это устройство"
 
 #: src/os/console/setup_console.cpp
 msgid "A console writes slowly after the first gigabyte: installing the whole game here can take hours. Keep the console on until it is done."
-msgstr ""
+msgstr "После первого гигабайта консоль записывает медленно: установка всей игры здесь может занять несколько часов. Не выключайте консоль до окончания."
 
 #: src/os/device_desktop.cpp
 msgid "SD card ({1})"
