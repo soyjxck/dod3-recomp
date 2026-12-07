@@ -379,13 +379,12 @@ bool dod3_table_hash_file(const fs::path& file)
 bool dod3_menu_patch_prepare()
 {
     if (getenv("PS3_VFS_OVERLAY")) return false;   /* someone else's overlay (tools/menu_patch.py tests) */
-    const char* r = getenv("PS3_VFS_ROOT");
-    if (!r || !*r) return false;
-    const fs::path root(r);
+    const fs::path root = dod3::env_path("PS3_VFS_ROOT");
+    if (root.empty()) return false;
     /* beside the game tree; a console, whose game tree may be read-only, names
      * a folder of its data instead (src/os/console/setup_console.cpp) */
-    const char* named = getenv("DOD3_MENU_OVERLAY_DIR");
-    const fs::path ov = named && *named                 ? fs::u8path(named)
+    const fs::path named = dod3::env_path("DOD3_MENU_OVERLAY_DIR");
+    const fs::path ov = !named.empty()               ? named
                         : root.parent_path().empty() ? fs::path(MENU_OVERLAY)
                                                      : root.parent_path() / MENU_OVERLAY;
     const fs::path stamp = ov / "menu_patch.stamp";

@@ -234,8 +234,8 @@ void dod3_mods_prepare()
     const char* r = getenv("PS3_VFS_ROOT");
     if (!r || !*r) return;
     std::error_code ec;
-    const fs::path root = fs::u8path(r);
-    s_root = upper_slash(r);
+    const fs::path root = dod3::env_path("PS3_VFS_ROOT");
+    s_root = upper_slash(r);   /* as the runtime spells it (getenv's): the paths the hook is given start so */
     while (!s_root.empty() && s_root.back() == '/') s_root.pop_back();
 
     const fs::path mods = root.parent_path() / "mods";

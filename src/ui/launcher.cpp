@@ -74,7 +74,7 @@
 #include <map>
 #include <memory>
 
-const char* dod3_settings_path_now();   /* main.cpp: the dod3.ini the game will read */
+const char* dod3_settings_path_now();   /* main.cpp: the dod3.ini the game will read (UTF-8) */
 
 namespace dod3setup {
 
@@ -1818,7 +1818,7 @@ bool launcher_wanted(bool key_held)
 {
     if (key_held) return true;
     if (const char* e = getenv("DOD3_LAUNCHER")) return strcmp(e, "0") != 0;
-    const auto kv = dod3::ini_read(fs::path(dod3_settings_path_now()));
+    const auto kv = dod3::ini_read(fs::u8path(dod3_settings_path_now()));
     const auto it = kv.find("DOD3_LAUNCHER");
     return it == kv.end() || it->second != "0";
 }
@@ -1830,7 +1830,7 @@ int run_launcher(const fs::path& base)
     Launcher L;
     look::load_fonts(L.F);
     L.base = base;
-    L.ini = fs::path(dod3_settings_path_now());
+    L.ini = fs::u8path(dod3_settings_path_now());
     L.art = look::load_art(base);
     L.refresh();
     L.trophies.start(base);

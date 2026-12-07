@@ -84,7 +84,7 @@
 #include <vector>
 
 extern "C" void ppu_register_function(uint64_t addr, void (*fn)(ppu_context*));
-const char* dod3_settings_path();   /* main.cpp: the dod3.ini read at boot, or the one to create */
+const char* dod3_settings_path();   /* main.cpp: the dod3.ini read at boot, or the one to create (UTF-8) */
 extern "C" void rsx_present_set_screen_aspect(float aspect);    /* rsx_draw_engine.h */
 extern "C" float rsx_present_window_aspect(void);
 void dod3_hud_aspect(int phase, uint32_t canvas, bool on);       /* src/patches/hud_aspect.cpp */
@@ -897,7 +897,7 @@ bool menu_text(int i, std::string& out)
 /* dod3.ini, edited in place (src/ui/ini.cpp) */
 void write_ini(const std::vector<std::pair<std::string, const char*>>& kv)
 {
-    dod3::ini_write(std::filesystem::path(dod3_settings_path()), kv);   /* the narrow path main.cpp opened */
+    dod3::ini_write(std::filesystem::u8path(dod3_settings_path()), kv);   /* the file main.cpp found */
 }
 
 void apply()

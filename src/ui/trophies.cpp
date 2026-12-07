@@ -101,8 +101,7 @@ struct TrophiesState {
         TrophyPack* pk = trophy_pack_load(trp, TROPHY_LANG_ENGLISH_US);
         if (!pk) return;
         fs::path dir = base / "gamedata" / "trophies";
-        if (const char* g = getenv("PS3_GAMEDATA_ROOT"))
-            if (*g) dir = fs::u8path(g) / "trophies";
+        if (const fs::path g = dod3::env_path("PS3_GAMEDATA_ROOT"); !g.empty()) dir = g / "trophies";
         char json[1024];
         trophy_unlocks_path(dod3::utf8(dir).c_str(), pk->np_comm_id, json, sizeof json);
         trophy_unlocks_load(json, &u);

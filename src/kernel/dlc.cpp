@@ -108,6 +108,6 @@ bool dod3setup::dlc_write_jpv_lists(const fs::path& game_root, bool force)
  * copied in by hand). */
 void dod3_dlc_prepare()
 {
-    const char* r = getenv("PS3_VFS_ROOT");
-    if (r && *r) dod3setup::dlc_write_jpv_lists(fs::path(r), false);
+    const fs::path root = dod3::env_path("PS3_VFS_ROOT");
+    if (!root.empty()) dod3setup::dlc_write_jpv_lists(root, false);
 }

@@ -27,12 +27,35 @@ extern "C" uint64_t dod3_now_us(void)
 #endif
 }
 
+#ifdef _WIN32
+/* UTF-8 as UTF-16; false if `s` is not UTF-8 */
+static bool wide_utf8(const char* s, std::wstring* out)
+{
+    const int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s, -1, nullptr, 0);
+    if (n <= 0) return false;
+    out->resize((size_t)n);
+    MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s, -1, out->data(), n);
+    out->resize((size_t)n - 1);
+    return true;
+}
+#endif
+
 extern "C" int dod3_setenv(const char* name, const char* value, int overwrite)
 {
 #ifdef _WIN32
     /* the CRT's _putenv_s: getenv, and so the runtime, sees it */
     if (!overwrite && getenv(name)) return 0;
-    return _putenv_s(name, value) ? -1 : 0;
+    if (_putenv_s(name, value)) return -1;
+    /* _putenv_s sets the process's environment too, as the ANSI code page
+     * reads the bytes. A UTF-8 value (a path in dod3.ini) is set there as the
+     * text it is, which dod3::env_path reads; getenv keeps the bytes. */
+    for (const char* c = value; *c; c++)
+        if ((unsigned char)*c >= 0x80) {
+            std::wstring wn, wv;
+            if (wide_utf8(name, &wn) && wide_utf8(value, &wv)) SetEnvironmentVariableW(wn.c_str(), wv.c_str());
+            break;
+        }
+    return 0;
 #else
     return setenv(name, value, overwrite);
 #endif
@@ -55,6 +78,44 @@ FILE* dod3::open_file(const std::filesystem::path& p, const char* mode)
     return _wfopen(p.c_str(), m);
 #else
     return fopen(p.c_str(), mode);
+#endif
+}
+
+std::filesystem::path dod3::exe_path()
+{
+#ifdef _WIN32
+    std::wstring w(MAX_PATH, L'\0');
+    while (w.size() <= 32768) {
+        const DWORD n = GetModuleFileNameW(nullptr, w.data(), (DWORD)w.size());
+        if (n == 0) return {};
+        if (n < w.size()) {
+            w.resize(n);
+            return std::filesystem::path(w);
+        }
+        w.resize(w.size() * 2);   /* cut short: a longer one */
+    }
+#endif
+    return {};
+}
+
+std::filesystem::path dod3::env_path(const char* name)
+{
+#ifdef _WIN32
+    std::wstring wn, v(MAX_PATH, L'\0');
+    if (!wide_utf8(name, &wn)) return {};
+    for (int i = 0; i < 4; i++) {
+        const DWORD n = GetEnvironmentVariableW(wn.c_str(), v.data(), (DWORD)v.size());
+        if (n == 0) return {};   /* unset or empty */
+        if (n < v.size()) {
+            v.resize(n);
+            return std::filesystem::path(v);
+        }
+        v.resize(n);   /* the size it needs */
+    }
+    return {};
+#else
+    const char* v = getenv(name);
+    return v && *v ? std::filesystem::u8path(v) : std::filesystem::path();
 #endif
 }
 

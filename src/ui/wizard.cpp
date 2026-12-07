@@ -63,7 +63,7 @@
 #include <thread>
 #include <utility>
 
-const char* dod3_settings_path_now();   /* main.cpp: the dod3.ini the game will read */
+const char* dod3_settings_path_now();   /* main.cpp: the dod3.ini the game will read (UTF-8) */
 
 namespace dod3setup {
 
@@ -1318,12 +1318,12 @@ int run_installer(const fs::path& base)
     look::load_fonts(w.F);
     w.base = base;
     w.ps5_parent = base / "ps5";   /* the install's own drive: hard links */
-    if (const char* p = getenv("DOD3_SETUP_PS5_DIR")) w.ps5_parent = fs::u8path(p);
+    if (const fs::path p = dod3::env_path("DOD3_SETUP_PS5_DIR"); !p.empty()) w.ps5_parent = p;
     {   /* the port's PS5 folder, if it was unpacked into the install */
         std::error_code ec;
         if (fs::exists(base / "PPSA93100" / "eboot.bin", ec)) w.ps5_port = base / "PPSA93100";
     }
-    if (const char* p = getenv("DOD3_SETUP_PS5_PORT")) w.ps5_port = fs::u8path(p);
+    if (const fs::path p = dod3::env_path("DOD3_SETUP_PS5_PORT"); !p.empty()) w.ps5_port = p;
     if (const char* p = getenv("DOD3_SETUP_PAGE"); p && !strcmp(p, "ps5")) w.go(Page::Ps5);
     w.art = look::load_art(base);
     if (const char* a = getenv("DOD3_SETUP_AUTO")) w.tests.auto_left = atoi(a);
@@ -1334,7 +1334,7 @@ int run_installer(const fs::path& base)
     for (const std::string& f : env_list("DOD3_SETUP_ADD", '|')) paths.push_back(fs::u8path(f));
     w.add(paths);
     w.have = installed(base);
-    w.ask.start(fs::path(dod3_settings_path_now()));
+    w.ask.start(fs::u8path(dod3_settings_path_now()));
     {   /* the keys this install was made with, if any */
         Keys k;
         std::string err;

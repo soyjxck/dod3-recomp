@@ -169,6 +169,37 @@ static std::string content_path(const char* rel)
 #endif
 }
 
+#ifdef _WIN32
+/* A path handed to the runtime (an environment variable it reads), whose file
+ * calls take narrow names in the ANSI code page, where the port keeps paths
+ * as UTF-8: relative to the current folder when it is in there (the release
+ * layout's current folder is the executable's), else as the code page spells
+ * it, else its short (8.3) name; as it is when none of them can be spelled. */
+static std::string runtime_path(const std::string& utf8)
+{
+    namespace fs = std::filesystem;
+    const fs::path p = fs::u8path(utf8);
+    std::error_code ec;
+    std::vector<std::wstring> ways;
+    const fs::path rel = fs::proximate(p, ec);
+    if (!ec && !rel.empty() && *rel.begin() != "..") ways.push_back(rel.native());
+    ways.push_back(p.native());
+    wchar_t s[MAX_PATH];
+    const DWORD n = GetShortPathNameW(p.c_str(), s, MAX_PATH);
+    if (n > 0 && n < MAX_PATH) ways.emplace_back(s, n);
+    for (const std::wstring& w : ways) {
+        BOOL lossy = FALSE;
+        const int k =
+            WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, w.data(), (int)w.size(), nullptr, 0, nullptr, &lossy);
+        if (k <= 0 || lossy) continue;   /* (a UTF-8 code page takes no such flag: the path as it is) */
+        std::string out((size_t)k, '\0');
+        WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, w.data(), (int)w.size(), out.data(), k, nullptr, nullptr);
+        return out;
+    }
+    return utf8;
+}
+#endif
+
 void dod3_settings_menu_install();  /* src/ui/settings_menu.cpp: the Graphics Settings page */
 void dod3_hud_aspect_install();     /* src/patches/hud_aspect.cpp */
 extern "C" void rsx_view_constants_set(int first, int translation);   /* ps3recomp rsx_draw_engine.h */
@@ -2051,12 +2082,13 @@ static const char kCpuMsg[] =
 static void x86_level_log(void)
 {
 #ifdef _WIN32
-    char path[MAX_PATH];
-    DWORD n = GetModuleFileNameA(NULL, path, MAX_PATH);
-    while (n > 0 && path[n - 1] != '\\' && path[n - 1] != '/') n--;
+    wchar_t path[MAX_PATH];
+    DWORD n = GetModuleFileNameW(NULL, path, MAX_PATH);
+    if (n >= MAX_PATH) return;
+    while (n > 0 && path[n - 1] != L'\\' && path[n - 1] != L'/') n--;
     if (n == 0 || n + 9 > MAX_PATH) return;
-    memcpy(path + n, "dod3.log", 9);
-    HANDLE h = CreateFileA(path, FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    memcpy(path + n, L"dod3.log", 9 * sizeof(wchar_t));
+    HANDLE h = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (h == INVALID_HANDLE_VALUE) return;
     DWORD w;
     WriteFile(h, kCpuMsg, (DWORD)strlen(kCpuMsg), &w, NULL);
@@ -2114,12 +2146,13 @@ __attribute__((constructor(101))) static void x86_level_gate_ctor(void) { x86_le
  * so the file is the friendly spelling of the same thing, and a variable set
  * in the environment wins over the file (the benchmark and test scripts set
  * theirs that way). Looked for beside the executable, then in the current
- * directory. */
+ * directory. Both paths are UTF-8, on Windows too (std::filesystem::u8path
+ * reads them). */
 static std::string s_settings_path = "dod3.ini";
 /* The file read at boot, else the one beside the executable: where the
  * Graphics Settings page (src/ui/settings_menu.cpp) saves. */
 const char* dod3_settings_path() { return s_settings_path.c_str(); }
-static std::string s_exe_path;   /* argv[0], set first thing in main */
+static std::string s_exe_path;   /* the executable (Windows: its own path; else argv[0]), set in main */
 
 /* Which file that is, found now: beside the executable, else in the current
  * directory; with neither, the one beside the executable. */
@@ -2134,7 +2167,7 @@ static void find_settings_file()
 #endif
     for (const std::string& p : { beside, elsewhere })
         if (!p.empty())
-            if (FILE* f = fopen(p.c_str(), "r")) {
+            if (FILE* f = dod3::open_file(std::filesystem::u8path(p), "r")) {
                 fclose(f);
                 s_settings_path = p;
                 return;
@@ -2177,7 +2210,7 @@ static void load_settings_file()
 {
     find_settings_file();
     int applied = 0;
-    for (const auto& [key, value] : dod3::ini_read(std::filesystem::path(s_settings_path)))
+    for (const auto& [key, value] : dod3::ini_read(std::filesystem::u8path(s_settings_path)))
         if (!getenv(key.c_str())) {   /* the environment wins */
             dod3_setenv(key.c_str(), value.c_str(), 1);
             applied++;
@@ -2410,17 +2443,28 @@ int main(int argc, char** argv)
                 install_files.push_back(files[i]);
         }
         /* DOD3_INSTALL_BASE: somewhere else (tests) */
-        const char* tb = getenv("DOD3_INSTALL_BASE");
-        return dod3setup::install_files_cli(tb && *tb ? std::filesystem::u8path(tb) : base, install_files, keys);
+        const std::filesystem::path tb = dod3::env_path("DOD3_INSTALL_BASE");
+        return dod3setup::install_files_cli(tb.empty() ? base : tb, install_files, keys);
     }
     const bool force_setup = argc >= 2 && !strcmp(argv[1], "--setup");
-    if (argv[0]) s_exe_path = argv[0];   /* dod3.ini is found beside it, the launcher's before the game's */
+    /* dod3.ini is found beside the executable, the launcher's before the
+     * game's. On Windows by its own path as UTF-8, not argv[0]: that is in the
+     * ANSI code page, whose bytes for a folder named in Cyrillic on a system
+     * set to Cyrillic std::filesystem::u8path refused with an exception that
+     * nothing caught (the game ended, 0xC0000409), and which has '?', or a
+     * look-alike, for a character the code page lacks. */
+#ifdef _WIN32
+    s_exe_path = dod3::utf8(dod3::exe_path());
+#else
+    if (argv[0]) s_exe_path = argv[0];
+#endif
     /* The launcher's and the setup's language (lang.h): DOD3_UI_LANGUAGE, else
      * the system's; a translation is looked for beside the executable too. */
     auto init_ui_language = [] {
         const size_t slash = s_exe_path.find_last_of("/\\");
-        dod3::lang_init(std::filesystem::path(slash == std::string::npos ? std::string() : s_exe_path.substr(0, slash)),
-                        std::filesystem::path(dod3_settings_path_now()));
+        dod3::lang_init(
+            std::filesystem::u8path(slash == std::string::npos ? std::string() : s_exe_path.substr(0, slash)),
+            std::filesystem::u8path(dod3_settings_path_now()));
     };
     /* --prepare --game=<file> --update=<file> [--dlc<N>=<file>]...: the setup
      * with no window, for a launcher (src/install/install.h, prepare_cli;
@@ -2448,15 +2492,14 @@ int main(int argc, char** argv)
         wchar_t dir[MAX_PATH] = L"";
         GetModuleFileNameW(NULL, dir, MAX_PATH);
         if (wchar_t* sl = wcsrchr(dir, L'\\')) *sl = 0;
-        s_exe_path = dod3::utf8(std::filesystem::path(dir) / "dod3.exe"); /* the real folder, whatever argv[0] says */
-        std::filesystem::path base(dir);
+        std::filesystem::path base(dir);   /* (s_exe_path is the real folder's already, whatever argv[0] says) */
 #else
         const char* data = dod3_linux_data_dir();
         if (!data) return 1;
         std::filesystem::path base(data);
 #endif
         /* DOD3_INSTALL_BASE: somewhere else (tests) */
-        if (const char* tb = getenv("DOD3_INSTALL_BASE"); tb && *tb) base = std::filesystem::u8path(tb);
+        if (std::filesystem::path tb = dod3::env_path("DOD3_INSTALL_BASE"); !tb.empty()) base = tb;
         /* A new install's settings: the defaults, and Play goes straight to the
          * game, the launcher that ran this being the one the player uses
          * (Settings > System > Launcher at Start turns ours back on). */
@@ -2474,9 +2517,12 @@ int main(int argc, char** argv)
         wchar_t dir[MAX_PATH] = L"";
         GetModuleFileNameW(NULL, dir, MAX_PATH);
         if (wchar_t* sl = wcsrchr(dir, L'\\')) *sl = 0;
-        /* DOD3_INSTALL_BASE: somewhere else (tests) */
-        if (const wchar_t* tb = _wgetenv(L"DOD3_INSTALL_BASE"))
-            if (*tb) wcsncpy_s(dir, tb, _TRUNCATE);
+        /* DOD3_INSTALL_BASE: somewhere else (tests). (Not _wgetenv: in a
+         * program with a narrow main, the C runtime makes its wide copy of the
+         * environment from the ANSI code page's: '?', or a look-alike, for what
+         * that lacks.) */
+        if (const std::filesystem::path tb = dod3::env_path("DOD3_INSTALL_BASE"); !tb.empty())
+            wcsncpy_s(dir, tb.c_str(), _TRUNCATE);
         SetCurrentDirectoryW(dir);
         settings_from_defaults();
         init_ui_language();
@@ -2723,6 +2769,9 @@ int main(int argc, char** argv)
         std::error_code ec;
         for (const std::string& w : where)
             if (std::filesystem::is_directory(std::filesystem::u8path(w), ec)) { dir = w; break; }
+#ifdef _WIN32
+        dir = runtime_path(dir);
+#endif
         dod3_setenv("RSX_FP_OVERRIDE_DIR", dir.c_str(), 0);
         if (postfx_high) dod3_setenv("RSX_FP_OVERRIDE_DEFINES", "POSTFX_HIGH", 0);
     }
@@ -2785,8 +2834,8 @@ int main(int argc, char** argv)
     /* the title's game-data install as links onto the disc (install/install.h);
      * a console has no links and may not write beside the disc: the file
      * layer answers for those folders there (src/kernel/mods.cpp) */
-    if (const char* root = getenv("PS3_VFS_ROOT"))
-        if (*root) dod3setup::gamedata_layout(std::filesystem::u8path(root));
+    if (const std::filesystem::path root = dod3::env_path("PS3_VFS_ROOT"); !root.empty())
+        dod3setup::gamedata_layout(root);
 #endif
     dod3_boot_mark("the game-data layout");
     dod3_menu_patch_prepare();

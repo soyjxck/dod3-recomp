@@ -81,8 +81,7 @@ bool env_on(const char* name)
 fs::path home_dir()
 {
 #ifdef _WIN32
-    const wchar_t* h = _wgetenv(L"USERPROFILE");
-    return h ? fs::path(h) : fs::path();
+    return dod3::env_path("USERPROFILE");   /* (_wgetenv's copy is the ANSI code page's) */
 #else
     const char* h = getenv("HOME");
     return h && *h ? fs::path(h) : fs::path();

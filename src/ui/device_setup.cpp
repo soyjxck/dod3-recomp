@@ -72,7 +72,7 @@
 #include <map>
 #include <set>
 
-const char* dod3_settings_path_now();   /* main.cpp: the dod3.ini the game will read */
+const char* dod3_settings_path_now();   /* main.cpp: the dod3.ini the game will read (UTF-8) */
 
 namespace dod3setup {
 
@@ -263,9 +263,8 @@ struct Device : Kit {
     {
         roots = device_roots(base);
         folder = device_install_folder(base);
-        if (const char* d = getenv("DOD3_DEVICE_INSTALL_DIR"); d && *d) {
+        if (const fs::path p = dod3::env_path("DOD3_DEVICE_INSTALL_DIR"); !p.empty()) {
             std::error_code ec;
-            const fs::path p = fs::u8path(d);
             fs::create_directories(p, ec);
             folder = { p, shown(p) };
             if (!roots.empty() && roots[0].own)
@@ -1770,7 +1769,7 @@ int run_device_setup(const fs::path& base)
     look::load_fonts(fonts);
     ImTextureData* art = look::load_art(base);
     DevicePages* pg = device_pages_open(base, fonts, art);
-    pg->d.ask.start(fs::path(dod3_settings_path_now()));
+    pg->d.ask.start(fs::u8path(dod3_settings_path_now()));
     int result = kQuit;
     while (ui_frame_begin()) {
         const int r = device_pages_frame(pg);

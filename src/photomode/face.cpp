@@ -140,11 +140,10 @@ void read_poses()
 {
     if (s_poses_tried) return;
     s_poses_tried = true;
-    const char* root = getenv("PS3_VFS_ROOT");
+    const std::filesystem::path root = dod3::env_path("PS3_VFS_ROOT");
     const uint64_t t0 = dod3_now_us();
-    s_poses_ok = root && *root &&
-                 facefx_read_poses(std::filesystem::u8path(root), kFacePoseNames, FXPOSE_COUNT, &s_poses, &s_poses_why);
-    if (!root || !*root) s_poses_why = "the game's folder is not known (PS3_VFS_ROOT)";
+    s_poses_ok = !root.empty() && facefx_read_poses(root, kFacePoseNames, FXPOSE_COUNT, &s_poses, &s_poses_why);
+    if (root.empty()) s_poses_why = "the game's folder is not known (PS3_VFS_ROOT)";
     if (s_poses_ok && (int)s_poses.bone_names.size() > kFaceFxMaxBones) {
         s_poses_ok = false;
         s_poses_why = "the face asset has more bones than the Face tab knows";

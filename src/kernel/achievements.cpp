@@ -34,6 +34,7 @@
 #include "ppu_recomp.h"
 #include "ps3emu/nid.h"
 #include "app_version.h"   /* gen/: DOD3_VER_MAJOR, ... */
+#include "util.h"
 
 #include <atomic>
 #include <chrono>
@@ -68,12 +69,15 @@ bool s_sent[TROPHY_PACK_MAX];         /* sent as earned in this run */
  * a new save. */
 bool save_exists(const char* dir)
 {
-    std::string root;
-    if (const char* s = getenv("PS3_SAVEDATA_ROOT"); s && *s) root = s;
-    else if (const char* g = getenv("PS3_GAMEDATA_ROOT"); g && *g) root = std::string(g) + "/dev_hdd0/home/00000001/savedata";
-    else root = "./gamedata/dev_hdd0/home/00000001/savedata";
+    std::filesystem::path root;
+    if (const std::filesystem::path s = dod3::env_path("PS3_SAVEDATA_ROOT"); !s.empty())
+        root = s;
+    else if (const std::filesystem::path g = dod3::env_path("PS3_GAMEDATA_ROOT"); !g.empty())
+        root = g / "dev_hdd0/home/00000001/savedata";
+    else
+        root = "./gamedata/dev_hdd0/home/00000001/savedata";
     std::error_code ec;
-    return std::filesystem::exists(std::filesystem::u8path(root + "/" + dir + "/PARAM.SFO"), ec);
+    return std::filesystem::exists(root / std::filesystem::u8path(dir) / "PARAM.SFO", ec);
 }
 
 /* cellSaveDataAutoLoad2(version, dirName, errDialog, setBuf, funcStat,

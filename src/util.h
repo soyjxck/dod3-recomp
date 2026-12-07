@@ -9,6 +9,17 @@
  *   dod3::open_file(path, mode)      fopen that takes any path on Windows too
  *                                    (path::string() throws there for names
  *                                    outside the ANSI code page)
+ *   dod3::exe_path()                 the executable's own path (Windows;
+ *                                    empty elsewhere). argv[0] is in the
+ *                                    ANSI code page there: a name that page
+ *                                    cannot hold comes as '?', and one it can
+ *                                    hold is not UTF-8, which every path the
+ *                                    port keeps as a string is.
+ *   dod3::env_path(name)             an environment variable that names a
+ *                                    file or folder, as a path; empty when
+ *                                    unset or empty. On Windows the
+ *                                    variable's own text, not getenv's
+ *                                    (the ANSI code page's) spelling of it.
  *   dod3::error_text(ec)             an error code's message as UTF-8 (on
  *                                    Windows ec.message() is in the ANSI code
  *                                    page: unreadable in a window that draws
@@ -58,6 +69,9 @@ inline std::string utf8(const std::filesystem::path& p)
 }
 
 FILE* open_file(const std::filesystem::path& p, const char* mode);
+
+std::filesystem::path exe_path();
+std::filesystem::path env_path(const char* name);
 
 std::string error_text(const std::error_code& ec);
 

@@ -40,7 +40,7 @@
 #include "ui/overlay.h"
 #include "util.h"
 
-const char* dod3_settings_path();   /* main.cpp: the dod3.ini read at boot */
+const char* dod3_settings_path();   /* main.cpp: the dod3.ini read at boot (UTF-8) */
 
 namespace {
 
@@ -206,8 +206,8 @@ void dod3_photomode_install()
         s_nkeys[b] = dod3_kbm_keys(e && *e ? e : kBindDefault[b], s_keys[b], 4);
     }
     {   /* the player's own file, or the placeholder that comes with the game (src/res/photomode_logo.png) */
-        const char* e = getenv("DOD3_PHOTOMODE_LOGO");
-        std::filesystem::path p = std::filesystem::u8path(e && *e ? e : kLogoDefault);
+        std::filesystem::path p = dod3::env_path("DOD3_PHOTOMODE_LOGO");
+        if (p.empty()) p = std::filesystem::u8path(kLogoDefault);
         if (p.is_relative()) {
             const char* ini = dod3_settings_path();
             if (ini && *ini) p = std::filesystem::u8path(ini).parent_path() / p;
