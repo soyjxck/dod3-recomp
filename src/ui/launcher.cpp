@@ -162,6 +162,14 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
         r.choices.push_back({ "fsr", "FSR 1.0" });
         rows.push_back(r);
     }
+#elif defined(__APPLE__)
+    /* The Mac's: Apple's MetalFX, temporal (rsx_metal_backend.m, "two sizes"). */
+    rows.push_back({ .key = "RSX_UPSCALE",
+                     .label = TR_NOOP("Upscaling"),
+                     .desc = TR_NOOP("Draws the scene smaller and rebuilds it at the Resolution. The interface stays sharp."),
+                     .choices = { { nullptr, TR_NOOP("Off") }, { "metalfx", "MetalFX" } } });
+#endif
+#if defined(_WIN32) || defined(__APPLE__)
     rows.push_back({ .key = "RSX_UPSCALE_QUALITY",
                      .label = TR_NOOP("Upscaling Quality"),
                      .desc = TR_NOOP("How much smaller the scene is drawn. Native keeps its size and only smooths edges."),
@@ -171,19 +179,13 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                                   { "balanced", TR_NOOP("Balanced") },
                                   { "performance", TR_NOOP("Performance") },
                                   { "ultra", TR_NOOP("Ultra Performance") } } });
+#endif
+#ifdef _WIN32
     if (dod3::beside_exe("amd_fidelityfx_loader_dx12.dll") && dod3::beside_exe("amd_fidelityfx_framegeneration_dx12.dll"))
         rows.push_back({ .key = "RSX_FRAMEGEN",
                          .label = TR_NOOP("Frame Generation"),
                          .desc = TR_NOOP("Shows a generated frame between each two the game draws: twice the frame rate shown."),
                          .choices = { { nullptr, TR_NOOP("Off") }, { "fsr", "FSR" } } });
-#endif
-#ifdef __APPLE__
-    /* The Mac's upscaler (rsx_metal_backend.m): Apple's MetalFX, spatial,
-     * from the Resolution to the window's pixels when the window is larger. */
-    rows.push_back({ .key = "RSX_UPSCALE",
-                     .label = TR_NOOP("Upscaling"),
-                     .desc = TR_NOOP("Enlarges the picture to the window with Apple's MetalFX instead of plain scaling: sharper when the window has more pixels than the Resolution."),
-                     .choices = { { nullptr, TR_NOOP("Off") }, { "metalfx", "MetalFX" } } });
 #endif
 #if defined(_WIN32) || defined(__APPLE__)   /* the in-game layer: Direct3D 12 and Metal */
     rows.push_back({ .key = "DOD3_PERF_OVERLAY",

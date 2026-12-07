@@ -1632,10 +1632,6 @@ msgid "Shows a generated frame between each two the game draws: twice the frame 
 msgstr "Muestra un fotograma generado entre cada dos que dibuja el juego: el doble de fotogramas en pantalla."
 
 #: src/ui/launcher.cpp
-msgid "Enlarges the picture to the window with Apple's MetalFX instead of plain scaling: sharper when the window has more pixels than the Resolution."
-msgstr "Amplía la imagen a la ventana con MetalFX de Apple en vez del escalado normal: más nítida cuando la ventana tiene más píxeles que la Resolución."
-
-#: src/ui/launcher.cpp
 msgid "Performance Overlay"
 msgstr "Monitor de rendimiento"
 
@@ -3603,3 +3599,5 @@ msgstr "El port y tu juego instalado, en una sola carpeta para una PlayStation 5
 #~ msgstr "Los busca en la carpeta de instalación, en tus descargas y en las unidades extraíbles. Funciona solo con un mando o una pantalla táctil."
 #~ msgid "Items are not used up."
 #~ msgstr "Los objetos no se gastan."
+#~ msgid "Enlarges the picture to the window with Apple's MetalFX instead of plain scaling: sharper when the window has more pixels than the Resolution."
+#~ msgstr "Amplía la imagen a la ventana con MetalFX de Apple en vez del escalado normal: más nítida cuando la ventana tiene más píxeles que la Resolución."

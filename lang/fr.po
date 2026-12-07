@@ -1632,10 +1632,6 @@ msgid "Shows a generated frame between each two the game draws: twice the frame 
 msgstr "Affiche une image générée entre chaque paire d'images du jeu : deux fois plus d'images à l'écran."
 
 #: src/ui/launcher.cpp
-msgid "Enlarges the picture to the window with Apple's MetalFX instead of plain scaling: sharper when the window has more pixels than the Resolution."
-msgstr "Agrandit l'image à la fenêtre avec MetalFX d'Apple au lieu d'une mise à l'échelle simple : plus nette quand la fenêtre a plus de pixels que la Résolution."
-
-#: src/ui/launcher.cpp
 msgid "Performance Overlay"
 msgstr "Indicateur de performances"
 
@@ -3603,3 +3599,5 @@ msgstr "Le portage et votre jeu installé, en un seul dossier pour une PlayStati
 #~ msgstr "Les cherche dans le dossier d'installation, vos téléchargements et les supports amovibles. Fonctionne avec une manette ou un écran tactile seuls."
 #~ msgid "Items are not used up."
 #~ msgstr "Les objets ne sont pas consommés."
+#~ msgid "Enlarges the picture to the window with Apple's MetalFX instead of plain scaling: sharper when the window has more pixels than the Resolution."
+#~ msgstr "Agrandit l'image à la fenêtre avec MetalFX d'Apple au lieu d'une mise à l'échelle simple : plus nette quand la fenêtre a plus de pixels que la Résolution."

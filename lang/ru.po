@@ -1646,10 +1646,6 @@ msgid "Shows a generated frame between each two the game draws: twice the frame 
 msgstr "Между каждыми двумя кадрами игры показывается сгенерированный: частота кадров на экране удваивается."
 
 #: src/ui/launcher.cpp
-msgid "Enlarges the picture to the window with Apple's MetalFX instead of plain scaling: sharper when the window has more pixels than the Resolution."
-msgstr "Увеличивает изображение до размера окна с помощью Apple MetalFX вместо обычного масштабирования: чётче, когда у окна больше пикселей, чем у разрешения."
-
-#: src/ui/launcher.cpp
 msgid "Performance Overlay"
 msgstr "Оверлей производительности"
 
@@ -3622,3 +3618,5 @@ msgstr "Порт и установленная игра одной папкой 
 #~ msgstr "Ищет их в папке установки, в загрузках и на съёмных накопителях. Достаточно одного геймпада или сенсорного экрана."
 #~ msgid "Items are not used up."
 #~ msgstr "Предметы не расходуются."
+#~ msgid "Enlarges the picture to the window with Apple's MetalFX instead of plain scaling: sharper when the window has more pixels than the Resolution."
+#~ msgstr "Увеличивает изображение до размера окна с помощью Apple MetalFX вместо обычного масштабирования: чётче, когда у окна больше пикселей, чем у разрешения."
