@@ -235,10 +235,11 @@ SPIR-V). What this game needed from the engine:
   and builds the listed ones on low-priority threads at start-up. A Windows
   release ships `shaders/dxbc` as its `cache/dxbc`: the bytecode and the
   list that a sweep of the whole game recorded (every part the book opens,
-  chapters, branches, requests and DLC, played and with its cutscenes run:
-  1,717 programs, 2,033 states). A player's machine then compiles no shader
-  the sweep met, and builds the states before they are needed; a player's
-  sessions add what the sweep missed. `tools/shader_cache.py` builds the
+  chapters, branches, requests and DLC, played and with its cutscenes run),
+  with what the test runs since met that the sweep had not (1,784 programs,
+  2,130 states). A player's machine then compiles no shader the list holds,
+  and builds the states before they are needed; a player's sessions add what
+  the list missed. `tools/shader_cache.py` builds the
   bytecode cache from shader dumps (`PS3RECOMP_SHADER_DUMP`) and checks and
   merges lists.
 - **The cache made again without playing**: both lists above hold what the
@@ -250,8 +251,12 @@ SPIR-V). What this game needed from the engine:
   1,897 pipelines: 22 s). `tools/shader_cache.py remap` then carries over
   the states only play adds (multisampled builds, snapshot copies). The
   guest list holds the game's own programs, so it stays out of the
-  repository and the release; the maintainers keep the sweep's, and refresh
-  `shaders/dxbc` from it when the decompilers change.
+  repository and the release; the maintainers keep the sweep's, add to it
+  the lists their test runs record (each run's cache holds one), and refresh
+  `shaders/dxbc` from it when the decompilers change or a run meets a
+  pipeline it lacks. The post-processing composite has a form per setting
+  (its translation, the override, the override with `POSTFX_HIGH`), so the
+  list is rebuilt once for each.
 - **The title's own version of a shader** (`RSX_FP_OVERRIDE_DIR`): a
   fragment program with a file named after its structure id
   (`<fp-struct>.hlsl`; `RSX_PIPE_LOG=1` names them) is drawn with that file
