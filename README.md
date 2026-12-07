@@ -322,7 +322,8 @@ regenerating the committed tables;
 [docs/DEBUGGING.md](docs/DEBUGGING.md) the switches, profiling and the
 regression tests; [CONTRIBUTING.md](CONTRIBUTING.md) the layout of the tree
 and the conventions; [docs/TRANSLATING.md](docs/TRANSLATING.md) how to
-translate the launcher and the setup into another language;
+translate the launcher, the setup and the port's in-game pages into another
+language;
 [docs/FREECAM.md](docs/FREECAM.md) and [docs/PHOTOMODE.md](docs/PHOTOMODE.md)
 the free camera and the photo mode; [docs/CONSOLES.md](docs/CONSOLES.md) the
 console builds (the PlayStation 5 title), which are work in progress.

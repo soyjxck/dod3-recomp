@@ -2460,7 +2460,9 @@ int main(int argc, char** argv)
 #endif
     /* The launcher's and the setup's language (lang.h): DOD3_UI_LANGUAGE, else
      * the system's; a translation is looked for beside the executable too. */
+    static bool ui_language_set = false;
     auto init_ui_language = [] {
+        ui_language_set = true;
         const size_t slash = s_exe_path.find_last_of("/\\");
         dod3::lang_init(
             std::filesystem::u8path(slash == std::string::npos ? std::string() : s_exe_path.substr(0, slash)),
@@ -2598,6 +2600,10 @@ int main(int argc, char** argv)
     }
     dod3_boot_mark("the setup's checks done");
     load_settings_file();
+    /* the game's menus' language falls back on the launcher's, and their
+     * translations are looked for beside the executable: started with an ELF
+     * (no launcher), that is found now */
+    if (!ui_language_set) init_ui_language();
 #ifdef __linux__
     /* Timer slack (see slack_apply): before any thread starts, so all inherit it */
     {

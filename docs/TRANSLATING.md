@@ -13,10 +13,10 @@ correction is as welcome as a new language, and is made the same way, by
 editing the file.
 
 What this covers: every sentence of those two windows, the messages of the
-install (what a file was recognised as, what went wrong) included. What it
-does not: the game itself (its text is in the game's own files, which
-translation mods replace), the Settings pages inside the game, the release
-notes the Update page shows, and the log.
+install (what a file was recognised as, what went wrong) included, and the
+port's own pages and rows inside the game (below). What it does not: the
+game itself (its text is in the game's own files, which translation mods
+replace), the release notes the Update page shows, and the log.
 
 ## Starting a translation
 
@@ -103,6 +103,65 @@ brought up to date with them (the new ones empty, the changed ones too: they
 show in English until translated); an update of the translation is welcome
 the same way.
 
+## Translating the port's in-game menus
+
+The port adds pages and rows to the game's own menus: PC Graphics and System
+Settings, the rows after the game's own on Visual Settings, Quit to Desktop
+and its question, a few words in the game's notices. The game draws them,
+in its own font, among its own text, so they follow the language of the
+game's text, not the launcher's.
+
+**Which strings.** The same catalogue, `lang/<code>.po`: the entries with the
+context `in-game` are what the game shows (about 110). Many have the same
+English as a launcher entry ("Resolution", "On"); the two are translated
+apart, so the game's menus can use the words of the game's own translation
+(the Spanish ones use those of the Spanish fan translation, "Ajustes ...").
+An `in-game` entry left empty shows in English.
+
+```
+msgctxt "in-game"
+msgid "PC Graphics"
+msgstr "Gráficos de PC"
+```
+
+**Which language the game's menus use**, the first that applies:
+
+1. `DOD3_MENU_LANGUAGE = <code>` in `dod3.ini` (or the environment);
+2. a translation mod that says its language: its package has a catalogue at
+   `USRDIR/PATCH/DOD3RECOMP/<code>.po` (the launcher's Mods page installs it
+   with the mod's other files into the update's folder, and sets it aside
+   while the mod is switched off). Its entries come first, then those of the
+   `lang/<code>.po` beside the executable or built in, so a mod can bring its
+   own wording, or only the file's header to say the language;
+3. the Spanish translation's menus installed and on: Spanish;
+4. the game in French (`DOD3_LANGUAGE = fr`): French;
+5. another mod that is on and replaces the game's text (its message
+   packages) without saying its language: the launcher's language;
+6. English.
+
+**Letters.** The game's font has the Latin letters of its English and French
+text (Latin-1: é, ñ, ü, ç, ¿ ... and œ). In cases 3 to 5 the port checks a
+language's `in-game` entries against those letters and shows English if any
+is missing. A language with other letters (Cyrillic, Greek, Polish ł ...)
+needs a mod that adds them to the game's fonts, and is then chosen by the
+mod (case 2) or by `DOD3_MENU_LANGUAGE` (case 1): the port does not check
+those.
+
+**Trying it**, without building anything: put the catalogue in the `lang`
+folder beside `dod3.exe` (as for the launcher), install the mod with its
+font, and write `DOD3_MENU_LANGUAGE = uk` (your code) in `dod3.ini`. Open
+Settings on the title menu: PC Graphics, System Settings and Visual Settings
+show your text; the Select menu in play has Quit to Desktop. dod3.log says
+which language the pages use and why (`[menu] the Settings pages in ...`);
+with `DOD3_UI_LANGUAGE_LOG=1` it also lists each `in-game` string your file
+has no line for. To ship it with the mod instead, put the same file in the
+package at `USRDIR/PATCH/DOD3RECOMP/<code>.po`: players then need neither the
+`lang` folder nor the `dod3.ini` line, and an update of the mod updates the
+strings.
+
+The value rows' numbers and names (1280x720, MSAA 4x, Direct3D 12, Xbox)
+are not translated.
+
 ## Writing systems
 
 The typeface, Inter, has Latin, Cyrillic and Greek. A translation in another
@@ -117,7 +176,10 @@ A sentence the launcher or the setup shows goes through `src/lang.h`:
 `trnf(n, "{1} file", "{1} files", n)` for one that depends on a count,
 `trc("context", "...")` where the same English is two things, and
 `TR_NOOP("...")` in a table whose text is passed to `tr()` where it is drawn.
-A sentence is one string: it is not joined from translated pieces.
+A sentence is one string: it is not joined from translated pieces. The game's
+menus' text is looked up by `trg()` (its `in-game` entries): `TRG_NOOP("...")`
+marks a string both the launcher and the game show (a Settings row),
+`TRC_NOOP("in-game", "...")` one only the game shows.
 
 `python tools/lang.py update` writes `lang/dod3.pot` again from those calls
 and brings every `lang/*.po` in line; `python tools/lang.py check` fails when

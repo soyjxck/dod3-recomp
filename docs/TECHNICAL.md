@@ -779,12 +779,17 @@ and writes the patched hash into the EBOOT's own table (the engine checks
 loaded packages against it). The pages reach the port through two natives
 the script already had (`GetString`, `UpdateDisplayParam`), whose exec
 thunks `src/ui/settings_menu.cpp` replaces; it owns the rows, the values
-and the `dod3.ini` writer. With the Spanish translation installed and
-switched on, the pages' names, rows and values are given in Spanish, in
-the translation's own words for the game's menus; with the game in
-French (`DOD3_LANGUAGE = fr`: the title is told the console's language
-is French and reads the disc's `_FRA` packages), in French, in the
-game's own words (`dod3_menu_language`, `src/kernel/mods.cpp`). Apply
+and the `dod3.ini` writer. The pages' text is the gettext catalogues'
+`in-game` entries (`src/lang.h` `trg`, `lang/<code>.po`), in the language of
+the game's text (`dod3_menu_language`, `src/kernel/mods.cpp`): with the
+Spanish translation installed and switched on, Spanish, in the
+translation's own words for the game's menus; with the game in French
+(`DOD3_LANGUAGE = fr`: the title is told the console's language is French
+and reads the disc's `_FRA` packages), French, in the game's own words; a
+translation mod can name its language and bring its own catalogue
+(`USRDIR/PATCH/DOD3RECOMP/<code>.po` in its package), and one that replaces
+the game's text without saying gets the launcher's language if the game's
+font has its letters (docs/TRANSLATING.md). Apply
 writes the open page's values to `dod3.ini` and applies at once the rows
 that can change in play, the display's among them on Direct3D 12, Vulkan
 and Metal (the renderer reads its settings again); the rest wait for the
@@ -793,11 +798,11 @@ so.
 
 ```mermaid
 flowchart TD
-    PY["tools/menu_patch.py: edits of 60 script functions,<br>kept in src/patches"] --> MP["menu_patch.cpp at boot:<br>the package's hash checked, edits applied"]
+    PY["tools/menu_patch.py: edits of 71 script functions,<br>kept in src/patches"] --> MP["menu_patch.cpp at boot:<br>the package's hash checked, edits applied"]
     PKG["the update's SQEX03GAME.XXX,<br>from the player's files"] --> MP
     MP --> OVL["the patched package in game/patch101,<br>its hash in the EBOOT's table"]
-    OVL --> SCR["the game's script: its Settings menu,<br>four pages more"]
-    SCR -->|"GetString, UpdateDisplayParam"| SM["settings_menu.cpp:<br>rows, values, text"]
+    OVL --> SCR["the game's script: its Settings menu:<br>PC Graphics, System Settings, Visual rows"]
+    SCR -->|"GetString, UpdateDisplayParam"| SM["settings_menu.cpp:<br>rows, values; text from lang/*.po"]
     SM --> INI["dod3.ini"]
     SM --> SYS["sysset.cpp:<br>the engine's own switches"]
     SM --> RSX["the renderer:<br>display settings read again"]

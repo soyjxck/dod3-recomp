@@ -605,8 +605,10 @@ runtime's function from then on.
   as the port does, and prints a line a routine and the first differences
   (`=<n>`: n times); `DOD3_LIBSRE=fw` has the title's own calls go to the
   console's routines.
-- `DOD3_MENU_LANGUAGE=es|fr|en`: the Settings pages in Spanish, French or
-  English whatever is installed or set. `PS3_LANG=<code>`: the console
+- `DOD3_MENU_LANGUAGE=<code>` (es, fr, en, or any catalogue's): the
+  port's in-game pages in that language whatever is installed or set (its
+  `in-game` entries, docs/TRANSLATING.md); the log's `[menu] the Settings
+  pages in ...` says which language they use and why. `PS3_LANG=<code>`: the console
   language the title is told, over `DOD3_LANGUAGE` (the data has `en` and
   `fr` only; `[cellSysutil] system language` in the log is the answer). `DOD3_MODS_LOG=1`: every path the mods serve, not
   only the first 48.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The launcher's and the setup's translations (src/lang.h, docs/TRANSLATING.md).
+"""The launcher's, the setup's and the game's menus' translations (src/lang.h, docs/TRANSLATING.md).
 
   python tools/lang.py update          lang/dod3.pot written again from the source's tr() calls, and every
                                        lang/<code>.po brought in line with it: its translations kept, new
@@ -13,9 +13,11 @@
                                        with DOD3_UI_LANGUAGE=qps, a window shows in plain English only what
                                        the source did not mark
 
-A string is taken from the first argument of tr, trf and TR_NOOP, the second of trc and trcf (the first is its
-context), and the second and third of trn and trnf (one, many), where those are string literals. A comment
-that starts TRANSLATORS: just before a call goes to the translators with it.
+A string is taken from the first argument of tr, trf and TR_NOOP, the second of trc, trcf and TRC_NOOP (the
+first is its context), and the second and third of trn and trnf (one, many), where those are string literals.
+TRG_NOOP's first argument is taken twice: as it is (the launcher's) and with the context "in-game" (the game's
+own menus, src/ui/settings_menu.cpp). A comment that starts TRANSLATORS: just before a call goes to the
+translators with it.
 """
 import glob
 import os
@@ -24,7 +26,9 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POT = os.path.join(ROOT, "lang", "dod3.pot")
-CALLS = {"tr": "id", "trf": "id", "TR_NOOP": "id", "trc": "ctx", "trcf": "ctx", "trn": "n", "trnf": "n"}
+CALLS = {"tr": "id", "trf": "id", "TR_NOOP": "id", "trc": "ctx", "trcf": "ctx", "TRC_NOOP": "ctx", "trn": "n",
+         "trnf": "n", "TRG_NOOP": "game"}
+IN_GAME = "in-game"   # the context of the game's menus' strings
 OWN_NAME = ("language", "English")
 OWN_NAME_NOTE = ('This language\'s own name, as the launcher\'s Settings list shows it '
                  '(a German translation has "Deutsch" here).')
@@ -197,17 +201,17 @@ def extract_file(path, rel, found):
             plural, j = got
         if not text:
             continue
-        key = (context, text)
-        e = found.setdefault(key, {"files": [], "plural": None, "notes": []})
-        if rel not in e["files"]:
-            e["files"].append(rel)
-        if plural is not None:
-            if e["plural"] not in (None, plural):
-                raise SystemExit("%s: %r has two plural forms: %r and %r" % (rel, text, e["plural"], plural))
-            e["plural"] = plural
-        for note in notes:
-            if note not in e["notes"]:
-                e["notes"].append(note)
+        for key in ([(None, text), (IN_GAME, text)] if kind == "game" else [(context, text)]):
+            e = found.setdefault(key, {"files": [], "plural": None, "notes": []})
+            if rel not in e["files"]:
+                e["files"].append(rel)
+            if plural is not None:
+                if e["plural"] not in (None, plural):
+                    raise SystemExit("%s: %r has two plural forms: %r and %r" % (rel, text, e["plural"], plural))
+                e["plural"] = plural
+            for note in notes:
+                if note not in e["notes"]:
+                    e["notes"].append(note)
         notes = []
         i = j
 
@@ -383,7 +387,7 @@ def write_po(path, head, header, found, have, obsolete):
         f.write("\n".join(out) + "\n")
 
 
-POT_HEAD = ["# Drakengard 3 Recompiled: the launcher's and the setup's text, for translators.",
+POT_HEAD = ["# Drakengard 3 Recompiled: the launcher's, the setup's and the game's menus' text, for translators.",
             "# Written by tools/lang.py from the source; docs/TRANSLATING.md says how to use it.",
             "#"]
 

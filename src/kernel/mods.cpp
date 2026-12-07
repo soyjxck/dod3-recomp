@@ -39,6 +39,7 @@
  * Bridge 18 (src/ui/settings_menu.cpp) asks dod3_dlc_jpvoice(): with the
  * undub installed, the DLC chapters keep the Japanese voices instead of the
  * 1.01 update's switch to English there (tools/menu_patch.py). */
+#include <algorithm>
 #include <atomic>
 #include <cctype>
 #include <cstdint>
@@ -50,6 +51,8 @@
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
+#include "lang.h"   /* the launcher's language: a translation mod's guess */
 #include "util.h"
 
 extern "C" void (*ps3_vfs_title_hook)(char* path, size_t cap);   /* runtime/syscalls/sys_fs.c */
@@ -75,6 +78,8 @@ std::unordered_map<std::string, std::string> s_mod_dlc;  /* a DLC package's name
 std::atomic<int> s_playing{ -1 };           /* the DLC chapter whose map was read last, else -1 */
 bool s_jpvoice = false;
 bool s_spanish_menus = false;   /* the Spanish translation's menus (ES-DATA) installed and on */
+bool s_text_mod = false;        /* another mod that is on brings the game's text (its message packages) */
+fs::path s_menu_po;             /* a mod's catalogue for the port's in-game menus (dod3_menu_language) */
 std::atomic<int> s_logged{ 0 };
 
 std::string upper_slash(const std::string& s)
@@ -209,22 +214,86 @@ void table_hashes(const fs::path& list, const fs::path& patch)
     fclose(f);
 }
 
+/* Does a mod's file list (game/modfiles/<id>.txt) have the game's text: a
+ * message package (ALLMESSAGE*, MISSIONMESSAGE*, in any language)? */
+bool brings_text(const fs::path& list)
+{
+    FILE* f = dod3::open_file(list, "rb");
+    if (!f) return false;
+    char line[1024];
+    bool text = false;
+    while (!text && fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\t\r\n")] = 0;
+        const std::string u = upper_slash(line);
+        const size_t slash = u.rfind('/');
+        const std::string name = slash == std::string::npos ? u : u.substr(slash + 1);
+        text = name.starts_with("ALLMESSAGE") || name.starts_with("MISSIONMESSAGE");
+    }
+    fclose(f);
+    return text;
+}
+
 }  // namespace
 
 /* With the DLC chapters' Japanese voices installed (and the voice pack they
  * join), bridge 18 keeps the chapters in Japanese. */
 bool dod3_dlc_jpvoice() { return s_jpvoice; }
 
-/* The language of the Settings pages (src/ui/settings_menu.cpp): "fr" with
- * the game in French (DOD3_LANGUAGE; a translation mod's text is English-named
- * and not read then); "es" with the Spanish translation's menus installed and
- * not switched off in the launcher; else "en". DOD3_MENU_LANGUAGE=en|es|fr
- * says which instead (tests). */
-const char* dod3_menu_language()
+/* The language of the port's pages in the game's own menus
+ * (src/ui/settings_menu.cpp): the language of the game's text, as far as it
+ * is known, for they are drawn among it and in its font --
+ *   1. DOD3_MENU_LANGUAGE=<code> (the environment or dod3.ini): the player's;
+ *   2. a mod's catalogue: a mod that is on and has a file
+ *      USRDIR/PATCH/DOD3RECOMP/<code>.po in its package (installed into the
+ *      update's folder, set aside when the mod is off) says its text is in that
+ *      language, and its font has the letters; the file's strings come first;
+ *   3. the Spanish translation's menus (ES-DATA) installed and on: "es";
+ *   4. the game in French (DOD3_LANGUAGE; the console's language): "fr";
+ *   5. another mod that is on and brings the game's text (message packages,
+ *      ALLMESSAGE* or MISSIONMESSAGE*) without saying its language: the
+ *      launcher's language, the player's likely one;
+ *   6. English.
+ * Returns the code; *file is a mod's catalogue (or empty), *chosen true for
+ * the first two -- the port checks the others' letters against its font's
+ * (settings_menu.cpp) -- and *why says which it was, for the log. The strings
+ * are the catalogues' "in-game" entries (src/lang.h). */
+std::string dod3_menu_language(fs::path* file, bool* chosen, const char** why)
 {
-    if (const char* l = getenv("DOD3_MENU_LANGUAGE")) return !strcmp(l, "es") ? "es" : !strcmp(l, "fr") ? "fr" : "en";
-    if (ps3_sysutil_language() == 2 /* CELL_SYSUTIL_LANG_FRENCH */) return "fr";
-    return s_spanish_menus ? "es" : "en";
+    std::string mod_code = s_menu_po.empty() ? "" : dod3::utf8(s_menu_po.stem());
+    for (char& c : mod_code) c = (char)tolower((unsigned char)c);   /* the setup writes a mod's names upper case */
+    auto same = [](std::string a, std::string b) {
+        for (std::string* x : { &a, &b })
+            for (char& c : *x) c = c == '_' ? '-' : (char)tolower((unsigned char)c);
+        return a == b;
+    };
+    file->clear();
+    *chosen = false;
+    if (const char* l = getenv("DOD3_MENU_LANGUAGE"); l && *l) {
+        if (same(l, mod_code)) *file = s_menu_po;
+        *chosen = true;
+        *why = "DOD3_MENU_LANGUAGE";
+        return l;
+    }
+    if (!mod_code.empty()) {
+        *file = s_menu_po;
+        *chosen = true;
+        *why = "a mod's catalogue";
+        return mod_code;
+    }
+    if (s_spanish_menus) {
+        *why = "the Spanish translation";
+        return "es";
+    }
+    if (ps3_sysutil_language() == 2 /* CELL_SYSUTIL_LANG_FRENCH */) {
+        *why = "the game in French";
+        return "fr";
+    }
+    if (s_text_mod) {
+        *why = "a translation mod's text: the launcher's language";
+        return dod3::language();
+    }
+    *why = "the game's text";
+    return "en";
 }
 
 /* At boot: what game/mods and DLC_JPV/UNDUB hold, and the hook if either has
@@ -252,8 +321,20 @@ void dod3_mods_prepare()
             if (fs::exists(modfiles / fs::u8path(id + ".off"), ec)) continue;
             if (id == "ES-DATA") s_spanish_menus = true;
             table_hashes(modfiles / fs::u8path(id + ".txt"), root / "game/BLES00000/USRDIR/PATCH");
+            if (!s_text_mod && brings_text(modfiles / fs::u8path(id + ".txt"))) s_text_mod = true;
         }
         fclose(f);
+    }
+    /* a mod's catalogue for the port's in-game menus: the first, by name */
+    std::vector<fs::path> pos;
+    for (fs::directory_iterator it(root / "game/BLES00000/USRDIR/PATCH/DOD3RECOMP", ec), end; !ec && it != end;
+         it.increment(ec))
+        if (it->is_regular_file(ec) && upper_slash(dod3::utf8(it->path().extension())) == ".PO")
+            pos.push_back(it->path());
+    if (!pos.empty()) {
+        std::sort(pos.begin(), pos.end());
+        s_menu_po = pos[0];
+        fprintf(stderr, "[mods] a mod's catalogue for the in-game menus: %s\n", dod3::utf8(s_menu_po).c_str());
     }
     for (fs::recursive_directory_iterator it(mods, ec), end; !ec && it != end; it.increment(ec)) {
         if (!it->is_regular_file(ec)) continue;

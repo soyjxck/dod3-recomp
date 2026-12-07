@@ -1,4 +1,4 @@
-/* The launcher's and the setup's text in the player's language (lang.h). */
+/* The launcher's, the setup's and the game's menus' text (lang.h). */
 #include "lang.h"
 #include "ui/ini.h"
 #include "util.h"
@@ -571,6 +571,90 @@ std::string language()
 {
     std::lock_guard<std::mutex> g(s_mu);
     return s_code;
+}
+
+/* ---- the game's own menus ------------------------------------------------------------ */
+
+namespace {
+
+std::atomic<const Catalog*> s_game_file{ nullptr };   /* a mod's catalogue for them */
+std::atomic<const Catalog*> s_game{ nullptr };        /* the language's own */
+std::string s_game_code = "en";
+
+/* the catalogue at `p`, read the first time; nullptr if there is none */
+const Catalog* load_file_locked(const fs::path& p, const std::string& code)
+{
+    const std::string k = "file:" + lower(utf8(p));
+    if (const auto it = s_loaded.find(k); it != s_loaded.end()) return it->second.get();
+    std::string text;
+    if (!read_file(p, &text)) return nullptr;
+    auto c = std::make_unique<Catalog>();
+    c->code = code;
+    po_parse(text, c.get());
+    return (s_loaded[k] = std::move(c)).get();
+}
+
+/* the next code point of UTF-8 text at *p (advanced); 0xFFFD for a broken sequence */
+uint32_t next_code_point(const unsigned char*& p, const unsigned char* end)
+{
+    const unsigned c = *p++;
+    const int n = c < 0x80 ? 0 : (c >> 5) == 0x6 ? 1 : (c >> 4) == 0xE ? 2 : (c >> 3) == 0x1E ? 3 : -1;
+    if (n < 0) return 0xFFFD;
+    uint32_t u = n == 0 ? c : n == 1 ? (c & 0x1F) : n == 2 ? (c & 0x0F) : (c & 0x07);
+    for (int k = 0; k < n; k++) {
+        if (p >= end || (*p & 0xC0) != 0x80) return 0xFFFD;
+        u = u << 6 | (*p++ & 0x3F);
+    }
+    return u;
+}
+
+}  // namespace
+
+std::string set_game_language(const std::string& code, const fs::path& file)
+{
+    std::lock_guard<std::mutex> g(s_mu);
+    const std::string tag = tag_of(code);
+    const bool english = tag.empty() || primary_of(tag) == "en";
+    const Catalog* f = english || file.empty() ? nullptr : load_file_locked(file, code);
+    const Catalog* c = english ? nullptr : find_locked(tag);
+    s_game_file.store(f, std::memory_order_release);
+    s_game.store(c, std::memory_order_release);
+    s_game_code = f || c ? code : "en";
+    return s_game_code;
+}
+
+std::string game_language()
+{
+    std::lock_guard<std::mutex> g(s_mu);
+    return s_game_code;
+}
+
+const char* trg(const char* en)
+{
+    if (!en || !*en) return en;
+    const Catalog* chain[2] = { s_game_file.load(std::memory_order_acquire), s_game.load(std::memory_order_acquire) };
+    for (const Catalog* c : chain)
+        if (c)
+            if (const Catalog::Entry* e = c->find("in-game", en)) return e->forms[0].c_str();
+    if ((chain[0] || chain[1]) && s_log.load(std::memory_order_relaxed)) missing(en);
+    return en;
+}
+
+bool game_lines_only(bool (*ok)(uint32_t))
+{
+    const Catalog* chain[2] = { s_game_file.load(std::memory_order_acquire), s_game.load(std::memory_order_acquire) };
+    for (const Catalog* c : chain) {
+        if (!c) continue;
+        for (const auto& [en, entries] : c->map)
+            for (const Catalog::Entry& e : entries) {
+                if (e.context != "in-game") continue;
+                const std::string& t = e.forms[0];
+                const unsigned char *p = (const unsigned char*)t.data(), *end = p + t.size();
+                while (p < end)
+                    if (!ok(next_code_point(p, end))) return false;
+            }
+    }
+    return true;
 }
 
 void lang_init(const fs::path& program_dir, const fs::path& ini)

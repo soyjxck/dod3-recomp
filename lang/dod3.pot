@@ -1,4 +1,4 @@
-# Drakengard 3 Recompiled: the launcher's and the setup's text, for translators.
+# Drakengard 3 Recompiled: the launcher's, the setup's and the game's menus' text, for translators.
 # Written by tools/lang.py from the source; docs/TRANSLATING.md says how to use it.
 #
 msgid ""
@@ -950,6 +950,16 @@ msgid "Shadow Quality"
 msgstr ""
 
 #: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Shadow Quality"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgid "Sharper, more defined shadows."
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
 msgid "Sharper, more defined shadows."
 msgstr ""
 
@@ -958,6 +968,16 @@ msgid "Original"
 msgstr ""
 
 #: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Original"
+msgstr ""
+
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgid "High"
+msgstr ""
+
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "High"
 msgstr ""
 
@@ -966,6 +986,16 @@ msgid "Ultra"
 msgstr ""
 
 #: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Ultra"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgid "Motion Blur"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
 msgid "Motion Blur"
 msgstr ""
 
@@ -973,11 +1003,26 @@ msgstr ""
 msgid "Blur on fast movement of the camera and characters."
 msgstr ""
 
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Blur on fast movement of the camera and characters."
+msgstr ""
+
 #: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
 msgid "On"
 msgstr ""
 
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "On"
+msgstr ""
+
 #: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "Off"
+msgstr ""
+
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Off"
 msgstr ""
 
@@ -986,6 +1031,16 @@ msgid "Post-Processing"
 msgstr ""
 
 #: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Post-Processing"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgid "Depth of field, bloom and the game's colour grading."
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
 msgid "Depth of field, bloom and the game's colour grading."
 msgstr ""
 
@@ -994,6 +1049,16 @@ msgid "Depth of Field"
 msgstr ""
 
 #: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Depth of Field"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgid "The blur of what is near and far. Off keeps the bloom."
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
 msgid "The blur of what is near and far. Off keeps the bloom."
 msgstr ""
 
@@ -1002,6 +1067,16 @@ msgid "Draw Distance"
 msgstr ""
 
 #: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Draw Distance"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgid "How far away props, plants and other scenery are drawn."
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
 msgid "How far away props, plants and other scenery are drawn."
 msgstr ""
 
@@ -1010,6 +1085,16 @@ msgid "Tree Detail"
 msgstr ""
 
 #: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Tree Detail"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgid "How far trees show and stay detailed. From the next area."
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
 msgid "How far trees show and stay detailed. From the next area."
 msgstr ""
 
@@ -1018,10 +1103,25 @@ msgid "Blood on Screen"
 msgstr ""
 
 #: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Blood on Screen"
+msgstr ""
+
+#: src/patches/sysset.cpp
 msgid "Blood splashes and the low-health border over the screen."
 msgstr ""
 
 #: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Blood splashes and the low-health border over the screen."
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgid "Border Only"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
 msgid "Border Only"
 msgstr ""
 
@@ -2086,6 +2186,16 @@ msgid "OK"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Do not close the game."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Resolution"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Resolution"
 msgstr ""
 
@@ -2094,6 +2204,16 @@ msgid "The resolution the game is drawn at."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "The resolution the game is drawn at."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Display Mode"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Display Mode"
 msgstr ""
 
@@ -2102,6 +2222,16 @@ msgid "Window, borderless window or fullscreen."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Window, borderless window or fullscreen."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Windowed"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Windowed"
 msgstr ""
 
@@ -2110,10 +2240,30 @@ msgid "Borderless"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Borderless"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
 msgid "Fullscreen"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Fullscreen"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Frame Rate"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "The frame rate limit. 60 is recommended."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "The frame rate limit. 60 is recommended."
 msgstr ""
 
@@ -2122,6 +2272,16 @@ msgid "30 (Original)"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "30 (Original)"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Adaptive"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Adaptive"
 msgstr ""
 
@@ -2130,6 +2290,16 @@ msgid "Unlimited"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Unlimited"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "V-Sync"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "V-Sync"
 msgstr ""
 
@@ -2138,6 +2308,16 @@ msgid "Wait for the display's refresh."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Wait for the display's refresh."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Anti-Aliasing"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Anti-Aliasing"
 msgstr ""
 
@@ -2146,6 +2326,16 @@ msgid "Smooths jagged edges. FXAA softens the picture slightly."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Smooths jagged edges. FXAA softens the picture slightly."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Texture Filtering"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Texture Filtering"
 msgstr ""
 
@@ -2154,6 +2344,16 @@ msgid "Sharper ground and walls when seen at an angle."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Sharper ground and walls when seen at an angle."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Trilinear"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Trilinear"
 msgstr ""
 
@@ -2162,6 +2362,16 @@ msgid "2x Anisotropic"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "2x Anisotropic"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "4x Anisotropic"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "4x Anisotropic"
 msgstr ""
 
@@ -2170,6 +2380,16 @@ msgid "8x Anisotropic"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "8x Anisotropic"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "16x Anisotropic"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "16x Anisotropic"
 msgstr ""
 
@@ -2178,6 +2398,16 @@ msgid "Field of View"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Field of View"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Widens the gameplay camera. Cutscenes keep their framing."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Widens the gameplay camera. Cutscenes keep their framing."
 msgstr ""
 
@@ -2186,6 +2416,16 @@ msgid "Default"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Default"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Aspect Ratio"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Aspect Ratio"
 msgstr ""
 
@@ -2194,6 +2434,21 @@ msgid "Your screen's shape. Auto follows the window."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Your screen's shape. Auto follows the window."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Auto"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Skip Intro"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Skip Intro"
 msgstr ""
 
@@ -2202,6 +2457,16 @@ msgid "Skip the logos and the opening movie."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Skip the logos and the opening movie."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "When Unfocused"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "When Unfocused"
 msgstr ""
 
@@ -2210,6 +2475,16 @@ msgid "What the game does while its window is in the background."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "What the game does while its window is in the background."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Keep Running"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Keep Running"
 msgstr ""
 
@@ -2218,6 +2493,16 @@ msgid "Mute"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Mute"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Pause"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Pause"
 msgstr ""
 
@@ -2226,6 +2511,16 @@ msgid "Button Prompts"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Button Prompts"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "The buttons the game shows. Auto follows the pad you hold."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "The buttons the game shows. Auto follows the pad you hold."
 msgstr ""
 
@@ -2234,6 +2529,16 @@ msgid "Keyboard"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Keyboard"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Mouse Sensitivity"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Mouse Sensitivity"
 msgstr ""
 
@@ -2242,6 +2547,16 @@ msgid "How far the mouse turns the camera."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "How far the mouse turns the camera."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Renderer"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Renderer"
 msgstr ""
 
@@ -2250,6 +2565,16 @@ msgid "The graphics API the game is drawn with."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "The graphics API the game is drawn with."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "HDR"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "HDR"
 msgstr ""
 
@@ -2258,6 +2583,16 @@ msgid "On a display with HDR (EDR) headroom, such as a MacBook Pro's."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "On a display with HDR (EDR) headroom, such as a MacBook Pro's."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "On a display with HDR on in Windows. Direct3D 12."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "On a display with HDR on in Windows. Direct3D 12."
 msgstr ""
 
@@ -2266,6 +2601,16 @@ msgid "HDR Brightness"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "HDR Brightness"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "How bright white is in HDR. Auto: as the system's SDR white."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "How bright white is in HDR. Auto: as the system's SDR white."
 msgstr ""
 
@@ -2274,6 +2619,16 @@ msgid "How bright white is in HDR. Default: 203 nits, as in HDR games."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "How bright white is in HDR. Default: 203 nits, as in HDR games."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "As Windows"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "As Windows"
 msgstr ""
 
@@ -2282,6 +2637,16 @@ msgid "100 nits"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "100 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "150 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "150 nits"
 msgstr ""
 
@@ -2290,6 +2655,16 @@ msgid "200 nits"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "200 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "250 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "250 nits"
 msgstr ""
 
@@ -2298,6 +2673,16 @@ msgid "300 nits"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "300 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "400 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "400 nits"
 msgstr ""
 
@@ -2306,6 +2691,16 @@ msgid "HDR Peak Brightness"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "HDR Peak Brightness"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "The brightest the display shows. Auto: what the display reports."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "The brightest the display shows. Auto: what the display reports."
 msgstr ""
 
@@ -2314,6 +2709,16 @@ msgid "600 nits"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "600 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "800 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "800 nits"
 msgstr ""
 
@@ -2322,6 +2727,16 @@ msgid "1000 nits"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "1000 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "1500 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "1500 nits"
 msgstr ""
 
@@ -2330,6 +2745,16 @@ msgid "2000 nits"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "2000 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "4000 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "4000 nits"
 msgstr ""
 
@@ -2338,10 +2763,30 @@ msgid "HDR Highlight Colour"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "HDR Highlight Colour"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
 msgid "How much colour the brightest light, such as fire, keeps."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "How much colour the brightest light, such as fire, keeps."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Balanced"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Full"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Full"
 msgstr ""
 
@@ -2350,11 +2795,131 @@ msgid "As SDR"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "As SDR"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Post-Processing Quality"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Post-Processing Quality"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
 msgid "High: depth of field and bloom drawn smoothly above 720p."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "High: depth of field and bloom drawn smoothly above 720p."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Quit to Desktop"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Unsaved progress is lost. Choose Yes, then confirm."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "No"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Yes"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Custom"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid " (next start)"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid " Applies after a restart."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "PC Graphics"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adjust the resolution, frame rate, picture quality and effects."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "System Settings"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adjust the start-up, focus, prompt and mouse options."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Graphics Settings"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adjust settings related to graphics and the display."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adjust the start-up, focus, prompt, mouse and renderer options."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Advanced Graphics"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adjust the engine's shadows, motion blur and post-processing."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Picture Settings"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adjust the post-processing quality and HDR."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Close the game and return to the desktop."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Quit the game and return to the desktop?"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Quit to the desktop? Unsaved progress is lost."
 msgstr ""
 
 #: src/ui/setup_shared.cpp

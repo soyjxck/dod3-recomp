@@ -1,5 +1,6 @@
 /*
- * The launcher's and the setup's text in the player's language.
+ * The launcher's and the setup's text in the player's language, and the
+ * port's pages in the game's own menus in the language of the game's text.
  *
  * Every sentence the two windows show is written in the source in English
  * and looked up by that wording: tr("Play") is "Play", or what the language
@@ -27,6 +28,18 @@
  * from any thread; a language once loaded stays in memory, so what tr()
  * returned stays valid when the language changes.
  *
+ * The game's own menus. The Settings pages the port adds to the game
+ * (src/ui/settings_menu.cpp) are drawn by the game, in its own font, next to
+ * its own text, so they speak the language of the game's text, which
+ * dod3_menu_language (src/kernel/mods.cpp) works out: their strings
+ * are a catalogue's entries with the context "in-game", looked up by trg().
+ *
+ *   TRG_NOOP("Resolution")               one the launcher and the game's
+ *                                        menus both show: two entries, the
+ *                                        second with the context "in-game"
+ *   TRC_NOOP("in-game", "PC Graphics")   one only stored here, with a
+ *                                        context: the game's menus alone
+ *
  * Tests: tools/lang.py pseudo writes a made-up translation of every string
  * (in brackets, accented, a third longer, Cyrillic at its end); as
  * lang/qps.po beside the executable with DOD3_UI_LANGUAGE=qps, a window
@@ -45,6 +58,8 @@
 #include <vector>
 
 #define TR_NOOP(s) s
+#define TRG_NOOP(s) s
+#define TRC_NOOP(context, s) s
 
 namespace dod3 {
 
@@ -97,5 +112,24 @@ std::string language();
  * (`program_dir`, the executable's folder) and the language to use, from the
  * environment's DOD3_UI_LANGUAGE, else the one in `ini`, else the system's. */
 void lang_init(const std::filesystem::path& program_dir, const std::filesystem::path& ini);
+
+/* ---- the game's own menus ---- */
+
+/* Use `code` for the game's menus: the catalogue `file` (a mod's) first if
+ * one is given, then the one set_language would find for the code (the lang
+ * folder's, else the built-in one). "en" (or "") is English. Returns the code
+ * in use: "en" when neither has the language. */
+std::string set_game_language(const std::string& code, const std::filesystem::path& file = {});
+
+/* The code in use for the game's menus. */
+std::string game_language();
+
+/* The game's menus' text for `en`: its "in-game" entry in the game's
+ * language, else `en` itself (the same pointer). */
+const char* trg(const char* en);
+
+/* Is every "in-game" line of the game's language made of characters `ok`
+ * accepts (code points)? True for English. */
+bool game_lines_only(bool (*ok)(uint32_t));
 
 }  // namespace dod3

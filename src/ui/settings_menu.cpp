@@ -65,9 +65,10 @@
  * Metal (LIVE_DISPLAY). The others wait for the next start, and a row whose
  * saved value differs from the running one says so.
  *
- * With the Spanish fan translation's menus installed and on, the pages speak
- * Spanish too, in its words ("Ajustes ..."), and with the game in French, in French:
- * kTexts, by the English text.
+ * The pages speak the language of the game's text (dod3_menu_language,
+ * src/kernel/mods.cpp): their strings are the catalogues' "in-game" entries
+ * (src/lang.h, lang/<code>.po, docs/TRANSLATING.md) -- the Spanish ones in the
+ * Spanish fan translation's words ("Ajustes ..."), the French in the game's.
  *
  * The field of view: Sqex03GameCamera.UpdateViewTarget passes every view's
  * final FOV here (bridge 9, with whether the gameplay camera made it) and
@@ -102,7 +103,7 @@ extern "C" float rsx_present_window_aspect(void);
 void dod3_hud_aspect(int phase, uint32_t canvas, bool on);       /* src/patches/hud_aspect.cpp */
 bool dod3_menu_pages();                                           /* src/patches/menu_patch.cpp */
 bool dod3_dlc_jpvoice();                                          /* src/kernel/mods.cpp */
-const char* dod3_menu_language();
+std::string dod3_menu_language(std::filesystem::path* file, bool* chosen, const char** why);   /* src/kernel/mods.cpp */
 void dod3_quit();                                                 /* src/main.cpp */                                        /* src/kernel/mods.cpp */
 void dod3_fps_reload();             /* main.cpp: DOD3_FPS again */
 void dod3_unfocused_reload();       /* main.cpp: DOD3_UNFOCUSED again */
@@ -216,215 +217,43 @@ void set_fstring(ppu_context* ctx, uint32_t fs, const std::u16string& t)
 }
 void set_fstring(ppu_context* ctx, uint32_t fs, const std::string& text) { set_fstring(ctx, fs, utf16(text)); }
 
-/* ---- the pages in Spanish and French ------------------------------------------ */
+/* ---- the pages' language ---------------------------------------------------- */
 
-/* The text in the Spanish translation's words: its menu is "Ajustes", with
- * "Ajustes de mando", "Ajustes visuales" and descriptions as "Ajustes
- * relacionados con ...". And in the game's own French (the disc's second
- * language): its menu has "Réglages de la manette", "Réglages visuels" and
- * descriptions as "Modifiez ...", with Oui and Non for On and Off. Values
- * left out (1280x720, MSAA 4x, Xbox, ...) are the same in all three. */
-const struct {
-    const char* en;
-    const char* es;
-    const char* fr;
-} kTexts[] = {
-    /* the Settings root's entries */
-    { "PC Graphics", "Gráficos de PC", "Graphismes PC" },
-    { "Adjust the resolution, frame rate, picture quality and effects.",
-      "Ajustes de resolución, fotogramas, calidad de imagen y efectos.",
-      "Modifiez la résolution, les images par seconde, la qualité et les effets." },
-    { "System Settings", "Ajustes del sistema", "Réglages système" },
-    { "Adjust the start-up, focus, prompt and mouse options.",
-      "Ajustes del inicio, el segundo plano, los botones y el ratón.",
-      "Modifiez le démarrage, l'arrière-plan, les touches et la souris." },
-    { "Close the game and return to the desktop.",
-      "Cierra el juego y vuelve al escritorio.",
-      "Fermez le jeu et revenez au bureau." },
-    { "Quit to Desktop", "Salir al escritorio", "Retour au bureau" },
-    /* an earlier version's pages, in a mod's package (kOld) */
-    { "Graphics Settings", "Ajustes gráficos", "Réglages graphiques" },
-    { "Adjust settings related to graphics and the display.",
-      "Ajustes relacionados con los gráficos y la pantalla.",
-      "Modifiez les paramètres des graphismes et de l'affichage." },
-    { "Adjust the start-up, focus, prompt, mouse and renderer options.",
-      "Ajustes del inicio, el segundo plano, los botones y el ratón.",
-      "Modifiez le démarrage, l'arrière-plan, les touches et la souris." },
-    { "Advanced Graphics", "Gráficos avanzados", "Graphismes avancés" },
-    { "Adjust the engine's shadows, motion blur and post-processing.",
-      "Ajustes de sombras, desenfoque de movimiento y posprocesado.",
-      "Modifiez les ombres, le flou de mouvement et le post-traitement." },
-    { "Picture Settings", "Ajustes de imagen", "Réglages de l'image" },
-    /* Quit to Desktop (the title menu, the Select menu; an earlier version's page) */
-    { "Quit the game and return to the desktop?",
-      "¿Salir del juego y volver al escritorio?",
-      "Quitter le jeu et revenir au bureau ?" },
-    { "Quit to the desktop? Unsaved progress is lost.",
-      "¿Salir al escritorio? Se pierde lo no guardado.",
-      "Retour au bureau ? La progression non sauvegardée sera perdue." },
-    { "Unsaved progress is lost. Choose Yes, then confirm.",
-      "Se pierde lo no guardado. Elige Sí y confirma.",
-      "Progression non sauvegardée perdue. Choisissez Oui et validez." },
-    { "Yes", "Sí", "Oui" },
-    { "No", "No", "Non" },
-    { "Adjust the post-processing quality and HDR.",
-      "Ajustes de la calidad del posprocesado y del HDR.",
-      "Modifiez la qualité du post-traitement et le HDR." },
-    /* HDR (Visual Settings) and Post-Processing Quality (PC Graphics) */
-    { "On a display with HDR on in Windows. Direct3D 12.",
-      "En una pantalla con el HDR activado en Windows. Direct3D 12.",
-      "Sur un écran avec le HDR activé dans Windows. Direct3D 12." },
-    { "HDR Brightness", "Brillo del HDR", "Luminosité HDR" },
-    { "How bright white is in HDR. Auto: as Windows' SDR content.",
-      "El brillo del blanco en HDR. Auto: como el contenido SDR de Windows.",
-      "La luminosité du blanc en HDR. Auto : comme le contenu SDR de Windows." },
-    { "How bright white is in HDR. Default: 203 nits, as in HDR games.",
-      "El brillo del blanco en HDR. Predeterminado: 203 nits, como en los juegos HDR.",
-      "La luminosité du blanc en HDR. Par défaut : 203 nits, comme les jeux HDR." },
-    { "As Windows", "Como Windows", "Comme Windows" },
-    { "HDR Peak Brightness", "Brillo máximo del HDR", "Luminosité maximale HDR" },
-    { "The brightest the display shows. Auto: what the display reports.",
-      "Lo más brillante que muestra la pantalla. Auto: lo que indica la pantalla.",
-      "Le maximum que l'écran affiche. Auto : ce que l'écran indique." },
-    { "HDR Highlight Colour", "Color de las luces del HDR", "Couleur des hautes lumières HDR" },
-    { "How much colour the brightest light, such as fire, keeps.",
-      "Cuánto color conservan las luces más intensas, como el fuego.",
-      "La couleur que gardent les lumières vives, comme le feu." },
-    { "Balanced", "Equilibrado", "Équilibrée" },
-    { "Full", "Completo", "Complète" },
-    { "As SDR", "Como en SDR", "Comme en SDR" },
-    { "Post-Processing Quality", "Calidad del posprocesado", "Qualité du post-traitement" },
-    { "High: depth of field and bloom drawn smoothly above 720p.",
-      "Alta: profundidad de campo y resplandor suaves por encima de 720p.",
-      "Élevée : profondeur de champ et halo plus doux au-delà de 720p." },
-    /* what rows add */
-    { " Applies after a restart.", " Se aplica al reiniciar.", " Appliqué au redémarrage." },
-    { " (next start)", " (al reiniciar)", " (au redémarrage)" },
-    { "Custom", "Personalizado", "Personnalisé" },
-    /* values many rows have */
-    { "On", "Sí", "Oui" },
-    { "Off", "No", "Non" },
-    { "Original", "Original", "D'origine" },
-    { "Default", "Predeterminado", "Par défaut" },
-    { "Auto", "Auto", "Auto" },
-    /* PC Graphics */
-    { "Resolution", "Resolución", "Résolution" },
-    { "The resolution the game is drawn at.",
-      "La resolución a la que se dibuja el juego.",
-      "La résolution du rendu du jeu." },
-    { "Display Mode", "Modo de pantalla", "Mode d'affichage" },
-    { "Window, borderless window or fullscreen.",
-      "Ventana, ventana sin bordes o pantalla completa.",
-      "Fenêtre, fenêtre sans bordure ou plein écran." },
-    { "Windowed", "Ventana", "Fenêtre" },
-    { "Borderless", "Sin bordes", "Sans bordure" },
-    { "Fullscreen", "Pantalla completa", "Plein écran" },
-    { "Frame Rate", "Fotogramas por segundo", "Images par seconde" },
-    { "The frame rate limit. 60 is recommended.",
-      "El límite de fotogramas por segundo. Se recomienda 60.",
-      "La limite d'images par seconde. 60 est recommandé." },
-    { "30 (Original)", "30 (original)", "30 (d'origine)" },
-    { "Adaptive", "Adaptativo", "Adaptatif" },
-    { "Unlimited", "Sin límite", "Illimité" },
-    { "V-Sync", "Sincronización vertical", "Synchro verticale" },
-    { "Wait for the display's refresh.", "Espera al refresco de la pantalla.", "Attend le rafraîchissement de l'écran." },
-    { "Anti-Aliasing", "Suavizado de bordes", "Anticrénelage" },
-    { "Smooths jagged edges. FXAA softens the picture slightly.",
-      "Suaviza los bordes dentados. FXAA suaviza algo la imagen.",
-      "Lisse les bords crénelés. FXAA adoucit légèrement l'image." },
-    { "Texture Filtering", "Filtrado de texturas", "Filtrage des textures" },
-    { "Sharper ground and walls when seen at an angle.",
-      "Suelos y paredes más nítidos vistos en ángulo.",
-      "Sols et murs plus nets vus de biais." },
-    { "Trilinear", "Trilineal", "Trilinéaire" },
-    { "2x Anisotropic", "Anisotrópico 2x", "Anisotrope 2x" },
-    { "4x Anisotropic", "Anisotrópico 4x", "Anisotrope 4x" },
-    { "8x Anisotropic", "Anisotrópico 8x", "Anisotrope 8x" },
-    { "16x Anisotropic", "Anisotrópico 16x", "Anisotrope 16x" },
-    { "Field of View", "Campo de visión", "Champ de vision" },
-    { "Widens the gameplay camera. Cutscenes keep their framing.",
-      "Amplía la cámara de juego. Las cinemáticas no cambian.",
-      "Élargit la caméra en jeu. Les cinématiques gardent leur cadrage." },
-    /* System Settings */
-    { "Skip Intro", "Saltar introducción", "Passer l'introduction" },
-    { "Skip the logos and the opening movie.",
-      "Salta los logotipos y el vídeo de apertura.",
-      "Passe les logos et la vidéo d'ouverture." },
-    { "When Unfocused", "En segundo plano", "En arrière-plan" },
-    { "What the game does while its window is in the background.",
-      "Qué hace el juego con su ventana en segundo plano.",
-      "Ce que fait le jeu quand sa fenêtre est en arrière-plan." },
-    { "Keep Running", "Seguir", "Continuer" },
-    { "Mute", "Silenciar", "Couper le son" },
-    { "Pause", "Pausar", "Pause" },
-    { "Button Prompts", "Iconos de botones", "Icônes des touches" },
-    { "The buttons the game shows. Auto follows the pad you hold.",
-      "Los botones que muestra el juego. Auto sigue a tu mando.",
-      "Les touches affichées par le jeu. Auto suit votre manette." },
-    { "Keyboard", "Teclado", "Clavier" },
-    { "Mouse Sensitivity", "Sensibilidad del ratón", "Sensibilité de la souris" },
-    { "How far the mouse turns the camera.",
-      "Cuánto gira la cámara con el ratón.",
-      "L'ampleur de la rotation de la caméra à la souris." },
-    { "Renderer", "Renderizador", "Moteur de rendu" },
-    { "The graphics API the game is drawn with.",
-      "La API gráfica con la que se dibuja el juego.",
-      "L'API graphique utilisée pour afficher le jeu." },
-    /* PC Graphics: the engine's switches (src/patches/sysset.cpp), and Blood on Screen (Visual Settings) */
-    { "Aspect Ratio", "Relación de aspecto", "Format d'image" },
-    { "Your screen's shape. Auto follows the window.",
-      "La forma de tu pantalla. Auto sigue a la ventana.",
-      "La forme de votre écran. Auto suit la fenêtre." },
-    { "Shadow Quality", "Calidad de las sombras", "Qualité des ombres" },
-    { "Sharper, more defined shadows.", "Sombras más nítidas y definidas.", "Des ombres plus nettes et mieux définies." },
-    { "High", "Alta", "Élevée" },
-    { "Ultra", "Ultra", "Ultra" },
-    { "Motion Blur", "Desenfoque de movimiento", "Flou de mouvement" },
-    { "Blur on fast movement of the camera and characters.",
-      "Desenfoque al mover rápido la cámara y los personajes.",
-      "Flou lors des mouvements rapides de la caméra et des personnages." },
-    { "Post-Processing", "Posprocesado", "Post-traitement" },
-    { "Depth of field, bloom and the game's colour grading.",
-      "Profundidad de campo, resplandor y etalonaje del juego.",
-      "Profondeur de champ, halo et étalonnage des couleurs du jeu." },
-    { "Depth of Field", "Profundidad de campo", "Profondeur de champ" },
-    { "The blur of what is near and far. Off keeps the bloom.",
-      "Desenfoque de lo cercano y lo lejano. Sin él queda el resplandor.",
-      "Le flou du proche et du lointain. Sans lui, le halo reste." },
-    { "Blood on Screen", "Sangre en pantalla", "Sang à l'écran" },
-    { "Blood splashes and the low-health border over the screen.",
-      "Salpicaduras y borde de salud baja sobre la pantalla.",
-      "Éclaboussures de sang et bordure de santé faible à l'écran." },
-    { "Border Only", "Solo el borde", "Bordure seule" },
-    { "Draw Distance", "Distancia de dibujado", "Distance d'affichage" },
-    { "How far away props, plants and other scenery are drawn.",
-      "Hasta dónde se dibujan objetos, plantas y escenario.",
-      "La distance d'affichage des objets, des plantes et du décor." },
-    { "Tree Detail", "Detalle de los árboles", "Détail des arbres" },
-    { "How far trees show and stay detailed. From the next area.",
-      "Distancia de detalle de los árboles. Desde la próxima zona.",
-      "La distance de détail des arbres. Dès la prochaine zone." },
-    /* HDR on a Mac */
-    { "On a display with HDR (EDR) headroom, such as a MacBook Pro's.",
-      "En una pantalla con margen HDR (EDR), como la de un MacBook Pro.",
-      "Sur un écran avec une marge HDR (EDR), comme celui d'un MacBook Pro." },
-    { "How bright white is in HDR. Auto: as the system's SDR white.",
-      "El brillo del blanco en HDR. Auto: como el blanco SDR del sistema.",
-      "La luminosité du blanc en HDR. Auto : comme le blanc SDR du système." },
-};
+/* The text as the pages show it: the "in-game" line of the language the pages
+ * use (src/lang.h trg), else the English. */
+const char* page_text(const char* en) { return dod3::trg(en); }
 
-enum { LANG_EN, LANG_ES, LANG_FR };
-int s_lang;   /* the pages' language (init_rows) */
-
-/* The text as the pages show it: in Spanish with the translation's menus, in French with the game
- * in French, else as it is. */
-const char* page_text(const char* en)
+/* The letters the game's font draws: those of its English and French text and
+ * of the Spanish translation's, which brings no font of its own -- ASCII,
+ * Latin-1, Œ and œ, and General Punctuation's dashes, quotes and ellipsis. */
+bool font_has(uint32_t u)
 {
-    if (s_lang == LANG_EN || !en) return en;
-    for (const auto& t : kTexts)
-        if (!strcmp(t.en, en)) return s_lang == LANG_FR ? t.fr : t.es;
-    return en;
+    return (u >= 0x20 && u < 0x7F) || (u >= 0xA0 && u <= 0xFF) || u == 0x152 || u == 0x153 ||
+           (u >= 0x2010 && u <= 0x2026);
 }
+
+/* The pages' language, once (dod3_menu_language, src/kernel/mods.cpp): the
+ * game's text's. One the port picked by itself is used only if the game's font
+ * has every letter of its lines; one the player or a mod named, as it is. */
+void pages_language()
+{
+    static bool done = false;
+    if (done) return;
+    done = true;
+    std::filesystem::path file;
+    bool chosen = false;
+    const char* why = "";
+    const std::string want = dod3_menu_language(&file, &chosen, &why);
+    std::string use = dod3::set_game_language(want, file);
+    const char* left = use == want ? "" : ": no catalogue has it";
+    if (use != "en" && !chosen && !dod3::game_lines_only(font_has)) {
+        use = dod3::set_game_language("en");
+        left = ": its lines have letters the game's font lacks";
+    }
+    fprintf(stderr, "[menu] the Settings pages in %s (%s, %s%s)\n", use.c_str(), why, want.c_str(), left);
+}
+
+const char* const kDoNotClose = TRC_NOOP("in-game", "Do not close the game.");
 
 /* ---- the console's name in the title's notices -------------------------------- */
 
@@ -434,8 +263,9 @@ const char* page_text(const char* en)
  * système ..." and "Ne pas éteindre le système ..."). Here what must not be
  * done is closing the game: that line, and only it, says so instead, in the
  * language the line is in. A line worded another way is a translation mod's:
- * left as it is, unless the pages are in Spanish. *fs is the string the
- * title's GetString has just returned; a line ends at character 5. */
+ * the pages' language's "Do not close the game." if it has one, else left as
+ * it is. *fs is the string the title's GetString has just returned; a line
+ * ends at character 5. */
 void pc_wording(ppu_context* ctx, uint32_t fs)
 {
     const uint32_t data = vm_read32(fs), num = vm_read32(fs + 4);
@@ -452,15 +282,18 @@ void pc_wording(ppu_context* ctx, uint32_t fs)
     const size_t brk = t.rfind(u'\x05', at), from = brk == std::u16string::npos ? 0 : brk + 1;
     size_t to = t.find(u'\x05', at);
     if (to == std::u16string::npos) to = t.size();
+    pages_language();
     const char16_t* with = nullptr;
+    const char* own = page_text(kDoNotClose);   /* the pages' language's */
+    std::u16string own16;
     if (!t.compare(from, 6, u"Please"))
         with = u"Please do not close the game.";
     else if (!t.compare(from, 6, u"Do not"))
         with = u"Do not close the game.";
     else if (!t.compare(from, 2, u"N'") || !t.compare(from, 3, u"Ne "))
         with = u"Ne fermez pas le jeu.";
-    else if (!strcmp(dod3_menu_language(), "es"))
-        with = u"No cierres el juego.";
+    else if (own != kDoNotClose)
+        with = (own16 = utf16(own)).c_str();
     if (!with) return;
     t.replace(from, to - from, with);
     set_fstring(ctx, fs, t);
@@ -650,8 +483,8 @@ void read_current(Row& r, int& idx)
 void build_rows(std::vector<Dod3RowSpec>& rows)
 {
     rows.push_back({ "RSX_SCALE",
-                     TR_NOOP("Resolution"),
-                     TR_NOOP("The resolution the game is drawn at."),
+                     TRG_NOOP("Resolution"),
+                     TRG_NOOP("The resolution the game is drawn at."),
                      { { "1", "1280x720" },
                        { "1.5", "1920x1080" },
                        { "2", "2560x1440" },
@@ -663,11 +496,11 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      PAGE_GRAPHICS });
 #if !defined(PS3RECOMP_HOST_CONSOLE) && !defined(__ANDROID__)   /* an Android app has the whole screen */
     rows.push_back({ "RSX_DISPLAY",
-                     TR_NOOP("Display Mode"),
-                     TR_NOOP("Window, borderless window or fullscreen."),
-                     { { "windowed", TR_NOOP("Windowed") },
-                       { "borderless", TR_NOOP("Borderless") },
-                       { "fullscreen", TR_NOOP("Fullscreen") } },
+                     TRG_NOOP("Display Mode"),
+                     TRG_NOOP("Window, borderless window or fullscreen."),
+                     { { "windowed", TRG_NOOP("Windowed") },
+                       { "borderless", TRG_NOOP("Borderless") },
+                       { "fullscreen", TRG_NOOP("Fullscreen") } },
                      0,
                      LIVE_DISPLAY,
                      nullptr,
@@ -677,7 +510,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
      * runtime's PS3_CONSOLE_MODE; a PlayStation 5's three, which the Linux
      * stand-in takes too), read when the renderer starts. */
     rows.push_back({ "PS3_CONSOLE_MODE",
-                     TR_NOOP("Display Mode"),
+                     TRG_NOOP("Display Mode"),
                      "The display's resolution.",
                      { { NULL, "1920x1080" }, { "2560x1440", "2560x1440" }, { "3840x2160", "3840x2160" } },
                      0,
@@ -686,31 +519,31 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      PAGE_GRAPHICS });
 #endif
     rows.push_back({ "DOD3_FPS",
-                     TR_NOOP("Frame Rate"),
-                     TR_NOOP("The frame rate limit. 60 is recommended."),
-                     { { NULL, TR_NOOP("30 (Original)") },
+                     TRG_NOOP("Frame Rate"),
+                     TRG_NOOP("The frame rate limit. 60 is recommended."),
+                     { { NULL, TRG_NOOP("30 (Original)") },
                        { "60", "60" },
                        { "120", "120" },
-                       { "adaptive", TR_NOOP("Adaptive") },
-                       { "uncapped", TR_NOOP("Unlimited") } },
+                       { "adaptive", TRG_NOOP("Adaptive") },
+                       { "uncapped", TRG_NOOP("Unlimited") } },
                      0,
                      true,
                      nullptr,
                      PAGE_GRAPHICS });
 #if !defined(PS3RECOMP_HOST_CONSOLE) && !defined(__ANDROID__)   /* a console's display, and Android's, always waits for its refresh */
     rows.push_back({ "RSX_VSYNC",
-                     TR_NOOP("V-Sync"),
-                     TR_NOOP("Wait for the display's refresh."),
-                     { { "1", TR_NOOP("On") }, { "0", TR_NOOP("Off") } },
+                     TRG_NOOP("V-Sync"),
+                     TRG_NOOP("Wait for the display's refresh."),
+                     { { "1", TRG_NOOP("On") }, { "0", TRG_NOOP("Off") } },
                      0,
                      LIVE_DISPLAY,
                      nullptr,
                      PAGE_GRAPHICS });
 #endif
     rows.push_back({ "RSX_AA",
-                     TR_NOOP("Anti-Aliasing"),
-                     TR_NOOP("Smooths jagged edges. FXAA softens the picture slightly."),
-                     { { NULL, TR_NOOP("Off") },
+                     TRG_NOOP("Anti-Aliasing"),
+                     TRG_NOOP("Smooths jagged edges. FXAA softens the picture slightly."),
+                     { { NULL, TRG_NOOP("Off") },
                        { "fxaa", "FXAA" },
                        { "msaa2", "MSAA 2x" },
                        { "msaa4", "MSAA 4x" },
@@ -720,21 +553,21 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      nullptr,
                      PAGE_GRAPHICS });
     rows.push_back({ "RSX_ANISO",
-                     TR_NOOP("Texture Filtering"),
-                     TR_NOOP("Sharper ground and walls when seen at an angle."),
-                     { { "1", TR_NOOP("Trilinear") },
-                       { "2", TR_NOOP("2x Anisotropic") },
-                       { "4", TR_NOOP("4x Anisotropic") },
-                       { "8", TR_NOOP("8x Anisotropic") },
-                       { "16", TR_NOOP("16x Anisotropic") } },
+                     TRG_NOOP("Texture Filtering"),
+                     TRG_NOOP("Sharper ground and walls when seen at an angle."),
+                     { { "1", TRG_NOOP("Trilinear") },
+                       { "2", TRG_NOOP("2x Anisotropic") },
+                       { "4", TRG_NOOP("4x Anisotropic") },
+                       { "8", TRG_NOOP("8x Anisotropic") },
+                       { "16", TRG_NOOP("16x Anisotropic") } },
                      4,
                      true,
                      nullptr,
                      PAGE_GRAPHICS });
     rows.push_back({ "DOD3_FOV",
-                     TR_NOOP("Field of View"),
-                     TR_NOOP("Widens the gameplay camera. Cutscenes keep their framing."),
-                     { { NULL, TR_NOOP("Default") },
+                     TRG_NOOP("Field of View"),
+                     TRG_NOOP("Widens the gameplay camera. Cutscenes keep their framing."),
+                     { { NULL, TRG_NOOP("Default") },
                        { "5", "+5" },
                        { "10", "+10" },
                        { "15", "+15" },
@@ -746,47 +579,49 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      [](const char* v) { set_fov(v); },
                      PAGE_GRAPHICS });
     rows.push_back({ "DOD3_ASPECT",
-                     TR_NOOP("Aspect Ratio"),
-                     TR_NOOP("Your screen's shape. Auto follows the window."),
+                     TRG_NOOP("Aspect Ratio"),
+                     TRG_NOOP("Your screen's shape. Auto follows the window."),
                      { { NULL, "16:9" },
                        { "16:10", "16:10" },
                        { "21:9", "21:9" },
                        { "32:9", "32:9" },
-                       { "auto", TR_NOOP("Auto") } },
+                       { "auto", TRG_NOOP("Auto") } },
                      0,
                      true,
                      [](const char* v) { set_aspect(v); },
                      PAGE_GRAPHICS });
     /* System Settings */
     rows.push_back({ "DOD3_SKIP_INTRO",
-                     TR_NOOP("Skip Intro"),
-                     TR_NOOP("Skip the logos and the opening movie."),
-                     { { "1", TR_NOOP("On") }, { "0", TR_NOOP("Off") } },
+                     TRG_NOOP("Skip Intro"),
+                     TRG_NOOP("Skip the logos and the opening movie."),
+                     { { "1", TRG_NOOP("On") }, { "0", TRG_NOOP("Off") } },
                      0,
                      false,
                      nullptr,
                      PAGE_SYSTEM });
 #ifndef PS3RECOMP_HOST_CONSOLE   /* no window to be behind another */
     rows.push_back({ "DOD3_UNFOCUSED",
-                     TR_NOOP("When Unfocused"),
-                     TR_NOOP("What the game does while its window is in the background."),
-                     { { NULL, TR_NOOP("Keep Running") }, { "mute", TR_NOOP("Mute") }, { "pause", TR_NOOP("Pause") } },
+                     TRG_NOOP("When Unfocused"),
+                     TRG_NOOP("What the game does while its window is in the background."),
+                     { { NULL, TRG_NOOP("Keep Running") },
+                       { "mute", TRG_NOOP("Mute") },
+                       { "pause", TRG_NOOP("Pause") } },
                      0,
                      true,
                      nullptr,
                      PAGE_SYSTEM });
 #endif
     rows.push_back({ "DOD3_PROMPTS",
-                     TR_NOOP("Button Prompts"),
-                     TR_NOOP("The buttons the game shows. Auto follows the pad you hold."),
-                     { { NULL, TR_NOOP("Auto") },
+                     TRG_NOOP("Button Prompts"),
+                     TRG_NOOP("The buttons the game shows. Auto follows the pad you hold."),
+                     { { NULL, TRG_NOOP("Auto") },
                        { "ps3", "PlayStation 3" },
                        { "ps4", "PlayStation 4" },
                        { "ps5", "PlayStation 5" },
                        { "xbox", "Xbox" },
                        { "switch", "Nintendo Switch" },
 #if !defined(PS3RECOMP_HOST_CONSOLE) && !defined(__ANDROID__)
-                       { "keyboard", TR_NOOP("Keyboard") },
+                       { "keyboard", TRG_NOOP("Keyboard") },
 #endif
                      },
                      0,
@@ -795,8 +630,8 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      PAGE_SYSTEM });
 #if !defined(PS3RECOMP_HOST_CONSOLE) && !defined(__ANDROID__)   /* no mouse (none tried on Android) */
     rows.push_back({ "DOD3_MOUSE_SENS",
-                     TR_NOOP("Mouse Sensitivity"),
-                     TR_NOOP("How far the mouse turns the camera."),
+                     TRG_NOOP("Mouse Sensitivity"),
+                     TRG_NOOP("How far the mouse turns the camera."),
                      { { "0.25", "1" },
                        { "0.4", "2" },
                        { "0.55", "3" },
@@ -815,8 +650,8 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
 #ifndef PS3RECOMP_HOST_CONSOLE   /* one renderer */
     /* (on PC Graphics; made here, where it was on System Settings, for kOld) */
     rows.push_back({ "RSX_BACKEND",
-                     TR_NOOP("Renderer"),
-                     TR_NOOP("The graphics API the game is drawn with."),
+                     TRG_NOOP("Renderer"),
+                     TRG_NOOP("The graphics API the game is drawn with."),
 #ifdef _WIN32
                      { { NULL, "Direct3D 12" }, { "vulkan", "Vulkan" } },
 #elif defined(__APPLE__)
@@ -835,33 +670,33 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
     /* HDR: on Visual Settings */
 #if defined(_WIN32) || defined(__APPLE__)
     rows.push_back({ "RSX_HDR",
-                     TR_NOOP("HDR"),
+                     TRG_NOOP("HDR"),
 #ifdef __APPLE__
-                     TR_NOOP("On a display with HDR (EDR) headroom, such as a MacBook Pro's."),
+                     TRG_NOOP("On a display with HDR (EDR) headroom, such as a MacBook Pro's."),
 #else
-                     TR_NOOP("On a display with HDR on in Windows. Direct3D 12."),
+                     TRG_NOOP("On a display with HDR on in Windows. Direct3D 12."),
 #endif
-                     { { NULL, TR_NOOP("Off") }, { "1", TR_NOOP("On") } },
+                     { { NULL, TRG_NOOP("Off") }, { "1", TRG_NOOP("On") } },
                      0,
                      LIVE_DISPLAY,
                      nullptr,
                      PAGE_VISUAL });
     rows.push_back({ "RSX_HDR_WHITE",
-                     TR_NOOP("HDR Brightness"),
+                     TRG_NOOP("HDR Brightness"),
 #ifdef __APPLE__
-                     TR_NOOP("How bright white is in HDR. Auto: as the system's SDR white."),
-                     { { NULL, TR_NOOP("Auto") },
+                     TRG_NOOP("How bright white is in HDR. Auto: as the system's SDR white."),
+                     { { NULL, TRG_NOOP("Auto") },
 #else
-                     TR_NOOP("How bright white is in HDR. Default: 203 nits, as in HDR games."),
-                     { { NULL, TR_NOOP("Default") },
-                       { "windows", TR_NOOP("As Windows") },
+                     TRG_NOOP("How bright white is in HDR. Default: 203 nits, as in HDR games."),
+                     { { NULL, TRG_NOOP("Default") },
+                       { "windows", TRG_NOOP("As Windows") },
 #endif
-                       { "100", TR_NOOP("100 nits") },
-                       { "150", TR_NOOP("150 nits") },
-                       { "200", TR_NOOP("200 nits") },
-                       { "250", TR_NOOP("250 nits") },
-                       { "300", TR_NOOP("300 nits") },
-                       { "400", TR_NOOP("400 nits") } },
+                       { "100", TRG_NOOP("100 nits") },
+                       { "150", TRG_NOOP("150 nits") },
+                       { "200", TRG_NOOP("200 nits") },
+                       { "250", TRG_NOOP("250 nits") },
+                       { "300", TRG_NOOP("300 nits") },
+                       { "400", TRG_NOOP("400 nits") } },
                      0,
                      LIVE_DISPLAY,
                      nullptr,
@@ -871,33 +706,33 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
     /* The reworked HDR's (Direct3D 12 and Vulkan): the peak the highlights
      * roll off toward, and how much of their own colour they keep. */
     rows.push_back({ "RSX_HDR_PEAK",
-                     TR_NOOP("HDR Peak Brightness"),
-                     TR_NOOP("The brightest the display shows. Auto: what the display reports."),
-                     { { NULL, TR_NOOP("Auto") },
-                       { "400", TR_NOOP("400 nits") },
-                       { "600", TR_NOOP("600 nits") },
-                       { "800", TR_NOOP("800 nits") },
-                       { "1000", TR_NOOP("1000 nits") },
-                       { "1500", TR_NOOP("1500 nits") },
-                       { "2000", TR_NOOP("2000 nits") },
-                       { "4000", TR_NOOP("4000 nits") } },
+                     TRG_NOOP("HDR Peak Brightness"),
+                     TRG_NOOP("The brightest the display shows. Auto: what the display reports."),
+                     { { NULL, TRG_NOOP("Auto") },
+                       { "400", TRG_NOOP("400 nits") },
+                       { "600", TRG_NOOP("600 nits") },
+                       { "800", TRG_NOOP("800 nits") },
+                       { "1000", TRG_NOOP("1000 nits") },
+                       { "1500", TRG_NOOP("1500 nits") },
+                       { "2000", TRG_NOOP("2000 nits") },
+                       { "4000", TRG_NOOP("4000 nits") } },
                      0,
                      LIVE_DISPLAY,
                      nullptr,
                      PAGE_VISUAL });
     rows.push_back({ "RSX_HDR_HUE",
-                     TR_NOOP("HDR Highlight Colour"),
-                     TR_NOOP("How much colour the brightest light, such as fire, keeps."),
-                     { { NULL, TR_NOOP("Balanced") }, { "1", TR_NOOP("Full") }, { "0", TR_NOOP("As SDR") } },
+                     TRG_NOOP("HDR Highlight Colour"),
+                     TRG_NOOP("How much colour the brightest light, such as fire, keeps."),
+                     { { NULL, TRG_NOOP("Balanced") }, { "1", TRG_NOOP("Full") }, { "0", TRG_NOOP("As SDR") } },
                      0,
                      LIVE_DISPLAY,
                      nullptr,
                      PAGE_VISUAL });
 #endif
     rows.push_back({ "DOD3_POSTFX_QUALITY",
-                     TR_NOOP("Post-Processing Quality"),
-                     TR_NOOP("High: depth of field and bloom drawn smoothly above 720p."),
-                     { { NULL, TR_NOOP("Original") }, { "high", TR_NOOP("High") } },
+                     TRG_NOOP("Post-Processing Quality"),
+                     TRG_NOOP("High: depth of field and bloom drawn smoothly above 720p."),
+                     { { NULL, TRG_NOOP("Original") }, { "high", TRG_NOOP("High") } },
                      0,
                      false,
                      nullptr,
@@ -922,19 +757,16 @@ void init_rows()
     if (s_init) return;
     s_init = true;
     set_fov(getenv("DOD3_FOV"));   /* (the aspect ratio is set at boot: dod3_settings_menu_install) */
-    {
-        const char* l = dod3_menu_language();
-        s_lang = !strcmp(l, "fr") ? LANG_FR : !strcmp(l, "es") ? LANG_ES : LANG_EN;
-    }
+    pages_language();
     s_old = !dod3_menu_pages();
     std::vector<Dod3RowSpec> specs;
     build_rows(specs);
     if (s_old) {
         /* Quit Game's row, not a setting: Yes, confirmed, ends the game (apply) */
         specs.push_back({ kQuitKey,
-                          "Quit to Desktop",
-                          "Unsaved progress is lost. Choose Yes, then confirm.",
-                          { { NULL, "No" }, { "1", "Yes" } },
+                          TRC_NOOP("in-game", "Quit to Desktop"),
+                          TRC_NOOP("in-game", "Unsaved progress is lost. Choose Yes, then confirm."),
+                          { { NULL, TRC_NOOP("in-game", "No") }, { "1", TRC_NOOP("in-game", "Yes") } },
                           0,
                           true,
                           nullptr,
@@ -963,15 +795,17 @@ void init_rows()
 
 std::string value_text(const Row& r, int idx)
 {
-    std::string t = idx >= 0 ? page_text(r.choices[idx].text) : std::string(page_text("Custom")) + " (" + r.other + ")";
-    if (!r.live && idx != r.running) t += page_text(" (next start)");
+    std::string t = idx >= 0 ? page_text(r.choices[idx].text)
+                             : std::string(page_text(TRC_NOOP("in-game", "Custom"))) + " (" + r.other + ")";
+    if (!r.live && idx != r.running) t += page_text(TRC_NOOP("in-game", " (next start)"));
     return t;
 }
 
 /* a row's description, and that it waits for the next start if it does */
 std::string desc_text(const Row& r)
 {
-    return std::string(page_text(r.desc)) + (r.live ? "" : page_text(" Applies after a restart."));
+    return std::string(page_text(r.desc)) +
+           (r.live ? "" : page_text(TRC_NOOP("in-game", " Applies after a restart.")));
 }
 
 bool menu_text(int i, std::string& out)
@@ -983,19 +817,29 @@ bool menu_text(int i, std::string& out)
      * the description of the selected row, by its number */
     const Row* r = k < 300 ? row_at(s_top + k % 100) : k < 400 ? row_at(k % 100) : visual_at(k % 100);
     static const char* const kRoot[] = {   /* the Settings root's entries: label, description */
-        "PC Graphics",     "Adjust the resolution, frame rate, picture quality and effects.",
-        "System Settings", "Adjust the start-up, focus, prompt and mouse options.",
+        TRC_NOOP("in-game", "PC Graphics"),
+        TRC_NOOP("in-game", "Adjust the resolution, frame rate, picture quality and effects."),
+        TRC_NOOP("in-game", "System Settings"),
+        TRC_NOOP("in-game", "Adjust the start-up, focus, prompt and mouse options."),
     };
     static const char* const kRootOld[] = {   /* an earlier version's (kOld) */
-        "Graphics Settings", "Adjust settings related to graphics and the display.",
-        "System Settings",   "Adjust the start-up, focus, prompt, mouse and renderer options.",
-        "Advanced Graphics", "Adjust the engine's shadows, motion blur and post-processing.",
-        "Picture Settings",  "Adjust the post-processing quality and HDR.",
-        "Quit to Desktop",   "Close the game and return to the desktop.",
+        TRC_NOOP("in-game", "Graphics Settings"),
+        TRC_NOOP("in-game", "Adjust settings related to graphics and the display."),
+        TRC_NOOP("in-game", "System Settings"),
+        TRC_NOOP("in-game", "Adjust the start-up, focus, prompt, mouse and renderer options."),
+        TRC_NOOP("in-game", "Advanced Graphics"),
+        TRC_NOOP("in-game", "Adjust the engine's shadows, motion blur and post-processing."),
+        TRC_NOOP("in-game", "Picture Settings"),
+        TRC_NOOP("in-game", "Adjust the post-processing quality and HDR."),
+        TRC_NOOP("in-game", "Quit to Desktop"),
+        TRC_NOOP("in-game", "Close the game and return to the desktop."),
     };
     static const char* const kQuit[] = {   /* the title menu's and the Select menu's entries, and their questions */
-        "Quit to Desktop", "Quit to Desktop", "Close the game and return to the desktop.",
-        "Quit the game and return to the desktop?", "Quit to the desktop? Unsaved progress is lost.",
+        TRC_NOOP("in-game", "Quit to Desktop"),
+        TRC_NOOP("in-game", "Quit to Desktop"),
+        TRC_NOOP("in-game", "Close the game and return to the desktop."),
+        TRC_NOOP("in-game", "Quit the game and return to the desktop?"),
+        TRC_NOOP("in-game", "Quit to the desktop? Unsaved progress is lost."),
     };
     if (!s_old && k >= 0 && k < (int)std::size(kRoot))
         out = page_text(kRoot[k]);

@@ -959,6 +959,16 @@ msgid "Shadow Quality"
 msgstr "Качество теней"
 
 #: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Shadow Quality"
+msgstr "Качество теней"
+
+#: src/patches/sysset.cpp
+msgid "Sharper, more defined shadows."
+msgstr "Более резкие и чёткие тени."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
 msgid "Sharper, more defined shadows."
 msgstr "Более резкие и чёткие тени."
 
@@ -967,6 +977,16 @@ msgid "Original"
 msgstr "Оригинал"
 
 #: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Original"
+msgstr "Оригинал"
+
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgid "High"
+msgstr "Высокое"
+
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "High"
 msgstr "Высокое"
 
@@ -975,6 +995,16 @@ msgid "Ultra"
 msgstr "Ультра"
 
 #: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Ultra"
+msgstr "Ультра"
+
+#: src/patches/sysset.cpp
+msgid "Motion Blur"
+msgstr "Размытие в движении"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
 msgid "Motion Blur"
 msgstr "Размытие в движении"
 
@@ -982,11 +1012,26 @@ msgstr "Размытие в движении"
 msgid "Blur on fast movement of the camera and characters."
 msgstr "Размытие при быстром движении камеры и персонажей."
 
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Blur on fast movement of the camera and characters."
+msgstr "Размытие при быстром движении камеры и персонажей."
+
 #: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
 msgid "On"
 msgstr "Вкл."
 
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "On"
+msgstr "Вкл."
+
 #: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "Off"
+msgstr "Выкл."
+
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Off"
 msgstr "Выкл."
 
@@ -995,6 +1040,16 @@ msgid "Post-Processing"
 msgstr "Постобработка"
 
 #: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Post-Processing"
+msgstr "Постобработка"
+
+#: src/patches/sysset.cpp
+msgid "Depth of field, bloom and the game's colour grading."
+msgstr "Глубина резкости, свечение и цветокоррекция игры."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
 msgid "Depth of field, bloom and the game's colour grading."
 msgstr "Глубина резкости, свечение и цветокоррекция игры."
 
@@ -1003,6 +1058,16 @@ msgid "Depth of Field"
 msgstr "Глубина резкости"
 
 #: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Depth of Field"
+msgstr "Глубина резкости"
+
+#: src/patches/sysset.cpp
+msgid "The blur of what is near and far. Off keeps the bloom."
+msgstr "Размытие ближнего и дальнего планов. При «Выкл.» свечение остаётся."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
 msgid "The blur of what is near and far. Off keeps the bloom."
 msgstr "Размытие ближнего и дальнего планов. При «Выкл.» свечение остаётся."
 
@@ -1011,6 +1076,16 @@ msgid "Draw Distance"
 msgstr "Дальность прорисовки"
 
 #: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Draw Distance"
+msgstr "Дальность прорисовки"
+
+#: src/patches/sysset.cpp
+msgid "How far away props, plants and other scenery are drawn."
+msgstr "На каком расстоянии отрисовываются предметы, растения и прочее окружение."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
 msgid "How far away props, plants and other scenery are drawn."
 msgstr "На каком расстоянии отрисовываются предметы, растения и прочее окружение."
 
@@ -1019,6 +1094,16 @@ msgid "Tree Detail"
 msgstr "Детализация деревьев"
 
 #: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Tree Detail"
+msgstr "Детализация деревьев"
+
+#: src/patches/sysset.cpp
+msgid "How far trees show and stay detailed. From the next area."
+msgstr "На каком расстоянии деревья видны и сохраняют детали. Действует со следующей локации."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
 msgid "How far trees show and stay detailed. From the next area."
 msgstr "На каком расстоянии деревья видны и сохраняют детали. Действует со следующей локации."
 
@@ -1027,10 +1112,25 @@ msgid "Blood on Screen"
 msgstr "Кровь на экране"
 
 #: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Blood on Screen"
+msgstr "Кровь на экране"
+
+#: src/patches/sysset.cpp
 msgid "Blood splashes and the low-health border over the screen."
 msgstr "Брызги крови и рамка по краям экрана при низком здоровье."
 
 #: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Blood splashes and the low-health border over the screen."
+msgstr "Брызги крови и рамка по краям экрана при низком здоровье."
+
+#: src/patches/sysset.cpp
+msgid "Border Only"
+msgstr "Только рамка"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
 msgid "Border Only"
 msgstr "Только рамка"
 
@@ -2102,6 +2202,16 @@ msgid "OK"
 msgstr "ОК"
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Do not close the game."
+msgstr "Не закрывайте игру."
+
+#: src/ui/settings_menu.cpp
+msgid "Resolution"
+msgstr "Разрешение"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Resolution"
 msgstr "Разрешение"
 
@@ -2110,6 +2220,16 @@ msgid "The resolution the game is drawn at."
 msgstr "Разрешение, в котором отрисовывается игра."
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "The resolution the game is drawn at."
+msgstr "Разрешение, в котором отрисовывается игра."
+
+#: src/ui/settings_menu.cpp
+msgid "Display Mode"
+msgstr "Режим экрана"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Display Mode"
 msgstr "Режим экрана"
 
@@ -2118,6 +2238,16 @@ msgid "Window, borderless window or fullscreen."
 msgstr "В окне, в окне без рамки или на весь экран."
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Window, borderless window or fullscreen."
+msgstr "В окне, в окне без рамки или на весь экран."
+
+#: src/ui/settings_menu.cpp
+msgid "Windowed"
+msgstr "Оконный"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Windowed"
 msgstr "Оконный"
 
@@ -2126,10 +2256,30 @@ msgid "Borderless"
 msgstr "Без рамки"
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Borderless"
+msgstr "Без рамки"
+
+#: src/ui/settings_menu.cpp
 msgid "Fullscreen"
 msgstr "Полноэкранный"
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Fullscreen"
+msgstr "Полноэкранный"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Frame Rate"
+msgstr "Частота кадров"
+
+#: src/ui/settings_menu.cpp
+msgid "The frame rate limit. 60 is recommended."
+msgstr "Ограничение частоты кадров. Рекомендуется 60."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "The frame rate limit. 60 is recommended."
 msgstr "Ограничение частоты кадров. Рекомендуется 60."
 
@@ -2138,6 +2288,16 @@ msgid "30 (Original)"
 msgstr "30 (оригинал)"
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "30 (Original)"
+msgstr "30 (оригинал)"
+
+#: src/ui/settings_menu.cpp
+msgid "Adaptive"
+msgstr "Адаптивная"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Adaptive"
 msgstr "Адаптивная"
 
@@ -2146,6 +2306,16 @@ msgid "Unlimited"
 msgstr "Без ограничений"
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Unlimited"
+msgstr "Без ограничений"
+
+#: src/ui/settings_menu.cpp
+msgid "V-Sync"
+msgstr "Верт. синхронизация"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "V-Sync"
 msgstr "Верт. синхронизация"
 
@@ -2154,6 +2324,16 @@ msgid "Wait for the display's refresh."
 msgstr "Синхронизация с обновлением экрана."
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Wait for the display's refresh."
+msgstr "Синхронизация с обновлением экрана."
+
+#: src/ui/settings_menu.cpp
+msgid "Anti-Aliasing"
+msgstr "Сглаживание"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Anti-Aliasing"
 msgstr "Сглаживание"
 
@@ -2162,6 +2342,16 @@ msgid "Smooths jagged edges. FXAA softens the picture slightly."
 msgstr "Сглаживает зубчатые края. FXAA слегка смягчает картинку."
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Smooths jagged edges. FXAA softens the picture slightly."
+msgstr "Сглаживает зубчатые края. FXAA слегка смягчает картинку."
+
+#: src/ui/settings_menu.cpp
+msgid "Texture Filtering"
+msgstr "Фильтрация текстур"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Texture Filtering"
 msgstr "Фильтрация текстур"
 
@@ -2170,6 +2360,16 @@ msgid "Sharper ground and walls when seen at an angle."
 msgstr "Земля и стены под углом выглядят чётче."
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Sharper ground and walls when seen at an angle."
+msgstr "Земля и стены под углом выглядят чётче."
+
+#: src/ui/settings_menu.cpp
+msgid "Trilinear"
+msgstr "Трилинейная"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Trilinear"
 msgstr "Трилинейная"
 
@@ -2178,6 +2378,16 @@ msgid "2x Anisotropic"
 msgstr "Анизотропная 2x"
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "2x Anisotropic"
+msgstr "Анизотропная 2x"
+
+#: src/ui/settings_menu.cpp
+msgid "4x Anisotropic"
+msgstr "Анизотропная 4x"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "4x Anisotropic"
 msgstr "Анизотропная 4x"
 
@@ -2186,6 +2396,16 @@ msgid "8x Anisotropic"
 msgstr "Анизотропная 8x"
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "8x Anisotropic"
+msgstr "Анизотропная 8x"
+
+#: src/ui/settings_menu.cpp
+msgid "16x Anisotropic"
+msgstr "Анизотропная 16x"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "16x Anisotropic"
 msgstr "Анизотропная 16x"
 
@@ -2194,6 +2414,16 @@ msgid "Field of View"
 msgstr "Поле зрения"
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Field of View"
+msgstr "Поле зрения"
+
+#: src/ui/settings_menu.cpp
+msgid "Widens the gameplay camera. Cutscenes keep their framing."
+msgstr "Расширяет обзор игровой камеры. В кат-сценах композиция кадра не меняется."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Widens the gameplay camera. Cutscenes keep their framing."
 msgstr "Расширяет обзор игровой камеры. В кат-сценах композиция кадра не меняется."
 
@@ -2202,6 +2432,16 @@ msgid "Default"
 msgstr "По умолчанию"
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Default"
+msgstr "По умолчанию"
+
+#: src/ui/settings_menu.cpp
+msgid "Aspect Ratio"
+msgstr "Соотношение сторон"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Aspect Ratio"
 msgstr "Соотношение сторон"
 
@@ -2210,6 +2450,21 @@ msgid "Your screen's shape. Auto follows the window."
 msgstr "Пропорции вашего экрана. «Авто» подстраивается под окно."
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Your screen's shape. Auto follows the window."
+msgstr "Пропорции вашего экрана. «Авто» подстраивается под окно."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Auto"
+msgstr "Авто"
+
+#: src/ui/settings_menu.cpp
+msgid "Skip Intro"
+msgstr "Пропуск заставки"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Skip Intro"
 msgstr "Пропуск заставки"
 
@@ -2218,6 +2473,16 @@ msgid "Skip the logos and the opening movie."
 msgstr "Пропускать логотипы и вступительный ролик."
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Skip the logos and the opening movie."
+msgstr "Пропускать логотипы и вступительный ролик."
+
+#: src/ui/settings_menu.cpp
+msgid "When Unfocused"
+msgstr "Не в фокусе"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "When Unfocused"
 msgstr "Не в фокусе"
 
@@ -2226,6 +2491,16 @@ msgid "What the game does while its window is in the background."
 msgstr "Что делает игра, пока её окно неактивно."
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "What the game does while its window is in the background."
+msgstr "Что делает игра, пока её окно неактивно."
+
+#: src/ui/settings_menu.cpp
+msgid "Keep Running"
+msgstr "Продолжать работу"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Keep Running"
 msgstr "Продолжать работу"
 
@@ -2234,6 +2509,16 @@ msgid "Mute"
 msgstr "Без звука"
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Mute"
+msgstr "Без звука"
+
+#: src/ui/settings_menu.cpp
+msgid "Pause"
+msgstr "Пауза"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Pause"
 msgstr "Пауза"
 
@@ -2242,6 +2527,16 @@ msgid "Button Prompts"
 msgstr "Подсказки кнопок"
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Button Prompts"
+msgstr "Подсказки кнопок"
+
+#: src/ui/settings_menu.cpp
+msgid "The buttons the game shows. Auto follows the pad you hold."
+msgstr "Подсказки кнопок в игре. «Авто» подстраивается под ваш контроллер."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "The buttons the game shows. Auto follows the pad you hold."
 msgstr "Подсказки кнопок в игре. «Авто» подстраивается под ваш контроллер."
 
@@ -2250,6 +2545,16 @@ msgid "Keyboard"
 msgstr "Клавиатура"
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Keyboard"
+msgstr "Клавиатура"
+
+#: src/ui/settings_menu.cpp
+msgid "Mouse Sensitivity"
+msgstr "Чувствительность мыши"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Mouse Sensitivity"
 msgstr "Чувствительность мыши"
 
@@ -2258,6 +2563,16 @@ msgid "How far the mouse turns the camera."
 msgstr "Насколько сильно мышь поворачивает камеру."
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "How far the mouse turns the camera."
+msgstr "Насколько сильно мышь поворачивает камеру."
+
+#: src/ui/settings_menu.cpp
+msgid "Renderer"
+msgstr "Рендер"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Renderer"
 msgstr "Рендер"
 
@@ -2266,6 +2581,16 @@ msgid "The graphics API the game is drawn with."
 msgstr "Графический API, которым отрисовывается игра."
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "The graphics API the game is drawn with."
+msgstr "Графический API, которым отрисовывается игра."
+
+#: src/ui/settings_menu.cpp
+msgid "HDR"
+msgstr "HDR"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "HDR"
 msgstr "HDR"
 
@@ -2274,6 +2599,16 @@ msgid "On a display with HDR (EDR) headroom, such as a MacBook Pro's."
 msgstr "На экране с запасом яркости HDR (EDR), например на MacBook Pro."
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "On a display with HDR (EDR) headroom, such as a MacBook Pro's."
+msgstr "На экране с запасом яркости HDR (EDR), например на MacBook Pro."
+
+#: src/ui/settings_menu.cpp
+msgid "On a display with HDR on in Windows. Direct3D 12."
+msgstr "На экране с включённым в Windows HDR. Direct3D 12."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "On a display with HDR on in Windows. Direct3D 12."
 msgstr "На экране с включённым в Windows HDR. Direct3D 12."
 
@@ -2282,6 +2617,16 @@ msgid "HDR Brightness"
 msgstr "Яркость HDR"
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "HDR Brightness"
+msgstr "Яркость HDR"
+
+#: src/ui/settings_menu.cpp
+msgid "How bright white is in HDR. Auto: as the system's SDR white."
+msgstr "Яркость белого в HDR. «Авто»: как белый SDR в системе."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "How bright white is in HDR. Auto: as the system's SDR white."
 msgstr "Яркость белого в HDR. «Авто»: как белый SDR в системе."
 
@@ -2290,6 +2635,16 @@ msgid "How bright white is in HDR. Default: 203 nits, as in HDR games."
 msgstr "Яркость белого в HDR. «По умолчанию»: 203 нита, как в играх с HDR."
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "How bright white is in HDR. Default: 203 nits, as in HDR games."
+msgstr "Яркость белого в HDR. «По умолчанию»: 203 нита, как в играх с HDR."
+
+#: src/ui/settings_menu.cpp
+msgid "As Windows"
+msgstr "Как в Windows"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "As Windows"
 msgstr "Как в Windows"
 
@@ -2298,6 +2653,16 @@ msgid "100 nits"
 msgstr "100 нит"
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "100 nits"
+msgstr "100 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "150 nits"
+msgstr "150 нит"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "150 nits"
 msgstr "150 нит"
 
@@ -2306,6 +2671,16 @@ msgid "200 nits"
 msgstr "200 нит"
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "200 nits"
+msgstr "200 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "250 nits"
+msgstr "250 нит"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "250 nits"
 msgstr "250 нит"
 
@@ -2314,6 +2689,16 @@ msgid "300 nits"
 msgstr "300 нит"
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "300 nits"
+msgstr "300 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "400 nits"
+msgstr "400 нит"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "400 nits"
 msgstr "400 нит"
 
@@ -2322,6 +2707,16 @@ msgid "HDR Peak Brightness"
 msgstr "Пиковая яркость HDR"
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "HDR Peak Brightness"
+msgstr "Пиковая яркость HDR"
+
+#: src/ui/settings_menu.cpp
+msgid "The brightest the display shows. Auto: what the display reports."
+msgstr "Максимальная яркость экрана. «Авто»: значение, которое сообщает сам экран."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "The brightest the display shows. Auto: what the display reports."
 msgstr "Максимальная яркость экрана. «Авто»: значение, которое сообщает сам экран."
 
@@ -2330,6 +2725,16 @@ msgid "600 nits"
 msgstr "600 нит"
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "600 nits"
+msgstr "600 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "800 nits"
+msgstr "800 нит"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "800 nits"
 msgstr "800 нит"
 
@@ -2338,6 +2743,16 @@ msgid "1000 nits"
 msgstr "1000 нит"
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "1000 nits"
+msgstr "1000 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "1500 nits"
+msgstr "1500 нит"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "1500 nits"
 msgstr "1500 нит"
 
@@ -2346,6 +2761,16 @@ msgid "2000 nits"
 msgstr "2000 нит"
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "2000 nits"
+msgstr "2000 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "4000 nits"
+msgstr "4000 нит"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "4000 nits"
 msgstr "4000 нит"
 
@@ -2354,10 +2779,30 @@ msgid "HDR Highlight Colour"
 msgstr "Цвет бликов HDR"
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "HDR Highlight Colour"
+msgstr "Цвет бликов HDR"
+
+#: src/ui/settings_menu.cpp
 msgid "How much colour the brightest light, such as fire, keeps."
 msgstr "Сколько цвета сохраняет самый яркий свет — например, огонь."
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "How much colour the brightest light, such as fire, keeps."
+msgstr "Сколько цвета сохраняет самый яркий свет — например, огонь."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Balanced"
+msgstr "Сбалансированный"
+
+#: src/ui/settings_menu.cpp
+msgid "Full"
+msgstr "Полный"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Full"
 msgstr "Полный"
 
@@ -2366,12 +2811,132 @@ msgid "As SDR"
 msgstr "Как в SDR"
 
 #: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "As SDR"
+msgstr "Как в SDR"
+
+#: src/ui/settings_menu.cpp
+msgid "Post-Processing Quality"
+msgstr "Качество постобработки"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
 msgid "Post-Processing Quality"
 msgstr "Качество постобработки"
 
 #: src/ui/settings_menu.cpp
 msgid "High: depth of field and bloom drawn smoothly above 720p."
 msgstr "«Высокое»: глубина резкости и свечение отрисовываются плавно при разрешении выше 720p."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "High: depth of field and bloom drawn smoothly above 720p."
+msgstr "«Высокое»: глубина резкости и свечение отрисовываются плавно при разрешении выше 720p."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Quit to Desktop"
+msgstr "Выйти на рабочий стол"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Unsaved progress is lost. Choose Yes, then confirm."
+msgstr "Несохранённый прогресс будет потерян. Выберите «Да» и подтвердите."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "No"
+msgstr "Нет"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Yes"
+msgstr "Да"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Custom"
+msgstr "Своё"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid " (next start)"
+msgstr " (после перезапуска)"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid " Applies after a restart."
+msgstr " Применяется после перезапуска."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "PC Graphics"
+msgstr "Графика ПК"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adjust the resolution, frame rate, picture quality and effects."
+msgstr "Разрешение, частота кадров, качество изображения и эффекты."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "System Settings"
+msgstr "Системные настройки"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adjust the start-up, focus, prompt and mouse options."
+msgstr "Запуск, работа в фоне, значки кнопок и мышь."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Graphics Settings"
+msgstr "Настройки графики"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adjust settings related to graphics and the display."
+msgstr "Настройки графики и экрана."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adjust the start-up, focus, prompt, mouse and renderer options."
+msgstr "Запуск, работа в фоне, значки кнопок, мышь и рендер."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Advanced Graphics"
+msgstr "Дополнительная графика"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adjust the engine's shadows, motion blur and post-processing."
+msgstr "Тени движка, размытие в движении и постобработка."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Picture Settings"
+msgstr "Настройки изображения"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adjust the post-processing quality and HDR."
+msgstr "Качество постобработки и HDR."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Close the game and return to the desktop."
+msgstr "Закрыть игру и вернуться на рабочий стол."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Quit the game and return to the desktop?"
+msgstr "Закрыть игру и вернуться на рабочий стол?"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Quit to the desktop? Unsaved progress is lost."
+msgstr "Выйти на рабочий стол? Несохранённый прогресс будет потерян."
 
 #: src/ui/setup_shared.cpp
 msgid "  ·  {1} MB/s  ·  about {2} s left"
