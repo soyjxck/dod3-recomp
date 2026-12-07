@@ -714,6 +714,14 @@ msgid "a read failed in {1}"
 msgstr ""
 
 #: src/install/update.cpp
+msgid "macOS runs this app from a temporary copy until it is moved: move Drakengard 3 Recompiled to Applications, open it from there and update again."
+msgstr ""
+
+#: src/install/update.cpp
+msgid "The app's folder ({1}) cannot be written: move Drakengard 3 Recompiled to a folder of yours, such as Applications, and update again."
+msgstr ""
+
+#: src/install/update.cpp
 msgid "not an https address: {1}"
 msgstr ""
 
@@ -787,6 +795,10 @@ msgstr ""
 
 #: src/install/update.cpp
 msgid "The download names a file outside its folder ({1}). Nothing was installed."
+msgstr ""
+
+#: src/install/update.cpp
+msgid "The download has no Drakengard 3 Recompiled app. Nothing was installed."
 msgstr ""
 
 #: src/install/update.cpp
@@ -2043,6 +2055,10 @@ msgid "{1} is out: Update, at the bottom"
 msgstr ""
 
 #: src/ui/launcher.cpp
+msgid "Close the launcher and open Drakengard 3 Recompiled again to play {1}."
+msgstr ""
+
+#: src/ui/launcher.cpp
 msgid "Close the launcher and start dod3.exe again to play {1}."
 msgstr ""
 
@@ -2084,6 +2100,10 @@ msgstr ""
 
 #: src/ui/launcher.cpp
 msgid "you have {1}"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Download the release from its page and put its app where this one was to finish."
 msgstr ""
 
 #: src/ui/launcher.cpp

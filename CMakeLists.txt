@@ -479,7 +479,7 @@ if(WIN32)
         # the game as a folder for a console (the setup's "Prepare for PS5")
         "${CMAKE_CURRENT_SOURCE_DIR}/src/install/console_package.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/install/package_ps5.cpp"
-        # the launcher's updates from GitHub (WinHTTP; the Mac's app is replaced another way)
+        # the launcher's updates from GitHub (WinHTTP)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/install/update.cpp"
         ${IMGUI_SOURCES})
 elseif(APPLE)
@@ -501,6 +501,8 @@ elseif(APPLE)
         # the game as a folder for a console (the setup's "Prepare for PS5")
         "${CMAKE_CURRENT_SOURCE_DIR}/src/install/console_package.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/install/package_ps5.cpp"
+        # the launcher's updates from GitHub (the system's libcurl; the app bundle replaced)
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/install/update.cpp"
         ${IMGUI_SOURCES})
     set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/ui_mac.mm"
                         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/overlay_metal.mm"
@@ -856,8 +858,11 @@ endif()
 # main.cpp's banner and app.rc's version block. DOD3_VERSION_STRING is the
 # version the updater compares; DOD3_VERSION_SHOWN is what people see, with
 # the kind of build (NoAVX2) after it; DOD3_UPDATE_ASSET is how the name of
-# this kind's Windows download ends.
-if(DOD3_NOAVX2)
+# this kind's download ends (install/update.h: Windows' and the Mac's).
+if(APPLE)
+    set(_dod3_shown "${DOD3_VERSION_LABEL}")
+    set(_dod3_asset "-macos-arm64.zip")
+elseif(DOD3_NOAVX2)
     set(_dod3_shown "${DOD3_VERSION_LABEL} (NoAVX2)")
     set(_dod3_asset "-win64-NoAVX2.zip")
 else()
@@ -955,7 +960,8 @@ endif()
 # pads for ImGui through GameController, file types for the open panels.
 if(APPLE)
     target_link_libraries(${PROJECT_NAME} PRIVATE
-        "-framework MetalKit" "-framework GameController" "-framework UniformTypeIdentifiers")
+        "-framework MetalKit" "-framework GameController" "-framework UniformTypeIdentifiers"
+        curl)   # the launcher's updates (src/install/update.cpp): the system's libcurl
 endif()
 # Linux: SDL3 for the setup's window (the runtime links its own use of it
 # privately; the same library, static with DOD3_SDL3_STATIC), and the threads

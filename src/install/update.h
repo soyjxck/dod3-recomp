@@ -1,12 +1,13 @@
 /*
- * Updates from the port's GitHub releases, for the launcher (src/ui/launcher.cpp).
- * Windows only for now: the Mac's app bundle is replaced another way.
+ * Updates from the port's GitHub releases, for the launcher (src/ui/launcher.cpp),
+ * on Windows and macOS.
  *
  * The check: when the launcher opens (unless DOD3_UPDATE_CHECK = 0), it reads
  * the repository's list of releases -- not GitHub's "latest release", which
  * leaves pre-releases out, and every release of the port so far is one -- and
- * takes the newest whose version is above this build's and which has a
- * Windows zip with a SHA-256 digest.
+ * takes the newest whose version is above this build's and which has this
+ * kind of build's download (DOD3_UPDATE_ASSET: the Windows zip, the NoAVX2
+ * one, the Mac's) with a SHA-256 digest.
  *
  * The install, once the player asks for it, in <program folder>/.update:
  *   1. the zip is downloaded and checked against its size and the digest
@@ -22,6 +23,16 @@
  * few files an earlier release shipped that this one no longer has (a short
  * list of exact names beside dod3.exe), and the work folder (update_cleanup),
  * and says it was updated.
+ *
+ * On macOS what is replaced is the app bundle, whole (the game, the saves and
+ * the settings are in Application Support, never in it): the zip's
+ * <name>.app is unpacked into <folder>/.<app>.update beside the installed
+ * app, with each file's Unix mode; the installed app is renamed aside to
+ * <folder>/.<app>.old and the new one renamed into its place -- the old one
+ * put back if that fails -- and the new app is started. Its first start
+ * removes the old one and the work folder. Not offered for a dod3 outside an
+ * app (a build folder's); refused, with what to do, for an app macOS runs from
+ * a temporary copy (App Translocation) or in a folder that cannot be written.
  *
  * The approach follows King Kong Recompiled's updater (MIT): the release's
  * hash checked before anything is installed, files staged and then swapped
@@ -122,11 +133,12 @@ struct UpdateJob {
  * when the last start was an update's, and *from is the version it came from. */
 bool update_cleanup(const fs::path& dir, std::string* from);
 
-/* The folder this program runs from: what an update replaces files in. */
+/* What an update replaces: the folder this program runs from (Windows), or
+ * the app bundle it runs in (macOS; "" when it is not in one). */
 fs::path update_program_dir();
 
-/* Starts dir/dod3.exe as this program was started (its command line, its
- * working folder). False if it could not be. */
+/* Starts dir/dod3.exe (the Mac's: the app's dod3) with this program's
+ * environment and working folder. False if it could not be. */
 bool update_restart(const fs::path& dir);
 
 /* The release page in the player's browser. */

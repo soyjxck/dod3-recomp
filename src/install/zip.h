@@ -19,6 +19,7 @@ struct ZipEntry {
     uint64_t csize = 0, usize = 0;
     uint32_t crc = 0;
     uint16_t method = 0;     /* 0 stored, 8 deflated */
+    uint16_t mode = 0;       /* its Unix mode (type and permissions) when it was packed on a Unix; 0 otherwise */
     bool dir = false;
 };
 

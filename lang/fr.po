@@ -714,6 +714,14 @@ msgid "a read failed in {1}"
 msgstr "une lecture a échoué dans {1}"
 
 #: src/install/update.cpp
+msgid "macOS runs this app from a temporary copy until it is moved: move Drakengard 3 Recompiled to Applications, open it from there and update again."
+msgstr "macOS exécute cette application depuis une copie temporaire tant qu'elle n'a pas été déplacée : déplacez Drakengard 3 Recompiled dans Applications, ouvrez-la depuis cet emplacement et relancez la mise à jour."
+
+#: src/install/update.cpp
+msgid "The app's folder ({1}) cannot be written: move Drakengard 3 Recompiled to a folder of yours, such as Applications, and update again."
+msgstr "Impossible d'écrire dans le dossier de l'application ({1}) : déplacez Drakengard 3 Recompiled dans un de vos dossiers, comme Applications, et relancez la mise à jour."
+
+#: src/install/update.cpp
 msgid "not an https address: {1}"
 msgstr "ce n'est pas une adresse https : {1}"
 
@@ -788,6 +796,10 @@ msgstr "Le téléchargement n'a pas pu être décompressé : {1}."
 #: src/install/update.cpp
 msgid "The download names a file outside its folder ({1}). Nothing was installed."
 msgstr "Le téléchargement désigne un fichier en dehors de son dossier ({1}). Rien n'a été installé."
+
+#: src/install/update.cpp
+msgid "The download has no Drakengard 3 Recompiled app. Nothing was installed."
+msgstr "Le téléchargement ne contient pas l'application Drakengard 3 Recompiled. Rien n'a été installé."
 
 #: src/install/update.cpp
 msgid "The download has no dod3.exe. Nothing was installed."
@@ -2043,6 +2055,10 @@ msgid "{1} is out: Update, at the bottom"
 msgstr "La version {1} est disponible : « Mise à jour », en bas"
 
 #: src/ui/launcher.cpp
+msgid "Close the launcher and open Drakengard 3 Recompiled again to play {1}."
+msgstr "Fermez le lanceur et rouvrez Drakengard 3 Recompiled pour jouer avec la version {1}."
+
+#: src/ui/launcher.cpp
 msgid "Close the launcher and start dod3.exe again to play {1}."
 msgstr "Fermez le lanceur et relancez dod3.exe pour jouer avec la version {1}."
 
@@ -2085,6 +2101,10 @@ msgstr "téléchargement de {1}"
 #: src/ui/launcher.cpp
 msgid "you have {1}"
 msgstr "vous avez la version {1}"
+
+#: src/ui/launcher.cpp
+msgid "Download the release from its page and put its app where this one was to finish."
+msgstr "Pour terminer, téléchargez la version depuis sa page et placez son application là où se trouvait celle-ci."
 
 #: src/ui/launcher.cpp
 msgid "Unzip the release from its page into this folder to finish."

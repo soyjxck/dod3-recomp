@@ -61,7 +61,10 @@
 
 #include "imgui_internal.h"    /* SetKeyOwner */
 
-#ifdef _WIN32
+/* The launcher's own updates from GitHub (install/update.h): Windows' files
+ * in the program's folder, the Mac's app bundle. */
+#if defined(_WIN32) || defined(__APPLE__)
+#define DOD3_SELF_UPDATE 1
 #include "install/update.h"    /* the newest release, installed in place */
 #endif
 
@@ -233,7 +236,7 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                      .desc = TR_NOOP("Branch D's final song presses every note for you, on its time."),
                      .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
 #endif
-#ifdef _WIN32
+#ifdef DOD3_SELF_UPDATE
     /* not while another launcher updates the game (install/update.h) */
     if (!updates_by_other_launcher())
         rows.push_back(
@@ -375,7 +378,7 @@ const char* key_name(ImGuiKey k)
 
 enum class Panel { None, Mods, Dlc, Settings, Trophies, Update, Credits };
 
-#ifdef _WIN32
+#ifdef DOD3_SELF_UPDATE
 /* A release's notes (GitHub Markdown) as the Update panel shows them: one
  * entry per paragraph, heading or list item; the emphasis and the links'
  * addresses left out. */
@@ -472,9 +475,9 @@ struct Launcher : Kit {
     int capture = -1, capture_frames = 0;   /* a key binding being set */
     float bind_labels_w = 0;                /* the keyboard list's widest label, this frame */
 
-#ifdef _WIN32
+#ifdef DOD3_SELF_UPDATE
     /* updates (install/update.h) */
-    fs::path prog;                     /* the program's own folder: what an update replaces */
+    fs::path prog;                     /* what an update replaces: the program's own folder; the Mac's app */
     UpdateCheck upd;
     std::unique_ptr<UpdateJob> ujob;   /* made again for each try */
     bool upd_found = false;
@@ -491,7 +494,7 @@ struct Launcher : Kit {
 
     bool working() const
     {
-#ifdef _WIN32
+#ifdef DOD3_SELF_UPDATE
         if (ujob && ujob->running()) return true;
 #endif
         return flow == Flow::Working;
@@ -806,7 +809,7 @@ struct Launcher : Kit {
         const std::string v = trf("Version {1}", DOD3_VERSION_SHOWN);
         dl->AddText(F.regular, px(13), ImVec2(edge_l(72), y), alpha(kDim, 0.8f), v.c_str());
         float x = edge_l(72) + text_size(F.regular, 13, v.c_str()).x + px(26);
-#ifdef _WIN32
+#ifdef DOD3_SELF_UPDATE
         /* a newer release: its Update panel */
         if (upd_found) {
             const std::string t = trf("Update to {1}", upd.release.label);
@@ -1250,7 +1253,7 @@ struct Launcher : Kit {
         ImGui::EndChild();
     }
 
-#ifdef _WIN32
+#ifdef DOD3_SELF_UPDATE
     /* ---- the Update panel ---- */
 
     void start_update()
@@ -1274,9 +1277,9 @@ struct Launcher : Kit {
         }
         if (ujob && ujob->collect()) {
             if (ujob->ok && tests.update) {   /* the new one closes by itself, without a check, its window grabbed apart */
-                _putenv_s("DOD3_LAUNCHER_AUTO", "quit");
-                _putenv_s("DOD3_UPDATE_CHECK", "0");
-                if (!tests.grab.empty()) _putenv_s("DOD3_SETUP_GRAB", (tests.grab + "_after").c_str());
+                dod3_setenv("DOD3_LAUNCHER_AUTO", "quit", 1);
+                dod3_setenv("DOD3_UPDATE_CHECK", "0", 1);
+                if (!tests.grab.empty()) dod3_setenv("DOD3_SETUP_GRAB", (tests.grab + "_after").c_str(), 1);
             }
             if (ujob->ok && update_restart(prog))
                 *result = kQuit;
@@ -1297,8 +1300,13 @@ struct Launcher : Kit {
             if (ujob->ok) {   /* installed, but the new one could not be started */
                 label(F.semibold, 19, kText, tr("Installed"));
                 ImGui::Dummy(ImVec2(0, px(6)));
+#ifdef __APPLE__
+                para(F.regular, 14, kDim,
+                     trf("Close the launcher and open Drakengard 3 Recompiled again to play {1}.", r.label).c_str());
+#else
                 para(F.regular, 14, kDim,
                      trf("Close the launcher and start dod3.exe again to play {1}.", r.label).c_str());
+#endif
             } else {
                 const int step = ujob->step;
                 const uint64_t done = ujob->done, total = ujob->total;
@@ -1347,7 +1355,12 @@ struct Launcher : Kit {
             ImGui::Dummy(ImVec2(0, px(6)));
             para(F.medium, 14, ujob->cancel ? kDim : kErr, ujob->error.c_str());
             if (ujob->changed)
+#ifdef __APPLE__
+                para(F.regular, 13, kWarn,
+                     tr("Download the release from its page and put its app where this one was to finish."));
+#else
                 para(F.regular, 13, kWarn, tr("Unzip the release from its page into this folder to finish."));
+#endif
         }
         ImGui::Dummy(ImVec2(0, px(10)));
         for (const NoteLine& n : upd_notes) {
@@ -1664,7 +1677,7 @@ struct Launcher : Kit {
         }
 
         int restart = kGoOn;
-#ifdef _WIN32
+#ifdef DOD3_SELF_UPDATE
         poll_update(&restart);
 #endif
 
@@ -1711,7 +1724,7 @@ struct Launcher : Kit {
                 credits_panel(body, size);
                 focus_panel = false;
             }
-#ifdef _WIN32
+#ifdef DOD3_SELF_UPDATE
             else if (panel == Panel::Update)
                 update_panel(body, size);
 #endif
@@ -1849,7 +1862,7 @@ int run_launcher(const fs::path& base)
     dod3_setting_rows(L.rows);
     extra_rows(L.rows);
     L.read_test_env();
-#ifdef _WIN32
+#ifdef DOD3_SELF_UPDATE
     {
         L.prog = update_program_dir();
         std::string from;
@@ -1858,6 +1871,8 @@ int run_launcher(const fs::path& base)
         const auto it = L.kv.find("DOD3_UPDATE_CHECK");
         if (updates_by_other_launcher())
             fprintf(stderr, "[update] RECOMPLAUNCHER is set: that launcher updates the game, no check here\n");
+        else if (L.prog.empty())   /* the Mac's: not run from an app bundle (a build folder's dod3) */
+            fprintf(stderr, "[update] not run from the app: no check\n");
         else if (e ? strcmp(e, "0") != 0 : it == L.kv.end() || it->second != "0")
             L.upd.start();
     }

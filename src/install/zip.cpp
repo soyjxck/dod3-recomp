@@ -82,6 +82,7 @@ bool zip_list(const fs::path& zip, std::vector<ZipEntry>* entries, std::string* 
         e.usize = le32(&cd[p + 24]);
         const uint16_t n = le16(&cd[p + 28]), x = le16(&cd[p + 30]), c = le16(&cd[p + 32]);
         e.header = le32(&cd[p + 42]);
+        if (le16(&cd[p + 4]) >> 8 == 3) e.mode = (uint16_t)(le32(&cd[p + 38]) >> 16);   /* made on a Unix: its mode */
         if (p + kCentralSize + n > cd.size()) {
             *err = dod3::tr("the archive's directory is damaged");
             return false;

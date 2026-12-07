@@ -723,6 +723,14 @@ msgid "a read failed in {1}"
 msgstr "ошибка чтения в {1}"
 
 #: src/install/update.cpp
+msgid "macOS runs this app from a temporary copy until it is moved: move Drakengard 3 Recompiled to Applications, open it from there and update again."
+msgstr "macOS запускает это приложение из временной копии, пока его не переместят: переместите Drakengard 3 Recompiled в «Программы», откройте его оттуда и обновите снова."
+
+#: src/install/update.cpp
+msgid "The app's folder ({1}) cannot be written: move Drakengard 3 Recompiled to a folder of yours, such as Applications, and update again."
+msgstr "Нет доступа на запись в папку приложения ({1}): переместите Drakengard 3 Recompiled в свою папку, например в «Программы», и обновите снова."
+
+#: src/install/update.cpp
 msgid "not an https address: {1}"
 msgstr "указан не HTTPS-адрес: {1}"
 
@@ -797,6 +805,10 @@ msgstr "Не удалось распаковать загруженный фай
 #: src/install/update.cpp
 msgid "The download names a file outside its folder ({1}). Nothing was installed."
 msgstr "В загруженном архиве указан файл за пределами его папки ({1}). Ничего не установлено."
+
+#: src/install/update.cpp
+msgid "The download has no Drakengard 3 Recompiled app. Nothing was installed."
+msgstr "В загруженном архиве нет приложения Drakengard 3 Recompiled. Ничего не установлено."
 
 #: src/install/update.cpp
 msgid "The download has no dod3.exe. Nothing was installed."
@@ -2058,6 +2070,10 @@ msgid "{1} is out: Update, at the bottom"
 msgstr "Доступна версия {1} — пункт «Обновление» внизу"
 
 #: src/ui/launcher.cpp
+msgid "Close the launcher and open Drakengard 3 Recompiled again to play {1}."
+msgstr "Закройте лаунчер и снова откройте Drakengard 3 Recompiled, чтобы играть в {1}."
+
+#: src/ui/launcher.cpp
 msgid "Close the launcher and start dod3.exe again to play {1}."
 msgstr "Закройте лаунчер и снова запустите dod3.exe, чтобы играть в {1}."
 
@@ -2100,6 +2116,10 @@ msgstr "загрузка {1}"
 #: src/ui/launcher.cpp
 msgid "you have {1}"
 msgstr "у вас {1}"
+
+#: src/ui/launcher.cpp
+msgid "Download the release from its page and put its app where this one was to finish."
+msgstr "Чтобы завершить обновление, скачайте релиз со страницы выпуска и поместите его приложение туда, где было это."
 
 #: src/ui/launcher.cpp
 msgid "Unzip the release from its page into this folder to finish."

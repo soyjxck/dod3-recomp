@@ -714,6 +714,14 @@ msgid "a read failed in {1}"
 msgstr "falló una lectura en {1}"
 
 #: src/install/update.cpp
+msgid "macOS runs this app from a temporary copy until it is moved: move Drakengard 3 Recompiled to Applications, open it from there and update again."
+msgstr "macOS ejecuta esta aplicación desde una copia temporal hasta que se mueve: mueve Drakengard 3 Recompiled a Aplicaciones, ábrela desde allí y vuelve a actualizar."
+
+#: src/install/update.cpp
+msgid "The app's folder ({1}) cannot be written: move Drakengard 3 Recompiled to a folder of yours, such as Applications, and update again."
+msgstr "No se puede escribir en la carpeta de la aplicación ({1}): mueve Drakengard 3 Recompiled a una carpeta tuya, como Aplicaciones, y vuelve a actualizar."
+
+#: src/install/update.cpp
 msgid "not an https address: {1}"
 msgstr "no es una dirección https: {1}"
 
@@ -788,6 +796,10 @@ msgstr "No se pudo descomprimir la descarga: {1}."
 #: src/install/update.cpp
 msgid "The download names a file outside its folder ({1}). Nothing was installed."
 msgstr "La descarga nombra un archivo fuera de su carpeta ({1}). No se instaló nada."
+
+#: src/install/update.cpp
+msgid "The download has no Drakengard 3 Recompiled app. Nothing was installed."
+msgstr "La descarga no contiene la aplicación Drakengard 3 Recompiled. No se ha instalado nada."
 
 #: src/install/update.cpp
 msgid "The download has no dod3.exe. Nothing was installed."
@@ -2043,6 +2055,10 @@ msgid "{1} is out: Update, at the bottom"
 msgstr "{1} ya está disponible: Actualizar, abajo"
 
 #: src/ui/launcher.cpp
+msgid "Close the launcher and open Drakengard 3 Recompiled again to play {1}."
+msgstr "Cierra el lanzador y vuelve a abrir Drakengard 3 Recompiled para jugar a la versión {1}."
+
+#: src/ui/launcher.cpp
 msgid "Close the launcher and start dod3.exe again to play {1}."
 msgstr "Cierra el lanzador y vuelve a iniciar dod3.exe para jugar con la {1}."
 
@@ -2085,6 +2101,10 @@ msgstr "descarga de {1}"
 #: src/ui/launcher.cpp
 msgid "you have {1}"
 msgstr "tienes la {1}"
+
+#: src/ui/launcher.cpp
+msgid "Download the release from its page and put its app where this one was to finish."
+msgstr "Para terminar, descarga la versión desde su página y pon su aplicación donde estaba esta."
 
 #: src/ui/launcher.cpp
 msgid "Unzip the release from its page into this folder to finish."
