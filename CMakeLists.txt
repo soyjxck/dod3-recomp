@@ -198,8 +198,10 @@ message(STATUS "Lifted sources:  ${RECOMP_SOURCE_COUNT} file(s)")
 # machine can only build a few at once; the pieces take a quarter of that
 # each and build many at once. They hold the same functions, compiled with
 # the same options (the compiler just cannot inline a function into a caller
-# in another piece). 1 compiles the files as the lifter wrote them.
-set(DOD3_LIFT_PARTS 4 CACHE STRING "Compile each lifted file as this many translation units (1: as the lifter wrote it)")
+# in another piece). 1 (the default) compiles the files as the lifter wrote
+# them, as every release has been built: a timed comparison found no
+# difference in speed within its noise, which is not proof there is none.
+set(DOD3_LIFT_PARTS 1 CACHE STRING "Compile each lifted file as this many translation units (1: as the lifter wrote it)")
 set(_dod3_lift_units ${RECOMP_SOURCES})
 list(FILTER _dod3_lift_units INCLUDE REGEX "/ppu_recomp_[0-9]+\\.(c|cpp)$")
 if(DOD3_LIFT_PARTS GREATER 1 AND _dod3_lift_units)

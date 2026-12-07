@@ -135,8 +135,8 @@ not one to release, and the packaging scripts refuse it.)
   `func_<addr>_lifted`. A lift without them fails to link.
 
 The lift takes a few minutes and writes about 600 MB of C++ in 14 files,
-which the build compiles as 56 translation units (`DOD3_LIFT_PARTS`,
-below). Keep the lifter's own cut (`--chunk-lines`, 600,000 lines): the
+which the build compiles as they are (`DOD3_LIFT_PARTS`, below, can cut
+them smaller). Keep the lifter's own cut (`--chunk-lines`, 600,000 lines): the
 native bodies' `tools/gen.py` reads the 14 files by number. `recompiled_101/`
 is not in git.
 
@@ -382,14 +382,15 @@ two console folders, while they build the same lift.
 ### Build time and options
 
 A clean build compiles about 630 objects. Nearly all of the time and memory
-goes to the lifted code: the lifter writes 14 files of 35 to 50 MB, and each
-is compiled as `DOD3_LIFT_PARTS` (4) pieces, 56 translation units of 6 to
-13 MB. Measured with clang-cl 22 (`/O2`, x86-64-v3) on a 24-core machine:
+goes to the lifted code: the lifter writes 14 files of 35 to 50 MB, each
+compiled whole by default. `DOD3_LIFT_PARTS=4` compiles each as four pieces,
+56 translation units of 6 to 13 MB. Measured with clang-cl 22 (`/O2`,
+x86-64-v3) on a 24-core machine:
 
 | Objects | Peak memory each | Time each |
 |---|---|---|
-| a piece of a lifted file | 0.55 to 0.8 GB | 20 to 60 s |
-| a whole lifted file (`DOD3_LIFT_PARTS=1`) | about 2.2 GB | 1.5 to 3 minutes |
+| a whole lifted file (the default) | about 2.2 GB | 1.5 to 3 minutes |
+| a piece of one (`DOD3_LIFT_PARTS=4`) | 0.55 to 0.8 GB | 20 to 60 s |
 | a lifted SPU image, a copy for the decomp's check | about 1 to 1.2 GB | 25 to 30 s |
 | the rest (port, runtime, native bodies) | 0.15 GB on average, 0.8 at most | a few seconds |
 
@@ -398,7 +399,11 @@ The pieces cost less in all, not only at once: the four of
 151 s, each compiled alone. And they fit many at a time into the memory
 that held two whole files: twelve in about 9 GB. A clean build with
 `tools/build_mem.py` (below) took 8.5 minutes there with 11 to 13 GB of
-memory free, where the whole files had taken 20 to 25. `DOD3_LIFT_PARTS=8` takes
+memory free, where the whole files had taken 20 to 25. The default stays
+the whole files, as every release has been built: a timed comparison of the
+two found no difference in speed within its noise (about 5 %), which is not
+proof there is none. What saves the most time is building in the same
+folder again (above): only what changed is compiled. `DOD3_LIFT_PARTS=8` takes
 0.4 to 0.55 GB a piece, for a machine with little memory; on this one it
 built no faster than 4. A header every lifted unit includes
 (`ppu_recomp.h`, `ppu_vm_fast.h`) rebuilds all of them; a new native body
@@ -436,7 +441,7 @@ CMake options:
 | `DOD3_RECOMP_OPT` | empty | clang-cl: extra compile options for the lifted PPU code alone, for an experiment in a build folder of its own (`-DDOD3_RECOMP_OPT=/clang:-O3`) |
 | `DOD3_DECOMP` | ON with the `decomp/` submodule checked out | the native bodies of the `decomp/` submodule, generated into the build folder at configure time ([above](#native-bodies-the-decomp)) |
 | `DOD3_DECOMP_CHECK` | ON; OFF on a console | with `DOD3_DECOMP`: the check's copies of lifted bodies, for `DOD3_DECOMP=check` |
-| `DOD3_LIFT_PARTS` | 4 | each lifted file is compiled as this many translation units (`tools/split_lift.py`, at configure time, into `<build>/recompiled_parts`); 1 compiles the files as the lifter wrote them (above) |
+| `DOD3_LIFT_PARTS` | 1 | each lifted file is compiled as this many translation units (`tools/split_lift.py`, at configure time, into `<build>/recompiled_parts`); 1 compiles the files as the lifter wrote them (above) |
 | `DOD3_DECOMP_DIR` | empty | the same by hand: the `src` folder of a dod3-decomp checkout after its `tools/gen.py`, with `RECOMP_DIR` at the lift that wrote (`src/cpu/decomp.h`). Empty: none, and nothing of it in the build |
 | `DOD3_PGO` | empty | profile-guided optimisation of the lifted code alone, in a build folder of its own: `generate` instruments it (the game then writes the profile named by `LLVM_PROFILE_FILE` every 30 s and on exit), `use:<profdata>` compiles it on a merged profile (`llvm-profdata merge -o lifted.profdata *.profraw`) |
 
