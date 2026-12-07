@@ -683,10 +683,12 @@ wear your buttons; and the tips and tutorials that name a control in words
 show its button or keys.
 
 The camera stick turns the camera at the speed it has on the console
-whatever the frame rate. The game itself slows it as the frame rate rises
-(a quarter of the speed at 120 frames a second); DOD3_CAMERA_SPEED =
-original in dod3.ini gives that back. The game's own Controller Settings
-(camera sensitivity, inverted axes, the chase camera) work as before.
+whatever the frame rate. The game itself slows its left and right turn as
+the frame rate rises (a quarter of the speed at 120 frames a second) and,
+at high frame rates, makes slow up and down turns uneven;
+DOD3_CAMERA_SPEED = original in dod3.ini gives that back. The game's own
+Controller Settings (camera sensitivity, inverted axes, the chase camera)
+work as before.
 
 ### Keyboard and mouse
 

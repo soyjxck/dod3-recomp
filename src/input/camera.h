@@ -2,7 +2,9 @@
 #pragma once
 
 /* The script's calls (tools/menu_patch.py; the bridge in src/ui/settings_menu.cpp). */
-void dod3_camera_frame(float delta, int dragon); /* 11: SendOrder's fDelta, before the rest; is the pawn the dragon */
+/* 11: SendOrder's fDelta, before the rest; is the pawn the dragon; the title's
+ * up/down camera sensitivity, negative when inverted (0: not known) */
+void dod3_camera_frame(float delta, int dragon, float pitch_gain);
 int dod3_camera_active(); /* 12: is the mouse turning the camera? */
 float dod3_camera_axis(int axis, float stick); /* 13: the camera stick's X (0) or Y (1) -> the value to use */
 void dod3_camera_view(int pitch, int yaw, int gameplay); /* 14: the view's rotation, Unreal units */

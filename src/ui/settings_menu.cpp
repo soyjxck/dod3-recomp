@@ -950,6 +950,26 @@ void apply()
 
 std::chrono::steady_clock::time_point s_page_drawn;   /* the page's last is-default query */
 
+/* The object the script's bridge call is made on: the GameInfo's
+ * m_xOption, a USqex03GameOption, which holds the title's own camera
+ * settings as the pawn's native code reads them. */
+uint32_t s_bridge_self;
+
+/* The title's up/down camera sensitivity, negative when up/down is inverted:
+ * what the pawn's native code multiplies the camera stick's Y by
+ * (func_0095DA10). 0 when it is not known. */
+float camera_pitch_gain()
+{
+#ifdef DOD3_O_OPTION_CAMERA_SENS_Y
+    if (!s_bridge_self) return 0.0f;
+    const float sens = as_float((int)vm_read32(s_bridge_self + DOD3_O_OPTION_CAMERA_SENS_Y));
+    if (!(sens > 0.05f && sens < 4.0f)) return 0.0f;
+    return (vm_read32(s_bridge_self + DOD3_O_OPTION_CAMERA_FLAGS) & DOD3_OPTION_INVERT_Y) ? -sens : sens;
+#else
+    return 0.0f;
+#endif
+}
+
 int bridge(int cmd, int a, int b)
 {
     if ((cmd < CMD_CAM_DT || cmd > CMD_CAM_VIEW) && cmd < CMD_FREECAM_POV)
@@ -1005,7 +1025,7 @@ int bridge(int cmd, int a, int b)
                    : 0;
     /* the camera's stick on its way to the pawn (src/input/camera.cpp) */
     case CMD_CAM_DT: /* the frame's fDelta (float bits); b: the pawn is the dragon */
-        dod3_camera_frame(as_float(a), b);
+        dod3_camera_frame(as_float(a), b, camera_pitch_gain());
         return 0;
     case CMD_CAM_ACTIVE: /* is the mouse turning the camera? */ return dod3_camera_active();
     case CMD_CAM_AXIS: /* the stick's value on axis a (float bits) -> the one to use */
@@ -1098,6 +1118,7 @@ void hook_bridge(ppu_context* ctx)
 {
     const uint64_t lr = ctx->lr, r2 = ctx->gpr[2];
     const uint32_t stack = (uint32_t)ctx->gpr[4], result = (uint32_t)ctx->gpr[5];
+    s_bridge_self = (uint32_t)ctx->gpr[3];
     if (uscript::at_end(stack)) {   /* no arguments: the title's call */
         DOD3_FN_EXEC_BRIDGE(ctx);
         dod3_drain(ctx);

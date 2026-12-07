@@ -167,6 +167,9 @@
 #define DOD3_O_CONTROLLER_PAWN        0x1CCu /* AController::Pawn */
 #define DOD3_O_SHOOTING_CURSOR      0x13F4u /* ASqex03GamePawn: m_xTarget.m_xShooting.m_vCurPos, (x, y) of the screen */
 #define DOD3_O_SHOOTING_RECT        0x1448u /* m_xTarget.m_xShooting.m_fShootingRect_Up, _Bottom, _Left, _Right */
+#define DOD3_O_OPTION_CAMERA_FLAGS  0x40u /* USqex03GameOption, as the camera stick reads it (func_0095DA10) */
+#define DOD3_O_OPTION_CAMERA_SENS_Y 0x4Cu /* ... the up/down sensitivity, (setting + 1) / 8 (vslot_144) */
+#define DOD3_OPTION_INVERT_Y        0x04000000u /* ... in the flags: up/down inverted */
 #define DOD3_O_HUD_CANVAS          0x414u /* ASqex03GameHUD: AHUD::Canvas */
 #define DOD3_O_HUD_SCREEN_POS       0x748u /* ASqex03GameHUD: CalcTransformPosition's results, a TArray of (x, y) */
 #define DOD3_A_TREE_PROXY_VTABLE    0x016E8C34u /* FSpeedTreeSceneProxy */

@@ -510,23 +510,32 @@ The mouse is not a stick. The script hands the pawn's native code the
 camera stick as two floats (`GetCameraMoveX`, `GetCameraMoveY`); the
 settings patch routes them, and the frame's time, through the port
 (`src/input/camera.cpp`). Measured frame by frame with constant values in
-their place, the native code turns the view by 3440 x value x dt squared
-degrees, with no dead zone, limit or easing. So the mouse's motion since
-the last frame, a turn in degrees, divided by that is the value that makes
-exactly the turn: the view follows the hand to within a percent. The
-pitch's constant falls away towards the ends of its range and is read off
-the view's own pitch, which the script reports each frame. The window's
-side is raw input and a hidden, confined cursor while the game has the
-focus (`ps3recomp/libs/video/rsx_host_mouse.c`). On macOS the Metal
-backend does it for its own window (`rsx_metal_backend.m`): the cursor is
-hidden and detached from the mouse, whose events still carry the motion,
-and the keys and mouse buttons the bindings read are that window's record
-of the events it was sent, so nothing is held unless the game is in front.
+their place, the native code turns the view left and right by 3440 x value
+x dt squared degrees and up and down by about 64 x value x dt, with no
+dead zone or limit. So the mouse's motion since the last frame, a turn in
+degrees, divided by that is the value that makes exactly the turn: the
+view follows the hand to within a percent. The pitch's rate falls away
+towards the ends of its range and is read off the view's own pitch, which
+the script reports each frame. The window's side is raw input and a
+hidden, confined cursor while the game has the focus
+(`ps3recomp/libs/video/rsx_host_mouse.c`). On macOS the Metal backend does
+it for its own window (`rsx_metal_backend.m`): the cursor is hidden and
+detached from the mouse, whose events still carry the motion, and the keys
+and mouse buttons the bindings read are that window's record of the events
+it was sent, so nothing is held unless the game is in front.
 
-The same measurement showed the stick's turn speed to be proportional to
-the frame time: right at the 30 frames a second the game was made for, a
-quarter of that at 120. The stick's value is scaled by (1/30)/dt above 30
-frames a second, so the camera turns as on the console at any rate
+The left and right turn speed is therefore proportional to the frame time:
+right at the 30 frames a second the game was made for, a quarter of that
+at 120. The stick's X is scaled by (1/30)/dt above 30 frames a second, so
+the camera turns as on the console at any rate. The up and down speed does
+not depend on the frame rate (the native code divides the yaw's step by a
+number that grows as the frame time shrinks, and not the pitch's), but the
+view's pitch only stands on multiples of 4 units (0.022 degrees) and a
+frame's step is rounded to them, down and up differently: at high frame
+rates a slow push up stood still while the same push down ran fast. Above
+30 frames a second the port keeps the pitch on the course the stick and
+the mouse ask for, at the game's own up/down sensitivity, reading what
+each frame made of it off the view and asking for what is owed besides
 (`DOD3_CAMERA_SPEED=original` for the game's own). The dragon's camera has
 not been measured and its stick is left alone.
 

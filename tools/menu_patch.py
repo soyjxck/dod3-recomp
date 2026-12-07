@@ -459,8 +459,9 @@ def main():
     # right stick's GetAxis unless the sticks are swapped), with
     # CheckCameraMoveKey() saying whether it is off its centre. The port
     # gets each value on its way (src/input/camera.cpp): it scales the
-    # stick's for the frame rate -- the native code turns the view by
-    # value x fDelta squared -- and adds the mouse's motion. So it is told
+    # stick's X for the frame rate -- the native code turns the view left
+    # and right by value x fDelta squared -- keeps the pitch on the course
+    # the Y asks for, and adds the mouse's motion. So it is told
     # the frame's fDelta first, where SendOrder asks CheckCameraMoveKey, and
     # whether the pawn is the dragon (whose camera has not been measured:
     # its stick is left as it is).
