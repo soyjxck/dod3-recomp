@@ -127,7 +127,10 @@ Both are in the data folder. Neither is shipped.
 A pipeline is built in the background (a third of the title's processors,
 `RSX_ASYNC_THREADS` sets another number) and the game does not wait for it
 beyond 8 ms a frame: what is drawn with it appears a few frames late, the
-first time. `RSX_ASYNC_SHADERS=0` builds it where it is met, as before.
+first time. An opaque draw is the exception and waits for its pipeline (a
+skipped one showed black: [TECHNICAL.md](TECHNICAL.md), pipeline states
+built ahead; `RSX_ASYNC_OPAQUE_WAIT=0` skips it too). `RSX_ASYNC_SHADERS=0`
+builds every pipeline where it is met, as before.
 
 With a list of the game's pipelines in the content, `shaders/guest/`
 (`guest_pipelines.txt` and `guest_programs.bin`, [TECHNICAL.md](TECHNICAL.md)'s

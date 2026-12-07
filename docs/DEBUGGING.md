@@ -388,7 +388,10 @@ the copies themselves are still there, off unless set to 1:
 of 46 at 1280x720. `RSX_SNAPSHOT_STATS=1` counts the copies a frame),
 `SPU_TASK_POOL=0` (a thread per
 task), `SPURS_TASKSET_SERIAL=01AA7700` (PhysX one task at a time),
-`RSX_ASYNC_SHADERS=0` (build shaders on the walker), `RSX_QUERY_NOSYNC=1`,
+`RSX_ASYNC_SHADERS=0` (build shaders on the walker), `RSX_ASYNC_OPAQUE_WAIT=0`
+(an opaque draw whose pipeline is still building is skipped, as a blended
+one is, instead of waited for; `[pipe-wait]` lines name the waits of 20 ms
+or more), `RSX_QUERY_NOSYNC=1`,
 `RSX_SUBMIT_EVERY=0` (the frame to the GPU at fences and the present only;
 `<n>`: every n records, default 256; Linux's Vulkan engine has its own,
 `RSX_VK_SUBMIT_EVERY`, default 0: on a Steam Deck 256 measured nothing and

@@ -223,8 +223,13 @@ SPIR-V). What this game needed from the engine:
   chunks, where it used to be one arena grown by copying it out of
   write-combined memory. That frame went from 0.84 s to 0.2 s, the
   renderer's share of it from 0.68 s to 0.07 s.
-- **Pipeline states built ahead**: a draw whose pipeline state the driver is
-  still compiling is skipped, so the first sight of an effect came in late.
+- **Pipeline states built ahead**: a blended draw whose pipeline state the
+  driver is still compiling is skipped, so the first sight of an effect came
+  in late. An opaque draw waits for its state instead: the game lays its
+  scene's depth down first, so a skipped opaque draw left its mesh black
+  (the clear showing through where the depth test kept the background out)
+  for as long as the build took -- on an empty cache, Zero's cape for the
+  first 15 frames of the first fight.
   The D3D12 engine records every state it builds in
   `cache/dxbc/pipelines.bin` (the programs by checksum, the state's values)
   and builds the listed ones on low-priority threads at start-up. A Windows
