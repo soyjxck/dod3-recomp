@@ -813,6 +813,12 @@ if(SPU_SOURCES)
             set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2;-msse4.1;-mfma")
         elseif(ANDROID)
             set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2;-g0;-fno-stack-protector")
+        elseif(CMAKE_C_COMPILER_ID STREQUAL "GNU")
+            # GCC on ARM64 (the Switch): the helpers fuse a multiply and an
+            # add only where the SPU does (vfmaq_f32 for fma); GCC's default
+            # would fuse a separate fm and fa into one and round once where
+            # the SPU rounds twice.
+            set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2;-ffp-contract=off")
         else()
             set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2")
         endif()
@@ -1299,6 +1305,40 @@ if(DOD3_INLINE_VM)
     set_property(SOURCE ${RECOMP_SOURCES} ${LIBSRE_LIFTED_CPP} APPEND PROPERTY COMPILE_DEFINITIONS PPU_INLINE_VM)
 endif()
 set_property(SOURCE ${RECOMP_SOURCES} APPEND PROPERTY INCLUDE_DIRECTORIES "${PS3RECOMP_DIR}/runtime/ppu")
+
+# ---------------------------------------------------------------------------
+# Nintendo Switch
+# ---------------------------------------------------------------------------
+# The program packed as a title's program files, dod3.nsp (the runtime's
+# ps3_switch_program: ps3recomp/docs/SWITCH.md). The title's folder on the
+# console is sdmc:/switch/dod3/. DOD3_SWITCH_HEAP_MB is the heap: the C
+# library's memory, every thread's stack and the Vulkan driver's memory; the
+# rest of the process's memory is what the guest's is committed from.
+if(PS3RECOMP_CONSOLE STREQUAL "switch" AND DOD3_LINKS_PROGRAM)
+    set(DOD3_SWITCH_HEAP_MB 1536 CACHE STRING "The Switch title's heap, in MiB")
+    ps3_switch_program(${PROJECT_NAME} NAME dod3 TITLE_ID 0x0100D0D300000000
+        HEAP_MB ${DOD3_SWITCH_HEAP_MB} MAIN_STACK 0x800000)
+endif()
+# The lifted code without debug information there: devkitPro's Release flags
+# carry -g, and with it one lifted unit (33 to 48 MB of source) takes the
+# compiler over 10 GB and its assembler over 13 GB, against about 5 to 7 GB
+# without. The native bodies' generated files are copies of lifted code too.
+if(PS3RECOMP_CONSOLE STREQUAL "switch")
+    set_property(SOURCE ${RECOMP_SOURCES} APPEND PROPERTY COMPILE_OPTIONS "-g0")
+    if(DOD3_DECOMP_GEN)
+        set_property(SOURCE ${DOD3_DECOMP_GEN} APPEND PROPERTY COMPILE_OPTIONS "-g0")
+    endif()
+endif()
+# DOD3_SWITCH_EMULATOR: a build to run in an emulator of the console, which
+# is not the console. The lifted SPU code's helpers in plain C instead of
+# NEON: the float ones narrow with FCVTXN (round to odd), which the console's
+# processor has and the emulator this was tried in (Ryujinx 1.3.351) ends on.
+# Slower SPU code, so not for the console itself.
+option(DOD3_SWITCH_EMULATOR "Switch: a build for an emulator (the SPU helpers in plain C)" OFF)
+if(PS3RECOMP_CONSOLE STREQUAL "switch" AND DOD3_SWITCH_EMULATOR)
+    set_property(SOURCE ${SPU_SOURCES} APPEND PROPERTY COMPILE_DEFINITIONS SPU_SCALAR_HELPERS)
+    target_compile_definitions(ps3recomp_runtime PRIVATE SPU_SCALAR_HELPERS)
+endif()
 
 # ---------------------------------------------------------------------------
 # Install
