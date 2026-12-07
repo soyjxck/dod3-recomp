@@ -24,7 +24,8 @@
  * comes out the same -- then falls through and the lifted body runs the last
  * one, which leaves every register as it always was. The arithmetic is the
  * lifted code's: single-precision multiplies and adds in its order, never
- * fused (spu_fm/spu_fa are plain float operations).
+ * fused, through the same SPU helpers (spu_fm/spu_fa: the SPU's rounding;
+ * plain C floats had been a few bits off on almost every block).
  *
  * DOD3_MSDSP_NATIVE=0 turns the hooks off (as does DOD3_SPU_NATIVE=0).
  * DOD3_SPU_NATIVE_CHECK=1 runs each hooked loop from the same state with the
@@ -82,18 +83,95 @@ static inline void wr32(uint8_t* ls, uint32_t a, uint32_t w)
     p[2] = (uint8_t)(w >> 8);
     p[3] = (uint8_t)w;
 }
-static inline float rdf(const uint8_t* ls, uint32_t a)
+
+/* One lane of the SPU's own single-precision multiply and add (spu_helpers.h), which round as the SPU does: toward
+ * zero, no denormals, an extended range instead of infinities -- plain C floats came out a few bits off on almost
+ * every block. Ordinary operands with an ordinary result: the product (exact in a double), or the sum when the
+ * exponents are within 29 of each other (exact too), cut to 24 bits; a zero sum is +0. Everything else is the
+ * helper's. Silence takes the zero shortcuts. The same as the helpers on 50 million random and edge-case pairs
+ * (their AVX2, SSE4.1 and scalar forms). */
+static inline u128 lane0(uint32_t a)
 {
-    const uint32_t w = rd32(ls, a);
-    float f;
-    memcpy(&f, &w, 4);
-    return f;
+    u128 v;
+    memset(&v, 0, sizeof v);
+    v._u32[0] = a;
+    return v;
 }
-static inline void wrf(uint8_t* ls, uint32_t a, float f)
+static inline int rz_word(double d, uint32_t* out)
 {
-    uint32_t w;
-    memcpy(&w, &f, 4);
-    wr32(ls, a, w);
+    uint64_t u;
+    memcpy(&u, &d, 8);
+    const int e = (int)((u >> 52) & 0x7FF) - 1023;
+    if (e < -126 || e > 127) return 0;
+    u &= ~((1ull << 29) - 1);
+    memcpy(&d, &u, 8);
+    const float f = (float)d;
+    memcpy(out, &f, 4);
+    return 1;
+}
+static inline uint32_t sfm(uint32_t a, uint32_t b)
+{
+    const uint32_t ea = (a >> 23) & 0xFF, eb = (b >> 23) & 0xFF;
+    if (!ea || !eb) return 0;   /* a zero factor (a denormal is one to the SPU): +0 */
+    if (ea - 1u < 254u && eb - 1u < 254u) {
+        float x, y;
+        uint32_t r;
+        memcpy(&x, &a, 4);
+        memcpy(&y, &b, 4);
+        if (rz_word((double)x * (double)y, &r)) return r;
+    }
+    return spu_fm(lane0(a), lane0(b))._u32[0];
+}
+static inline uint32_t sfa(uint32_t a, uint32_t b)
+{
+    const uint32_t ea = (a >> 23) & 0xFF, eb = (b >> 23) & 0xFF;
+    if (!ea && !eb) return 0;                /* zero plus zero: +0 */
+    if (!ea && eb - 1u < 254u) return b;     /* zero plus an ordinary number: that number */
+    if (!eb && ea - 1u < 254u) return a;
+    if (ea - 1u < 254u && eb - 1u < 254u && (ea > eb ? ea - eb : eb - ea) > 29) {
+        /* far apart: the exact sum is within one unit of the larger, toward the smaller's sign */
+        const uint32_t big = (a & 0x7FFFFFFF) > (b & 0x7FFFFFFF) ? a : b, small = big == a ? b : a;
+        if (((big ^ small) & 0x80000000u) == 0) return big;               /* same signs: cut back to big */
+        if ((big & 0x7FFFFFFF) != 0x00800000u) return big - 1;           /* one step toward zero */
+    }
+    if (ea - 1u < 254u && eb - 1u < 254u && (ea > eb ? ea - eb : eb - ea) <= 29) {
+        float x, y;
+        uint32_t r;
+        memcpy(&x, &a, 4);
+        memcpy(&y, &b, 4);
+        const double sum = (double)x + (double)y;
+        if (sum == 0.0) return 0;
+        if (rz_word(sum, &r)) return r;
+    }
+    return spu_fa(lane0(a), lane0(b))._u32[0];
+}
+
+/* DOD3_MSDSP_FAST=1: the biquads in plain C floats, as they were before 2026-12: a few bits off the lifted code's on
+ * almost every block (inaudible), and about a third of the exact form's time on a Steam Deck -- for a machine where
+ * the mixer task is the bottleneck. The check mode then reports the biquads as differing, as it always did. */
+static int biquad_fast(void)
+{
+    static int on = -1;
+    if (on < 0) { const char* e = getenv("DOD3_MSDSP_FAST"); on = e && e[0] == '1'; }
+    return on;
+}
+static inline uint32_t bq_mul(uint32_t a, uint32_t b)
+{
+    if (!biquad_fast()) return sfm(a, b);
+    float x, y;
+    memcpy(&x, &a, 4); memcpy(&y, &b, 4);
+    const float r = x * y;
+    uint32_t w; memcpy(&w, &r, 4);
+    return w;
+}
+static inline uint32_t bq_add(uint32_t a, uint32_t b)
+{
+    if (!biquad_fast()) return sfa(a, b);
+    float x, y;
+    memcpy(&x, &a, 4); memcpy(&y, &b, 4);
+    const float r = x + y;
+    uint32_t w; memcpy(&w, &r, 4);
+    return w;
 }
 
 /* 0x39350: state in the array at sp+0x70. Every sample before the last. */
@@ -107,17 +185,17 @@ static void biquad_a_forward(spu_context* ctx)
     uint32_t out = rd32(ls, sp + 0x80), in = rd32(ls, sp + 0x90);
     if ((c | s | out | in) & 3u) return;          /* the lifted code then */
     for (; i < 511; i++) {
-        float t, y;
-        y = rdf(ls, c) * rdf(ls, in);
-        t = rdf(ls, c + 4) * rdf(ls, s);
-        y = y + t;
-        t = rdf(ls, c + 8) * rdf(ls, s + 4);
-        y = y + t;
-        t = rdf(ls, c + 12) * rdf(ls, s + 8);
-        y = y + t;
-        t = rdf(ls, c + 16) * rdf(ls, s + 12);
-        y = y + t;
-        wrf(ls, out, y);
+        uint32_t t, y;
+        y = bq_mul(rd32(ls, c), rd32(ls, in));
+        t = bq_mul(rd32(ls, c + 4), rd32(ls, s));
+        y = bq_add(y, t);
+        t = bq_mul(rd32(ls, c + 8), rd32(ls, s + 4));
+        y = bq_add(y, t);
+        t = bq_mul(rd32(ls, c + 12), rd32(ls, s + 8));
+        y = bq_add(y, t);
+        t = bq_mul(rd32(ls, c + 16), rd32(ls, s + 12));
+        y = bq_add(y, t);
+        wr32(ls, out, y);
         wr32(ls, s + 4, rd32(ls, s));             /* x2 = x1 */
         wr32(ls, s, rd32(ls, in));                /* x1 = x (re-read: out may be in) */
         in += 4;
@@ -141,17 +219,17 @@ static void biquad_b_forward(spu_context* ctx)
     uint32_t out = rd32(ls, sp + 0x80), in = rd32(ls, sp + 0x90);
     if ((c | out | in) & 3u) return;
     for (; j < 511; j++) {
-        float t, y;
-        y = rdf(ls, c) * rdf(ls, in);
-        t = rdf(ls, c + 4) * rdf(ls, st);
-        y = y + t;
-        t = rdf(ls, c + 8) * rdf(ls, st + 4);
-        y = y + t;
-        t = rdf(ls, c + 12) * rdf(ls, st + 8);
-        y = y + t;
-        t = rdf(ls, c + 16) * rdf(ls, st + 12);
-        y = y + t;
-        wrf(ls, out, y);
+        uint32_t t, y;
+        y = bq_mul(rd32(ls, c), rd32(ls, in));
+        t = bq_mul(rd32(ls, c + 4), rd32(ls, st));
+        y = bq_add(y, t);
+        t = bq_mul(rd32(ls, c + 8), rd32(ls, st + 4));
+        y = bq_add(y, t);
+        t = bq_mul(rd32(ls, c + 12), rd32(ls, st + 8));
+        y = bq_add(y, t);
+        t = bq_mul(rd32(ls, c + 16), rd32(ls, st + 12));
+        y = bq_add(y, t);
+        wr32(ls, out, y);
         wr32(ls, st + 4, rd32(ls, st));
         wr32(ls, st, rd32(ls, in));
         in += 4;
@@ -164,6 +242,13 @@ static void biquad_b_forward(spu_context* ctx)
     wr32(ls, sp + 0x90, in);
 }
 
+static int biquad_on(void)
+{
+    static int on = -1;
+    if (on < 0) { const char* e = getenv("DOD3_MSDSP_BIQUAD"); on = !(e && e[0] == '0'); }
+    return on;
+}
+
 static unsigned long long s_checked, s_bad;
 /* Run a hooked loop from its body to `stop` both ways and compare. */
 static int check(spu_context* ctx, void (*body)(spu_context*), uint32_t stop)
@@ -173,13 +258,25 @@ static int check(spu_context* ctx, void (*body)(spu_context*), uint32_t stop)
     if ((s_checked % 4000) == 0 || (bad && s_bad < 8))
         fprintf(stderr, "[spu-native-check] msdsp biquads: %llu compared, %llu mismatched%s\n", s_checked,
                 s_bad + (bad ? 1 : 0), bad ? " -- MISMATCH" : "");
+    if (bad && s_bad < 4) {   /* what differs: registers and local-store words, native against lifted */
+        dod3_spu_scratch* sc = dod3_spu_check_scratch();
+        int shown = 0;
+        for (int r = 0; r < 128 && shown < 12; r++)
+            for (int l = 0; l < 4; l++)
+                if (sc->ga[r]._u32[l] != ctx->gpr[r]._u32[l] && shown++ < 12)
+                    fprintf(stderr, "[spu-native-check]   r%d.%d native %08X lifted %08X\n", r, l, sc->ga[r]._u32[l],
+                            ctx->gpr[r]._u32[l]);
+        for (uint32_t a = 0; a < SPU_LS_SIZE && shown < 24; a += 4)
+            if (memcmp(sc->la + a, ctx->ls + a, 4) && shown++ < 24)
+                fprintf(stderr, "[spu-native-check]   ls %05X native %08X lifted %08X\n", a, rd32(sc->la, a), rd32(ctx->ls, a));
+    }
     if (bad) s_bad++;
     return 1;   /* the lifted result stands; the trampoline is set */
 }
 
 int dod3_msdsp_biquad_a_hook(spu_context* ctx)
 {
-    if (t_mode == 2 || !msdsp_on()) return 0;
+    if (t_mode == 2 || !msdsp_on() || !biquad_on()) return 0;
     if (t_mode == 0 && msdsp_checking()) return check(ctx, spu_ovl_msdsp_37000_spu_func_00039350, 0x397D8u);
     biquad_a_forward(ctx);
     return 0;   /* the lifted body runs the last sample */
@@ -187,8 +284,110 @@ int dod3_msdsp_biquad_a_hook(spu_context* ctx)
 
 int dod3_msdsp_biquad_b_hook(spu_context* ctx)
 {
-    if (t_mode == 2 || !msdsp_on()) return 0;
+    if (t_mode == 2 || !msdsp_on() || !biquad_on()) return 0;
     if (t_mode == 0 && msdsp_checking()) return check(ctx, spu_ovl_msdsp_37000_spu_func_00039630, 0x397ECu);
     biquad_b_forward(ctx);
     return 0;
+}
+
+
+/* 0x37C38: the plugin block's reverb, one 98-instruction loop over a 512-sample block in place. Four combs (delay
+ * lines at base+0xC0, base+r33, base+r32, base+r31; their indices the lanes of r17, each wrapping past its lane of
+ * r41) through one-pole damping in r23, and two more delay lines (base+r30, base+r29; indices lanes 0 and 1 of r34,
+ * wrapping past r45) through r25:
+ *     s1 = s1*k49 + [A B C D]*k47      written back: s1*k51 + x
+ *     s2 = s2*k48 + [F E 0 0]*k46      written back: s2*k50 + x
+ *     out = (A+F + C) + (B+E + D)
+ * The masks that put the lanes together are checked against the values the plugin sets (else the lifted code), and
+ * the arithmetic is the SPU helpers' on the same vectors, so every lane comes out as the lifted loop's. Reads and
+ * writes go in the lifted order, words where it moves quadwords (the same bytes, also if lines overlap). Every
+ * sample but the last; the lifted body runs that one and leaves the rest of the registers as ever. */
+static int reverb_masks_ok(const spu_context* ctx)
+{
+    static const uint32_t m[5][4] = {
+        { 0x10111213, 0x00010203, 0x18191A1B, 0x1C1D1E1F },   /* r38: [b0 a0 b2 b3] */
+        { 0x00010203, 0x14151617, 0x18191A1B, 0x1C1D1E1F },   /* r39: [a0 b1 b2 b3] */
+        { 0x00010203, 0x00010203, 0x00010203, 0x00010203 },   /* r40: a0 in every lane */
+        { 0x10111213, 0x14151617, 0x00010203, 0x1C1D1E1F },   /* r43: [b0 b1 a0 b3] */
+        { 0x10111213, 0x14151617, 0x18191A1B, 0x00010203 },   /* r44: [b0 b1 b2 a0] */
+    };
+    static const int reg[5] = { 38, 39, 40, 43, 44 };
+    for (int k = 0; k < 5; k++)
+        for (int l = 0; l < 4; l++)
+            if (ctx->gpr[reg[k]]._u32[l] != m[k][l]) return 0;
+    for (int l = 0; l < 4; l++)
+        if (ctx->gpr[37]._u32[l]) return 0;
+    return 1;
+}
+static inline u128 lanes4(uint32_t a, uint32_t b, uint32_t c, uint32_t d)
+{
+    u128 v;
+    v._u32[0] = a; v._u32[1] = b; v._u32[2] = c; v._u32[3] = d;
+    return v;
+}
+/* r = r + 1, and 0 where that is past the limit (signed): ai, cgt, andc */
+static inline u128 step_wrap(u128 r, u128 lim)
+{
+    for (int l = 0; l < 4; l++) {
+        const uint32_t n = r._u32[l] + 1;
+        r._u32[l] = (int32_t)n > (int32_t)lim._u32[l] ? 0 : n;
+    }
+    return r;
+}
+static void reverb_forward(spu_context* ctx)
+{
+    uint8_t* ls = ctx->ls;
+    u128* const g = ctx->gpr;
+    const int32_t n = (int32_t)g[36]._u32[0], c = (int32_t)g[35]._u32[0];
+    if (n - c < 2 || !reverb_masks_ok(ctx)) return;   /* one sample or none (or a count past n): the lifted code */
+    const uint32_t base = g[28]._u32[0], oB = g[33]._u32[0], oC = g[32]._u32[0], oD = g[31]._u32[0];
+    const uint32_t oF = g[30]._u32[0], oE = g[29]._u32[0];
+    if ((base | oB | oC | oD | oF | oE | g[27]._u32[0]) & 3u) return;
+    const u128 k46 = g[46], k47 = g[47], k48 = g[48], k49 = g[49], k50 = g[50], k51 = g[51], lim17 = g[41], lim34 = g[45];
+    u128 s1 = g[23], s2 = g[25], i17 = g[17], i34 = g[34], out = g[27], cnt = g[35];
+    for (int32_t left = n - c - 1; left > 0; left--) {
+        const uint32_t o = out._u32[0];
+        const uint32_t aA = (i17._u32[0] << 2) + base + 0xC0, aB = (i17._u32[1] << 2) + base + oB;
+        const uint32_t aC = (i17._u32[2] << 2) + base + oC, aD = (i17._u32[3] << 2) + base + oD;
+        const uint32_t aF = (i34._u32[0] << 2) + base + oF, aE = (i34._u32[1] << 2) + base + oE;
+        const uint32_t x = rd32(ls, o);
+        const uint32_t A = rd32(ls, aA), B = rd32(ls, aB), C = rd32(ls, aC), D = rd32(ls, aD);
+        const uint32_t E = rd32(ls, aE), F = rd32(ls, aF);
+        const u128 xv = lanes4(x, x, x, x), v4 = lanes4(A, B, C, D), v3 = lanes4(F, E, 0, 0);
+        s1 = spu_fm(s1, k49);
+        s2 = spu_fm(s2, k48);
+        s1 = spu_fma(v4, k47, s1);
+        const u128 w1 = spu_fma(s1, k51, xv);
+        const u128 sum = spu_fa(v4, v3);
+        s2 = spu_fma(v3, k46, s2);
+        const u128 w2 = spu_fma(s2, k50, xv);
+        const u128 half = spu_fa(sum, spu_rotqbyi(sum, 8));
+        const u128 all = spu_fa(half, spu_rotqbyi(half, 4));
+        wr32(ls, aA, w1._u32[0]);
+        wr32(ls, aB, w1._u32[1]);
+        wr32(ls, aC, w1._u32[2]);
+        wr32(ls, aD, w1._u32[3]);
+        wr32(ls, aF, w2._u32[0]);
+        wr32(ls, aE, w2._u32[1]);
+        wr32(ls, o, all._u32[0]);
+        i17 = step_wrap(i17, lim17);
+        i34 = step_wrap(i34, lim34);
+        for (int l = 0; l < 4; l++) { out._u32[l] += 4; cnt._u32[l] += 1; }
+    }
+    g[23] = s1; g[25] = s2; g[17] = i17; g[34] = i34; g[27] = out; g[35] = cnt;
+}
+
+void spu_ovl_msdsp_37000_spu_func_00037C38(spu_context* ctx);
+static int reverb_on(void)
+{
+    static int on = -1;
+    if (on < 0) { const char* e = getenv("DOD3_MSDSP_REVERB"); on = !(e && e[0] == '0'); }
+    return on;
+}
+int dod3_msdsp_reverb_hook(spu_context* ctx)
+{
+    if (t_mode == 2 || !msdsp_on() || !reverb_on()) return 0;
+    if (t_mode == 0 && msdsp_checking()) return check(ctx, spu_ovl_msdsp_37000_spu_func_00037C38, 0x37DC0u);
+    reverb_forward(ctx);
+    return 0;   /* the lifted body runs the last sample */
 }
