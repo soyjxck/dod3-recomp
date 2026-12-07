@@ -63,7 +63,8 @@ cp docs/PLAYING.md "$out/README.md"
 # The shader cache (cache/spirv beside dod3, where the game keeps its own):
 # the whole game's shaders already translated to SPIR-V, so a player's
 # machine does not translate them while playing, about 30 ms each on a Steam
-# Deck. DOD3_SPIRV_CACHE=<folder> made by tools/spirv_cache_linux.sh with this
+# Deck, and pipelines.list, the pipelines the game builds from them while it
+# boots. DOD3_SPIRV_CACHE=<folder> made by tools/spirv_cache_linux.sh with this
 # build; each file must carry the translator key this source gives
 # (ps3recomp's rsx_shader_spirv.cpp and .h), or the game would not use it.
 # DOD3_SPIRV_CACHE=none packages without one (a test build).
@@ -82,9 +83,13 @@ if [ "$spv" != none ]; then
   if [ "$stale" -gt 0 ]; then
     echo "package_linux: $stale of $n files in $spv are for another translator than $id; make the cache again with this build"; exit 1
   fi
+  # ... and the list of the pipelines built from them, which the game builds
+  # while it boots (ps3recomp's rsx_vulkan_engine.c, the warm-up)
+  [ -f "$spv/pipelines.list" ] || { echo "package_linux: no pipelines.list in $spv; make the cache again with tools/spirv_cache_linux.sh"; exit 1; }
+  np=$(grep -vc '^#' "$spv/pipelines.list" || true)
   mkdir -p "$out/cache/spirv"
-  cp "$spv"/*.spv "$out/cache/spirv/"
-  echo "package_linux: shader cache, $n translations (translator $id)"
+  cp "$spv"/*.spv "$spv/pipelines.list" "$out/cache/spirv/"
+  echo "package_linux: shader cache, $n translations (translator $id), $np pipelines listed"
 else
   echo "package_linux: no shader cache (DOD3_SPIRV_CACHE=none)"
 fi

@@ -49,4 +49,9 @@ RSX_GUEST_REBUILD=1 PS3RECOMP_GUEST_DIR="$work/list" PS3RECOMP_SPIRV_CACHE="$(re
 grep -F 'guest rebuild' "$log" | tail -3 || true
 n=$(find "$out" -name '*.spv' | wc -l)
 if [ "$n" -eq 0 ]; then echo "spirv_cache_linux: nothing written; the log:"; tail -20 "$log"; exit 1; fi
-echo "spirv_cache_linux: $n translations for translator $id in $out ($(du -sh "$out" | cut -f1))"
+# The engine lists every pipeline it builds beside the translations
+# (pipelines.list: the programs by their files' names and the state, no
+# program text); the game builds the listed ones while it boots.
+[ -f "$out/pipelines.list" ] || { echo "spirv_cache_linux: the build wrote no pipelines.list (an older ps3recomp?)"; exit 1; }
+np=$(grep -vc '^#' "$out/pipelines.list" || true)
+echo "spirv_cache_linux: $n translations for translator $id and $np pipelines in $out ($(du -sh "$out" | cut -f1))"
