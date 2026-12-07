@@ -192,6 +192,11 @@ static void load_log_thread()
 #endif
     const uint64_t t0 = dod3_now_us();
     dod3_boot_mark("t=0 of the [load] lines");
+    /* DOD3_SLOW_FRAME_MS: the frames this thread reports (and hands to the
+     * profiler's [slow-frame] lines) take longer than this; 100 by default,
+     * a blocking load's. A play hitch is 35-90 ms. */
+    uint64_t slow_us = 100000;
+    if (const char* e = getenv("DOD3_SLOW_FRAME_MS"); e && atoi(e) > 0) slow_us = (uint64_t)atoi(e) * 1000u;
     uint64_t since = 0, frame_at = t0, longest = 0, lim0 = 0;
     uint32_t last_frame = g_rsx_engine_frame, f0 = 0, most = 0;
     for (;;) {
@@ -201,7 +206,7 @@ static void load_log_thread()
         if (frame != last_frame) {
             if (!last_frame) dod3_boot_mark("the first frame");
             const uint64_t gap = now - frame_at;
-            if (gap > 100000 && last_frame) {
+            if (gap > slow_us && last_frame) {
                 fprintf(stderr, "[load] t=%.2f frame %u came %.0f ms after the one before%s\n", (now - t0) / 1e6,
                         frame, gap / 1000.0, since ? " (packages pending)" : "");
                 dod3_prof_slow_frame(frame_at, now, gap / 1000.0);
