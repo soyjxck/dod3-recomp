@@ -134,8 +134,11 @@ not one to release, and the packaging scripts refuse it.)
   `src/cpu/hot.cpp`) and the lifted bodies are emitted as
   `func_<addr>_lifted`. A lift without them fails to link.
 
-The lift takes a few minutes and writes about 600 MB of C++ (14 translation
-units). `recompiled_101/` is not in git.
+The lift takes a few minutes and writes about 600 MB of C++ in 14 files,
+which the build compiles as 56 translation units (`DOD3_LIFT_PARTS`,
+below). Keep the lifter's own cut (`--chunk-lines`, 600,000 lines): the
+native bodies' `tools/gen.py` reads the 14 files by number. `recompiled_101/`
+is not in git.
 
 ## Lifting the SPU programs
 
@@ -306,17 +309,17 @@ exactly what the lifted code does, only faster: the
 [dod3-decomp](https://github.com/soyjxck/dod3-decomp) repository (MIT), in
 this one as the `decomp/` submodule. 0.7.3 builds 250 of them; the
 repository has a few more, marked `state=wip`, that are left out until they
-have been through the in-game check. A build without them (the default)
-runs the lifted code everywhere. The releases are built with them, on every
-platform: on a Steam Deck they take the chapter 1 battle from about 72 to
-about 114 frames a second uncapped, and the Linux NoAVX2 build from 52.6
-(0.7.2) to about 88. To build with them, in a build folder of its own (it
-keeps a lift of its own):
+have been through the in-game check. The releases are built with them, on
+every platform: on a Steam Deck they take the chapter 1 battle from about 72
+to about 114 frames a second uncapped, and the Linux NoAVX2 build from 52.6
+(0.7.2) to about 88. A build has them whenever the submodule is checked out
+(`DOD3_DECOMP`, on by default then); a build that has them runs the lifted
+bodies instead with `DOD3_DECOMP=lifted` in the environment, so no second
+build is needed to compare the two. `-DDOD3_DECOMP=OFF` builds without
+them, as does a clone without the submodule:
 
 ```sh
 git submodule update --init decomp      # once, if the clone was not recursive
-cmake -B build-decomp <the usual options> -DDOD3_DECOMP=ON
-cmake --build build-decomp
 ```
 
 Each configure runs the submodule's `tools/gen.py` (Python 3, some 20 s):
@@ -326,21 +329,93 @@ and the hooks and the check's copies of lifted bodies to `decomp/src/gen`
 (ignored by git there). Configure again after adding a body or changing a
 `// D3FN` line. The bodies' own README has the rest, and DEBUGGING.md the
 `DOD3_DECOMP=check` mode that compares every call with the lifted body
-while the game runs.
+while the game runs. A console build leaves the check's copies out
+(`DOD3_DECOMP_CHECK`, off on a console: gen.py `--no-check`): they reach the
+trampoline as a C++ thread-local of another unit, which the PlayStation 5's
+link cannot resolve. The other modes are there.
 
 By hand, for another checkout of the decomp: run its `tools/gen.py` with
 `D3_LIFT=<the lift> D3_LIFT_OUT=<a new folder>`, then configure with
-`-DRECOMP_DIR=<that folder> -DDOD3_DECOMP_DIR=<the checkout>/src`.
+`-DRECOMP_DIR=<that folder> -DDOD3_DECOMP=OFF -DDOD3_DECOMP_DIR=<the checkout>/src`.
+A folder configured that way that is to go back to the submodule needs
+`-DDOD3_DECOMP=ON -DDOD3_DECOMP_DIR=` and `RECOMP_DIR` at the lift itself.
 
-On Windows, `tools\build_win.bat` always builds into `build` and does not
-pass the option: configure a folder of your own with CMake as below (the
-"x64 Native Tools" form) with `-DDOD3_DECOMP=ON` added.
+### Build folders
+
+A build folder is configured once and then built in again and again:
+ninja compiles only what changed since its last build, where a new folder
+compiles all of it, some 600 MB of lifted C++ included. Keep one folder for
+each configuration:
+
+| Folder | Configuration |
+|---|---|
+| `build` | the normal build (x86-64-v3, the native bodies in: the defaults) |
+| `build-noavx2` | the NoAVX2 build, `-DDOD3_X86_LEVEL=x86-64-v2` ([above](#the-noavx2-build)) |
+| `build-ps5`, `build-hosttest` | the console builds ([CONSOLES.md](CONSOLES.md)) |
+
+A folder belongs to the source tree it was configured from (CMake keeps
+its path), to its compiler, its toolkit checkout and its lift: change one of
+them and everything is compiled again. So another branch is built in the
+folder's own tree, checked out there, not in a new tree; with `git
+worktree`, keep a tree for the purpose:
+
+```sh
+git -C <tree> switch --detach <branch>    # --detach: the branch may be checked out in another worktree
+git -C <tree> submodule update            # the toolkit and the native bodies the branch names
+cmake --build <folder>                    # or: python tools/build_mem.py <folder> (below)
+```
+
+Only the files the branch changed are compiled (and once more on the way
+back). A folder configured with `PS3RECOMP_DIR` at a toolkit checkout of
+its own needs that one moved to the commit the branch's `ps3recomp`
+submodule names. A fresh lift into the folder's `RECOMP_DIR` is seen by the
+next build, which runs the configure step again by itself.
+
+The desktop folders and the console folders want trees of their own: the
+configure step writes the native bodies' generated files into its tree
+(`decomp/src/gen`), the check's copies included on a desktop and left out
+on a console (`DOD3_DECOMP_CHECK`), so a desktop folder and a console
+folder on one tree would keep rewriting each other's files and compiling
+them again. The normal and the NoAVX2 folder can share a tree, as can the
+two console folders, while they build the same lift.
 
 ### Build time and options
 
-A clean build takes about 15 minutes, nearly all of it the lifted translation
-units; a header every lifted unit includes (`ppu_recomp.h`, `ppu_vm_fast.h`)
-rebuilds all of them. A build folder keeps `RECOMP_DIR` in its cache, so one
+A clean build compiles about 630 objects. Nearly all of the time and memory
+goes to the lifted code: the lifter writes 14 files of 35 to 50 MB, and each
+is compiled as `DOD3_LIFT_PARTS` (4) pieces, 56 translation units of 6 to
+13 MB. Measured with clang-cl 22 (`/O2`, x86-64-v3) on a 24-core machine:
+
+| Objects | Peak memory each | Time each |
+|---|---|---|
+| a piece of a lifted file | 0.55 to 0.8 GB | 20 to 60 s |
+| a whole lifted file (`DOD3_LIFT_PARTS=1`) | about 2.2 GB | 1.5 to 3 minutes |
+| a lifted SPU image, a copy for the decomp's check | about 1 to 1.2 GB | 25 to 30 s |
+| the rest (port, runtime, native bodies) | 0.15 GB on average, 0.8 at most | a few seconds |
+
+The pieces cost less in all, not only at once: the four of
+`ppu_recomp_001.cpp` took 100 s of processor time together, the whole file
+151 s, each compiled alone. And they fit many at a time into the memory
+that held two whole files: twelve in about 9 GB. A clean build with
+`tools/build_mem.py` (below) took 8.5 minutes there with 11 to 13 GB of
+memory free, where the whole files had taken 20 to 25. `DOD3_LIFT_PARTS=8` takes
+0.4 to 0.55 GB a piece, for a machine with little memory; on this one it
+built no faster than 4. A header every lifted unit includes
+(`ppu_recomp.h`, `ppu_vm_fast.h`) rebuilds all of them; a new native body
+only the piece that holds the function gen.py renames.
+
+`cmake --build` (ninja) starts as many compiles as the processor has
+threads, which on a machine with many threads is more memory than it has
+once the lifted code is reached. Give it fewer, about one for each GB of
+free memory (`cmake --build <folder> -j 8`), or use `python
+tools/build_mem.py <folder> [target ...]`: the same build in steps, each
+with as many compiles at once as the memory available when it starts
+allows; it waits while there is too little, and when memory runs out
+during a step it stops that step (what was compiled stays) and goes on
+with fewer. Its first lines say what it can be told. On Windows run it
+from the Visual Studio prompt the folder was configured in.
+
+A build folder keeps `RECOMP_DIR` in its cache, so one
 configured for the other version must be removed, or given `-DRECOMP_DIR=`
 explicitly (the scripts do); CMake refuses a lift that is not the version's.
 CMake options:
@@ -359,7 +434,9 @@ CMake options:
 | `DOD3_FW_LIBSRE` | OFF | also build the console's own SPURS queue routines, lifted from `LIBSRE_PRX` (`tools/gen_libsre.py`), to compare the port's with (`DOD3_LIBSRE_CHECK=1`). Holds firmware code: not for a release |
 | `LIBSRE_PRX` | the submodule's | the decrypted `libsre.prx` for `DOD3_FW_LIBSRE` |
 | `DOD3_RECOMP_OPT` | empty | clang-cl: extra compile options for the lifted PPU code alone, for an experiment in a build folder of its own (`-DDOD3_RECOMP_OPT=/clang:-O3`) |
-| `DOD3_DECOMP` | OFF | the native bodies of the `decomp/` submodule, generated into the build folder at configure time ([above](#native-bodies-the-decomp)) |
+| `DOD3_DECOMP` | ON with the `decomp/` submodule checked out | the native bodies of the `decomp/` submodule, generated into the build folder at configure time ([above](#native-bodies-the-decomp)) |
+| `DOD3_DECOMP_CHECK` | ON; OFF on a console | with `DOD3_DECOMP`: the check's copies of lifted bodies, for `DOD3_DECOMP=check` |
+| `DOD3_LIFT_PARTS` | 4 | each lifted file is compiled as this many translation units (`tools/split_lift.py`, at configure time, into `<build>/recompiled_parts`); 1 compiles the files as the lifter wrote them (above) |
 | `DOD3_DECOMP_DIR` | empty | the same by hand: the `src` folder of a dod3-decomp checkout after its `tools/gen.py`, with `RECOMP_DIR` at the lift that wrote (`src/cpu/decomp.h`). Empty: none, and nothing of it in the build |
 | `DOD3_PGO` | empty | profile-guided optimisation of the lifted code alone, in a build folder of its own: `generate` instruments it (the game then writes the profile named by `LLVM_PROFILE_FILE` every 30 s and on exit), `use:<profdata>` compiles it on a merged profile (`llvm-profdata merge -o lifted.profdata *.profraw`) |
 
