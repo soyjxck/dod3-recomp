@@ -13,7 +13,8 @@
 # translation, as shaders/dxbc is for Windows.
 #
 # The game starts with RSX_GUEST_REBUILD=1, which translates and builds the
-# list's pipelines and exits; the translations land in <out folder>, keyed on
+# list's pipelines and exits (three times: once per form of the
+# post-processing composite, below); the translations land in <out folder>, keyed on
 # the HLSL text and on the translator (RSX_SPIRV_TRANSLATOR_ID, a hash of
 # ps3recomp's rsx_shader_spirv.cpp and .h), so they match the players' copies
 # of this build and of any later one that leaves the translator alone. Needs
@@ -41,12 +42,24 @@ trap 'rm -rf "$log" "$work"' EXIT
 # The engine adds the pipelines it builds to the list in the folder it is
 # given: it works on a copy, and the original is only read. No launcher, and
 # saves in the temporary folder.
-mkdir -p "$work/list" "$work/save"
-cp "$list/guest_pipelines.txt" "$list/guest_programs.bin" "$work/list/"
-RSX_GUEST_REBUILD=1 PS3RECOMP_GUEST_DIR="$work/list" PS3RECOMP_SPIRV_CACHE="$(realpath "$out")" \
-  DOD3_LAUNCHER=0 DOD3_INSTALL_BASE=. PS3_SAVEDATA_ROOT="$work/save" \
-  "$build/dod3" elf/EBOOT_101.ELF > "$log" 2>&1 || true
-grep -F 'guest rebuild' "$log" | tail -3 || true
+# The post-processing composite has a form per setting (docs/TECHNICAL.md):
+# its translation, the port's override (with HDR on), and the override with
+# POSTFX_HIGH (Post-Processing Quality, High). The list is rebuilt once for
+# each, into the same folder, so a player finds the composite whatever is set.
+for form in translation override high; do
+  case $form in
+    translation) set -- ;;
+    override)    set -- RSX_HDR=1 ;;
+    high)        set -- DOD3_POSTFX_QUALITY=high ;;
+  esac
+  rm -rf "$work/list" "$work/save"
+  mkdir -p "$work/list" "$work/save"
+  cp "$list/guest_pipelines.txt" "$list/guest_programs.bin" "$work/list/"
+  env RSX_GUEST_REBUILD=1 PS3RECOMP_GUEST_DIR="$work/list" PS3RECOMP_SPIRV_CACHE="$(realpath "$out")" \
+    DOD3_LAUNCHER=0 DOD3_INSTALL_BASE=. PS3_SAVEDATA_ROOT="$work/save" DOD3_POSTFX_QUALITY= RSX_HDR= "$@" \
+    "$build/dod3" elf/EBOOT_101.ELF > "$log" 2>&1 || true
+  echo "spirv_cache_linux: $form: $(grep -F 'guest rebuild' "$log" | tail -1 | sed 's/^.*guest rebuild: //; s/;.*//')"
+done
 n=$(find "$out" -name '*.spv' | wc -l)
 if [ "$n" -eq 0 ]; then echo "spirv_cache_linux: nothing written; the log:"; tail -20 "$log"; exit 1; fi
 # The engine lists every pipeline it builds beside the translations
