@@ -6,9 +6,10 @@ opens on the right with everything for a picture: the look of the image,
 Zero's pose and face, guides for framing, your own logo. F6 again puts it
 all back the way the game had it.
 
-The panel is drawn by the Direct3D 12 renderer, so the photo mode works on
-Windows with Direct3D 12 (the default). With Vulkan, on Linux and on macOS,
-F6 does nothing and dod3.log says why; the free camera (F5) works there.
+The panel is drawn by the in-game layer, so the photo mode works on Windows
+with Direct3D 12 (the default) and on macOS (Metal). With Vulkan and on
+Linux, F6 does nothing and dod3.log says why; the free camera (F5) works
+there.
 
 ## Keys
 

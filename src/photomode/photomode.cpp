@@ -195,8 +195,8 @@ bool take_test_tab(char* out, size_t n)
 void dod3_photomode_install()
 {
     s_enabled = !getenv("DOD3_PHOTOMODE") || strcmp(getenv("DOD3_PHOTOMODE"), "0") != 0;
-#ifndef _WIN32
-    if (s_enabled) fprintf(stderr, "[photomode] its panel is Direct3D 12's (Windows): no photo mode here; F5 flies\n");
+#if !defined(_WIN32) && !defined(__APPLE__)
+    if (s_enabled) fprintf(stderr, "[photomode] its panel is the in-game layer's (Direct3D 12, Metal): no photo mode here; F5 flies\n");
     s_enabled = false;
 #endif
     if (!s_enabled) return;

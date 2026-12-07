@@ -1,13 +1,15 @@
 /* The photo mode's panel, its framing guides and the player's logo, drawn by
- * the Direct3D 12 in-game layer (ui/photomode_ui.h, ui/overlay.cpp). */
+ * the in-game layer of Direct3D 12 and Metal (ui/photomode_ui.h, ui/overlay.cpp). */
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
 #include "ui/photomode_ui.h"
 
+#if defined(_WIN32) || defined(__APPLE__)
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
+#endif
 #endif
 #include "input/freecam.h"
 #include "photomode/internal.h"   /* dod3photo::take_test_tab */
@@ -16,7 +18,12 @@
 #include "ui/look.h"
 #include "util.h"
 
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include "rsx_metal_backend.h"   /* rsx_metal_backend_cursor */
+#include <strings.h>                /* strcasecmp */
+#endif
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -157,7 +164,13 @@ bool logo_ready() { return ensure_logo_texture(); }
 /* DOD3_PHOTOMODE_TEST_FILE's "tab NAME": that tab is selected for one frame. */
 char g_test_tab[32];
 ImGuiTabItemFlags tab_flags(const char* name)
-{ return g_test_tab[0] && !_stricmp(g_test_tab, name) ? ImGuiTabItemFlags_SetSelected : 0; }
+{
+#ifdef _WIN32
+    return g_test_tab[0] && !_stricmp(g_test_tab, name) ? ImGuiTabItemFlags_SetSelected : 0;
+#else
+    return g_test_tab[0] && !strcasecmp(g_test_tab, name) ? ImGuiTabItemFlags_SetSelected : 0;
+#endif
+}
 
 void draw_photomode_controls(const Fonts& fonts, float s)
 {
@@ -1086,27 +1099,51 @@ void dod3_photomode_ui_idle(ImGuiContext* ctx)
     g_prev_rmb = false;
 }
 
+namespace {
+/* The cursor over the frame, in its pixels, and the left and right buttons;
+ * false while the game's window is not the one in front (on the Mac, also
+ * while the cursor is not over it: rsx_metal_backend_cursor). */
+bool panel_mouse(const rsx_overlay_frame* f, float* mx, float* my, bool* lmb, bool* rmb)
+{
+#ifdef _WIN32
+    HWND fg = GetForegroundWindow();
+    DWORD pid = 0;
+    if (fg) GetWindowThreadProcessId(fg, &pid);
+    if (!fg || pid != GetCurrentProcessId()) return false;
+    if (!g_prev_interactive) PostMessageA(fg, WM_SETCURSOR, (WPARAM)fg, MAKELPARAM(HTCLIENT, WM_MOUSEMOVE));
+    POINT pt{};
+    RECT rc{};
+    GetCursorPos(&pt);
+    ScreenToClient(fg, &pt);
+    GetClientRect(fg, &rc);
+    const float cw = (float)std::max<LONG>(1, rc.right - rc.left);
+    const float ch = (float)std::max<LONG>(1, rc.bottom - rc.top);
+    *mx = (float)pt.x * (float)f->width / cw;
+    *my = (float)pt.y * (float)f->height / ch;
+    *lmb = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+    *rmb = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
+    return true;
+#else
+    float x = 0.0f, y = 0.0f;
+    unsigned b = 0;
+    if (!rsx_metal_backend_cursor(&x, &y, &b)) return false;
+    *mx = x * (float)f->width;
+    *my = y * (float)f->height;
+    *lmb = (b & 1u) != 0;
+    *rmb = (b & 2u) != 0;
+    return true;
+#endif
+}
+}  // namespace
+
 void dod3_photomode_ui_begin_frame(const rsx_overlay_frame* f, ImGuiIO& io)
 {
     if (g_show_panel) {
         io.ConfigFlags &= ~ImGuiConfigFlags_NoMouse;
-        HWND fg = GetForegroundWindow();
-        DWORD pid = 0;
-        if (fg) GetWindowThreadProcessId(fg, &pid);
-        if (fg && pid == GetCurrentProcessId()) {
-            if (!g_prev_interactive) PostMessageA(fg, WM_SETCURSOR, (WPARAM)fg, MAKELPARAM(HTCLIENT, WM_MOUSEMOVE));
-            POINT pt{};
-            RECT rc{};
-            GetCursorPos(&pt);
-            ScreenToClient(fg, &pt);
-            GetClientRect(fg, &rc);
-            const float cw = (float)std::max<LONG>(1, rc.right - rc.left);
-            const float ch = (float)std::max<LONG>(1, rc.bottom - rc.top);
-            const float mx = (float)pt.x * (float)f->width / cw;
-            const float my = (float)pt.y * (float)f->height / ch;
+        float mx = 0.0f, my = 0.0f;
+        bool lmb = false, rmb = false;
+        if (panel_mouse(f, &mx, &my, &lmb, &rmb)) {
             io.AddMousePosEvent(mx, my);
-            const bool lmb = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
-            const bool rmb = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
             io.AddMouseButtonEvent(0, lmb);
             io.AddMouseButtonEvent(1, rmb);
             const int wheel = dod3_freecam_take_ui_wheel();

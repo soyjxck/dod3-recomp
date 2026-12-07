@@ -747,7 +747,8 @@ are in dod3.ini and in docs/FREECAM.md (in the project's repository).
 F6 is the photo mode: the same camera with a panel for the look of the
 picture (depth of field, bloom, colour, presets), Zero's pose and face,
 framing guides and a logo of your own. Tab shows and hides the panel; F6
-again puts everything back. It needs Direct3D 12 (the default on Windows).
+again puts everything back. It is drawn by the in-game layer: Direct3D 12 on
+Windows (the default) and Metal on macOS.
 More in docs/PHOTOMODE.md (in the project's repository).
 
 
@@ -930,8 +931,9 @@ folder.
 - Trophy pop-ups and the performance overlay show on Windows with Direct3D
   12 and on macOS; on Vulkan, Linux, Android and the PlayStation 5 the
   trophies are earned and listed in the launcher without the pop-up. The
-  vendors' upscalers (DLSS, FSR, XeSS), frame generation and the photo mode
-  are Direct3D 12's; macOS has Apple's MetalFX upscaling.
+  vendors' upscalers (DLSS, FSR, XeSS) and frame generation are Direct3D
+  12's; macOS has Apple's MetalFX upscaling. The photo mode is Windows' and
+  macOS's.
 - The game's own messages (a disc read error, say) are written to dod3.log
   but not shown on the PlayStation 5 yet.
 - Android has no touch controls in the game yet: a controller is needed.

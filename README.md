@@ -365,11 +365,11 @@ macOS) --
 set in the launcher, or in a PC Graphics
 and a System Settings page added to the game's own Settings menu (HDR and
 the blood on the screen join its Visual Settings). F5 is a free camera, in play and
-in cutscenes, and F6 a photo mode (Windows, Direct3D 12). The launcher also
-installs your
+in cutscenes, and F6 a photo mode (Windows with Direct3D 12, and macOS). The
+launcher also installs your
 DLC and mods (the Spanish translation, with the added pages in Spanish,
 the DLC Undub, and any other mod package for the US release), and on
-Windows updates the port from its releases. The setup checks that a copy
+Windows and macOS updates the port from its releases. The setup checks that a copy
 of the game is whole before it installs it, and it also has pages that work
 with a controller or a touch screen alone, which find your files in an
 `install` folder (on Android and the PlayStation 5 they are the setup). The
@@ -379,9 +379,10 @@ by RecompLauncher, the game's trophies count as its Recomp Achievements.
 Known issues: the game has been tested on few machines; the Android version
 has only run in the Android Emulator; at 16:10, 21:9 and 32:9 some of the
 HUD is still out of place; nothing has been tested above 120 fps; the
-upscalers, frame generation and the photo mode need Direct3D 12, so Vulkan,
-Linux, macOS, Android and the PlayStation 5 do without them (the trophy
-pop-ups and the frame-rate read-out are on macOS too); and the game's own
+vendors' upscalers and frame generation need Direct3D 12 (macOS has
+MetalFX's), and the photo mode, the trophy pop-ups and the frame-rate
+read-out are Windows' and macOS's, so Vulkan, Linux, Android and the
+PlayStation 5 do without them; and the game's own
 messages (a disc read error, say) are drawn on screen with Direct3D 12 and
 on macOS, and shown in a message box
 with Vulkan on Windows, Linux and Android, but on the PlayStation 5 only

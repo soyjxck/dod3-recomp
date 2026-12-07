@@ -44,8 +44,10 @@ namespace dod3setup {
 bool png_rgba(const std::vector<uint8_t>& file, std::vector<uint8_t>* rgba, int* w, int* h);   /* ui/png.cpp */
 }
 #endif
+#ifdef DOD3_OVERLAY_LAYER
+#include "ui/photomode_ui.h"   /* Direct3D 12 and Metal */
+#endif
 #ifdef _WIN32
-#include "ui/photomode_ui.h"
 #include "backends/imgui_impl_dx12.h"
 #include <d3d12.h>
 #endif
@@ -631,7 +633,7 @@ struct Wants {
 bool overlay_wants(Wants* w)
 {
     if (!g_failed) g_live_at.store(dod3_now_us(), std::memory_order_relaxed);
-#ifdef _WIN32
+#ifdef DOD3_OVERLAY_LAYER
     w->photo = dod3_photomode_ui_prepare();
 #endif
     w->toast = g_showing;
@@ -642,7 +644,7 @@ bool overlay_wants(Wants* w)
     w->dialog = dialog_pending();
     w->shaders = dod3_warmup_bar_wanted();
     if (!w->toast && !w->photo && !g_perf && !w->dialog && !w->shaders) {
-#ifdef _WIN32
+#ifdef DOD3_OVERLAY_LAYER
         dod3_photomode_ui_idle(g_ctx);
 #endif
         return false;
@@ -668,7 +670,7 @@ void overlay_compose(const rsx_overlay_frame* f, const Wants& w, void (*new_fram
     g_clock += dt;
     io.DeltaTime = dt;
     io.DisplaySize = ImVec2((float)f->width, (float)f->height);
-#ifdef _WIN32
+#ifdef DOD3_OVERLAY_LAYER
     dod3_photomode_ui_begin_frame(f, io);
 #endif
 
@@ -684,7 +686,7 @@ void overlay_compose(const rsx_overlay_frame* f, const Wants& w, void (*new_fram
     }
     new_frame(arg);
     ImGui::NewFrame();
-#ifdef _WIN32
+#ifdef DOD3_OVERLAY_LAYER
     /* the photo mode's letterbox, grid and logo under everything else */
     dod3_photomode_ui_draw_background(ImGui::GetBackgroundDrawList(), io.DisplaySize.x, io.DisplaySize.y);
 #endif
@@ -709,7 +711,7 @@ void overlay_compose(const rsx_overlay_frame* f, const Wants& w, void (*new_fram
         draw_toast(ImGui::GetForegroundDrawList(), io.DisplaySize.x, io.DisplaySize.y, std::clamp(in, 0.0f, 1.0f));
         if (t >= kIn + kHold + kOut) g_showing = false;   /* the next one, if any, from the next frame */
     }
-#ifdef _WIN32
+#ifdef DOD3_OVERLAY_LAYER
     dod3_photomode_ui_draw_panel(g_fonts, io.DisplaySize.x, io.DisplaySize.y);
 #endif
     ImGui::Render();
