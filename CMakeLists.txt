@@ -108,6 +108,12 @@ if(NOT _dod3_lift_hit)
         "Pass -DRECOMP_DIR=<the ${DOD3_EBOOT} lift>, or configure a fresh build folder.")
 endif()
 
+# The lifted files as the lifter wrote them. A build notices a fresh lift into
+# the same folder by itself: they are inputs of the configure step, which
+# makes the hooked lift and the pieces (below) from them again.
+file(GLOB _dod3_lift_files "${RECOMP_DIR}/ppu_recomp.h" "${RECOMP_DIR}/ppu_recomp_*.c" "${RECOMP_DIR}/ppu_recomp_*.cpp")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_dod3_lift_files})
+
 # DOD3_DECOMP: native bodies for hooked lifted functions from the decomp/
 # submodule (github.com/soyjxck/dod3-decomp, src/cpu/decomp.h). On by default
 # when the submodule is checked out: a release is built with them, and a
@@ -171,7 +177,8 @@ if(DOD3_DECOMP)
 endif()
 
 # The lifted translation units. A game's lift is hundreds of generated files,
-# so they are globbed rather than listed; re-run CMake after a fresh lift.
+# so they are globbed rather than listed (a fresh lift with another number of
+# files is seen at the next build, as is any change to the lift, above).
 file(GLOB RECOMP_SOURCES CONFIGURE_DEPENDS
     "${RECOMP_DIR}/*.c"
     "${RECOMP_DIR}/*.cpp"
@@ -184,6 +191,35 @@ if(NOT RECOMP_SOURCES)
 endif()
 list(LENGTH RECOMP_SOURCES RECOMP_SOURCE_COUNT)
 message(STATUS "Lifted sources:  ${RECOMP_SOURCE_COUNT} file(s)")
+# DOD3_LIFT_PARTS: each lifted file (ppu_recomp_NNN.cpp, 35 to 50 MB) is
+# compiled as this many translation units, cut between two functions by
+# tools/split_lift.py at configure time into <build>/recompiled_parts/<k>/.
+# A whole file takes one to three minutes and GBs of memory to compile, so a
+# machine can only build a few at once; the pieces take a quarter of that
+# each and build many at once. They hold the same functions, compiled with
+# the same options (the compiler just cannot inline a function into a caller
+# in another piece). 1 compiles the files as the lifter wrote them.
+set(DOD3_LIFT_PARTS 4 CACHE STRING "Compile each lifted file as this many translation units (1: as the lifter wrote it)")
+set(_dod3_lift_units ${RECOMP_SOURCES})
+list(FILTER _dod3_lift_units INCLUDE REGEX "/ppu_recomp_[0-9]+\\.(c|cpp)$")
+if(DOD3_LIFT_PARTS GREATER 1 AND _dod3_lift_units)
+    find_package(Python3 COMPONENTS Interpreter REQUIRED)
+    execute_process(
+        COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tools/split_lift.py"
+                "${CMAKE_BINARY_DIR}/recompiled_parts" ${DOD3_LIFT_PARTS} ${_dod3_lift_units}
+        RESULT_VARIABLE _dod3_split_result)
+    if(NOT _dod3_split_result EQUAL 0)
+        message(FATAL_ERROR "DOD3_LIFT_PARTS: tools/split_lift.py failed (${_dod3_split_result})")
+    endif()
+    list(REMOVE_ITEM RECOMP_SOURCES ${_dod3_lift_units})
+    file(GLOB_RECURSE _dod3_lift_pieces CONFIGURE_DEPENDS
+         "${CMAKE_BINARY_DIR}/recompiled_parts/*.c" "${CMAKE_BINARY_DIR}/recompiled_parts/*.cpp")
+    list(APPEND RECOMP_SOURCES ${_dod3_lift_pieces})
+    list(LENGTH _dod3_lift_pieces _n_pieces)
+    message(STATUS "Lifted units:    ${_n_pieces} (DOD3_LIFT_PARTS ${DOD3_LIFT_PARTS})")
+else()
+    file(REMOVE_RECURSE "${CMAKE_BINARY_DIR}/recompiled_parts")
+endif()
 
 # ---------------------------------------------------------------------------
 # ps3recomp runtime library
