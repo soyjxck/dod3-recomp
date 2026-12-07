@@ -13,21 +13,68 @@ busiest lifted functions ([below](#native-bodies-the-decomp)). The same
 code is built for Windows, macOS, Linux, Android and, as a homebrew title,
 the PlayStation 5 ([ANDROID.md](ANDROID.md), [CONSOLES.md](CONSOLES.md)).
 
+What goes into the executable, and what it reads at run time:
+
+```mermaid
+flowchart LR
+    UPD["the 1.01 update's EBOOT.BIN"] -->|"install/self.cpp"| ELF["elf/EBOOT_101.ELF"]
+    ELF --> PPU["ps3recomp ppu_lifter.py:<br>30,134 functions"]
+    ELF --> SPU["tools/lift_spu.sh:<br>40 SPU programs, 2 raw SPURS jobs"]
+    PPU --> LIFT["14 files of C++"]
+    LIFT --> GEN["decomp tools/gen.py:<br>hooked functions renamed"]
+    DEC["decomp/: native bodies"] --> GEN
+    GEN --> EXE["dod3"]
+    SPU --> EXE
+    RT["ps3recomp runtime:<br>HLE libraries, lv2 syscalls"] --> EXE
+    VID["ps3recomp draw engine:<br>D3D12, Vulkan, Metal"] --> EXE
+    PORT["src/: runner, native fast paths,<br>settings pages, setup, launcher"] --> EXE
+    DISC["game/disc: the player's game files"] -.->|"read at run time"| EXE
+```
+
+Contents:
+
+- [The runner](#the-runner-srcmaincpp): [start-up](#start-up),
+  [threads](#threads)
+- [Guest memory](#guest-memory), [the lifted code](#the-lifted-code),
+  [native fast paths](#native-fast-paths),
+  [native bodies](#native-bodies-the-decomp)
+- [Rendering](#rendering): [the walker and the GPU](#the-walker-and-the-gpu),
+  [targets](#targets), [shaders and pipeline states](#shaders-and-pipeline-states),
+  [the present](#the-present)
+- [The settings menu](#the-settings-menu), [button prompts](#button-prompts),
+  [keyboard, mouse and the camera](#keyboard-mouse-and-the-camera)
+- [The 1.01 update](#the-101-update), [DLC](#dlc),
+  [the setup, the launcher and mods](#the-setup-the-launcher-and-mods)
+- [The free camera and the photo mode](#the-free-camera-and-the-photo-mode),
+  [audio](#audio), [what made the difference](#what-made-the-difference)
+
 ## The runner (`src/main.cpp`)
 
 - **Boot.** The guest address space is one flat 4 GB mapping (reserved on
   Windows and committed on first touch by a vectored exception handler, so
   any 32-bit guest pointer is valid). The EBOOT's ELF is loaded, the lifted
   function table and the HLE handlers registered, the title's defaults set,
-  and the entry OPD dispatched. On macOS the guest runs on its own thread
-  and the frame clock takes the main thread, which AppKit needs.
+  and the entry OPD dispatched. On Windows the guest's first thread is the
+  process's main thread and the frame clock has a thread of its own. On
+  macOS and Linux the two swap: the frame clock takes the main thread, which
+  AppKit needs on a Mac, and the guest runs on a thread with the 256 MB stack
+  the other guest threads get (the process's own has the 8 MB of
+  `ulimit -s` on Linux). On a console both have threads of their own.
+- **Paths.** Every path the port keeps is UTF-8. On Windows the
+  executable's path is its own (`dod3::exe_path`, from
+  `GetModuleFileNameW`), not `argv[0]`, which comes in the system's ANSI code
+  page, and a folder named in the environment is read as the variable's own
+  text (`dod3::env_path`; both in `src/util.h`). Up to 0.7.3 a folder name
+  that the code page held and ASCII did not could end the game at its start
+  (issue #56).
 - **The frame clock.** The RSX has no vblank interrupt here, so a host
   thread synthesises it: it ticks vblanks and flips at the vblank rate,
   drains the GCM FIFO on every tick (the FIFO walker; the sync labels the
   game waits on are written by that drain), and presents a frame when the
   guest flips. Between ticks the walker sleeps until a guest `usleep`
-  kicks it, so a render thread polling a label is answered in microseconds
-  rather than a sleep later. The render thread's own fence poll
+  kicks it (while the FIFO holds commands it has not read), so a render
+  thread polling a label is answered in microseconds rather than a sleep
+  later. The render thread's own fence poll
   (`func_008B0C70`) sleeps until the next label write or drain instead of
   its 200 µs.
 - **Frame rate.** `DOD3_FPS=n` replaces `UEngine::GetMaxTickRate` in the
@@ -72,6 +119,100 @@ the PlayStation 5 ([ANDROID.md](ANDROID.md), [CONSOLES.md](CONSOLES.md)).
   hardware contention of 3, a wider memory window, the point-light shaft
   mask clamped (`RSX_FP_SAT_ALPHA`), the sound threads at high priority.
 
+### Start-up
+
+With no arguments (a double-click, a shortcut) or with `--setup`, `dod3`
+works in the release layout: every path is relative to its data folder --
+the executable's own on Windows; `~/Library/Application Support/Drakengard 3
+Recompiled` on macOS; on Linux the executable's, or
+`~/.local/share/dod3-recomp` when that cannot be written; on a console the
+title's two folders (`src/os/console/setup_console.cpp`). Given the path of
+an ELF, it runs that from the folder it was started in (the developer
+layout). `--check`, `--install` and `--prepare` are the installer without a
+window, and the program ends with them.
+
+```mermaid
+flowchart TD
+    A["dod3 starts"] --> B{"arguments?"}
+    B -->|"--check, --install, --prepare"| C["the installer without a window"]
+    B -->|"an ELF path"| H
+    B -->|"none, or --setup"| D{"the game installed?"}
+    D -->|"no, or --setup"| E["the setup: wizard.cpp,<br>device_setup.cpp on Android and consoles"]
+    D -->|"yes"| F{"DOD3_LAUNCHER"}
+    E --> F
+    F -->|"on, or the key held"| L["the launcher: Play, Mods,<br>DLC, Settings, Trophies"]
+    F -->|"0"| H
+    L -->|"Play"| H["dod3.ini into the environment,<br>the title's defaults"]
+    H --> I["the guest address space,<br>EBOOT_101.ELF loaded"]
+    I --> J["game-data links, the script package,<br>DLC and mods prepared"]
+    J --> K["lifted functions, native bodies,<br>port hooks, HLE modules registered"]
+    K --> M["frame clock and guest threads started,<br>the entry OPD dispatched"]
+```
+
+The setup opens when something the game needs is missing, or with
+`--setup`; the launcher at every start after that, unless `dod3.ini` has
+`DOD3_LAUNCHER = 0` (Shift held at start opens it all the same; Option on a
+Mac). Either returns to `main()` to start the game. The game-data links
+are the title's first-boot copy laid out as links onto the disc
+(`gamedata_layout`, [below](#the-setup-the-launcher-and-mods)); the script
+package is the settings patch ([below](#the-settings-menu)).
+
+### Threads
+
+Every guest PPU thread is a host thread
+(`ps3recomp/runtime/syscalls/sys_ppu_thread.c`), and so is every SPU task
+the SPURS kernel runs, from a pool (`ps3recomp/runtime/spu/spu_workload.c`);
+job chains run on the thread that starts them. Around them, the port and the
+toolkit add threads of their own:
+
+```mermaid
+flowchart LR
+    subgraph guest [Guest threads]
+        GT["game thread"]
+        RT["render thread"]
+        SD["sound driver threads"]
+        SPU["SPU tasks: physics,<br>MultiStream, zlib"]
+    end
+    subgraph host [Host threads]
+        WK["rsx walker:<br>the frame clock"]
+        ENC["rsx encoder:<br>Vulkan"]
+        PB["rsx pipeline build:<br>2 to 8"]
+        PW["rsx pipeline prewarm:<br>D3D12"]
+        PT["present thread:<br>D3D12, paced"]
+        MIX["cellAudio mixer"]
+        GCW["GC workers: 8"]
+    end
+    GT -->|"render commands"| RT
+    RT -->|"FIFO"| WK
+    WK -->|"labels, query counts"| RT
+    WK -->|"records"| ENC
+    WK -->|"new pipelines"| PB
+    WK -->|"a frame to show"| PT
+    SD -->|"MultiStream"| SPU
+    SPU -->|"audio ports"| MIX
+    GT -->|"reachability pass"| GCW
+```
+
+- **The walker** (`rsx walker`): the frame clock and everything the draw
+  engine does with a frame ([Rendering](#rendering)).
+- **The encoder** (`rsx encoder`): turns the walker's records into a
+  command buffer while the walker goes on. On by default in the Vulkan
+  engine (not with MSAA or HDR; `RSX_VK_ENCODER=0`: never); in the Direct3D
+  12 engine only with `RSX_ENCODE_THREAD=1`, and not with an upscaler,
+  frame generation or ReShade.
+- **Pipeline builds**: the pipeline states draws need, built in the
+  background on every platform (`RSX_ASYNC_THREADS`; by default the cores
+  less two, from two to eight, and a third of a console's).
+  **Pipeline prewarm**: the Direct3D 12 engine's, the states of its list at
+  start-up, at the lowest priority (two thirds of the cores, at most eight).
+- **The present thread**: Direct3D 12's paced present, so that the pacing's
+  wait is not the walker's ([the present](#the-present)).
+- **The audio mixer** (`cellAudio mixer`): reads the audio ports
+  MultiStream writes and feeds the device, one block per 5.33 ms
+  ([Audio](#audio)).
+- **GC workers**: phase 2 of the garbage collector's reachability pass
+  (`DOD3_GC_PAR`, default 8; [native fast paths](#native-fast-paths)).
+
 ## Guest memory
 
 The lifted code reads and writes guest memory through one lookup in a
@@ -115,6 +256,15 @@ compiled for x86-64-v2: there an `fmadd` is a call to the C runtime's
 the AltiVec helpers work with SSE4.1 alone
 ([BUILDING.md](BUILDING.md#the-noavx2-build)). Either program checks the
 processor before anything else of it runs.
+
+The lift is some 600 MB of C++ in 14 files of 35 to 50 MB, and the build
+compiles each as one translation unit, as every release has been built.
+`DOD3_LIFT_PARTS=<n>` cuts each file into n units between two functions at
+configure time (`tools/split_lift.py`): the same functions with the same
+options, which a machine with less memory can build more of at once; only
+inlining into a caller in another piece is lost, and a timed comparison
+found no difference within its noise
+([BUILDING.md](BUILDING.md#build-time-and-options)).
 
 ## Native fast paths
 
@@ -163,11 +313,15 @@ can have a hand-written body: C++ that does what the lifted code does, to
 the bit, in less time. It is not a matching decompilation; the measure is
 the same results. The bodies are the
 [dod3-decomp](https://github.com/soyjxck/dod3-decomp) repository (MIT), the
-`decomp/` submodule, built in with `-DDOD3_DECOMP=ON`
-([BUILDING.md](BUILDING.md#native-bodies-the-decomp)). 0.7.3 builds 250 of
-them, mostly the script interpreter, animation and skeletal meshes,
-particles, actors and pawns, collision, lights and shadows, and the render
-thread's passes and draw state; every release is built with them.
+`decomp/` submodule, built in by default whenever the submodule is checked
+out (`DOD3_DECOMP`; [BUILDING.md](BUILDING.md#native-bodies-the-decomp)).
+0.7.3 builds 250 of them, mostly the script interpreter, animation and
+skeletal meshes, particles, actors and pawns, collision, lights and shadows,
+and the render thread's passes and draw state; every release is built with
+them, and a build that has them runs the lifted bodies instead with
+`DOD3_DECOMP=lifted` in the environment. A console's build leaves out the
+check's copies of lifted bodies (`gen.py --no-check`,
+`DOD3_DECOMP_CHECK=OFF`), which its linker refuses; the other modes stay.
 
 - **The hook.** At configure time the submodule's `tools/gen.py` writes a
   copy of the lift in which each function with a body is renamed
@@ -194,18 +348,90 @@ thread's passes and draw state; every release is built with them.
 ## Rendering
 
 The draw engine (`ps3recomp/libs/video/rsx_draw_engine.c`) decodes the RSX
-register file into draws and hands them to a backend: `rsx_d3d12_engine.c`,
-`rsx_metal_backend.m`, `rsx_vulkan_engine.c`. Shaders are decompiled to HLSL
-and compiled by each backend (DXBC with a disk cache; MSL through SPIR-V;
-SPIR-V). What this game needed from the engine:
+register file into draws and hands them to a backend: Direct3D 12 on
+Windows (`rsx_d3d12_engine.c`), Metal on macOS (`rsx_metal_backend.m`), and
+Vulkan 1.3 on Linux, Android and the consoles (`rsx_vulkan_engine.c`, which
+Windows runs too with `RSX_BACKEND=vulkan`). It runs on the walker: each
+drain of the FIFO goes through the register file (`rsx_dispatch.c`), and the
+end of a draw (`SET_BEGIN_END`) becomes one record for the backend, which
+alone knows the host API: it turns the records into command lists, with
+their barriers, and submits them.
+
+```mermaid
+flowchart TD
+    RT["render thread: NV4097 commands<br>into the FIFO in guest memory"] -->|"put moved"| DR["the walker drains get to put<br>(cellGcmSys.c)"]
+    DR --> REG["the register file<br>(rsx_dispatch.c)"]
+    REG -->|"SET_BEGIN_END"| DRAW["a draw<br>(rsx_draw_engine.c)"]
+    DRAW --> TGT["its targets, made at RSX_SCALE"]
+    DRAW --> VTX["vertices fetched and converted,<br>kept in the vertex cache"]
+    DRAW --> TEX["textures detiled and decoded,<br>again only when their pages are written"]
+    DRAW --> PIPE["programs and render state:<br>the pipeline for that key"]
+    TGT --> REC["a record for the backend"]
+    VTX --> REC
+    TEX --> REC
+    PIPE --> REC
+    REC --> ENC["encoded into a command list<br>(the walker, or the encoder thread)"]
+    ENC --> GPU["submitted to the GPU"]
+```
+
+What this game needed from the engine follows, in four parts: how the
+walker and the GPU wait for each other, the render targets, the shaders and
+pipeline states, and the present.
+
+### The walker and the GPU
+
+The game waits on the GPU's results in places, and the walker has to have
+them there in time:
+
+- **Occlusion queries** with their GPU round trip before the fence the game
+  waits on (without it, objects flicker and are culled). After a block of
+  queries the title releases a semaphore and reads the counts once it sees
+  it; the walker reaches that command long before the GPU has counted, so
+  there it submits what it has recorded and waits for the counts, and only
+  then writes the semaphore (`rsx_draw_engine.c`; `RSX_QUERY_NOSYNC=1`
+  skips the wait). On Direct3D 12 the frame goes to the GPU in pieces while
+  it is recorded (`RSX_SUBMIT_EVERY`, 256 records), so the round trip waits
+  for the end of the frame's work, not all of it. The Vulkan engine has the
+  same switch, off by default (`RSX_VK_SUBMIT_EVERY`): on a Steam Deck the
+  walker's submits at 256 measured no gain, with twice the frames over
+  25 ms.
+- **Labels**: the render thread fences its passes on labels the walker
+  writes as it drains, and polls them; the runner wakes that poll at each
+  label write ([the frame clock](#the-runner-srcmaincpp)).
+
+A frame, as the threads see it (Direct3D 12 with a frame-rate cap):
+
+```mermaid
+sequenceDiagram
+    participant G as Game thread
+    participant R as Render thread
+    participant W as RSX walker
+    participant B as Pipeline builds
+    participant Q as GPU
+    participant P as Present thread
+    G->>R: the frame's render commands
+    R->>W: commands in the FIFO (a guest usleep kicks the walker)
+    W->>W: registers decoded, draws recorded
+    W->>B: a pipeline not built yet
+    B-->>W: built, the draw skipped meanwhile
+    W->>Q: a submit every 256 records
+    R->>W: occlusion queries, then a semaphore release
+    W->>Q: submit, and wait for the counts
+    Q-->>W: the counts
+    W->>R: report values, then the semaphore's label
+    Note over R: its fence poll wakes at the label write
+    R->>W: the flip
+    W->>Q: present passes, the frame's last submit
+    W->>P: the frame
+    P->>P: pacing wait, then Present
+    G->>G: the frame limiter's sleep
+```
+
+### Targets
 
 - **Snapshots** of a target that is read while it is drawn into (the heat
   haze samples the scene ~95 times a frame): kept incrementally, by
   redrawing only the draws since the last snapshot with a copy shader.
-- **Occlusion queries** with their GPU round trip before the fence the game
-  waits on (without it, objects flicker and are culled). The frame goes to
-  the GPU in pieces while it is recorded (`RSX_SUBMIT_EVERY`, 256 records),
-  so the round trip waits for the end of the frame's work, not all of it.
 - **Internal resolution** (`RSX_SCALE`): every target is scaled except the
   small ones (the colour-grading lookup table is built texel by texel from
   WPOS), with viewports, scissors, clears, occlusion counts and WPOS scaled
@@ -223,14 +449,52 @@ SPIR-V). What this game needed from the engine:
   chunks, where it used to be one arena grown by copying it out of
   write-combined memory. That frame went from 0.84 s to 0.2 s, the
   renderer's share of it from 0.68 s to 0.07 s.
-- **Pipeline states built ahead**: a blended draw whose pipeline state the
-  driver is still compiling is skipped, so the first sight of an effect came
-  in late. An opaque draw waits for its state instead: the game lays its
-  scene's depth down first, so a skipped opaque draw left its mesh black
-  (the clear showing through where the depth test kept the background out)
-  for as long as the build took -- on an empty cache, Zero's cape for the
-  first 15 frames of the first fight.
-  The D3D12 engine records every state it builds in
+
+### Shaders and pipeline states
+
+A draw's pipeline is looked up by a key: its programs, render state, vertex
+layout and targets. For a key the engine has not met, the walker decompiles
+the vertex and fragment programs to HLSL (`rsx_vp_decompiler.c`,
+`rsx_fp_decompiler.c`) and hands the pair to the pipeline builds, which
+compile it for the backend and have the driver build the pipeline state
+(`ENG_ASYNC_BUILDS` in `rsx_draw_engine.c`: on every platform, Linux the
+last to have it). The walker waits for builds out of a budget of
+8 ms a frame (`RSX_ASYNC_WAIT_MS`); a blended draw whose pipeline is still
+being built is skipped, so an effect met for the first time appears a few
+frames late instead of the game stopping (`RSX_ASYNC_SHADERS=0` builds on
+the walker). An opaque draw waits for its pipeline instead (at most 10 s;
+`RSX_ASYNC_OPAQUE_WAIT=0` skips it as before): the game lays its scene's
+depth down first, so a skipped opaque draw left its mesh black (the clear
+showing through where the depth test kept the background out) for as long
+as the build took -- on an empty cache, Zero's cape for the first 15
+frames of the first fight. Each backend compiles HLSL its own way and
+keeps what it made:
+
+| Backend | HLSL becomes | Kept on disk | Built ahead |
+|---|---|---|---|
+| Direct3D 12 | DXBC (`D3DCompile`) | `cache/dxbc`, by the HLSL's hash | the states listed in `cache/dxbc/pipelines.bin`, at start-up |
+| Vulkan | SPIR-V (glslang: `rsx_shader_spirv.cpp`) | `cache/spirv`, by the HLSL and the translator's source; the driver's own cache besides | on a console, a guest list in its content (`RSX_GUEST_PREWARM`) |
+| Metal | MSL, through SPIR-V (glslang, SPIRV-Cross: `rsx_shader_msl.cpp`) | `cache/msl` | the pipelines listed in `cache/pipelines.list`, while the title boots |
+
+```mermaid
+flowchart TD
+    NEW["a draw whose pipeline key is new"] --> HL["programs decompiled to HLSL<br>(on the walker)"]
+    OVR["shaders/override: the port's own<br>version of a fragment program"] -.-> HL
+    HL --> GL["the guest list: what the game gave<br>(guest_pipelines.txt, guest_programs.bin)"]
+    HL --> JOB["a build job for the pipeline builds"]
+    JOB --> D3["D3D12: DXBC,<br>cache/dxbc"]
+    JOB --> VK["Vulkan: SPIR-V,<br>cache/spirv"]
+    JOB --> MT["Metal: MSL,<br>cache/msl"]
+    D3 --> PSO["the driver builds the pipeline state"]
+    VK --> PSO
+    MT --> PSO
+    PSO --> LST["D3D12: pipelines.bin<br>Metal: pipelines.list"]
+    PSO --> DRAWN["the draw is drawn: an opaque one waits for it,<br>a blended one is skipped until then"]
+```
+
+- **Pipeline states built ahead**: built in the background, a new effect
+  still comes in late the first time. The D3D12 engine records every state
+  it builds in
   `cache/dxbc/pipelines.bin` (the programs by checksum, the state's values)
   and builds the listed ones on low-priority threads at start-up. A Windows
   release ships `shaders/dxbc` as its `cache/dxbc`: the bytecode and the
@@ -258,7 +522,22 @@ SPIR-V). What this game needed from the engine:
   the bar out). The bar's drawing uses only ImGui and the launcher's look,
   so another platform's layer, or its launcher's footer (the compact form),
   draws the same.
-- **The cache made again without playing**: both lists above hold what the
+- **Linux** ships the translations instead: a release's `cache/spirv` holds
+  the SPIR-V of every pipeline of the guest list, made by the build released
+  (`tools/spirv_cache_linux.sh`, below). A file there is keyed on the HLSL
+  text, glslang's version and the translator: a hash of
+  `rsx_shader_spirv.cpp` and `.h` that the build carries
+  (`RSX_SPIRV_TRANSLATOR_ID`), so a later build that leaves the translator
+  alone still finds them, and one that changes it writes its own. What is left on the player's machine is the driver's
+  build of each pipeline state, in the background, which the driver keeps
+  in its own cache (Mesa's, on a Steam Deck). **Metal** keeps a list of
+  its own (`cache/pipelines.list`) and builds every listed pipeline on all
+  cores from `cache/msl` while the title boots; `tools/package_mac.sh` puts
+  a playthrough's cache in the app when the packaging folder has one. **A
+  console** builds the pipelines of a guest list from its first second, if
+  its owner has put one in the content folder (`RSX_GUEST_PREWARM`,
+  [CONSOLES.md](CONSOLES.md#shaders)).
+- **The cache made again without playing**: the lists above hold what the
   decompilers made, so a decompiler change leaves them stale. The draw
   engine also records what the game gave -- each pipeline's programs and
   every input to the decompilers, in `cache/dxbc/guest_pipelines.txt` and
@@ -270,9 +549,33 @@ SPIR-V). What this game needed from the engine:
   repository and the release; the maintainers keep the sweep's, add to it
   the lists their test runs record (each run's cache holds one), and refresh
   `shaders/dxbc` from it when the decompilers change or a run meets a
-  pipeline it lacks. The post-processing composite has a form per setting
-  (its translation, the override, the override with `POSTFX_HIGH`), so the
-  list is rebuilt once for each.
+  pipeline it lacks, and a Linux release's `cache/spirv` from it with each
+  release (`tools/spirv_cache_linux.sh`, which runs that same rebuild with
+  the build to be released). The post-processing composite has a form per
+  setting (its translation, the override, the override with `POSTFX_HIGH`),
+  so the list is rebuilt once for each.
+
+The life of the shipped cache:
+
+```mermaid
+flowchart TD
+    SW["a sweep of the whole game,<br>and every test run's list"] --> GL["the guest list, the game's own programs:<br>kept by the maintainers, never shipped"]
+    SW --> DXB["shaders/dxbc in the repository:<br>DXBC and pipelines.bin"]
+    DCH["a decompiler change,<br>or a release"] --> RB["RSX_GUEST_REBUILD=1:<br>the list made again, no playing"]
+    GL --> RB
+    RB --> DXB
+    RB --> SPV["cache/spirv of a Linux release<br>(tools/spirv_cache_linux.sh)"]
+    DXB --> WIN["a Windows release:<br>cache/dxbc"]
+    WIN --> PW["start-up: the listed states built<br>on low-priority threads, a bar while it lasts"]
+    SPV --> LNX["Linux: no shader translated in play"]
+    PW --> PLAY["play"]
+    LNX --> PLAY
+    PLAY --> MISS["a draw whose pipeline is not built"]
+    MISS --> BG["built in the background: an opaque draw<br>waits, a blended one is skipped"]
+    BG --> ADD["the player's cache grows:<br>DXBC and the state list, or SPIR-V"]
+    ADD -.->|"the next start"| PW
+```
+
 - **The title's own version of a shader** (`RSX_FP_OVERRIDE_DIR`): a
   fragment program with a file named after its structure id
   (`<fp-struct>.hlsl`; `RSX_PIPE_LOG=1` names them) is drawn with that file
@@ -289,6 +592,40 @@ SPIR-V). What this game needed from the engine:
   executable, or the app's Resources) when High or HDR is on at start;
   `tools/make_postfx_override.py` writes the file again from a translation
   dump when the decompiler changes, and its DXBC ships with the cache.
+
+### The present
+
+When the guest flips, the walker presents the display buffer it flipped to
+(`rsx_draw_engine_present_buffer`). On Direct3D 12 the frame goes through
+the passes below, in this order (`eng_submit` in `rsx_d3d12_engine.c`); the
+temporal upscalers work earlier, at the title's composite, where the scene
+meets the frame. The Vulkan and Metal engines have FXAA, the area-filtered
+blit and the HDR pass (Metal also SMAA, `RSX_AA=smaa`), and none of the
+rest. Unless the frame rate is uncapped, the present is paced
+(`rsx_present_pace.h`) on a thread of its own, so the walker goes on with
+the next frame meanwhile; uncapped, and in exclusive full screen, the
+walker makes it.
+
+```mermaid
+flowchart TD
+    SC["the scene, at RSX_SCALE<br>(smaller under an upscaler)"] --> CMP["the title's composite"]
+    CMP --> UP{"a temporal upscaler?"}
+    UP -->|"yes"| TU["TAA, FSR 3, XeSS or DLSS<br>make the frame-sized image"]
+    UP -->|"no"| UI
+    TU --> UI["the title's interface,<br>at the frame's size"]
+    UI --> FLIP["the guest flips"]
+    FLIP --> FX["FXAA at the frame's size<br>(RSX_AA=fxaa)"]
+    FX --> F1["FSR 1.0 to the window's size<br>(RSX_UPSCALE=fsr, not with HDR)"]
+    F1 --> BL["into the back buffer: the area-filtered blit,<br>or the HDR pass"]
+    BL --> OV["the host overlay"]
+    OV --> RD["ReShade's depth target<br>(RSX_RESHADE)"]
+    RD --> FG["frame generation's inputs<br>(RSX_FRAMEGEN=fsr)"]
+    FG --> PR["Present, on the present thread when paced:<br>ReShade's effects run in it"]
+```
+
+Each step is skipped when its switch is off, and FXAA under a temporal
+upscaler.
+
 - **HDR** (`RSX_HDR`; Picture Settings in the launcher and the in-game
   settings; since 0.6.0): the title draws an SDR picture, and the HDR is
   made from two things, that picture and the light the title clipped. Where
@@ -339,11 +676,18 @@ SPIR-V). What this game needed from the engine:
   picture (in their HDR modes); FSR 1.0 is not used while HDR is on.
 - **Upscaling** (`RSX_UPSCALE`, D3D12): the scene is drawn smaller than the
   frame (`RSX_SCALE` stays the frame's size, `RSX_UPSCALE_QUALITY` the
-  fraction), and the title's composite (the first draw of a frame into the
-  display buffer: unblended, without depth, reading a target of the scene's
-  size) is where the two sizes meet: the upscaler makes the full-size
+  fraction), and the title's composite (unblended, without depth, reading a
+  target of the scene's size: the first draw of a frame into the display
+  buffer that writes every colour channel and tests neither depth nor
+  stencil) is where the two sizes meet: the upscaler makes the full-size
   picture from it, and every draw after it, the title's interface, is drawn
-  at the frame's size, as a menu or a movie is. FSR 1.0 works on one frame
+  at the frame's size, as a menu or a movie is. A draw into the display
+  buffer that tests depth or stencil is a pass of the scene and stays at the
+  scene's size: in the foggy stages each character's shadow is projected
+  into that buffer through a stencil-tested volume before the scene is
+  drawn; taken for the start of the frame, that draw had moved the frame to
+  its full size, so there the composite never reached the upscaler and the
+  characters had no shadows (issue #51). FSR 1.0 works on one frame
   (`ps3recomp/third_party/fsr1`). The others are temporal: the draws of the
   title's view get a sub-pixel offset that changes every frame (the port
   tells the engine which vertex constants hold the view's matrix,
@@ -390,7 +734,9 @@ SPIR-V). What this game needed from the engine:
   (dropped before rasterisation) that bring the target's vertex count above
   everything else the frame drew: three draws, because the add-on weighs a
   target drawn fewer than three times by its draw count. So the game's own
-  depth buffers lose to it whatever their size.
+  depth buffers lose to it whatever their size. With Vulkan none of this is
+  done: ReShade's own Vulkan layer works with the game, given the two
+  settings [PLAYING.md](PLAYING.md#reshade) names.
 - **A host overlay** (`rsx_overlay_set`): the port's own layer over each
   presented frame, drawn with the backend's objects after the frame is in
   the window (D3D12 so far): the trophy pop-ups, the performance read-out
@@ -435,7 +781,25 @@ switched on, the pages' names, rows and values are given in Spanish, in
 the translation's own words for the game's menus; with the game in
 French (`DOD3_LANGUAGE = fr`: the title is told the console's language
 is French and reads the disc's `_FRA` packages), in French, in the
-game's own words (`dod3_menu_language`, `src/kernel/mods.cpp`).
+game's own words (`dod3_menu_language`, `src/kernel/mods.cpp`). Apply
+writes the open page's values to `dod3.ini` and applies at once the rows
+that can change in play, the display's among them on Direct3D 12, Vulkan
+and Metal (the renderer reads its settings again); the rest wait for the
+next start, and a row whose saved value differs from the one running says
+so.
+
+```mermaid
+flowchart TD
+    PY["tools/menu_patch.py: edits of 60 script functions,<br>kept in src/patches"] --> MP["menu_patch.cpp at boot:<br>the package's hash checked, edits applied"]
+    PKG["the update's SQEX03GAME.XXX,<br>from the player's files"] --> MP
+    MP --> OVL["the patched package in game/patch101,<br>its hash in the EBOOT's table"]
+    OVL --> SCR["the game's script: its Settings menu,<br>four pages more"]
+    SCR -->|"GetString, UpdateDisplayParam"| SM["settings_menu.cpp:<br>rows, values, text"]
+    SM --> INI["dod3.ini"]
+    SM --> SYS["sysset.cpp:<br>the engine's own switches"]
+    SM --> RSX["the renderer:<br>display settings read again"]
+    SM --> CAM["the camera, the field of view,<br>the free camera"]
+```
 
 A script package that is not the update's -- a mod's -- gets the functions
 it left as they were (`patch_mod`, `src/patches/script_package.cpp`), if the
@@ -566,6 +930,18 @@ each frame made of it off the view and asking for what is owed besides
 (`DOD3_CAMERA_SPEED=original` for the game's own). The dragon's camera has
 not been measured and its stick is left alone.
 
+```mermaid
+flowchart LR
+    PAD["a pad: SDL3,<br>or a console's own pad service"] --> CP["cellPad, port 0"]
+    KEYS["keys and mouse buttons:<br>kbm.cpp, bindings from dod3.ini"] --> CP
+    CP --> SO["the game's script:<br>SendOrder"]
+    CP --> PRM["the button prompts:<br>whichever was touched last"]
+    SO -->|"GetCameraMoveX, GetCameraMoveY"| CAM["camera.cpp: X scaled,<br>the pitch kept on course"]
+    MOUSE["mouse motion: raw input,<br>or the Metal window's events"] --> CAM
+    CAM -->|"the stick's values"| NAT["the pawn's native code<br>turns the view"]
+    NAT -.->|"the view's pitch, by the script"| CAM
+```
+
 ## The 1.01 update
 
 The port runs the game's 1.01 update, as a PS3 with the update would. The
@@ -608,6 +984,19 @@ buttons, cards) and share the file checks and the install job
 with `ui/ini.*`, which reads it as the game does (the first of a key set
 twice counts).
 
+The launcher and the setup speak the player's language (`src/lang.h`):
+every sentence is written in English in the source and looked up by that
+wording in a gettext catalogue, `lang/<code>.po` (Russian, Spanish and
+French so far), compiled into the program or read from a `lang` folder
+beside it, which wins, so a translator tries a file without building
+anything. The language is `DOD3_UI_LANGUAGE`, else the launcher's choice in
+`dod3.ini`, else the system's. `tools/lang.py update` writes `lang/dod3.pot`
+from the source's calls and brings the catalogues in line with it, and
+`check` fails on a catalogue out of step;
+[TRANSLATING.md](TRANSLATING.md) is the translators' page. The game's own
+text is not theirs: it is in the game's files, which translation mods
+replace.
+
 On Windows the launcher also looks for a newer release as it opens
 (`install/update.*`): it reads the repository's release list (not GitHub's
 "latest release", which leaves pre-releases out) on a thread nothing waits
@@ -627,6 +1016,24 @@ is the one so far, zlib's DLL being `z.dll` since 0.7.2).
 The approach follows King Kong Recompiled's updater. A Windows or Linux
 release brings its default settings as `dod3.default.ini`, which the program copies to
 `dod3.ini` only when there is none, so no update replaces the player's.
+
+```mermaid
+sequenceDiagram
+    participant L as Launcher
+    participant C as Update check
+    participant GH as GitHub
+    participant N as The new dod3.exe
+    L->>C: started as the launcher opens, nothing waits for it
+    C->>GH: the repository's release list
+    GH-->>C: the releases, with their zips' digests
+    C-->>L: the newest above this version, with a zip of this kind
+    L->>GH: Install Update: the zip, into .update
+    L->>L: size and SHA-256 checked, the zip unpacked
+    L->>L: each file swapped in, the old one kept as name.old
+    Note over L: a failed swap puts back every file swapped so far
+    L->>N: started, and the launcher closes
+    N->>N: first start: the .old files and the obsolete ones removed
+```
 
 Another launcher can do all of this in the port's place
 (`recomplauncher.json`, for RecompLauncher and Quiver Launcher):
@@ -730,6 +1137,28 @@ that mod's own list has for it or, failing that, with the file's size. An
 install from before this (a mod's list among its files) is converted the
 first time a mod is added, switched or removed.
 
+From a file added to what the game reads:
+
+```mermaid
+flowchart TD
+    ADD["a file added in the setup or the launcher"] --> REC{"install.cpp:<br>what is it?"}
+    REC -->|"PARAM.SFO, EBOOT hash"| DISC["the disc"]
+    REC -->|"content ID, footer checksums"| PKG["the update, DLC,<br>the PSN game"]
+    REC -->|"known digests or layout,<br>any BLUS31197 or NPUB31251 package"| MOD["a mod"]
+    DISC --> STG["unpacked into a staging folder,<br>moved into place whole"]
+    PKG --> STG
+    STG --> GD["game/disc"]
+    MOD --> LAY["mod_layout: where each file goes<br>(mod_conflict: one owner a file)"]
+    LAY --> GM["game/mods, at the path<br>each stands in for"]
+    LAY --> PF["the update's folder, the files<br>it replaces kept in game/modfiles"]
+    LAY --> TOC["its PS3TOC.TXT,<br>kept with the mod"]
+    TOC -->|"compose_tocs"| LIST["the list in place, made from<br>every mod that is on"]
+    GM -->|"mods.cpp, the path hook"| FS["what the game reads"]
+    GD --> FS
+    PF --> FS
+    LIST --> FS
+```
+
 ## The free camera and the photo mode
 
 The camera script, `Sqex03GameCamera.UpdateViewTarget`, works out each
@@ -772,8 +1201,10 @@ table like the one in pull request #46, compares every value with it.
 
 ## Audio
 
-MultiStream runs on the SPUs as on the console; the mixer feeds WASAPI on
-Windows and SDL3's audio on macOS (CoreAudio), Linux and Android, paced one block per 5.33 ms by
+MultiStream runs on the SPUs as on the console; the mixer
+(`ps3recomp/libs/audio/cellAudio.c`) reads the audio ports it writes and
+feeds WASAPI on Windows, SDL3's audio on macOS (CoreAudio), Linux and
+Android, and a console's own sound service, paced one block per 5.33 ms by
 the clock (pacing on buffer room mixed in bursts and lost blocks). The
 sound-driver threads and the mixer task run at high priority.
 
