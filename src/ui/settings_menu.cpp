@@ -451,6 +451,13 @@ int find_choice(const Row& r, const char* v)
         if (c && !strcmp(c, v)) return (int)i;
         if (c && r.key == std::string("RSX_SCALE") && atof(c) == atof(v)) return (int)i;
     }
+    /* A switch whose unset state is its first choice reads the opposite of its
+     * other one as that state, as the renderer and the engine's switches do:
+     * RSX_HDR=0 is Off, DOD3_MOTION_BLUR=1 On -- not a Custom value. */
+    if (v && *v && r.choices.size() == 2 && !r.choices[0].value && r.choices[1].value) {
+        const char* other = r.choices[1].value;
+        if ((!strcmp(other, "1") && v[0] == '0') || (!strcmp(other, "0") && !strcmp(v, "1"))) return 0;
+    }
     return -1;
 }
 
