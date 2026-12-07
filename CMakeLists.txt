@@ -109,16 +109,40 @@ if(NOT _dod3_lift_hit)
 endif()
 
 # DOD3_DECOMP: native bodies for hooked lifted functions from the decomp/
-# submodule (github.com/soyjxck/dod3-decomp, src/cpu/decomp.h). Each configure
-# runs its tools/gen.py on RECOMP_DIR, which stays as it is: the lift with the
-# hooked functions renamed goes to <build>/recompiled_hooked and is what this
-# build compiles; the hooks and the check's copies go to decomp/src/gen (not
-# in git there). Configure again after adding a body or changing a D3FN line.
-# DOD3_DECOMP_DIR (below) is the same by hand, for another checkout.
-option(DOD3_DECOMP "Native bodies from the decomp/ submodule (runs its tools/gen.py on RECOMP_DIR)" OFF)
+# submodule (github.com/soyjxck/dod3-decomp, src/cpu/decomp.h). On by default
+# when the submodule is checked out: a release is built with them, and a
+# build that has them runs the lifted bodies instead with DOD3_DECOMP=lifted
+# in the environment. Each configure runs its tools/gen.py on RECOMP_DIR,
+# which stays as it is: the lift with the hooked functions renamed goes to
+# <build>/recompiled_hooked and is what this build compiles; the hooks and the
+# check's copies go to decomp/src/gen (not in git there). Configure again
+# after adding a body or changing a D3FN line. DOD3_DECOMP_DIR (below) is the
+# same by hand, for another checkout.
+set(DOD3_DECOMP_DIR "" CACHE PATH "Folder of native bodies for hooked lifted functions (empty: none)")
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/decomp/tools/gen.py" AND NOT DOD3_DECOMP_DIR)
+    set(_dod3_decomp_default ON)
+else()
+    set(_dod3_decomp_default OFF)
+endif()
+option(DOD3_DECOMP "Native bodies from the decomp/ submodule (runs its tools/gen.py on RECOMP_DIR)"
+       ${_dod3_decomp_default})
+# DOD3_DECOMP_CHECK: with them, gen.py's copies of lifted bodies that the
+# DOD3_DECOMP=check mode runs to compare (decomp/src/gen/check_NN.cpp). Off on
+# a console: the copies declare the trampoline as a C++ thread-local of
+# another unit (extern thread_local t_chk_tramp), which leaves a weak
+# _ZTH11t_chk_tramp import that the PlayStation 5's link refuses (no module
+# exports it); gen.py --no-check leaves them out, and the other modes stay.
+if(DOD3_HOST_CONSOLE)
+    set(_dod3_check_default OFF)
+else()
+    set(_dod3_check_default ON)
+endif()
+option(DOD3_DECOMP_CHECK "With DOD3_DECOMP: the check's copies of lifted bodies (DOD3_DECOMP=check)"
+       ${_dod3_check_default})
 if(DOD3_DECOMP)
     if(DOD3_DECOMP_DIR)
-        message(FATAL_ERROR "DOD3_DECOMP and DOD3_DECOMP_DIR are two ways to the same: give one of them.")
+        message(FATAL_ERROR "DOD3_DECOMP and DOD3_DECOMP_DIR are two ways to the same: give one of them "
+                            "(-DDOD3_DECOMP=OFF with DOD3_DECOMP_DIR, or -DDOD3_DECOMP_DIR= with DOD3_DECOMP).")
     endif()
     set(_dod3_decomp_root "${CMAKE_CURRENT_SOURCE_DIR}/decomp")
     if(NOT EXISTS "${_dod3_decomp_root}/tools/gen.py")
@@ -126,10 +150,16 @@ if(DOD3_DECOMP)
     endif()
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
     set(_dod3_hooked "${CMAKE_BINARY_DIR}/recompiled_hooked")
-    message(STATUS "Native bodies:   decomp/tools/gen.py, ${RECOMP_DIR} -> ${_dod3_hooked}")
+    set(_dod3_gen_args)
+    set(_dod3_gen_note "")
+    if(NOT DOD3_DECOMP_CHECK)
+        list(APPEND _dod3_gen_args --no-check)
+        set(_dod3_gen_note " --no-check")
+    endif()
+    message(STATUS "Native bodies:   decomp/tools/gen.py${_dod3_gen_note}, ${RECOMP_DIR} -> ${_dod3_hooked}")
     execute_process(
         COMMAND "${CMAKE_COMMAND}" -E env "D3_LIFT=${RECOMP_DIR}" "D3_LIFT_OUT=${_dod3_hooked}"
-                "D3_DB=${CMAKE_BINARY_DIR}/decomp_db" "${Python3_EXECUTABLE}" -I tools/gen.py
+                "D3_DB=${CMAKE_BINARY_DIR}/decomp_db" "${Python3_EXECUTABLE}" -I tools/gen.py ${_dod3_gen_args}
         WORKING_DIRECTORY "${_dod3_decomp_root}"
         RESULT_VARIABLE _dod3_gen_result)
     if(NOT _dod3_gen_result EQUAL 0)
@@ -1168,7 +1198,6 @@ endif()
 # check mode compares with). The lift must have those functions hooked
 # (gen.py's renamed lift). Empty: none, and nothing of it in the build.
 # DOD3_DECOMP=ON (above) sets both from the decomp/ submodule.
-set(DOD3_DECOMP_DIR "" CACHE PATH "Folder of native bodies for hooked lifted functions (empty: none)")
 if(NOT DOD3_DECOMP)
     set(_dod3_decomp_src "${DOD3_DECOMP_DIR}")
 endif()
