@@ -174,6 +174,14 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                          .desc = TR_NOOP("Shows a generated frame between each two the game draws: twice the frame rate shown."),
                          .choices = { { nullptr, TR_NOOP("Off") }, { "fsr", "FSR" } } });
 #endif
+#ifdef __APPLE__
+    /* The Mac's upscaler (rsx_metal_backend.m): Apple's MetalFX, spatial,
+     * from the Resolution to the window's pixels when the window is larger. */
+    rows.push_back({ .key = "RSX_UPSCALE",
+                     .label = TR_NOOP("Upscaling"),
+                     .desc = TR_NOOP("Enlarges the picture to the window with Apple's MetalFX instead of plain scaling: sharper when the window has more pixels than the Resolution."),
+                     .choices = { { nullptr, TR_NOOP("Off") }, { "metalfx", "MetalFX" } } });
+#endif
 #if defined(_WIN32) || defined(__APPLE__)   /* the in-game layer: Direct3D 12 and Metal */
     rows.push_back({ .key = "DOD3_PERF_OVERLAY",
                      .label = TR_NOOP("Performance Overlay"),

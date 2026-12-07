@@ -659,7 +659,11 @@ void overlay_compose(const rsx_overlay_frame* f, const Wants& w, void (*new_fram
     const auto now = std::chrono::steady_clock::now();
     float dt = std::chrono::duration<float>(now - g_last).count();
     g_last = now;
-    if (g_perf) perf_frame(dt * 1000.0f);
+    /* The first frame's time runs from the layer's set-up, not from a frame:
+     * counted, the read-out began at thousands of frames a second. */
+    static bool timed;
+    if (g_perf && timed) perf_frame(dt * 1000.0f);
+    timed = true;
     dt = std::clamp(dt, 1.0f / 1000, 0.25f);   /* a long load does not skip the slide */
     g_clock += dt;
     io.DeltaTime = dt;

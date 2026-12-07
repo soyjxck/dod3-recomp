@@ -1620,6 +1620,10 @@ msgid "Shows a generated frame between each two the game draws: twice the frame 
 msgstr "Affiche une image générée entre chaque paire d'images du jeu : deux fois plus d'images à l'écran."
 
 #: src/ui/launcher.cpp
+msgid "Enlarges the picture to the window with Apple's MetalFX instead of plain scaling: sharper when the window has more pixels than the Resolution."
+msgstr "Agrandit l'image à la fenêtre avec MetalFX d'Apple au lieu d'une mise à l'échelle simple : plus nette quand la fenêtre a plus de pixels que la Résolution."
+
+#: src/ui/launcher.cpp
 msgid "Performance Overlay"
 msgstr "Indicateur de performances"
 
