@@ -277,6 +277,11 @@ endif()
 # regions as their stubs (spu_region.h: every hook says no and the lifted SPU
 # code runs, as on the PlayStation 4). Its version says "NoAVX2", and its
 # updater fetches the NoAVX2 download (gen/app_version.h).
+# A console's rules on Linux (hosttest) given such a level takes the same
+# path: -DDOD3_X86_LEVEL=x86-64-v2 runs the game without FMA and AVX2, as a
+# PlayStation 4 compiles it (every lifted fmadd a call of the C library's
+# fma()). btver2 itself, the PlayStation 4's processor, runs on AMD
+# processors only: it has AMD's SSE4a, which the compiler uses.
 # With clang-cl the level's cache entry is made here, with the default the
 # lifted code's section gives it, so that the runtime can be told it below.
 if(MSVC AND CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
@@ -284,7 +289,8 @@ if(MSVC AND CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND CMAKE_SYSTEM_PROCESSOR MAT
         "-march for the lifted PPU code on x86-64 (empty: baseline x86-64)")
 endif()
 set(DOD3_NOAVX2 OFF)
-if(NOT DOD3_HOST_CONSOLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64"
+if((NOT DOD3_HOST_CONSOLE OR (PS3RECOMP_CONSOLE STREQUAL "hosttest" AND DOD3_X86_LEVEL))
+   AND CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64"
    AND (NOT MSVC OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
    AND DEFINED DOD3_X86_LEVEL AND NOT DOD3_X86_LEVEL MATCHES "v3|v4|haswell|skylake|znver")
     set(DOD3_NOAVX2 ON)
