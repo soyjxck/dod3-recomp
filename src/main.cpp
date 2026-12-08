@@ -129,6 +129,7 @@ void dod3_android_env(void);
 extern "C" {   /* src/os/console/setup_console.cpp */
 const char* dod3_console_content_dir(void);
 const char* dod3_console_data_dir(void);
+const char* dod3_console_game_dir(void);
 void dod3_console_settings(void);
 void dod3_console_writetest(void);
 int dod3_console_launcher(void);
@@ -157,14 +158,25 @@ static std::string data_path(const char* rel)
 #endif
 }
 
-/* A path of the release layout that is only read: the game's executable, the
- * port's shader. A console keeps those in the title's content folder, which
- * may be read-only and another folder than its data
- * (src/os/console/setup_console.cpp). */
+/* A path of the release layout that is only read: the port's shader. A
+ * console keeps it in the title's content folder, which may be read-only and
+ * another folder than its data (src/os/console/setup_console.cpp). */
 static std::string content_path(const char* rel)
 {
 #ifdef PS3RECOMP_HOST_CONSOLE
     return std::string(dod3_console_content_dir()) + "/" + rel;
+#else
+    return rel;
+#endif
+}
+
+/* A path in the installed game: its executable. On a console that is the
+ * content folder too, unless the game is in the data folder instead (a
+ * PlayStation 4's port-only package: setup_console.cpp). */
+static std::string game_path(const char* rel)
+{
+#ifdef PS3RECOMP_HOST_CONSOLE
+    return std::string(dod3_console_game_dir()) + "/" + rel;
 #else
     return rel;
 #endif
@@ -2536,7 +2548,7 @@ int main(int argc, char** argv)
      * (the installer, src/install/install.h lists them). With an ELF argument
      * the developer layout is unchanged. */
     static char s_release_elf[1024];
-    snprintf(s_release_elf, sizeof s_release_elf, "%s", content_path(dod3setup::eboot_path()).c_str());   /* per version */
+    snprintf(s_release_elf, sizeof s_release_elf, "%s", game_path(dod3setup::eboot_path()).c_str());   /* per version */
     static char* s_release_argv[3];
     /* --check <file>...: what the installer makes of each file (the disc,
      * the update, DLC), installing nothing (support, and tests). */

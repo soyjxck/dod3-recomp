@@ -124,6 +124,25 @@ extern "C" const char* dod3_console_data_dir(void)
     return s_data.c_str();
 }
 
+/* The folder the game is in, or goes into: the content when the game is there,
+ * or when content and data are one folder; else the data folder. That is a
+ * PlayStation 4's: its package is read-only (/app0) and holds the port alone,
+ * and the game is copied to /data/dod3, or installed there by the device
+ * setup, beside what the title writes; an update of the port is then a small
+ * package that leaves the game alone. Asked once: a game installed later goes
+ * where this said. */
+extern "C" const char* dod3_console_game_dir(void)
+{
+    using namespace dod3setup;
+    static std::string s_game;
+    if (s_game.empty()) {
+        const std::string content = dod3_console_content_dir(), data = dod3_console_data_dir();
+        s_game = content;
+        if (content != data && !installed(fs::u8path(content)).ready()) s_game = data;
+    }
+    return s_game.c_str();
+}
+
 /* The settings the title comes with, the first time: dod3.ini is made from
  * dod3.default.ini. (A title packed before that name has a dod3.ini of its
  * own, which is used when it is not the data folder's file.) Before the
@@ -155,22 +174,23 @@ extern "C" void dod3_console_settings(void)
 extern "C" int dod3_console_launcher(void)
 {
     using namespace dod3setup;
-    const fs::path content = fs::u8path(dod3_console_content_dir());
+    /* (the game's folder: the content, or a PlayStation 4's data folder) */
+    const fs::path base = fs::u8path(dod3_console_game_dir());
     ps3_console_pad pad;
     const bool r1 = ps3_console_pad_read(0, &pad) && (pad.buttons & PS3_CONSOLE_PAD_R1);
     /* the install folder is there from the first start on, whichever page
      * opens: the player's files go into it from outside the title */
     std::error_code ec;
-    fs::create_directories(content / "install", ec);
-    if (!installed(content).ready()) {
-        fprintf(stderr, "[setup] the game is not installed yet: the device setup\n");
-        const int r = run_device_setup(content);
+    fs::create_directories(base / "install", ec);
+    if (!installed(base).ready()) {
+        fprintf(stderr, "[setup] the game is not installed yet: the device setup, in %s\n", dod3::utf8(base).c_str());
+        const int r = run_device_setup(base);
         fprintf(stderr, "[setup] the device setup: %s\n", r == 0 ? "Play" : r < 0 ? "no picture" : "Quit");
         return r == 0 ? 0 : 1;
     }
     if (!launcher_wanted(r1)) return 0;
     fprintf(stderr, "[setup] the launcher\n");
-    const int r = run_launcher_loop(content);
+    const int r = run_launcher_loop(base);
     fprintf(stderr, "[setup] the launcher: %s\n", r == 0 ? "Play" : "Quit");
     return r == 0 ? 0 : 1;   /* (ui/setup_shared.h: kPlay is 0) */
 }
@@ -190,37 +210,23 @@ extern "C" int dod3_console_setup(void)
     fprintf(stderr, "[setup] the title's data:    %s%s\n", s_data.c_str(), one ? " (the same folder)" : "");
 
     /* Where the game is: in the content (a folder with the game copied in, or a
-     * package with the game packed in), or else in the data folder (a
-     * PlayStation 4's package holds the port alone, and the game is copied to
-     * /data/dod3 beside what the title writes: an update of the port is then a
-     * small package). */
-    Status have = installed(content);
-    fs::path game_dir = content;
-    std::string game_s = s_content;
-    if (!have.ready() && !one) {
-        const Status in_data_folder = installed(data);
-        if (in_data_folder.ready()) {
-            have = in_data_folder;
-            game_dir = data;
-            game_s = s_data;
-        }
-    }
+     * package with the game packed in), or else in the data folder
+     * (dod3_console_game_dir, above). */
+    const std::string game_s = dod3_console_game_dir();
+    const fs::path game_dir = fs::u8path(game_s);
     const auto in_game = [&](const char* rel) { return game_s + "/" + rel; };
+    const Status have = installed(game_dir);
     if (!have.ready()) {
         fprintf(stderr,
-                "[setup] the game is not in the title's content%s. It is installed on a computer (the Windows,\n"
-                "[setup] macOS or Linux release's setup) and its files copied or packed in; nothing is installed on\n"
-                "[setup] the console:\n"
+                "[setup] the game is not in the title's folder. It is installed on a computer (the Windows, macOS\n"
+                "[setup] or Linux release's setup) and its files copied or packed in, or by the title's own setup:\n"
                 "[setup]   %s   %s\n"
                 "[setup]   %s   %s\n"
                 "[setup]   %s   %s\n",
-                one ? "" : " nor in its data folder",
-                in_content("game/disc/PS3_GAME").c_str(), have.disc ? "found" : "MISSING (the disc's files)",
-                in_content("game/disc/game/BLES00000").c_str(),
+                in_game("game/disc/PS3_GAME").c_str(), have.disc ? "found" : "MISSING (the disc's files)",
+                in_game("game/disc/game/BLES00000").c_str(),
                 have.update || !update_required() ? "found" : "MISSING (the 1.01 update)",
-                in_content(eboot_path()).c_str(), have.eboot ? "found" : "MISSING (the game's executable)");
-        if (!one)
-            fprintf(stderr, "[setup] (or the same under %s)\n", s_data.c_str());
+                in_game(eboot_path()).c_str(), have.eboot ? "found" : "MISSING (the game's executable)");
         return 1;
     }
     if (game_dir != content)
