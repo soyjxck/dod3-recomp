@@ -712,8 +712,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
 #if defined(_WIN32) || defined(__APPLE__)
     /* The peak the highlights roll off toward (Direct3D 12, Vulkan and Metal:
      * rsx_metal_backend.m's RSX_HDR_PEAK, in nits, the EDR headroom's when
-     * Auto); then, Direct3D 12 and Vulkan's, how much of their own colour
-     * they keep. */
+     * Auto); then how much of their own colour they keep. */
     rows.push_back({ "RSX_HDR_PEAK",
                      TRG_NOOP("HDR Peak Brightness"),
                      TRG_NOOP("The brightest the display shows. Auto: what the display reports."),
@@ -729,8 +728,6 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      LIVE_DISPLAY,
                      nullptr,
                      PAGE_VISUAL });
-#endif
-#ifdef _WIN32
     rows.push_back({ "RSX_HDR_HUE",
                      TRG_NOOP("HDR Highlight Colour"),
                      TRG_NOOP("How much colour the brightest light, such as fire, keeps."),

@@ -128,12 +128,10 @@ run before as `dod3.before.log` ([CONSOLES.md](CONSOLES.md)).
   (snapshots), `RSX_SYNC_STATS=1` (the walker's GPU waits), `RSX_PIPE_LOG=1`
   (pipelines built), `RSX_SURF_DUMP_DIR=<dir>` (every surface).
 - `RSX_HDR_DEBUG=1` (with `RSX_HDR=1`): the HDR plane shown within SDR's
-  range. Direct3D 12 and Vulkan: the frame dimmed where the plane has
-  nothing, purple where something was drawn over the composite's picture
-  (the HUD should be purple), and bands by how bright a pixel is: blue,
-  green, yellow and orange above 1, 2, 4 and 8 times white, red near the
-  display's peak. Metal: the frame dimmed, red as far as a pixel is
-  brightened (full red at 4 stops), blue where something was drawn over.
+  range: the frame dimmed where the plane has nothing, purple where
+  something was drawn over the composite's picture (the HUD should be
+  purple), and bands by how bright a pixel is: blue, green, yellow and
+  orange above 1, 2, 4 and 8 times white, red near the display's peak.
   Window captures of an HDR
   window come out clipped; this view survives them. `RSX_HDR_GAMMA=srgb`
   decodes the frame with the sRGB curve instead of a 2.2 power. On a Mac,

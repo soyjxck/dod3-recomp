@@ -653,9 +653,8 @@ upscaler.
   colour table there and scaled back up, so the grade's colour is kept and
   the light above white is not lost. Its second output writes that to a
   host-only plane, which the pipeline gets as a second target only while
-  HDR is on (`RSX_HDR_HIGHLIGHTS=0`: never). On D3D12 and Vulkan the plane
-  is packed, two 32-bit words a pixel (R32G32 uint,
-  `RSX_HDR_PLANE_PACKED`): the HDR colour as RGB9E5 and the 8-bit colour
+  HDR is on (`RSX_HDR_HIGHLIGHTS=0`: never). The plane is packed, two
+  32-bit words a pixel (R32G32 uint, `RSX_HDR_PLANE_PACKED`): the HDR colour as RGB9E5 and the 8-bit colour
   that went to the frame. The present shows the plane's colour where the
   frame still holds that colour, within a few levels (so the HUD and menus
   drawn over it stay at the paper white), and keeps as much of the bright
@@ -665,10 +664,12 @@ upscaler.
   the peak (at least the paper white, at most nine tenths of the peak) the
   brightest channel rolls off toward the peak on the PQ curve, the hue
   kept; the peak is `RSX_HDR_PEAK` nits, else the display's. On Metal the
-  plane is FP16 (the frame's colour, and how many times brighter the HDR
-  version is), there is no hue setting, and the roll-off starts at half the
-  peak, or at the paper white if that is higher; Metal binds attachments
-  per pass, so there those draws get a pass of their own.
+  roll-off starts at half the peak, or at the paper white if that is
+  higher, and the sharpening and colour settings stay on in HDR: scaling
+  up, the plane's difference from the SDR picture at the four texels
+  around a pixel is added to the filtered, sharpened one. Metal binds
+  attachments per pass, so there the draws that write the plane get a pass
+  of their own.
   `RSX_HDR_DEBUG=1` shows the plane as bands of brightness. The settings
   are read again when a settings page changes them, and the display is
   checked again as the game runs (HDR switched in Windows, the window
