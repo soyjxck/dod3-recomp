@@ -72,20 +72,23 @@ struct Json {
     double n = 0;
     std::string s;
     std::vector<Json> a;
-    std::vector<std::pair<std::string, Json>> o;
+    std::vector<std::string> keys;   /* an object's: keys[i] names vals[i] (a vector of pairs holding a Json would */
+    std::vector<Json> vals;          /* need Json complete first with libstdc++) */
 
-    const Json* get(const char* key) const
-    {
-        for (const auto& kv : o)
-            if (kv.first == key) return &kv.second;
-        return nullptr;
-    }
-    std::string str(const char* key) const
-    {
-        const Json* j = get(key);
-        return j && j->kind == Str ? j->s : std::string();
-    }
+    const Json* get(const char* key) const;
+    std::string str(const char* key) const;
 };
+const Json* Json::get(const char* key) const
+{
+    for (size_t i = 0; i < keys.size(); i++)
+        if (keys[i] == key) return &vals[i];
+    return nullptr;
+}
+std::string Json::str(const char* key) const
+{
+    const Json* j = get(key);
+    return j && j->kind == Str ? j->s : std::string();
+}
 
 struct JsonReader {
     const char* p;
@@ -195,8 +198,9 @@ struct JsonReader {
                         ws();
                         if (p >= end || *p != ':') return false;
                         p++;
-                        v->o.emplace_back(std::move(k), Json());
-                        item = &v->o.back().second;
+                        v->keys.push_back(std::move(k));
+                        v->vals.emplace_back();
+                        item = &v->vals.back();
                     } else {
                         v->a.emplace_back();
                         item = &v->a.back();
