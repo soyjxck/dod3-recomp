@@ -92,13 +92,14 @@ EXTRA="$EXTRA --native-hook spurs_job_01787480=0x528:dod3_spu_lzf_literal_hook"
 EXTRA="$EXTRA --native-hook spurs_job_01787480=0x638:dod3_spu_lzf_match_hook"
 EXTRA="$EXTRA --native-hook spurs_job_01787480=0x560:dod3_spu_lzf_token_hook"
 EXTRA="$EXTRA --native-hook spurs_job_01787480=0x6A0:dod3_spu_patch_loop_hook"
-# MultiStream's DSP plugin block (src/apu/msdsp_hooks.c): the two biquad
-# loops that are half of the mixer task's time.
+# MultiStream's DSP plugin block (src/apu/msdsp_hooks.c): its loops -- the
+# two biquads, the reverb, a filter, the diffuser and a three-tap filter.
 EXTRA="$EXTRA --native-hook spu_ovl_msdsp_37000=0x39350:dod3_msdsp_biquad_a_hook"
 EXTRA="$EXTRA --native-hook spu_ovl_msdsp_37000=0x39630:dod3_msdsp_biquad_b_hook"
 EXTRA="$EXTRA --native-hook spu_ovl_msdsp_37000=0x37C38:dod3_msdsp_reverb_hook"
 EXTRA="$EXTRA --native-hook spu_ovl_msdsp_37000=0x37218:dod3_msdsp_filter2_hook"
 EXTRA="$EXTRA --native-hook spu_ovl_msdsp_37000=0x38940:dod3_msdsp_late_hook"
+EXTRA="$EXTRA --native-hook spu_ovl_msdsp_37000=0x371A8:dod3_msdsp_fir3_hook"
 # The MP3 decoder, natively (src/apu/mp3_native.c): the stand-in
 # flashMP3.pic's entry, and the console decoder's decodeFrame when it is
 # lifted (DOD3_FW_MP3=1).

@@ -683,3 +683,42 @@ int dod3_msdsp_late_hook(spu_context* ctx)
     late_forward(ctx);
     return 0;   /* the lifted body runs the last pass */
 }
+
+/* 0x371A8: a three-tap filter over a block, a quadword (four samples) a pass: each output is the input times r11 plus
+ * two windows of it shifted back into the previous quadword (shufb of this one and the last with the masks in r15 and
+ * r14) times r10 and r13. In at r24 + r7, out at r12 + r7, r7 +16 and the count r8 +1 a pass up to r23. Every pass but
+ * the last; the lifted body runs that one and sets the rest of the registers. */
+static void fir3_forward(spu_context* ctx)
+{
+    u128* const g = ctx->gpr;
+    const uint32_t passes = g[23]._u32[0] - g[8]._u32[0];   /* the loop's, this one included */
+    if (passes < 2 || passes > 0x10000u) return;
+    const u128 k11 = g[11], k10 = g[10], k13 = g[13], m15 = g[15], m14 = g[14];
+    const uint32_t in = g[24]._u32[0], out = g[12]._u32[0];
+    u128 prev = g[9], off = g[7], cnt = g[8];
+    const uint32_t csr = rz_begin();
+    for (uint32_t n = passes - 1; n > 0; n--) {
+        const u128 x = spu_ls_read128(ctx, off._u32[0] + in);
+        const u128 y = hfma(spu_shufb(x, prev, m14), k13, hfma(spu_shufb(x, prev, m15), k10, hfm(x, k11, csr), csr), csr);
+        prev = x;
+        spu_ls_write128(ctx, off._u32[0] + out, y);
+        for (int l = 0; l < 4; l++) { off._u32[l] += 16; cnt._u32[l] += 1; }
+    }
+    rz_end(csr);
+    g[9] = prev; g[7] = off; g[8] = cnt;
+}
+
+static int fir3_on(void)
+{
+    static int on = -1;
+    if (on < 0) { const char* e = getenv("DOD3_MSDSP_FIR3"); on = !(e && e[0] == '0'); }
+    return on;
+}
+void spu_ovl_msdsp_37000_spu_func_000371A8(spu_context* ctx);
+int dod3_msdsp_fir3_hook(spu_context* ctx)
+{
+    if (t_mode == 2 || !msdsp_on() || !fir3_on()) return 0;
+    if (t_mode == 0 && msdsp_checking()) return check(ctx, spu_ovl_msdsp_37000_spu_func_000371A8, 0x371E0u);
+    fir3_forward(ctx);
+    return 0;
+}
