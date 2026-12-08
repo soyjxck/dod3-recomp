@@ -18,6 +18,7 @@
 
 #include "imgui.h"
 #include "backends/imgui_impl_vulkan.h"
+#include "input/kbm.h"   /* Esc for the shader bar */
 #include "rsx_draw_engine.h"   /* rsx_overlay_set */
 #include "ui/look.h"
 #include "ui/warmup_bar.h"
@@ -108,6 +109,7 @@ void frame(const rsx_overlay_frame* f, void*)
         rsx_overlay_set(nullptr, nullptr);
         return;
     }
+    if (shaders) dod3_kbm_bar_poll();   /* Esc to skip, also before the game reads its pad */
     const Clock::time_point now = Clock::now();
     const float dt = g.last.time_since_epoch().count() ? std::chrono::duration<float>(now - g.last).count() : 0.0f;
     g.last = now;

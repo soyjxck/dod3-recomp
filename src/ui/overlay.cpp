@@ -25,6 +25,7 @@
 #include <SDL3/SDL.h>   /* the message box, where the layer cannot draw a dialog */
 #endif
 #include "ui/overlay_vulkan.h"   /* Linux: the shader bar over the Vulkan engine's frames */
+#include "input/kbm.h"   /* Esc for the shader bar */
 
 /* The layer itself: Direct3D 12 on Windows, Metal on macOS (overlay_metal.mm). */
 #if defined(_WIN32) || defined(__APPLE__)
@@ -643,6 +644,7 @@ bool overlay_wants(Wants* w)
     }
     w->dialog = dialog_pending();
     w->shaders = dod3_warmup_bar_wanted();
+    if (w->shaders) dod3_kbm_bar_poll();   /* Esc to skip, also before the game reads its pad */
     if (!w->toast && !w->photo && !g_perf && !w->dialog && !w->shaders) {
 #ifdef DOD3_OVERLAY_LAYER
         dod3_photomode_ui_idle(g_ctx);

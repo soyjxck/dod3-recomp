@@ -46,19 +46,22 @@
  *
  * While the "Preparing shaders" bar is on the screen (ui/warmup_bar.h),
  * Escape skips what it waits for, and that press is the bar's: not Start
- * until the key is let go.
+ * until the key is let go. The bar's frames look for it as well
+ * (dod3_kbm_bar_poll), since before its title the game reads no pad.
  *
  *   DOD3_KEYBOARD=0   the toolkit's built-in keys instead (no mouse)
  *   DOD3_KBM_LOG=1    a line whenever what the keys hold changes
  *   DOD3_KBM_FILE=<path>   tests: keys pressed through a file, as the pad's
  *                     PAD_FILE presses buttons. A line of key names as
  *                     dod3.ini writes them, and "#<polls>" for how long
- *                     (40 pad polls when not given): "Esc #10". The file is
+ *                     (40 polls when not given: the pad's, and the bar's
+ *                     frames while it is up): "Esc #10". The file is
  *                     emptied when its keys are taken; they count whether
  *                     or not the window is in front, so a test needs
  *                     neither the focus nor the system's keyboard.
  */
 #include <algorithm>
+#include <mutex>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -362,6 +365,10 @@ uint64_t s_file_read_at;
 int s_esc = kNoSuchKey;
 bool s_esc_was, s_esc_bar;
 
+/* The pad's poll and the bar's frames (dod3_kbm_bar_poll) come on threads of
+ * their own: one at a time through the state above. */
+std::mutex s_mu;
+
 /* The file read for keys (at most every 30 ms), or a poll of those it gave
  * counted off. */
 void file_poll(uint64_t now)
@@ -408,15 +415,30 @@ void file_poll(uint64_t now)
     fprintf(stderr, "[keyboard] DOD3_KBM_FILE: %s held for %d polls\n", names.c_str(), polls);
 }
 
-bool held(int vk)
+bool held_when(int vk, bool focused)
 {
     if (std::find(s_file_keys.begin(), s_file_keys.end(), vk) != s_file_keys.end()) return true;
-    if (!s_focused) return false;
+    if (!focused) return false;
     const bool is = key_held(vk);
     const auto it = std::find(s_stale.begin(), s_stale.end(), vk);
     if (it == s_stale.end()) return is;
     if (!is) s_stale.erase(it);
     return false;
+}
+
+bool held(int vk) { return held_when(vk, s_focused); }
+
+/* Escape pressed while the shaders' bar is up: the bar's until let go. From
+ * the pad's poll, and from the bar's frames (before the title the game reads
+ * no pad); `focused`: one of the game's windows is in front. */
+void escape_poll(bool focused)
+{
+    const bool esc = s_esc != kNoSuchKey && held_when(s_esc, focused);
+    if (!esc)
+        s_esc_bar = false;
+    else if (!s_esc_was && dod3_warmup_bar_escape())
+        s_esc_bar = true;
+    s_esc_was = esc;
 }
 
 void note_stale()
@@ -474,6 +496,7 @@ void stick(bool up, bool dn, bool lf, bool rt, uint8_t& x, uint8_t& y)
 
 int host_input(void*, int focused, CellPadHostInput* out)
 {
+    std::lock_guard<std::mutex> lk(s_mu);
     const uint64_t now = dod3_now_us();
     file_poll(now);
     s_focused = focused != 0;
@@ -490,13 +513,7 @@ int host_input(void*, int focused, CellPadHostInput* out)
     const int wheel = !focused || dod3_freecam_cursor_free() ? 0 : rsx_host_mouse_take_wheel();
     if (wheel > 0) s_wheel_until[0] = now + 70000;
     if (wheel < 0) s_wheel_until[1] = now + 70000;
-    /* Escape pressed while the shaders' bar is up: the bar's until let go */
-    const bool esc = s_esc != kNoSuchKey && held(s_esc);
-    if (!esc)
-        s_esc_bar = false;
-    else if (!s_esc_was && dod3_warmup_bar_escape())
-        s_esc_bar = true;
-    s_esc_was = esc;
+    escape_poll(s_focused);
 
     bool on[kBinds];
     bool any = false;
@@ -613,6 +630,14 @@ int dod3_kbm_keys(const char* list, int* keys, int max)
 
 bool dod3_kbm_key_held(int key) { return key_held(key); }
 
+void dod3_kbm_bar_poll()
+{
+    if (!s_installed) return;
+    std::lock_guard<std::mutex> lk(s_mu);
+    file_poll(dod3_now_us());
+    escape_poll(dod3_kbm_window_focused());
+}
+
 #else /* no keyboard and mouse of the port's own on this platform yet */
 
 void dod3_kbm_install() {}
@@ -622,6 +647,7 @@ const char* dod3_kbm_key(Dod3Bind) { return nullptr; }
 bool dod3_kbm_bound(Dod3Bind, const char*) { return false; }
 int dod3_kbm_keys(const char*, int*, int) { return 0; }
 bool dod3_kbm_key_held(int) { return false; }
+void dod3_kbm_bar_poll() {}
 
 #endif
 

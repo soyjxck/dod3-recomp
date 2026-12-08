@@ -54,3 +54,8 @@ int dod3_kbm_keys(const char* list, int* keys, int max);
 bool dod3_kbm_key_held(int key);
 /* Is one of the game's windows in front? */
 bool dod3_kbm_window_focused();
+
+/* Escape for the "Preparing shaders" bar (ui/warmup_bar.h), from a layer
+ * that draws it: each frame the bar is up. The pad's poll looks for it too,
+ * but before its title the game reads no pad. Any thread. */
+void dod3_kbm_bar_poll();
