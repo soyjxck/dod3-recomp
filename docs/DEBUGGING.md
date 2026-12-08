@@ -141,13 +141,16 @@ run before as `dod3.before.log` ([CONSOLES.md](CONSOLES.md)).
   back (a covered window).
 - `PS3RECOMP_FRAME_HOST=1`: frame grabs at the internal resolution instead
   of 1280x720.
-- Upscaling and frame generation (Direct3D 12; `RSX_UPSCALE`,
-  `RSX_UPSCALE_QUALITY` and `RSX_FRAMEGEN` are in
+- Upscaling and frame generation (Direct3D 12, and macOS's MetalFX;
+  `RSX_UPSCALE`, `RSX_UPSCALE_QUALITY` and `RSX_FRAMEGEN` are in
   [PLAYING.md](PLAYING.md#settings)): `RSX_TEMPORAL_SHOW=motion` shows the
-  motion the upscalers are given, `RSX_TEMPORAL_LOG=<present>` prints 40
-  frames' numbers from that present on, `RSX_JITTER=0` leaves the sub-pixel
-  offsets out, `RSX_OBJECT_MOTION=0` the surfaces' own motion (the camera's
-  alone is left), `RSX_MIP_BIAS=<n>` sets the textures' LOD bias by hand.
+  motion the upscalers are given (on a Mac grey at none and full colour at
+  `RSX_TEMPORAL_SHOW_PX` scene pixels, 8; `=depth` the depth MetalFX is
+  given), `RSX_TEMPORAL_LOG=<present>` prints 40 frames' numbers from that
+  present on (on a Mac also how many draws had their own motion drawn),
+  `RSX_JITTER=0` leaves the sub-pixel offsets out, `RSX_OBJECT_MOTION=0`
+  the surfaces' own motion (the camera's alone is left), `RSX_MIP_BIAS=<n>`
+  sets the textures' LOD bias by hand.
   Sharpening: `RSX_UPSCALE_SHARPNESS` (0 to 1, default 0.3) after a vendor's
   upscaler, `RSX_TAA_SHARPNESS` (0 to 1, default 0.5) after the renderer's
   own, `RSX_FSR_SHARPNESS` for FSR 1.0 (stops of less sharpening, 0 the
