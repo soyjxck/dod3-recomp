@@ -293,9 +293,10 @@ hundred times slower, and `[spu-smc]` in the log names the place and counts
 the instructions. One of PhysX's contact functions (`spu_0020`, 0xDF90) ran
 that way up to 0.6.0, about fifteen times a second in a battle.
 
-Six of the SPU programs, the physics tasks, have a second form
-(`--regions` in `tools/lift_spu.sh`, `ps3recomp/tools/spu_regions.py`). The
-lifter writes one C function per branch target and keeps every SPU register
+Seven of the SPU programs, the physics tasks and the sound mixer, have a
+second form (`--regions` in `tools/lift_spu.sh`,
+`ps3recomp/tools/spu_regions.py`). The lifter writes one C function per
+branch target and keeps every SPU register
 in the context; this form compiles a whole SPU function, from a call target
 to its returns, into one C function with the registers in locals, and does
 the SPU's single-precision arithmetic in the host's own: the rounding mode is
@@ -303,7 +304,11 @@ set to round toward zero with denormals as zero while such code runs, which
 gives the SPU's result bit for bit except at the top of the range, where the
 exact integer path is taken. It is two to five times as fast as the lifted
 form. It needs AVX2 and FMA: on a processor without them, in a NoAVX2 build
-and with `PS3_SPU_REGIONS=0` the lifted code runs instead.
+and with `PS3_SPU_REGIONS=0` the lifted code runs instead. The mixer's form
+was compared with the lifted code call by call, both run from the same
+registers, local store and main memory: 12 million calls in two chapters'
+fights, none different. In a fight it takes 3.2% of the game's processor
+time instead of 7.3%.
 
 ## Native bodies (the decomp)
 

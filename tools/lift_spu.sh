@@ -84,6 +84,9 @@ for image in spu_0014_at_0182D180 spu_0015_at_01842000 spu_0017_at_01862C00 \
              spu_0018_at_0186C400 spu_0020_at_018A7B80 spu_0022_at_018E5200; do
     EXTRA="$EXTRA --regions $image:abi"
 done
+# The sound mixer (spu_0000) too, without the calling rules: it reads scratch
+# registers after its calls (r7 at 0x39B4 after the call at 0x392C).
+EXTRA="$EXTRA --regions spu_0000_at_01782D80"
 # Native fast paths (src/patches/spu_hooks.c): ShaderPatching's LZF copy loops.
 EXTRA="$EXTRA --native-hook spurs_job_01787480=0x528:dod3_spu_lzf_literal_hook"
 EXTRA="$EXTRA --native-hook spurs_job_01787480=0x638:dod3_spu_lzf_match_hook"
