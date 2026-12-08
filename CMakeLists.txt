@@ -1400,6 +1400,25 @@ else()
             message(FATAL_ERROR "DOD3_PGO must be empty, generate, or use:<profdata>")
         endif()
     endif()
+    # DOD3_PPU_FMA_FAST: lifted code without an FMA instruction gets the C
+    # library's fma() through ps3recomp's runtime/ppu/ppu_fma_fast.h, which
+    # computes the single-precision case (both factors floats, the product
+    # exact in double) as one rounded add, bit for bit the same, and calls
+    # fma() for the rest. On for the PlayStation 4 (Jaguar: no FMA, musl's
+    # software fma 12 ns a call); a console's rules on Linux built without FMA
+    # (-DDOD3_X86_LEVEL=x86-64-v2) may take it to be tried. A build with the
+    # instruction gains nothing from it.
+    if(PS3RECOMP_CONSOLE STREQUAL "ps4")
+        set(_dod3_fma_fast_default ON)
+    else()
+        set(_dod3_fma_fast_default OFF)
+    endif()
+    option(DOD3_PPU_FMA_FAST "Lifted code: an exact single-precision fast path in front of fma() (a build without FMA)"
+           ${_dod3_fma_fast_default})
+    if(DOD3_PPU_FMA_FAST)
+        list(APPEND _recomp_opts "-include" "${PS3RECOMP_DIR}/runtime/ppu/ppu_fma_fast.h")
+        message(STATUS "Lifted fma():    runtime/ppu/ppu_fma_fast.h in front of it")
+    endif()
     set_source_files_properties(${RECOMP_SOURCES} PROPERTIES
         COMPILE_OPTIONS "${_recomp_opts}")
 endif()
@@ -1443,6 +1462,13 @@ if(_dod3_decomp_src)
     set_property(SOURCE ${DOD3_DECOMP_GEN} APPEND PROPERTY COMPILE_OPTIONS "-w")
     if(ANDROID)   # its files are copies of lifted code: no debug info, as the lift (above)
         set_property(SOURCE ${DOD3_DECOMP_GEN} APPEND PROPERTY COMPILE_OPTIONS "-g0;-fno-stack-protector")
+    endif()
+    # The bodies' fused multiply-adds (__builtin_fma, mostly on floats) through
+    # the same exact fast path as the lifted code's (DOD3_PPU_FMA_FAST, above).
+    if(DOD3_PPU_FMA_FAST)
+        set_property(SOURCE ${DOD3_DECOMP_SOURCES} APPEND PROPERTY COMPILE_OPTIONS
+                     "-include;${PS3RECOMP_DIR}/runtime/ppu/ppu_fma_fast.h")
+        set_property(SOURCE ${DOD3_DECOMP_SOURCES} APPEND PROPERTY COMPILE_DEFINITIONS PPU_FMA_FAST_BUILTIN)
     endif()
     set_property(SOURCE src/main.cpp APPEND PROPERTY COMPILE_DEFINITIONS DOD3_DECOMP)
     list(LENGTH DOD3_DECOMP_SOURCES _n_decomp)
