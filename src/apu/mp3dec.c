@@ -557,18 +557,21 @@ static void hybrid(const hdr_t* h, const granule_t* r, const float* xr, int n, d
 /* A sample to 16 bits as lrintf and a clamp to the int16 range made it, on
  * every platform: to the nearest, ties to even; past the range the nearest
  * end. Where lrintf cannot say (NaN, the infinities, past long's range) it
- * gives what the processor's conversion gives: on x86 LONG_MIN, so -32768
- * (long is 64 bits, or 32 on Windows); on ARM a saturated value, and 0 for
- * NaN. */
+ * gives what that platform's lrintf gives: Windows' (the UCRT's) 0, except
+ * LONG_MIN (so -32768) for 2^31 itself; elsewhere on x86 the conversion's
+ * LONG_MIN (so -32768); on ARM a saturated value, and 0 for NaN. */
 static inline int16_t to_pcm(float a)
 {
     if (a >= -32768.0f && a <= 32767.0f) return (int16_t)(int)__builtin_rintf(a);
-#if defined(__aarch64__) || defined(__arm__)
+#if defined(_WIN32)
+    if (a > 32767.0f && a < 2147483648.0f) return 32767;
+    if (a < -32768.0f && a >= -2147483648.0f) return -32768;
+    return a == 2147483648.0f ? -32768 : 0;
+#elif defined(__aarch64__) || defined(__arm__)
     if (a != a) return 0;
     return a > 0.0f ? 32767 : -32768;
 #else
-    const float long_end = sizeof(long) == 8 ? 9223372036854775808.0f : 2147483648.0f;
-    if (a > 32767.0f && a < long_end) return 32767;
+    if (a > 32767.0f && a < 9223372036854775808.0f) return 32767;
     return -32768;
 #endif
 }
