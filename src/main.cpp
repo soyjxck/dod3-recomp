@@ -2678,6 +2678,16 @@ int main(int argc, char** argv)
     /* The memory-manager SPU tasks send on SPU port 1, the port lv2 would hand
      * a dynamic attach; the toolkit hands out 0x10 upward unless told not to. */
     dod3_setenv("SPURS_DYNPORT_LOW", "1", 0);
+#if defined(__SWITCH__)
+    /* The Switch hands no fault back to the program unless PS3_SWITCH_FAULTS=1
+     * (ps3recomp/docs/SWITCH.md), so guest memory that host code writes through
+     * pointers of its own is committed up front: main memory, the block the
+     * game maps for the RSX at 0x30000000, the 16 MB at 0x50000000 and at
+     * 0x58000000 (the sound's buffers), and the RSX's local memory: what the
+     * runs in an emulator needed. dod3.env may set others. */
+    dod3_setenv("PS3_SWITCH_PRECOMMIT",
+                "00000000-10000000,30000000-30400000,50000000-51000000,58000000-59000000,C0000000-D0000000", 0);
+#endif
     /* Loading the title peaks around 514 MB, just past the default overflow
      * window's end at 0x80000000; give it room. */
     dod3_setenv("SYS_MEM_OVERFLOW_END", "88000000", 0);

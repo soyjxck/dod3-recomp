@@ -60,3 +60,19 @@ repository (MIT) at the commit that branch's `decomp` submodule names, with
 its `tools/gen.py`, which makes the rest of what is compiled from the lift.
 The repository's own code stays under its MIT licence (`LICENSE.txt`); that
 licence is compatible with the GPL.
+
+## The Nintendo Switch title
+
+The Nintendo Switch download (`exefs.nsp` and the `switch/dod3` folder, made
+by `tools/package_switch.sh`) links these as well, none of them in this
+repository:
+
+| Component | Used for | Licence |
+|---|---|---|
+| [devkitPro](https://devkitpro.org)'s devkitA64: [libnx](https://github.com/switchbrew/libnx), newlib and GCC's C++ library | The console's system calls and services; the C and C++ libraries | libnx: ISC; newlib: BSD-style; GCC's libraries: GPL-3.0 with the GCC Runtime Library Exception |
+| [Mesa](https://mesa3d.org)'s NVK (with NAK, NIL, NIR and the Vulkan runtime), [nxvk](https://github.com/PalindromicBreadLoaf/nxvk)'s back end for the console's GPU services, and [Expat](https://libexpat.github.io), as built by the `nvk-switch` project (Mesa 25.0.7), © the Mesa authors, © 2026 PalindromicBreadLoaf, © the Expat maintainers, © 2026 jhuz0 | The Vulkan driver, linked into the program | MIT; its builder's notice is beside the title as `NOTICE-nvk-switch.md` |
+| zlib, glslang and SPIRV-Tools (rows above), built for the console by `ps3recomp/tools/switch/build-deps.sh` (zlib: devkitPro's `switch-zlib`) | Decompression; shader translation | as above |
+
+Everything in it is under licences that let it go with the port's MIT
+licence; the download carries `LICENSE.txt`, `LICENSE-ps3recomp.txt`, these
+notices and the driver's notice in its `switch/dod3` folder.
