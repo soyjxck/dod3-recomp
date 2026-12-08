@@ -24,8 +24,9 @@
  * comes out the same -- then falls through and the lifted body runs the last
  * one, which leaves every register as it always was. The arithmetic is the
  * lifted code's: single-precision multiplies and adds in its order, never
- * fused, through the same SPU helpers (spu_fm/spu_fa: the SPU's rounding;
- * plain C floats had been a few bits off on almost every block).
+ * fused, with the SPU's rounding (plain C floats had been a few bits off on
+ * almost every block): on x86-64 with FMA the host's own under round toward
+ * zero, as the SPU regions do, else the SPU helpers (spu_fm/spu_fa).
  *
  * DOD3_MSDSP_NATIVE=0 turns the hooks off (as does DOD3_SPU_NATIVE=0).
  * DOD3_SPU_NATIVE_CHECK=1 runs each hooked loop from the same state with the
@@ -146,6 +147,100 @@ static inline uint32_t sfa(uint32_t a, uint32_t b)
     return spu_fa(lane0(a), lane0(b))._u32[0];
 }
 
+/* The same results in the host's own single precision, as the SPU regions do (ps3recomp runtime/spu/spu_region.h):
+ * with the rounding mode toward zero, denormals read and made as zero (MXCSR 0xFFC0), a multiply, add or fused
+ * multiply-add is the SPU's to the bit while the result is in range; a zero comes out +0, as the SPU's always is.
+ * Where any lane's result is FLT_MAX or beyond (an overflow, or an operand the SPU reads as an ordinary number and the
+ * host as an infinity or NaN), the exact helper gives that operation. A loop sets the mode before it and puts the
+ * thread's own back after it; the exact helpers run under the thread's own. x86-64 with FMA (not the NoAVX2 build);
+ * elsewhere the helpers above. */
+#if (defined(__x86_64__) || defined(_M_X64)) && defined(__FMA__)
+#include <immintrin.h>
+#define MSD_RZ 1
+typedef __m128i v4;
+static inline v4 rz_k(v4 v) { __asm__("" : "+x"(v)); return v; }   /* nothing is folded or moved across the mode */
+static inline v4 v_in(u128 a) { v4 v; memcpy(&v, &a, 16); return rz_k(v); }
+static inline u128 v_out(v4 v) { u128 a; memcpy(&a, &v, 16); return a; }
+static inline uint32_t rz_begin(void)
+{
+    const uint32_t csr = _mm_getcsr();
+    __asm__ volatile("" ::: "memory");
+    _mm_setcsr(0xFFC0u);
+    __asm__ volatile("" ::: "memory");
+    return csr;
+}
+static inline void rz_end(uint32_t csr)
+{
+    __asm__ volatile("" ::: "memory");
+    _mm_setcsr(csr);
+    __asm__ volatile("" ::: "memory");
+}
+/* any lane at FLT_MAX or beyond */
+static inline int rz_bad(v4 r)
+{
+    const v4 m = _mm_add_epi32(r, r), k = _mm_set1_epi32((int)0xFEFFFFFEu);
+    return _mm_movemask_ps(_mm_castsi128_ps(_mm_cmpeq_epi32(_mm_max_epu32(m, k), m)));
+}
+static inline v4 rz_canon(v4 r) { return _mm_andnot_si128(_mm_cmpeq_epi32(_mm_add_epi32(r, r), _mm_setzero_si128()), r); }
+#define RZ_OP(name, expr, exact, ...)                                              \
+    static inline u128 name(__VA_ARGS__, uint32_t csr)                              \
+    {                                                                               \
+        const v4 r = rz_k(_mm_castps_si128(expr));                                  \
+        if (__builtin_expect(!rz_bad(r), 1)) return v_out(rz_canon(r));             \
+        rz_end(csr);                                                                \
+        const u128 x = exact;                                                       \
+        (void)rz_begin();                                                           \
+        return x;                                                                   \
+    }
+#define F(v) _mm_castsi128_ps(v_in(v))
+RZ_OP(hfm, _mm_mul_ps(F(a), F(b)), spu_fm(a, b), u128 a, u128 b)
+RZ_OP(hfa, _mm_add_ps(F(a), F(b)), spu_fa(a, b), u128 a, u128 b)
+RZ_OP(hfma, _mm_fmadd_ps(F(a), F(b), F(c)), spu_fma(a, b, c), u128 a, u128 b, u128 c)      /* a*b + c */
+RZ_OP(hfnms, _mm_fnmadd_ps(F(a), F(b), F(c)), spu_fnms(a, b, c), u128 a, u128 b, u128 c)   /* c - a*b */
+#undef F
+/* the same in registers, for a chain of them */
+static inline v4 vfma(v4 a, v4 b, v4 c, uint32_t csr)
+{
+    const v4 r = rz_k(_mm_castps_si128(_mm_fmadd_ps(_mm_castsi128_ps(a), _mm_castsi128_ps(b), _mm_castsi128_ps(c))));
+    if (__builtin_expect(!rz_bad(r), 1)) return rz_canon(r);
+    rz_end(csr);
+    const u128 x = spu_fma(v_out(a), v_out(b), v_out(c));
+    (void)rz_begin();
+    return v_in(x);
+}
+static inline uint32_t hsfm(uint32_t a, uint32_t b, uint32_t csr)
+{
+    const uint32_t w = (uint32_t)_mm_cvtsi128_si32(
+        rz_k(_mm_castps_si128(_mm_mul_ss(_mm_castsi128_ps(rz_k(_mm_cvtsi32_si128((int)a))),
+                                         _mm_castsi128_ps(rz_k(_mm_cvtsi32_si128((int)b)))))));
+    if (__builtin_expect((uint32_t)(w << 1) < 0xFEFFFFFEu, 1)) return w << 1 ? w : 0;
+    rz_end(csr);
+    const uint32_t x = sfm(a, b);
+    (void)rz_begin();
+    return x;
+}
+static inline uint32_t hsfa(uint32_t a, uint32_t b, uint32_t csr)
+{
+    const uint32_t w = (uint32_t)_mm_cvtsi128_si32(
+        rz_k(_mm_castps_si128(_mm_add_ss(_mm_castsi128_ps(rz_k(_mm_cvtsi32_si128((int)a))),
+                                         _mm_castsi128_ps(rz_k(_mm_cvtsi32_si128((int)b)))))));
+    if (__builtin_expect((uint32_t)(w << 1) < 0xFEFFFFFEu, 1)) return w << 1 ? w : 0;
+    rz_end(csr);
+    const uint32_t x = sfa(a, b);
+    (void)rz_begin();
+    return x;
+}
+#else
+static inline uint32_t rz_begin(void) { return 0; }
+static inline void rz_end(uint32_t csr) { (void)csr; }
+static inline u128 hfm(u128 a, u128 b, uint32_t csr) { (void)csr; return spu_fm(a, b); }
+static inline u128 hfa(u128 a, u128 b, uint32_t csr) { (void)csr; return spu_fa(a, b); }
+static inline u128 hfma(u128 a, u128 b, u128 c, uint32_t csr) { (void)csr; return spu_fma(a, b, c); }
+static inline u128 hfnms(u128 a, u128 b, u128 c, uint32_t csr) { (void)csr; return spu_fnms(a, b, c); }
+static inline uint32_t hsfm(uint32_t a, uint32_t b, uint32_t csr) { (void)csr; return sfm(a, b); }
+static inline uint32_t hsfa(uint32_t a, uint32_t b, uint32_t csr) { (void)csr; return sfa(a, b); }
+#endif
+
 /* DOD3_MSDSP_FAST=1: the biquads in plain C floats, as they were before 2026-12: a few bits off the lifted code's on
  * almost every block (inaudible), and about a third of the exact form's time on a Steam Deck -- for a machine where
  * the mixer task is the bottleneck. The check mode then reports the biquads as differing, as it always did. */
@@ -155,18 +250,18 @@ static int biquad_fast(void)
     if (on < 0) { const char* e = getenv("DOD3_MSDSP_FAST"); on = e && e[0] == '1'; }
     return on;
 }
-static inline uint32_t bq_mul(uint32_t a, uint32_t b)
+static inline uint32_t bq_mul(uint32_t a, uint32_t b, uint32_t csr)
 {
-    if (!biquad_fast()) return sfm(a, b);
+    if (!biquad_fast()) return hsfm(a, b, csr);
     float x, y;
     memcpy(&x, &a, 4); memcpy(&y, &b, 4);
     const float r = x * y;
     uint32_t w; memcpy(&w, &r, 4);
     return w;
 }
-static inline uint32_t bq_add(uint32_t a, uint32_t b)
+static inline uint32_t bq_add(uint32_t a, uint32_t b, uint32_t csr)
 {
-    if (!biquad_fast()) return sfa(a, b);
+    if (!biquad_fast()) return hsfa(a, b, csr);
     float x, y;
     memcpy(&x, &a, 4); memcpy(&y, &b, 4);
     const float r = x + y;
@@ -184,17 +279,18 @@ static void biquad_a_forward(spu_context* ctx)
     const uint32_t c = rd32(ls, sp + 0x50), s = rd32(ls, sp + 0x70);
     uint32_t out = rd32(ls, sp + 0x80), in = rd32(ls, sp + 0x90);
     if ((c | s | out | in) & 3u) return;          /* the lifted code then */
+    const uint32_t csr = biquad_fast() ? 0 : rz_begin();
     for (; i < 511; i++) {
         uint32_t t, y;
-        y = bq_mul(rd32(ls, c), rd32(ls, in));
-        t = bq_mul(rd32(ls, c + 4), rd32(ls, s));
-        y = bq_add(y, t);
-        t = bq_mul(rd32(ls, c + 8), rd32(ls, s + 4));
-        y = bq_add(y, t);
-        t = bq_mul(rd32(ls, c + 12), rd32(ls, s + 8));
-        y = bq_add(y, t);
-        t = bq_mul(rd32(ls, c + 16), rd32(ls, s + 12));
-        y = bq_add(y, t);
+        y = bq_mul(rd32(ls, c), rd32(ls, in), csr);
+        t = bq_mul(rd32(ls, c + 4), rd32(ls, s), csr);
+        y = bq_add(y, t, csr);
+        t = bq_mul(rd32(ls, c + 8), rd32(ls, s + 4), csr);
+        y = bq_add(y, t, csr);
+        t = bq_mul(rd32(ls, c + 12), rd32(ls, s + 8), csr);
+        y = bq_add(y, t, csr);
+        t = bq_mul(rd32(ls, c + 16), rd32(ls, s + 12), csr);
+        y = bq_add(y, t, csr);
         wr32(ls, out, y);
         wr32(ls, s + 4, rd32(ls, s));             /* x2 = x1 */
         wr32(ls, s, rd32(ls, in));                /* x1 = x (re-read: out may be in) */
@@ -203,6 +299,7 @@ static void biquad_a_forward(spu_context* ctx)
         wr32(ls, s + 8, rd32(ls, out));           /* y1 = y  */
         out += 4;
     }
+    if (!biquad_fast()) rz_end(csr);
     wr32(ls, sp + 0x30, (uint32_t)i);
     wr32(ls, sp + 0x80, out);
     wr32(ls, sp + 0x90, in);
@@ -218,17 +315,18 @@ static void biquad_b_forward(spu_context* ctx)
     const uint32_t c = rd32(ls, sp + 0x50), st = sp + 0xA0;
     uint32_t out = rd32(ls, sp + 0x80), in = rd32(ls, sp + 0x90);
     if ((c | out | in) & 3u) return;
+    const uint32_t csr = biquad_fast() ? 0 : rz_begin();
     for (; j < 511; j++) {
         uint32_t t, y;
-        y = bq_mul(rd32(ls, c), rd32(ls, in));
-        t = bq_mul(rd32(ls, c + 4), rd32(ls, st));
-        y = bq_add(y, t);
-        t = bq_mul(rd32(ls, c + 8), rd32(ls, st + 4));
-        y = bq_add(y, t);
-        t = bq_mul(rd32(ls, c + 12), rd32(ls, st + 8));
-        y = bq_add(y, t);
-        t = bq_mul(rd32(ls, c + 16), rd32(ls, st + 12));
-        y = bq_add(y, t);
+        y = bq_mul(rd32(ls, c), rd32(ls, in), csr);
+        t = bq_mul(rd32(ls, c + 4), rd32(ls, st), csr);
+        y = bq_add(y, t, csr);
+        t = bq_mul(rd32(ls, c + 8), rd32(ls, st + 4), csr);
+        y = bq_add(y, t, csr);
+        t = bq_mul(rd32(ls, c + 12), rd32(ls, st + 8), csr);
+        y = bq_add(y, t, csr);
+        t = bq_mul(rd32(ls, c + 16), rd32(ls, st + 12), csr);
+        y = bq_add(y, t, csr);
         wr32(ls, out, y);
         wr32(ls, st + 4, rd32(ls, st));
         wr32(ls, st, rd32(ls, in));
@@ -237,6 +335,7 @@ static void biquad_b_forward(spu_context* ctx)
         wr32(ls, st + 8, rd32(ls, out));
         out += 4;
     }
+    if (!biquad_fast()) rz_end(csr);
     wr32(ls, sp + 0x20, (uint32_t)j);
     wr32(ls, sp + 0x80, out);
     wr32(ls, sp + 0x90, in);
@@ -345,6 +444,7 @@ static void reverb_forward(spu_context* ctx)
     if ((base | oB | oC | oD | oF | oE | g[27]._u32[0]) & 3u) return;
     const u128 k46 = g[46], k47 = g[47], k48 = g[48], k49 = g[49], k50 = g[50], k51 = g[51], lim17 = g[41], lim34 = g[45];
     u128 s1 = g[23], s2 = g[25], i17 = g[17], i34 = g[34], out = g[27], cnt = g[35];
+    const uint32_t csr = rz_begin();
     for (int32_t left = n - c - 1; left > 0; left--) {
         const uint32_t o = out._u32[0];
         const uint32_t aA = (i17._u32[0] << 2) + base + 0xC0, aB = (i17._u32[1] << 2) + base + oB;
@@ -354,15 +454,15 @@ static void reverb_forward(spu_context* ctx)
         const uint32_t A = rd32(ls, aA), B = rd32(ls, aB), C = rd32(ls, aC), D = rd32(ls, aD);
         const uint32_t E = rd32(ls, aE), F = rd32(ls, aF);
         const u128 xv = lanes4(x, x, x, x), v4 = lanes4(A, B, C, D), v3 = lanes4(F, E, 0, 0);
-        s1 = spu_fm(s1, k49);
-        s2 = spu_fm(s2, k48);
-        s1 = spu_fma(v4, k47, s1);
-        const u128 w1 = spu_fma(s1, k51, xv);
-        const u128 sum = spu_fa(v4, v3);
-        s2 = spu_fma(v3, k46, s2);
-        const u128 w2 = spu_fma(s2, k50, xv);
-        const u128 half = spu_fa(sum, spu_rotqbyi(sum, 8));
-        const u128 all = spu_fa(half, spu_rotqbyi(half, 4));
+        s1 = hfm(s1, k49, csr);
+        s2 = hfm(s2, k48, csr);
+        s1 = hfma(v4, k47, s1, csr);
+        const u128 w1 = hfma(s1, k51, xv, csr);
+        const u128 sum = hfa(v4, v3, csr);
+        s2 = hfma(v3, k46, s2, csr);
+        const u128 w2 = hfma(s2, k50, xv, csr);
+        const u128 half = hfa(sum, spu_rotqbyi(sum, 8), csr);
+        const u128 all = hfa(half, spu_rotqbyi(half, 4), csr);
         wr32(ls, aA, w1._u32[0]);
         wr32(ls, aB, w1._u32[1]);
         wr32(ls, aC, w1._u32[2]);
@@ -374,6 +474,7 @@ static void reverb_forward(spu_context* ctx)
         i34 = step_wrap(i34, lim34);
         for (int l = 0; l < 4; l++) { out._u32[l] += 4; cnt._u32[l] += 1; }
     }
+    rz_end(csr);
     g[23] = s1; g[25] = s2; g[17] = i17; g[34] = i34; g[27] = out; g[35] = cnt;
 }
 
@@ -390,6 +491,38 @@ static inline u128 ls_at(spu_context* ctx, uint32_t a)   /* the quadword at a, r
 {
     return spu_rotqby(spu_ls_read128(ctx, a), lanes4(a, a, a, a));
 }
+#if MSD_RZ
+static void filter2_forward(spu_context* ctx)   /* the state in registers through the pass */
+{
+    uint8_t* ls = ctx->ls;
+    u128* const g = ctx->gpr;
+    if ((g[15]._u32[0] | g[16]._u32[0]) & 3u) return;
+    const v4 k20 = v_in(g[20]), k21 = v_in(g[21]);
+    const int32_t lim = (int32_t)g[22]._u32[0];
+    v4 s17 = v_in(g[17]), s18 = v_in(g[18]);
+    u128 q = g[15], p = g[16], n = g[19];
+    const uint32_t csr = rz_begin();
+    while (lim > (int32_t)(n._u32[0] + 4)) {   /* the loop goes on after this pass: not the last */
+        const uint32_t pa = p._u32[0], qa = q._u32[0];
+        const v4 a = v_in(ls_at(ctx, pa)), x0 = v_in(ls_at(ctx, qa));
+        const v4 y0 = vfma(k20, s18, vfma(k21, s17, a, csr), csr);
+        wr32(ls, pa, (uint32_t)_mm_cvtsi128_si32(y0));
+        const v4 x1 = v_in(ls_at(ctx, qa + 4));
+        const v4 y1 = vfma(k20, s17, vfma(k21, y0, x0, csr), csr);
+        wr32(ls, qa, (uint32_t)_mm_cvtsi128_si32(y1));
+        const v4 x2 = v_in(ls_at(ctx, qa + 8));
+        const v4 y2 = vfma(k20, y0, vfma(k21, y1, x1, csr), csr);
+        wr32(ls, qa + 4, (uint32_t)_mm_cvtsi128_si32(y2));
+        const v4 y3 = vfma(k20, y1, vfma(k21, y2, x2, csr), csr);
+        wr32(ls, qa + 8, (uint32_t)_mm_cvtsi128_si32(y3));
+        s17 = y3;
+        s18 = y2;
+        for (int l = 0; l < 4; l++) { p._u32[l] += 16; q._u32[l] += 16; n._u32[l] += 4; }
+    }
+    rz_end(csr);
+    g[17] = v_out(s17); g[18] = v_out(s18); g[15] = q; g[16] = p; g[19] = n;
+}
+#else
 static void filter2_forward(spu_context* ctx)
 {
     uint8_t* ls = ctx->ls;
@@ -398,25 +531,28 @@ static void filter2_forward(spu_context* ctx)
     const u128 k20 = g[20], k21 = g[21];
     const int32_t lim = (int32_t)g[22]._u32[0];
     u128 s17 = g[17], s18 = g[18], q = g[15], p = g[16], n = g[19];
+    const uint32_t csr = rz_begin();
     while (lim > (int32_t)(n._u32[0] + 4)) {   /* the loop goes on after this pass: not the last */
         const uint32_t pa = p._u32[0], qa = q._u32[0];
         const u128 a = ls_at(ctx, pa), x0 = ls_at(ctx, qa);
-        const u128 y0 = spu_fma(k20, s18, spu_fma(k21, s17, a));
+        const u128 y0 = hfma(k20, s18, hfma(k21, s17, a, csr), csr);
         wr32(ls, pa, y0._u32[0]);
         const u128 x1 = ls_at(ctx, qa + 4);
-        const u128 y1 = spu_fma(k20, s17, spu_fma(k21, y0, x0));
+        const u128 y1 = hfma(k20, s17, hfma(k21, y0, x0, csr), csr);
         wr32(ls, qa, y1._u32[0]);
         const u128 x2 = ls_at(ctx, qa + 8);
-        const u128 y2 = spu_fma(k20, y0, spu_fma(k21, y1, x1));
+        const u128 y2 = hfma(k20, y0, hfma(k21, y1, x1, csr), csr);
         wr32(ls, qa + 4, y2._u32[0]);
-        const u128 y3 = spu_fma(k20, y1, spu_fma(k21, y2, x2));
+        const u128 y3 = hfma(k20, y1, hfma(k21, y2, x2, csr), csr);
         wr32(ls, qa + 8, y3._u32[0]);
         s17 = y3;
         s18 = y2;
         for (int l = 0; l < 4; l++) { p._u32[l] += 16; q._u32[l] += 16; n._u32[l] += 4; }
     }
+    rz_end(csr);
     g[17] = s17; g[18] = s18; g[15] = q; g[16] = p; g[19] = n;
 }
+#endif
 
 void spu_ovl_msdsp_37000_spu_func_00037218(spu_context* ctx);
 int dod3_msdsp_filter2_hook(spu_context* ctx)
@@ -482,22 +618,22 @@ typedef struct {
     u128 len, past;
 } late_stage;
 /* One stage: its four reads, the smoothing, its four writes; returns what goes on, keeps what it read. */
-static inline u128 late_stage_run(uint8_t* ls, late_stage* st, u128 x, u128 h, u128 k68, u128 k69, u128 k70)
+static inline u128 late_stage_run(uint8_t* ls, late_stage* st, u128 x, u128 h, u128 k68, u128 k69, u128 k70, uint32_t csr)
 {
     uint32_t a[4];
     for (int l = 0; l < 4; l++) a[l] = st->base + 12u + (st->idx._u32[l] << 2);
     const u128 d = lanes4(rd32(ls, a[0]), rd32(ls, a[1]), rd32(ls, a[2]), rd32(ls, a[3]));
     const u128 p = st->prev;
     const u128 shifted = lanes4(p._u32[1], p._u32[2], p._u32[3], d._u32[0]);
-    const u128 s = spu_fma(shifted, k69, spu_fma(p, k68, spu_fm(d, k70)));
-    const u128 w = spu_fma(h, s, x);
+    const u128 s = hfma(shifted, k69, hfma(p, k68, hfm(d, k70, csr), csr), csr);
+    const u128 w = hfma(h, s, x, csr);
     for (int l = 0; l < 4; l++) wr32(ls, a[l], w._u32[l]);
     st->prev = d;
     for (int l = 0; l < 4; l++) {   /* ai 4, then less the length where past (signed) */
         const uint32_t n = st->idx._u32[l] + 4u;
         st->idx._u32[l] = (int32_t)n > (int32_t)st->past._u32[l] ? n - st->len._u32[l] : n;
     }
-    return spu_fnms(h, x, s);
+    return hfnms(h, x, s, csr);
 }
 static void late_forward(spu_context* ctx)
 {
@@ -515,15 +651,17 @@ static void late_forward(spu_context* ctx)
         { g[18], g[78], g[64]._u32[0], g[90], g[81] },
     };
     u128 io = g[63], src = g[67], cnt = g[79];
+    const uint32_t csr = rz_begin();
     for (uint32_t n = left - 1; n > 0; n--) {
         const uint32_t o = io._u32[0], q = src._u32[0];
         u128 x = lanes4(rd32(ls, o), rd32(ls, o + 4), rd32(ls, o + 8), rd32(ls, o + 12));
-        for (int k = 0; k < 4; k++) x = late_stage_run(ls, &st[k], x, h, k68, k69, k70);
+        for (int k = 0; k < 4; k++) x = late_stage_run(ls, &st[k], x, h, k68, k69, k70, csr);
         const u128 add = lanes4(rd32(ls, q), rd32(ls, q + 4), rd32(ls, q + 8), rd32(ls, q + 12));
-        const u128 y = spu_fma(x, k91, add);
+        const u128 y = hfma(x, k91, add, csr);
         for (int l = 0; l < 4; l++) wr32(ls, o + 4u * l, y._u32[l]);
         for (int l = 0; l < 4; l++) { io._u32[l] += 16; src._u32[l] += 16; cnt._u32[l] += 1; }
     }
+    rz_end(csr);
     g[25] = st[0].idx; g[33] = st[0].prev;
     g[62] = st[1].idx; g[76] = st[1].prev;
     g[23] = st[2].idx; g[77] = st[2].prev;
