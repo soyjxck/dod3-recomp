@@ -17,7 +17,11 @@
 #                                          start makes /data/dod3/dod3.ini of it
 #     shaders/override/                    the port's own post-processing shader
 #     LICENSE*.txt, THIRD_PARTY_NOTICES.md
-#   <out>/IV0000-<title id>_00-DOD3NOGAME000000.pkg
+#   <out>/IV0000-<title id>_00-DRAKENGARD3RECOM.pkg
+#                                        (the content id the installer's
+#                                        package of the title with the game
+#                                        in it has too: either installs over
+#                                        the other)
 #                                        the same as a package: the port alone.
 #                                        It reads the game from /data/dod3 (put
 #                                        there once: dod3_console_package
@@ -59,7 +63,18 @@ mkdir -p "$TMPDIR"
 
 python=python3
 [ -x "$root/.venv/bin/python" ] && python="$root/.venv/bin/python"
-"$python" -I "$root/tools/ps4_icon.py" "$build/icon0.png" > /dev/null
+# the home screen's icon: the port's own (docs/images/icon.png, as the
+# PlayStation 5 title has it), 512 pixels square; drawn by tools/ps4_icon.py
+# where Pillow is not there to scale it
+if "$python" -c "import PIL" 2> /dev/null && [ -f "$root/docs/images/icon.png" ]; then
+    "$python" -I - "$root/docs/images/icon.png" "$build/icon0.png" << 'PY'
+import sys
+from PIL import Image
+Image.open(sys.argv[1]).convert("RGB").resize((512, 512), Image.LANCZOS).save(sys.argv[2])
+PY
+else
+    "$python" -I "$root/tools/ps4_icon.py" "$build/icon0.png" > /dev/null
+fi
 
 args=(-DCMAKE_TOOLCHAIN_FILE="$root/ps3recomp/cmake/toolchains/ps4.cmake" -DCMAKE_BUILD_TYPE=Release
       -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DDOD3_PS4_ICON="$build/icon0.png"
@@ -83,6 +98,13 @@ ninja -C "$build" -j "$jobs" dod3_eboot > "$build/build.log" 2>&1 ||
 bash "$root/ps3recomp/tools/ps4/check_isa.sh" "$build/dod3" > "$build/check_isa.log" 2>&1 ||
     { cat "$build/check_isa.log" >&2; exit 1; }
 tail -1 "$build/check_isa.log"
+# No firmware code in the program (as the other packaging scripts check).
+if grep -qa 'spu_ovl_mp3_1A900' "$build/dod3"; then
+    echo "package_ps4: this build holds the firmware's MP3 decoder; run tools/lift_spu.sh without DOD3_FW_MP3 and build again" >&2; exit 1
+fi
+if grep -qaF "holds libsre's own queue routines" "$build/dod3"; then
+    echo "package_ps4: this build holds libsre's queue routines; configure with -DDOD3_FW_LIBSRE=OFF and build again" >&2; exit 1
+fi
 
 # What the game reads from beside itself.
 beside="$build/beside"
@@ -101,7 +123,7 @@ cp "$root/ps3recomp/LICENSE" "$beside/LICENSE-ps3recomp.txt"
 # temporary folder on a Windows drive seen through WSL)
 unset TMPDIR
 bash "$root/ps3recomp/tools/ps4/title/package.sh" --eboot "$build/dod3_eboot/eboot.bin" \
-    --title-id "$title_id" --name "Drakengard 3 Recompiled" --version "$version" --label DOD3NOGAME \
+    --title-id "$title_id" --name "Drakengard 3 Recompiled" --version "$version" --label "Drakengard 3 Recompiled" \
     --icon "$build/icon0.png" --add "$beside" --work "$build/pkgwork" --out "$out" --keep-title "$out/title"
 ( cd "$out/title" && find . -type f | sort | sed 's|^\./||' | tr '\n' ' ' ); echo
 # The port alone: nothing the player keeps (settings, saves) and nothing of
