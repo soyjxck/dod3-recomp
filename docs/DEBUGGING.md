@@ -48,7 +48,7 @@ run before as `dod3.before.log` ([CONSOLES.md](CONSOLES.md)).
   (only the texture units a fragment program samples bound), `earlysubmit`
   (the frame to the GPU every `RSX_SUBMIT_EVERY` records; on Linux's Vulkan
   engine every `RSX_VK_SUBMIT_EVERY`), `slack` (Linux: every thread's timer
-  slack 1 ns against the kernel's 50 us), `decomp` (a build with native
+  slack 1 ns against the kernel's 50 us), `rtidle` (the render thread's idle poll backed off to `DOD3_RT_IDLE_US`), `decomp` (a build with native
   bodies: those `DOD3_DECOMP_AB=<name>[,...]` names, or all, native or
   lifted; [below](#the-native-paths-and-their-checks)), `none` (the
   control, which must report no difference). `DOD3_AB_FROM=<s>` skips the boot and menus
@@ -382,7 +382,7 @@ relative to the read index.
 
 Each turns a change back off, to bisect a regression: `PPU_SLOW_STORES=1`
 (the old store path), `PPU_ICALL_SLOW=1` (no indirect-call cache),
-`LWM_KERNEL=1` (kernel lwmutex), `PS3_LWCOND_SLEEP=1`, `GCM_POS_FLIP=0`,
+`LWM_KERNEL=1` (lwmutex waits on the kernel queue alone: on Linux, not on the lock word first), `PS3_LWCOND_SLEEP=1`, `PS3_LWCOND_POLL_MS=1` (an lwcond wait gives up after 1 ms, as before; default 50), `GCM_POS_FLIP=0`,
 `RSX_TEX_WATCH=0` (hash textures every frame), `RSX_VCACHE=0` /
 `RSX_VCACHE_CHECK=1` / `RSX_VC_WATCH_CHECK=1`, `RSX_BUF_POOL=0`,
 `RSX_TEX_HEAPS=0` (a committed resource per texture), `RSX_VB_PAGES=0` (a
@@ -411,7 +411,7 @@ or more), `RSX_QUERY_NOSYNC=1`,
 doubled the frames over 25 ms), `DOD3_TIMERSLACK_NS=<n>` (Linux: every
 thread's timer slack, default 1; 0 the kernel's 50 us),
 `DOD3_VBLANK_MULT=<n>` / `DOD3_VBLANK_HZ=<hz>`,
-`DOD3_FIFO_SLEEP_MS=<n>`, `DOD3_FAST_POLL_LR=<hex>` (0 for none),
+`DOD3_FIFO_SLEEP_MS=<n>`, `DOD3_FAST_POLL_LR=<hex>` (0 for none), `DOD3_RT_IDLE_US=0` (the render thread's idle command-ring poll at the guest's 30 us throughout; default 250 after 16 empty polls),
 `PS3RECOMP_RSX_ENGINE=vtable` (the toolkit's old RSX path),
 `RSX_ENGINE_SLOW=1` (the draw engine's per-draw paths before its cache
 indexes and single fragment-program pass), `RSX_VCACHE_PROMOTE=0` (no

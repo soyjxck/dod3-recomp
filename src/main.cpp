@@ -482,6 +482,35 @@ static std::atomic<uint64_t> s_fp_calls{ 0 }, s_fp_early{ 0 }, s_fp_us{ 0 };
  * switches it in a run. */
 static std::atomic<int> s_kick_busy{ 1 };
 static void ab_kickbusy(int on) { s_kick_busy = on; }
+/* The render thread's command-ring poll: with nothing queued it sleeps the
+ * guest's shortest usleep, 30 us, and looks again (DOD3_A_RT_IDLE_POLL_LR),
+ * ~13k times a second while the main thread builds the next frame -- each a
+ * wake-up and a trip through the kernel. Once it has come straight back
+ * RT_IDLE_AFTER times in a row (nothing ran between two polls: the ring was
+ * empty all along), each further poll sleeps DOD3_RT_IDLE_US (default 250;
+ * 0: off) instead. A ring that fills while it sleeps waits at most that long
+ * more. On the Deck in the chapter 5 fight, 2 runs each: the render thread
+ * 28% -> 20% of a core at 60 fps, the process 2220 -> 2020 ticks per 20 s;
+ * uncapped 163/165 -> 168/170 fps. DOD3_AB=rtidle switches it in a run. */
+enum { RT_IDLE_AFTER = 16, RT_IDLE_GAP_US = 20 };
+static uint32_t s_rt_idle_cfg = 250;
+static std::atomic<uint32_t> s_rt_idle_us{ 0 };
+static void ab_rtidle(int on) { s_rt_idle_us = on ? (s_rt_idle_cfg ? s_rt_idle_cfg : 250) : 0; }
+static int rt_idle_poll(uint64_t usec)
+{
+    static thread_local uint64_t last_end = 0;
+    static thread_local uint32_t streak = 0;
+    const uint32_t idle_us = s_rt_idle_us.load(std::memory_order_relaxed);
+    const uint64_t t = dod3_now_us();
+    streak = t - last_end < RT_IDLE_GAP_US ? streak + 1 : 0;
+    if (!idle_us || streak < RT_IDLE_AFTER || usec >= idle_us) {
+        last_end = t + usec;                    /* about when the sleep the guest asked for ends */
+        return 0;
+    }
+    std::this_thread::sleep_for(std::chrono::microseconds(idle_us));
+    last_end = dod3_now_us();
+    return 1;
+}
 /* Linux: timer slack. The kernel adds up to 50 us to every timed sleep and
  * wait of a thread (its default timer slack, to batch wake-ups), and the
  * frame is a hand-off chain of short waits -- the guest's usleeps, its
@@ -561,6 +590,7 @@ static int guest_usleep_hook(uint32_t lr, uint64_t usec)
     if (!s_kick_busy.load(std::memory_order_relaxed) ||
         vm_read32(ppu_hle_inject_base + 0x2000u) != vm_read32(ppu_hle_inject_base + 0x2004u))
         fifo_kick();
+    if (DOD3_A_RT_IDLE_POLL_LR && lr == DOD3_A_RT_IDLE_POLL_LR) return rt_idle_poll(usec);
     if (!s_fast_poll_lr || lr != s_fast_poll_lr || usec > 100000) return 0;
     /* A label written since this thread last looked: let it look again now.
      * (It reads the label, then calls here; one written in between would
@@ -1357,7 +1387,7 @@ static const struct {
 #ifdef _WIN32
     { "bufpool", ab_bufpool },
 #endif
-    { "kickbusy", ab_kickbusy },   { "msdsp", ab_msdsp },     { "texwatch", ab_texwatch },
+    { "kickbusy", ab_kickbusy },   { "rtidle", ab_rtidle },   { "msdsp", ab_msdsp },     { "texwatch", ab_texwatch },
     { "patchhook", ab_patchhook }, { "lzfmemo", ab_lzfmemo }, { "vcwatch", ab_vcwatch },
     { "collnative", ab_collnative }, { "fifofast", ab_fifofast }, { "engslow", ab_engslow },
     { "pumpsleep", ab_pumpsleep }, { "hleindex", ab_hleindex },
@@ -1683,6 +1713,8 @@ static DWORD WINAPI frame_clock(LPVOID)
     DWORD fifo_sleep_ms = 4;
     if (const char* e = getenv("DOD3_FIFO_SLEEP_MS")) fifo_sleep_ms = (DWORD)atoi(e);
     if (const char* e = getenv("DOD3_FAST_POLL_LR")) s_fast_poll_lr = (uint32_t)strtoul(e, 0, 16);
+    if (const char* e = getenv("DOD3_RT_IDLE_US")) s_rt_idle_cfg = (uint32_t)strtoul(e, 0, 10);
+    s_rt_idle_us = s_rt_idle_cfg;
     g_lv2_usleep_hook = guest_usleep_hook;
     g_gcm_label_write_hook = label_written;
     g_gcm_fifo_kick_hook = fifo_kick;
@@ -2663,6 +2695,12 @@ int main(int argc, char** argv)
      * thread, and the threads contend for the FILE lock. Quiet unless asked
      * (PS3_VERBOSE=1); the port's own milestone lines are not gated by it. */
     dod3_setenv("PS3_VERBOSE", "0", 0);
+    /* The toolkit's lwcond wait gives up after PS3_LWCOND_POLL_MS (1 by
+     * default) and lets the guest look again, signal or not. A signal wakes
+     * its waiters at once either way, so here the poll only woke idle
+     * threads: FIOS's seven, 1000 times a second each, ~5% of a core on the
+     * Deck. A guest's own shorter timeout still applies. */
+    dod3_setenv("PS3_LWCOND_POLL_MS", "50", 0);
     /* The console language. With PS3_LANG unset the toolkit answers the host's
      * UI language; this title has always been told English (US), and the DLC
      * English switch and the Spanish mod were made for that answer. The disc

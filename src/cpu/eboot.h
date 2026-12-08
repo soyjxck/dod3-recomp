@@ -81,6 +81,7 @@
 #define DOD3_A_EXEC_GETSTRING    0x0145E274u
 #define DOD3_A_EXEC_BRIDGE       0x013F43A0u
 #define DOD3_A_FAST_POLL_LR      0x008B0D18u /* the render thread's fence poll */
+#define DOD3_A_RT_IDLE_POLL_LR   0x000B4464u /* the render thread's command-ring poll (func_000B4438) */
 #define DOD3_A_PERIODIC_GC_RET   0x0041C1C8u
 #define DOD3_A_LIMITER_SLEEP_RET 0x008EDE80u
 #define DOD3_A_INFLATE_PUSH_LR   0x00AC8768u /* edgeZlibAddInflateQueueElement's LFQueue push */
@@ -195,6 +196,7 @@
 #define DOD3_A_EXEC_GETSTRING          0x0145D030u
 #define DOD3_A_EXEC_BRIDGE             0x013F31B0u
 #define DOD3_A_FAST_POLL_LR            0x008B0DD8u
+#define DOD3_A_RT_IDLE_POLL_LR         0u /* not mapped: the idle back-off is off */
 #define DOD3_A_PERIODIC_GC_RET         0x0041C2C8u
 #define DOD3_A_LIMITER_SLEEP_RET       0x008EDF10u
 #define DOD3_A_INFLATE_PUSH_LR         0x00AC7568u
