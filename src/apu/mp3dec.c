@@ -517,26 +517,31 @@ static void hybrid(const hdr_t* h, const granule_t* r, const float* xr, int n, d
         const float* x = lin + 18 * sb;
         const int is_short = r->block_type == 2 && !(r->mixed && sb < 2);
         float z[36];
+        /* The sums run across the outputs, each in its own order k = 0, 1, ...
+         * as written out one output at a time (the tables are [k][i]): the
+         * same arithmetic, the same results, in vector registers. */
         if (!is_short) {
             const int bt = (r->block_type == 2) ? 0 : r->block_type;
             const float* win = k_imdct_window + 36 * bt;
-            for (int i = 0; i < 36; i++) {
-                const float* cs = k_imdct36 + 18 * i;
-                float a = 0.0f;
-                for (int k = 0; k < 18; k++) a += x[k] * cs[k];
-                z[i] = a * win[i];
+            float a[36] = { 0.0f };
+            for (int k = 0; k < 18; k++) {
+                const float xk = x[k];
+                const float* cs = k_imdct36 + 36 * k;
+                for (int i = 0; i < 36; i++) a[i] += xk * cs[i];
             }
+            for (int i = 0; i < 36; i++) z[i] = a[i] * win[i];
         } else {
             const float* win = k_imdct_window + 36 * 2;
             memset(z, 0, sizeof z);
             for (int w = 0; w < 3; w++) {
                 const float* xw = x + 6 * w;
-                for (int i = 0; i < 12; i++) {
-                    const float* cs = k_imdct12 + 6 * i;
-                    float a = 0.0f;
-                    for (int k = 0; k < 6; k++) a += xw[k] * cs[k];
-                    z[6 + 6 * w + i] += a * win[i];
+                float a[12] = { 0.0f };
+                for (int k = 0; k < 6; k++) {
+                    const float xk = xw[k];
+                    const float* cs = k_imdct12 + 12 * k;
+                    for (int i = 0; i < 12; i++) a[i] += xk * cs[i];
                 }
+                for (int i = 0; i < 12; i++) z[6 + 6 * w + i] += a[i] * win[i];
             }
         }
         for (int i = 0; i < 18; i++) {
@@ -549,32 +554,59 @@ static void hybrid(const hdr_t* h, const granule_t* r, const float* xr, int n, d
         for (int i = 1; i < 18; i += 2) out[sb][i] = -out[sb][i];
 }
 
-/* 18 steps of the synthesis filterbank: 32 samples each, to `pcm` (every
- * `stride`-th int16). */
+/* A sample to 16 bits as lrintf and a clamp to the int16 range made it, on
+ * every platform: to the nearest, ties to even; past the range the nearest
+ * end. Where lrintf cannot say (NaN, the infinities, past long's range) it
+ * gives what the processor's conversion gives: on x86 LONG_MIN, so -32768
+ * (long is 64 bits, or 32 on Windows); on ARM a saturated value, and 0 for
+ * NaN. */
+static inline int16_t to_pcm(float a)
+{
+    if (a >= -32768.0f && a <= 32767.0f) return (int16_t)(int)__builtin_rintf(a);
+#if defined(__aarch64__) || defined(__arm__)
+    if (a != a) return 0;
+    return a > 0.0f ? 32767 : -32768;
+#else
+    const float long_end = sizeof(long) == 8 ? 9223372036854775808.0f : 2147483648.0f;
+    if (a > 32767.0f && a < long_end) return 32767;
+    return -32768;
+#endif
+}
+
+/* 18 steps of the synthesis filterbank: 32 samples each, to `pcm`. The sums
+ * run across the outputs, each in its own order as written out one output at
+ * a time (k_matrix is [k][m]): the same arithmetic and results, in vector
+ * registers. */
 static void synthesize(dod3_mp3_channel* c, int pos0, float sub[32][18], int16_t* pcm)
 {
     for (int t = 0; t < 18; t++) {
         const int p = (pos0 + t) & 15;
         float* X = c->synth[p];
-        for (int m = 0; m < 32; m++) {
-            const float* cs = k_matrix + 32 * m;
-            float a = 0.0f;
-            for (int k = 0; k < 32; k++) a += sub[k][t] * cs[k];
-            X[m] = a;
+        float x[32] = { 0.0f };
+        for (int k = 0; k < 32; k++) {
+            const float s = sub[k][t];
+            const float* cs = k_matrix + 32 * k;
+            for (int m = 0; m < 32; m++) x[m] += s * cs[m];
         }
-        for (int j = 0; j < 32; j++) {
-            float a = 0.0f;
-            for (int i = 0; i < 8; i++) {
-                const float* ve = c->synth[(p - 2 * i) & 15];
-                const float* vo = c->synth[(p - 2 * i - 1) & 15];
-                /* first half of an even vector, second half of an odd one */
-                const float v1 = j < 16 ? ve[16 + j] : j == 16 ? 0.0f : -ve[48 - j];
-                const float v2 = j < 16 ? -vo[16 - j] : -vo[j - 16];
-                a += v1 * k_synth_window[64 * i + j] + v2 * k_synth_window[64 * i + 32 + j];
+        memcpy(X, x, sizeof x);
+        float a[32] = { 0.0f };
+        for (int i = 0; i < 8; i++) {
+            const float* ve = c->synth[(p - 2 * i) & 15];
+            const float* vo = c->synth[(p - 2 * i - 1) & 15];
+            /* first half of an even vector, second half of an odd one */
+            float v1[32], v2[32];
+            for (int j = 0; j < 16; j++) {
+                v1[j] = ve[16 + j];
+                v2[j] = -vo[16 - j];
             }
-            const long s = lrintf(a);
-            pcm[32 * t + j] = (int16_t)(s > 32767 ? 32767 : s < -32768 ? -32768 : s);
+            v1[16] = 0.0f;
+            for (int j = 17; j < 32; j++) v1[j] = -ve[48 - j];
+            for (int j = 16; j < 32; j++) v2[j] = -vo[j - 16];
+            const float* w1 = k_synth_window + 64 * i;
+            const float* w2 = w1 + 32;
+            for (int j = 0; j < 32; j++) a[j] += v1[j] * w1[j] + v2[j] * w2[j];
         }
+        for (int j = 0; j < 32; j++) pcm[32 * t + j] = to_pcm(a[j]);
     }
 }
 

@@ -165,8 +165,9 @@ def main():
     out.append(floats("k_pow43", [v ** (4.0 / 3.0) for v in range(256)], 8))
     out.append(floats("k_pow2_quarter", [2.0 ** (q / 4.0) for q in range(4)], 4))
     # IMDCT: 36 outputs from 18 inputs, 12 from 6; the four block windows.
-    out.append(floats("k_imdct36", [math.cos(math.pi / 72 * (2 * i + 1 + 18) * (2 * k + 1)) for i in range(36) for k in range(18)], 18))
-    out.append(floats("k_imdct12", [math.cos(math.pi / 24 * (2 * i + 1 + 6) * (2 * k + 1)) for i in range(12) for k in range(6)], 6))
+    # By input, then output ([k][i]): the decoder runs across the outputs.
+    out.append(floats("k_imdct36", [math.cos(math.pi / 72 * (2 * i + 1 + 18) * (2 * k + 1)) for k in range(18) for i in range(36)], 36))
+    out.append(floats("k_imdct12", [math.cos(math.pi / 24 * (2 * i + 1 + 6) * (2 * k + 1)) for k in range(6) for i in range(12)], 12))
     w = [[0.0] * 36 for _ in range(4)]
     for i in range(36):
         w[0][i] = math.sin(math.pi / 36 * (i + 0.5))
@@ -185,8 +186,8 @@ def main():
     for i in range(12):
         w[2][i] = math.sin(math.pi / 12 * (i + 0.5))
     out.append(floats("k_imdct_window", [v for r in w for v in r], 12))
-    # Matrixing: X[m] = sum_k S[k] cos(m(2k+1)pi/64), m = 0..31.
-    out.append(floats("k_matrix", [math.cos(m * (2 * k + 1) * math.pi / 64) for m in range(32) for k in range(32)], 8))
+    # Matrixing: X[m] = sum_k S[k] cos(m(2k+1)pi/64), m = 0..31; by k, then m.
+    out.append(floats("k_matrix", [math.cos(m * (2 * k + 1) * math.pi / 64) for k in range(32) for m in range(32)], 8))
     # Antialias butterflies.
     c = [-0.6, -0.535, -0.33, -0.185, -0.095, -0.041, -0.0142, -0.0037]
     out.append(floats("k_aa_cs", [1 / math.sqrt(1 + x * x) for x in c]))
