@@ -722,6 +722,22 @@ msgstr "не удалось открыть файл"
 msgid "a read failed in {1}"
 msgstr "ошибка чтения в {1}"
 
+#: src/install/targz.cpp src/install/zip.cpp
+msgid "cannot read the archive"
+msgstr "не удаётся прочитать архив"
+
+#: src/install/targz.cpp src/install/zip.cpp
+msgid "the archive is cut short"
+msgstr "архив обрезан"
+
+#: src/install/targz.cpp src/install/update.cpp
+msgid "Could not write {1}."
+msgstr "Не удалось записать {1}."
+
+#: src/install/targz.cpp src/install/update.cpp src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Cancelled"
+msgstr "Отменено"
+
 #: src/install/update.cpp
 msgid "macOS runs this app from a temporary copy until it is moved: move Drakengard 3 Recompiled to Applications, open it from there and update again."
 msgstr "macOS запускает это приложение из временной копии, пока его не переместят: переместите Drakengard 3 Recompiled в «Программы», откройте его оттуда и обновите снова."
@@ -779,14 +795,6 @@ msgid "Not enough space on the drive: the update needs about {1} MB while it is 
 msgstr "Недостаточно места на диске: на время установки нужно около {1} МБ."
 
 #: src/install/update.cpp
-msgid "Could not write {1}."
-msgstr "Не удалось записать {1}."
-
-#: src/install/update.cpp src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
-msgid "Cancelled"
-msgstr "Отменено"
-
-#: src/install/update.cpp
 msgid "The download failed: {1}."
 msgstr "Не удалось загрузить обновление: {1}."
 
@@ -811,6 +819,10 @@ msgid "The download has no Drakengard 3 Recompiled app. Nothing was installed."
 msgstr "В загруженном архиве нет приложения Drakengard 3 Recompiled. Ничего не установлено."
 
 #: src/install/update.cpp
+msgid "The download has no dod3. Nothing was installed."
+msgstr "В загруженном архиве нет dod3. Ничего не установлено."
+
+#: src/install/update.cpp
 msgid "The download has no dod3.exe. Nothing was installed."
 msgstr "В загруженном архиве нет dod3.exe. Ничего не установлено."
 
@@ -826,9 +838,9 @@ msgstr "Не удалось заменить {1} (файл занят друго
 msgid "{1} could not be replaced (is another program using it?). Some files could not be put back: unzip the release over this folder to finish."
 msgstr "Не удалось заменить {1} (файл занят другой программой?). Некоторые файлы вернуть не удалось: чтобы завершить обновление, распакуйте архив релиза в эту папку с заменой файлов."
 
-#: src/install/zip.cpp
-msgid "cannot read the archive"
-msgstr "не удаётся прочитать архив"
+#: src/install/update.cpp
+msgid "{1} could not be replaced (is another program using it?). Some files could not be put back: unpack the release over this folder to finish."
+msgstr "Не удалось заменить {1} (файл занят другой программой?). Некоторые файлы вернуть не удалось: чтобы завершить обновление, распакуйте архив релиза в эту папку с заменой файлов."
 
 #: src/install/zip.cpp
 msgid "not a .zip archive"
@@ -837,10 +849,6 @@ msgstr "не архив .zip"
 #: src/install/zip.cpp
 msgid "a ZIP64 archive, which the setup does not read: unpack it and add what is inside"
 msgstr "архив ZIP64, а такие установщик не читает: распакуйте его и добавьте содержимое"
-
-#: src/install/zip.cpp
-msgid "the archive is cut short"
-msgstr "архив обрезан"
 
 #: src/install/zip.cpp
 msgid "the archive's directory is damaged"
@@ -2070,6 +2078,10 @@ msgid "Close the launcher and open Drakengard 3 Recompiled again to play {1}."
 msgstr "Закройте лаунчер и снова откройте Drakengard 3 Recompiled, чтобы играть в {1}."
 
 #: src/ui/launcher.cpp
+msgid "Close the launcher and start dod3 again to play {1}."
+msgstr "Закройте лаунчер и снова запустите dod3, чтобы играть в {1}."
+
+#: src/ui/launcher.cpp
 msgid "Close the launcher and start dod3.exe again to play {1}."
 msgstr "Закройте лаунчер и снова запустите dod3.exe, чтобы играть в {1}."
 
@@ -2116,6 +2128,10 @@ msgstr "у вас {1}"
 #: src/ui/launcher.cpp
 msgid "Download the release from its page and put its app where this one was to finish."
 msgstr "Чтобы завершить обновление, скачайте релиз со страницы выпуска и поместите его приложение туда, где было это."
+
+#: src/ui/launcher.cpp
+msgid "Unpack the release from its page into this folder to finish."
+msgstr "Чтобы завершить обновление, распакуйте архив релиза со страницы выпуска в эту папку."
 
 #: src/ui/launcher.cpp
 msgid "Unzip the release from its page into this folder to finish."

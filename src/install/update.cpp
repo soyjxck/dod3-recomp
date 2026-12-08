@@ -15,6 +15,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <set>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -24,6 +26,16 @@
 #include <shellapi.h>
 #include <winhttp.h>
 #pragma comment(lib, "winhttp.lib")
+#endif
+#ifdef DOD3_UPDATE_LINUX
+#include "install/targz.h"   /* the Linux release is a .tar.gz */
+#include <dlfcn.h>           /* libcurl, loaded when it is first needed */
+#include <mutex>
+#include <spawn.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <unordered_map>
+extern char** environ;
 #endif
 #ifdef __APPLE__
 #include <climits>
@@ -41,7 +53,7 @@ namespace dod3setup {
 namespace {
 
 const char kReleasesApi[] = "https://api.github.com/repos/soyjxck/dod3-recomp/releases?per_page=20";
-[[maybe_unused]] const char kWorkDir[] = ".update";   /* Windows' (work_of) */
+[[maybe_unused]] const char kWorkDir[] = ".update";   /* Windows' and Linux's (work_of) */
 const char kFromFile[] = "updated-from.txt";   /* in the work folder: the version an update came from */
 
 /* Files an earlier release had beside dod3.exe that this one neither ships nor loads. An update writes only
@@ -310,7 +322,7 @@ bool safe_path(const std::string& p)
 
 /* Paths an update never writes: the installed game, the saves, and the player's settings and photo mode logo
  * when there are some (the logo that comes with the game is a placeholder for the player's own). */
-[[maybe_unused]] bool kept(const std::string& rel, const fs::path& dir)   /* Windows' */
+[[maybe_unused]] bool kept(const std::string& rel, const fs::path& dir)   /* Windows' and Linux's */
 {
     std::string l = rel;
     for (char& c : l) c = (char)tolower((unsigned char)c);
@@ -319,8 +331,8 @@ bool safe_path(const std::string& p)
     return (l == "dod3.ini" || l == "photomode_logo.png") && fs::exists(dir / l, ec);
 }
 
-/* The work folder: the download, the unpacked files, the version an update came from. Windows': .update in
- * the program's folder. The Mac's, where `dir` is the app bundle, is beside the app and hidden --
+/* The work folder: the download, the unpacked files, the version an update came from. Windows' and Linux's:
+ * .update in the program's folder. The Mac's, where `dir` is the app bundle, is beside the app and hidden --
  * <folder>/.<app name>.update -- as is the old bundle while it is set aside (mac_old): each move is then a
  * rename within one folder. */
 fs::path work_of(const fs::path& dir)
@@ -330,6 +342,15 @@ fs::path work_of(const fs::path& dir)
 #else
     return dir / kWorkDir;
 #endif
+}
+
+/* Where an update sets a file of the program's folder aside while it is replaced: <name>.old beside it
+ * (Windows' and Linux's) */
+[[maybe_unused]] fs::path old_of(const fs::path& p)
+{
+    fs::path o = p;
+    o += ".old";
+    return o;
 }
 
 #ifdef __APPLE__
@@ -450,9 +471,126 @@ bool move_file(const fs::path& from, const fs::path& to, bool replace)
 {
     return MoveFileExW(from.c_str(), to.c_str(), replace ? MOVEFILE_REPLACE_EXISTING : 0) != 0;
 }
+
+bool delete_file(const fs::path& p)
+{
+    return DeleteFileW(p.c_str()) != 0;
+}
+#endif
+
+#ifdef DOD3_UPDATE_LINUX
+/* A rename: a running program can be renamed, and one replaced by another (its pages stay mapped). Without
+ * `replace` a file already at `to` is left where it is. */
+bool move_file(const fs::path& from, const fs::path& to, bool replace)
+{
+    if (!replace && access(to.c_str(), F_OK) == 0) return false;
+    return rename(from.c_str(), to.c_str()) == 0;
+}
+
+bool delete_file(const fs::path& p)
+{
+    return unlink(p.c_str()) == 0;
+}
+
+/* libcurl, loaded when the first request is made rather than linked: a release's dod3 needs nothing from the
+ * system but glibc, libstdc++ and zlib (tools/package_linux.sh), and the desktop distributions and SteamOS
+ * have libcurl.so.4 (Debian's GnuTLS build as libcurl-gnutls.so.4). The names below are curl/curl.h's, so
+ * http_get is the Mac's; the types and numbers are libcurl's ABI, unchanged since 7.x. */
+typedef void CURL;
+struct curl_slist {
+    char* data;
+    curl_slist* next;
+};
+typedef int64_t curl_off_t;
+typedef int CURLcode;
+typedef int CURLoption;
+typedef int CURLINFO;
+enum : int {
+    CURLE_OK = 0,
+    CURLOPT_LOW_SPEED_LIMIT = 19,
+    CURLOPT_LOW_SPEED_TIME = 20,
+    CURLOPT_NOPROGRESS = 43,
+    CURLOPT_FOLLOWLOCATION = 52,
+    CURLOPT_MAXREDIRS = 68,
+    CURLOPT_CONNECTTIMEOUT = 78,
+    CURLOPT_NOSIGNAL = 99,
+    CURLOPT_WRITEDATA = 10001,
+    CURLOPT_URL = 10002,
+    CURLOPT_USERAGENT = 10018,
+    CURLOPT_HTTPHEADER = 10023,
+    CURLOPT_XFERINFODATA = 10057,
+    CURLOPT_PROTOCOLS_STR = 10318,
+    CURLOPT_REDIR_PROTOCOLS_STR = 10319,
+    CURLOPT_WRITEFUNCTION = 20011,
+    CURLOPT_XFERINFOFUNCTION = 20219,
+    CURLINFO_RESPONSE_CODE = 0x200002,
+    CURLINFO_CONTENT_LENGTH_DOWNLOAD_T = 0x60000F,
+};
+constexpr long CURL_GLOBAL_DEFAULT = 3;
+
+struct LibCurl {
+    CURLcode (*global_init)(long);
+    CURL* (*easy_init)();
+    CURLcode (*easy_setopt)(CURL*, CURLoption, ...);
+    CURLcode (*easy_perform)(CURL*);
+    CURLcode (*easy_getinfo)(CURL*, CURLINFO, ...);
+    void (*easy_cleanup)(CURL*);
+    const char* (*easy_strerror)(CURLcode);
+    curl_slist* (*slist_append)(curl_slist*, const char*);
+    void (*slist_free_all)(curl_slist*);
+} g_curl;
+
+/* libcurl loaded and set up, once; false (with `err`) when this system has none */
+bool curl_ready(std::string* err)
+{
+    static std::once_flag once;
+    static bool ok = false;
+    std::call_once(once, [] {
+        for (const char* name : { "libcurl.so.4", "libcurl-gnutls.so.4", "libcurl.so" }) {
+            void* lib = dlopen(name, RTLD_NOW | RTLD_LOCAL);
+            if (!lib) continue;
+            const auto sym = [&](auto* fn, const char* s) {
+                *fn = reinterpret_cast<std::remove_pointer_t<decltype(fn)>>(dlsym(lib, s));
+                return *fn != nullptr;
+            };
+            if (sym(&g_curl.global_init, "curl_global_init") && sym(&g_curl.easy_init, "curl_easy_init") &&
+                sym(&g_curl.easy_setopt, "curl_easy_setopt") && sym(&g_curl.easy_perform, "curl_easy_perform") &&
+                sym(&g_curl.easy_getinfo, "curl_easy_getinfo") && sym(&g_curl.easy_cleanup, "curl_easy_cleanup") &&
+                sym(&g_curl.easy_strerror, "curl_easy_strerror") && sym(&g_curl.slist_append, "curl_slist_append") &&
+                sym(&g_curl.slist_free_all, "curl_slist_free_all")) {
+                ok = g_curl.global_init(CURL_GLOBAL_DEFAULT) == CURLE_OK;
+                fprintf(stderr, "[update] %s%s\n", name, ok ? "" : ": curl_global_init failed");
+                return;
+            }
+            dlclose(lib);
+        }
+        fprintf(stderr, "[update] no libcurl (libcurl.so.4) on this system\n");
+    });
+    if (!ok) *err = dod3::trf("GitHub could not be reached (error {1})", "libcurl.so.4");
+    return ok;
+}
+
+CURL* curl_easy_init() { return g_curl.easy_init(); }
+template <class T> CURLcode curl_easy_setopt(CURL* c, CURLoption o, T v) { return g_curl.easy_setopt(c, o, v); }
+CURLcode curl_easy_perform(CURL* c) { return g_curl.easy_perform(c); }
+template <class T> CURLcode curl_easy_getinfo(CURL* c, CURLINFO i, T* v) { return g_curl.easy_getinfo(c, i, v); }
+void curl_easy_cleanup(CURL* c) { g_curl.easy_cleanup(c); }
+const char* curl_easy_strerror(CURLcode e) { return g_curl.easy_strerror(e); }
+curl_slist* curl_slist_append(curl_slist* l, const char* s) { return g_curl.slist_append(l, s); }
+void curl_slist_free_all(curl_slist* l) { g_curl.slist_free_all(l); }
 #endif
 
 #ifdef __APPLE__
+/* the system's libcurl, linked, set up once */
+bool curl_ready(std::string*)
+{
+    static std::once_flag once;
+    std::call_once(once, [] { curl_global_init(CURL_GLOBAL_DEFAULT); });
+    return true;
+}
+#endif
+
+#if defined(__APPLE__) || defined(DOD3_UPDATE_LINUX)
 /* http_get's error when it was cancelled: a cancel is told from a failure by it; it is not what is shown */
 const char kCancelled[] = "Cancelled";
 
@@ -503,8 +641,7 @@ bool http_get(const std::string& url, bool api, const std::function<bool(const u
         *err = dod3::trf("not an https address: {1}", url);
         return false;
     }
-    static std::once_flag once;
-    std::call_once(once, [] { curl_global_init(CURL_GLOBAL_DEFAULT); });
+    if (!curl_ready(err)) return false;
     CurlGet g;
     g.c = curl_easy_init();
     if (!g.c) {
@@ -653,7 +790,7 @@ void UpdateCheck::start()
                 err = std::string("cannot read ") + f;
             }
         } else {
-#if defined(_WIN32) || defined(__APPLE__)
+#if defined(_WIN32) || defined(__APPLE__) || defined(DOD3_UPDATE_LINUX)
             read = http_get(kReleasesApi, true,
                             [&](const uint8_t* p, size_t n) {
                                 json.append((const char*)p, n);
@@ -723,7 +860,7 @@ void UpdateJob::start(const fs::path& dir, const Release& r)
             fprintf(stderr, "[update] failed: %s\n", why.c_str());
             finished = true;
         };
-#if !defined(_WIN32) && !defined(__APPLE__)
+#if !defined(_WIN32) && !defined(__APPLE__) && !defined(DOD3_UPDATE_LINUX)
         (void)dir;
         (void)r;
         fail(dod3::tr("Updates are installed this way on Windows only."));
@@ -783,39 +920,67 @@ void UpdateJob::start(const fs::path& dir, const Release& r)
             return fail(
                 dod3::tr("The download does not match the SHA-256 GitHub lists for it. Nothing was installed."));
 
-        /* 3. unpacked, every entry checked against its CRC-32 */
+        /* 3. unpacked: a zip's entries each checked against its CRC-32 (install/zip.h), Linux's .tar.gz against
+         * gzip's (install/targz.h) */
         step = kUnpacking;
-        std::vector<ZipEntry> entries;
+        struct Entry {
+            std::string name;
+            bool dir;
+            uint64_t bytes;   /* of the archive, for the progress: a zip entry's packed size, a tar entry's own */
+            uint32_t mode;    /* its Unix mode, 0 when it has none */
+        };
+        std::vector<Entry> all;
         std::string err;
+#ifdef DOD3_UPDATE_LINUX
+        /* read twice, the list and then the files: each pass is half the progress, in the archive's bytes */
+        done = 0;
+        total = got ? got : 1;
+        if (!targz_read(
+                zip,
+                [&](const TarEntry& e) {
+                    if (e.file || e.dir) all.push_back({ e.name, e.dir, e.size, e.mode });
+                    return fs::path();
+                },
+                [&](uint64_t n) {
+                    done = std::min(n, got) / 2;
+                    return !cancel;
+                },
+                &err))
+            return fail(cancel ? dod3::tr("Cancelled") : dod3::trf("The download could not be unpacked: {1}.", err));
+#else
+        std::vector<ZipEntry> entries;
         if (!zip_list(zip, &entries, &err)) return fail(dod3::trf("The download could not be unpacked: {1}.", err));
+        for (const ZipEntry& e : entries) all.push_back({ e.name, e.dir, e.csize, e.mode });
+#endif
         /* the release's files sit in one folder named after it: its name is left off */
         std::string top;
-        for (const ZipEntry& e : entries) {
+        for (const Entry& e : all) {
             std::string n = e.name;
             std::replace(n.begin(), n.end(), '\\', '/');
             const size_t sl = n.find('/');
             const std::string first = sl == std::string::npos ? "" : n.substr(0, sl + 1);
-            if (&e == &entries[0])
+            if (&e == &all[0])
                 top = first;
             else if (first != top)
                 top.clear();
         }
         struct Item {
-            const ZipEntry* e;
+            size_t at;   /* in all */
             std::string rel;
         };
         std::vector<Item> items;
-        uint64_t packed = 0;
+        std::set<std::string> named;   /* a file the archive names twice is taken once: its old copy is set aside once */
+        [[maybe_unused]] uint64_t packed = 0;   /* the zip's progress (Linux's: the .tar.gz's length) */
         bool has_exe = false;
 #ifdef __APPLE__
         std::string bundle;   /* the app's folder in the download, "<name>.app" */
 #endif
-        for (const ZipEntry& e : entries) {
+        for (size_t i = 0; i < all.size(); i++) {
             /* names as Windows PowerShell's Compress-Archive writes them: '\' separated, so a folder's entry
              * ends in '\' (install/zip.h knows folders by a '/') */
-            std::string n = e.name;
+            std::string n = all[i].name;
             std::replace(n.begin(), n.end(), '\\', '/');
-            if (e.dir || n.empty() || n.back() == '/') continue;
+            if (all[i].dir || n.empty() || n.back() == '/') continue;
             if (n.compare(0, top.size(), top) != 0) continue;
             const std::string rel = n.substr(top.size());
             if (!safe_path(rel))
@@ -827,23 +992,48 @@ void UpdateJob::start(const fs::path& dir, const Release& r)
             if (bundle.empty()) bundle = rel.substr(0, sl);
             if (rel.compare(0, sl, bundle) != 0) continue;
             has_exe |= rel == bundle + "/Contents/MacOS/dod3";
+#elif defined(DOD3_UPDATE_LINUX)
+            if (kept(rel, dir)) continue;
+            has_exe |= rel == "dod3";
 #else
             if (kept(rel, dir)) continue;
             has_exe |= rel == "dod3.exe";
 #endif
-            items.push_back({ &e, rel });
-            packed += e.csize;
+            if (!named.insert(rel).second) continue;
+            items.push_back({ i, rel });
+            packed += all[i].bytes;
         }
 #ifdef __APPLE__
         if (!has_exe) return fail(dod3::tr("The download has no Drakengard 3 Recompiled app. Nothing was installed."));
+#elif defined(DOD3_UPDATE_LINUX)
+        if (!has_exe) return fail(dod3::tr("The download has no dod3. Nothing was installed."));
 #else
         if (!has_exe) return fail(dod3::tr("The download has no dod3.exe. Nothing was installed."));
 #endif
+#ifdef DOD3_UPDATE_LINUX
+        /* the second pass through the archive, each file wanted written to its place as it comes */
+        std::unordered_map<std::string, std::string> rel_of;   /* the archive's name: where it goes */
+        for (const Item& it : items) rel_of[all[it.at].name] = it.rel;
+        if (!targz_read(
+                zip,
+                [&](const TarEntry& e) {
+                    const auto f = e.file ? rel_of.find(e.name) : rel_of.end();
+                    return f == rel_of.end() ? fs::path() : files / fs::u8path(f->second);
+                },
+                [&](uint64_t n) {
+                    done = got / 2 + std::min(n, got) / 2;
+                    return !cancel;
+                },
+                &err))
+            return fail(cancel ? dod3::tr("Cancelled") : dod3::trf("The download could not be unpacked: {1}.", err));
+        for (const Item& it : items)   /* the program's x bit above all */
+            if (all[it.at].mode & 0777) chmod((files / fs::u8path(it.rel)).c_str(), all[it.at].mode & 0777);
+#else
         done = 0;
         total = packed ? packed : 1;
         uint64_t before = 0;
         for (const Item& it : items) {
-            if (!zip_extract(zip, *it.e, files / fs::u8path(it.rel),
+            if (!zip_extract(zip, entries[it.at], files / fs::u8path(it.rel),
                              [&](uint64_t n) {
                                  done = before + n;
                                  return !cancel;
@@ -852,11 +1042,12 @@ void UpdateJob::start(const fs::path& dir, const Release& r)
                 return fail(cancel ? dod3::tr("Cancelled")
                                    : dod3::trf("The download could not be unpacked ({1}): {2}.", it.rel, err));
 #ifdef __APPLE__
-            if (it.e->mode & 0777)   /* the program's x bit above all: a zip keeps it, a plain write does not */
-                chmod((files / fs::u8path(it.rel)).c_str(), it.e->mode & 0777);
+            if (all[it.at].mode & 0777)   /* the program's x bit above all: a zip keeps it, a plain write does not */
+                chmod((files / fs::u8path(it.rel)).c_str(), all[it.at].mode & 0777);
 #endif
-            before += it.e->csize;
+            before += all[it.at].bytes;
         }
+#endif
         fs::remove(zip, ec);
 
 #ifdef __APPLE__
@@ -898,8 +1089,9 @@ void UpdateJob::start(const fs::path& dir, const Release& r)
         };
         std::vector<Swap> swapped;
         std::string failed;
+        bool back = true;   /* every file as it was, once a failure is undone */
         for (const Item& it : items) {
-            const fs::path target = dir / fs::u8path(it.rel), old = fs::path(target.native() + L".old");
+            const fs::path target = dir / fs::u8path(it.rel), old = old_of(target);
             fs::create_directories(target.parent_path(), ec);
             const bool had = fs::exists(target, ec);
             if (had && !move_file(target, old, true)) {
@@ -907,7 +1099,7 @@ void UpdateJob::start(const fs::path& dir, const Release& r)
                 break;
             }
             if (!move_file(files / fs::u8path(it.rel), target, false)) {
-                if (had) move_file(old, target, true);
+                if (had && !move_file(old, target, true)) back = false;
                 failed = it.rel;
                 break;
             }
@@ -915,25 +1107,31 @@ void UpdateJob::start(const fs::path& dir, const Release& r)
             done++;
         }
         if (!failed.empty()) {
-            bool back = true;
             for (auto s = swapped.rbegin(); s != swapped.rend(); ++s) {
-                const fs::path old = fs::path(s->target.native() + L".old");
-                if (!DeleteFileW(s->target.c_str()) && s->had) back = false;
+                const fs::path old = old_of(s->target);
+                if (!delete_file(s->target) && s->had) back = false;
                 if (s->had && !move_file(old, s->target, true)) back = false;
             }
             changed = !back;
-            return fail(back ? dod3::trf("{1} could not be replaced (is another program using it?). Every file was put "
-                                         "back as it was.",
-                                         failed)
-                             : dod3::trf("{1} could not be replaced (is another program using it?). Some files could "
-                                         "not be put back: unzip the release over this folder to finish.",
-                                         failed));
+            if (back)
+                return fail(dod3::trf("{1} could not be replaced (is another program using it?). Every file was put "
+                                      "back as it was.",
+                                      failed));
+#ifdef DOD3_UPDATE_LINUX
+            return fail(dod3::trf("{1} could not be replaced (is another program using it?). Some files could not be "
+                                  "put back: unpack the release over this folder to finish.",
+                                  failed));
+#else
+            return fail(dod3::trf("{1} could not be replaced (is another program using it?). Some files could not be "
+                                  "put back: unzip the release over this folder to finish.",
+                                  failed));
+#endif
         }
 
         /* 5. what is left goes at the new version's first start (update_cleanup): the running program's .old
          * cannot be deleted while it runs */
         for (const Swap& s : swapped)
-            if (s.had) fs::remove(fs::path(s.target.native() + L".old"), ec);
+            if (s.had) fs::remove(old_of(s.target), ec);
         fs::remove_all(files, ec);
         fprintf(stderr, "[update] %zu files of %s installed\n", items.size(), r.label.c_str());
 #endif
@@ -961,12 +1159,17 @@ bool update_cleanup(const fs::path& dir, std::string* from)
         updated = true;
     }
     fs::remove(work / kFromFile, ec);   /* said once */
-#ifdef __APPLE__
-    /* the old app the update set aside, then the work folder */
+#if defined(__APPLE__) || defined(DOD3_UPDATE_LINUX)
+    /* the Mac's old app the update set aside, then the work folder. Linux's .old files went as the update
+     * ended (a running program's file can be removed there), so nothing else is looked for: the program's
+     * folder may be one the player shares with other things. */
     std::thread([dir, work] {
         std::error_code ec;
+#ifdef __APPLE__
         fs::remove_all(mac_old(dir), ec);
-        if (!ec) fs::remove_all(work, ec);
+        if (ec) return;
+#endif
+        fs::remove_all(work, ec);
     }).detach();
     return updated;
 #else
@@ -1021,6 +1224,16 @@ fs::path update_program_dir()
     const fs::path macos = fs::path(real).parent_path(), contents = macos.parent_path(), app = contents.parent_path();
     if (macos.filename() != "MacOS" || contents.filename() != "Contents" || app.extension() != ".app") return fs::path();
     return app;
+#elif defined(DOD3_UPDATE_LINUX)
+    /* the folder dod3 runs from, when it is a release's -- it has the release's dod3.default.ini, which a build
+     * folder has not -- and can be written; "" otherwise (a build folder, or an install a package manager
+     * looks after) */
+    std::error_code ec;
+    const fs::path exe = fs::read_symlink("/proc/self/exe", ec);
+    if (ec || exe.empty()) return fs::path();
+    const fs::path dir = exe.parent_path();
+    if (!fs::is_regular_file(dir / "dod3.default.ini", ec) || access(dir.c_str(), W_OK) != 0) return fs::path();
+    return dir;
 #else
     return fs::path();
 #endif
@@ -1038,9 +1251,14 @@ bool update_restart(const fs::path& dir)
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
     return true;
-#elif defined(__APPLE__)
-    /* the new app's program, with this one's environment, as Windows' CreateProcess starts dod3.exe */
+#elif defined(__APPLE__) || defined(DOD3_UPDATE_LINUX)
+    /* the new program (the Mac's in the new app), with this one's environment, as Windows' CreateProcess starts
+     * dod3.exe */
+#ifdef __APPLE__
     const std::string exe = (dir / "Contents" / "MacOS" / "dod3").string();
+#else
+    const std::string exe = (dir / "dod3").string();
+#endif
     char* const argv[] = { const_cast<char*>(exe.c_str()), nullptr };
     pid_t pid;
     return posix_spawn(&pid, exe.c_str(), nullptr, nullptr, argv, environ) == 0;
@@ -1059,6 +1277,10 @@ void open_in_browser(const std::string& url)
     char* const argv[] = { const_cast<char*>("/usr/bin/open"), const_cast<char*>(url.c_str()), nullptr };
     pid_t pid;
     posix_spawn(&pid, "/usr/bin/open", nullptr, nullptr, argv, environ);
+#elif defined(DOD3_UPDATE_LINUX)
+    char* const argv[] = { const_cast<char*>("xdg-open"), const_cast<char*>(url.c_str()), nullptr };
+    pid_t pid;
+    posix_spawnp(&pid, "xdg-open", nullptr, nullptr, argv, environ);
 #endif
 }
 

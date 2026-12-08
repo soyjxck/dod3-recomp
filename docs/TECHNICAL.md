@@ -1044,6 +1044,18 @@ sequenceDiagram
     N->>N: first start: the .old files and the obsolete ones removed
 ```
 
+The Mac and Linux builds check and install the same way through libcurl:
+the system's, linked on the Mac and loaded with `dlopen` on Linux, whose
+release links nothing but glibc, libstdc++ and zlib. The Mac's download is
+`-macos-arm64.zip`, and what it replaces is the app bundle, whole: unpacked
+beside the app as `.<app>.update`, the installed app renamed aside to
+`.<app>.old` and the new one renamed into its place. Linux's is
+`-linux-x86_64.tar.gz` (`-linux-x86_64-NoAVX2.tar.gz` for a NoAVX2 build),
+read by `install/targz.*` (gzip through zlib; ustar headers, GNU and POSIX
+long names), and its files are swapped in as Windows' are, each move a
+`rename`. It is offered only where `dod3` runs from a release's folder (one
+with `dod3.default.ini` beside it) that it can write.
+
 Another launcher can do all of this in the port's place
 (`recomplauncher.json`, for RecompLauncher and Quiver Launcher):
 `dod3 --prepare` is the setup with no window (`prepare_cli` in

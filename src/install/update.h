@@ -1,13 +1,13 @@
 /*
  * Updates from the port's GitHub releases, for the launcher (src/ui/launcher.cpp),
- * on Windows and macOS.
+ * on Windows, macOS and Linux.
  *
  * The check: when the launcher opens (unless DOD3_UPDATE_CHECK = 0), it reads
  * the repository's list of releases -- not GitHub's "latest release", which
  * leaves pre-releases out, and every release of the port so far is one -- and
  * takes the newest whose version is above this build's and which has this
  * kind of build's download (DOD3_UPDATE_ASSET: the Windows zip, the NoAVX2
- * one, the Mac's) with a SHA-256 digest.
+ * one, the Mac's, Linux's two .tar.gz) with a SHA-256 digest.
  *
  * The install, once the player asks for it, in <program folder>/.update:
  *   1. the zip is downloaded and checked against its size and the digest
@@ -34,6 +34,17 @@
  * app (a build folder's); refused, with what to do, for an app macOS runs from
  * a temporary copy (App Translocation) or in a folder that cannot be written.
  *
+ * On Linux the download is a .tar.gz (install/targz.h, read twice: the list,
+ * then the files) and its files are swapped in as Windows' are, each move a
+ * rename (a running program can be renamed, and replaced); each file keeps
+ * its mode from the archive, dod3's x bit above all. Offered only where dod3
+ * runs from a release's folder -- dod3.default.ini beside it, which a build
+ * folder has not -- that can be written (not an install a package manager
+ * looks after). libcurl is loaded when the check is made (libcurl.so.4, or
+ * Debian's libcurl-gnutls.so.4) rather than linked, as a release needs
+ * nothing from the system but glibc, libstdc++ and zlib; without it the check
+ * says GitHub could not be reached.
+ *
  * The approach follows King Kong Recompiled's updater (MIT): the release's
  * hash checked before anything is installed, files staged and then swapped
  * with every old one put back on a failure, the game and the player's data
@@ -52,6 +63,11 @@
 #include <string>
 #include <thread>
 
+/* Linux's desktop build updates itself too; Android's and a console's do not */
+#if defined(__linux__) && !defined(__ANDROID__) && !defined(PS3RECOMP_HOST_CONSOLE)
+#define DOD3_UPDATE_LINUX 1
+#endif
+
 namespace dod3setup {
 
 namespace fs = std::filesystem;
@@ -63,7 +79,7 @@ struct Release {
     std::string page;     /* the release's page on GitHub */
     std::string notes;    /* its notes, as written there (Markdown) */
     std::string date;     /* "2026-11-02" */
-    std::string url;      /* the Windows zip */
+    std::string url;      /* this kind of build's download */
     std::string name;     /* the zip's file name */
     uint64_t size = 0;    /* its size */
     std::string sha256;   /* its digest, 64 lowercase hex digits */
@@ -133,12 +149,13 @@ struct UpdateJob {
  * when the last start was an update's, and *from is the version it came from. */
 bool update_cleanup(const fs::path& dir, std::string* from);
 
-/* What an update replaces: the folder this program runs from (Windows), or
- * the app bundle it runs in (macOS; "" when it is not in one). */
+/* What an update replaces: the folder this program runs from (Windows; Linux,
+ * "" when it is not a release's or cannot be written), or the app bundle it
+ * runs in (macOS; "" when it is not in one). */
 fs::path update_program_dir();
 
-/* Starts dir/dod3.exe (the Mac's: the app's dod3) with this program's
- * environment and working folder. False if it could not be. */
+/* Starts dir/dod3.exe (the Mac's: the app's dod3; Linux's: dir/dod3) with
+ * this program's environment and working folder. False if it could not be. */
 bool update_restart(const fs::path& dir);
 
 /* The release page in the player's browser. */

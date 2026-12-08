@@ -533,6 +533,13 @@ elseif(DOD3_LINUX)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/install/console_package.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/install/package_ps5.cpp"
         ${IMGUI_SOURCES})
+    if(NOT ANDROID)
+        # the launcher's updates from GitHub (libcurl loaded when the check is
+        # made, not linked; the release's .tar.gz read through zlib)
+        list(APPEND SETUP_SOURCES
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/install/update.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/install/targz.cpp")
+    endif()
 elseif(DOD3_HOST_CONSOLE)
     # A console's launcher (src/ui/ui_console.cpp): the launcher's pages on
     # the console's display, through ImGui's Vulkan backend, with the pad.
@@ -858,10 +865,17 @@ endif()
 # main.cpp's banner and app.rc's version block. DOD3_VERSION_STRING is the
 # version the updater compares; DOD3_VERSION_SHOWN is what people see, with
 # the kind of build (NoAVX2) after it; DOD3_UPDATE_ASSET is how the name of
-# this kind's download ends (install/update.h: Windows' and the Mac's).
+# this kind's download ends (install/update.h: Windows', the Mac's and
+# Linux's, as tools/package_*.sh name them).
 if(APPLE)
     set(_dod3_shown "${DOD3_VERSION_LABEL}")
     set(_dod3_asset "-macos-arm64.zip")
+elseif(DOD3_LINUX AND NOT ANDROID AND DOD3_NOAVX2)
+    set(_dod3_shown "${DOD3_VERSION_LABEL} (NoAVX2)")
+    set(_dod3_asset "-linux-${CMAKE_SYSTEM_PROCESSOR}-NoAVX2.tar.gz")
+elseif(DOD3_LINUX AND NOT ANDROID)
+    set(_dod3_shown "${DOD3_VERSION_LABEL}")
+    set(_dod3_asset "-linux-${CMAKE_SYSTEM_PROCESSOR}.tar.gz")
 elseif(DOD3_NOAVX2)
     set(_dod3_shown "${DOD3_VERSION_LABEL} (NoAVX2)")
     set(_dod3_asset "-win64-NoAVX2.zip")

@@ -565,10 +565,11 @@ runtime's function from then on.
   translation of every string (accented, a third longer, Cyrillic at its end): with `DOD3_UI_LANGUAGE=qps`, what
   a page still shows in plain English was not marked for translation, and what is cut off does not fit;
   `DOD3_UI_LANGUAGE_LOG=1` prints each string the language in use has no line for (`[lang] no translation:`).
-- The updater's (Windows, `src/install/update.cpp`): `DOD3_UPDATE_API=<file>`
-  reads the release list from a file instead of GitHub,
-  `DOD3_UPDATE_AS=<version>` has the program take itself for that version,
-  `DOD3_UPDATE_ZIP=<file>` installs a local zip instead of the download.
+- The updater's (Windows, macOS and Linux, `src/install/update.cpp`):
+  `DOD3_UPDATE_API=<file>` reads the release list from a file instead of
+  GitHub, `DOD3_UPDATE_AS=<version>` has the program take itself for that
+  version, `DOD3_UPDATE_ZIP=<file>` installs a local file (a zip; Linux's
+  .tar.gz) instead of the download.
   `RECOMPLAUNCHER=1` in the environment (RecompLauncher and Quiver Launcher
   set it) leaves the check and the Check for Updates row out: that launcher
   updates the game.

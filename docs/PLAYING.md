@@ -339,7 +339,7 @@ art (from your copy of the game):
 - Game Files, at the bottom: the setup, to install the disc or the update
   again
 - Credits, at the bottom: the projects the port is built on
-- Update to ..., at the bottom (Windows and macOS), once a newer release is
+- Update to ..., at the bottom (Windows, macOS and Linux), once a newer release is
   out: its notes, and Install Update (see Your saves, and updating)
 
 It works with the mouse, the keyboard and a controller (Esc or the pad's
@@ -467,7 +467,7 @@ folder above). It explains each setting:
 | DOD3_SKIP_INTRO | 1 (default) skips the logos and the opening movie at start-up; 0 keeps them |
 | DOD3_LAUNCHER | 0 starts the game straight away, without the launcher; holding Shift (Option on a Mac, R1 on a PlayStation 5) while it starts opens the launcher anyway. Unset opens it at every start. Android does not read it: the launcher opens there at every start |
 | DOD3_UI_LANGUAGE | The launcher's and the setup's own language (not the game's text): en, ru, es or fr, or the code of a translation in a `lang` folder beside the executable ([TRANSLATING.md](TRANSLATING.md)). The first start asks, with the system's language chosen for you if there is a translation for it, and writes the answer here; Settings > System > Launcher Language changes it. Unset follows the system's language |
-| DOD3_UPDATE_CHECK | Windows and macOS: 0 stops the launcher asking GitHub for a newer release when it opens. In the launcher: Settings > System > Check for Updates. Unset asks |
+| DOD3_UPDATE_CHECK | Windows, macOS and Linux: 0 stops the launcher asking GitHub for a newer release when it opens. In the launcher: Settings > System > Check for Updates. Unset asks |
 | DOD3_UNFOCUSED | While the window is in the background: unset keeps running, mute silences the audio, pause stops the game until you come back |
 | DOD3_SONG_AUTOPLAY | 1 plays the song of branch D's final mission for you: every note is pressed on its time (the RPCS3 patch "Auto Play Song of The D Branch Final Mission", by bucanero). In the launcher: Settings > Cheats > Final Song Auto-Play. Unset is off |
 | RSX_UPSCALE | Upscaling: the scene is drawn smaller than the Resolution and rebuilt at it from several frames, while the game's interface is drawn at the Resolution itself; at Native quality it is anti-aliasing only. dlss: NVIDIA DLSS (RTX cards); fsr3: AMD FSR (any card; a newer FSR where the driver offers one); xess: Intel XeSS (any recent card); taa: the renderer's own, softer; fsr: FSR 1.0, which works on a single frame. The first three need their library beside dod3.exe (a release has them), and the launcher offers only those it finds, DLSS only on a system with an NVIDIA card. A character or effect that moves fast can leave a faint trail. Windows, Direct3D 12; with HDR on all of them work but FSR 1.0; MSAA and FXAA are left out while one is on. On macOS the one choice is metalfx, Apple's MetalFX, which works the same way: the scene drawn smaller and rebuilt at the Resolution from several frames, with the interface at the Resolution itself (Apple silicon; not together with HDR: started with HDR on it stays off, and HDR cannot be turned on while it is on; MSAA is left out). In the launcher: Settings > Display > Upscaling. From the next start; unset is off |
@@ -888,6 +888,14 @@ and opens the new one. The app has to be somewhere it can be replaced: in
 Applications or another folder of yours (an app opened straight from where
 it was unzipped in Downloads runs from a temporary copy; the launcher then
 says to move it first).
+
+On Linux too, from the same release: Install Update downloads the new
+.tar.gz, checks it, puts its files in place of the old ones in dod3's folder
+(game, gamedata and dod3.ini stay as they are) and starts the new dod3. It
+uses the system's libcurl, which the desktop distributions and SteamOS have
+(without it the launcher says GitHub could not be reached). It is offered
+only in a release's own folder that you can write to: not in a build folder,
+nor in one a package manager looks after.
 
 To update by hand, unzip the new release into a new folder and move these
 into it from the old one: game (the installed game), gamedata (saves) and

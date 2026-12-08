@@ -713,6 +713,22 @@ msgstr ""
 msgid "a read failed in {1}"
 msgstr ""
 
+#: src/install/targz.cpp src/install/zip.cpp
+msgid "cannot read the archive"
+msgstr ""
+
+#: src/install/targz.cpp src/install/zip.cpp
+msgid "the archive is cut short"
+msgstr ""
+
+#: src/install/targz.cpp src/install/update.cpp
+msgid "Could not write {1}."
+msgstr ""
+
+#: src/install/targz.cpp src/install/update.cpp src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Cancelled"
+msgstr ""
+
 #: src/install/update.cpp
 msgid "macOS runs this app from a temporary copy until it is moved: move Drakengard 3 Recompiled to Applications, open it from there and update again."
 msgstr ""
@@ -770,14 +786,6 @@ msgid "Not enough space on the drive: the update needs about {1} MB while it is 
 msgstr ""
 
 #: src/install/update.cpp
-msgid "Could not write {1}."
-msgstr ""
-
-#: src/install/update.cpp src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
-msgid "Cancelled"
-msgstr ""
-
-#: src/install/update.cpp
 msgid "The download failed: {1}."
 msgstr ""
 
@@ -802,6 +810,10 @@ msgid "The download has no Drakengard 3 Recompiled app. Nothing was installed."
 msgstr ""
 
 #: src/install/update.cpp
+msgid "The download has no dod3. Nothing was installed."
+msgstr ""
+
+#: src/install/update.cpp
 msgid "The download has no dod3.exe. Nothing was installed."
 msgstr ""
 
@@ -817,8 +829,8 @@ msgstr ""
 msgid "{1} could not be replaced (is another program using it?). Some files could not be put back: unzip the release over this folder to finish."
 msgstr ""
 
-#: src/install/zip.cpp
-msgid "cannot read the archive"
+#: src/install/update.cpp
+msgid "{1} could not be replaced (is another program using it?). Some files could not be put back: unpack the release over this folder to finish."
 msgstr ""
 
 #: src/install/zip.cpp
@@ -827,10 +839,6 @@ msgstr ""
 
 #: src/install/zip.cpp
 msgid "a ZIP64 archive, which the setup does not read: unpack it and add what is inside"
-msgstr ""
-
-#: src/install/zip.cpp
-msgid "the archive is cut short"
 msgstr ""
 
 #: src/install/zip.cpp
@@ -2055,6 +2063,10 @@ msgid "Close the launcher and open Drakengard 3 Recompiled again to play {1}."
 msgstr ""
 
 #: src/ui/launcher.cpp
+msgid "Close the launcher and start dod3 again to play {1}."
+msgstr ""
+
+#: src/ui/launcher.cpp
 msgid "Close the launcher and start dod3.exe again to play {1}."
 msgstr ""
 
@@ -2100,6 +2112,10 @@ msgstr ""
 
 #: src/ui/launcher.cpp
 msgid "Download the release from its page and put its app where this one was to finish."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Unpack the release from its page into this folder to finish."
 msgstr ""
 
 #: src/ui/launcher.cpp

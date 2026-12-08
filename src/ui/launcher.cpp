@@ -61,9 +61,9 @@
 
 #include "imgui_internal.h"    /* SetKeyOwner */
 
-/* The launcher's own updates from GitHub (install/update.h): Windows' files
- * in the program's folder, the Mac's app bundle. */
-#if defined(_WIN32) || defined(__APPLE__)
+/* The launcher's own updates from GitHub (install/update.h): Windows' and
+ * Linux's files in the program's folder, the Mac's app bundle. */
+#if defined(_WIN32) || defined(__APPLE__) || (defined(__linux__) && !defined(__ANDROID__) && !defined(PS3RECOMP_HOST_CONSOLE))
 #define DOD3_SELF_UPDATE 1
 #include "install/update.h"    /* the newest release, installed in place */
 #endif
@@ -1305,6 +1305,8 @@ struct Launcher : Kit {
 #ifdef __APPLE__
                 para(F.regular, 14, kDim,
                      trf("Close the launcher and open Drakengard 3 Recompiled again to play {1}.", r.label).c_str());
+#elif defined(DOD3_UPDATE_LINUX)
+                para(F.regular, 14, kDim, trf("Close the launcher and start dod3 again to play {1}.", r.label).c_str());
 #else
                 para(F.regular, 14, kDim,
                      trf("Close the launcher and start dod3.exe again to play {1}.", r.label).c_str());
@@ -1360,6 +1362,8 @@ struct Launcher : Kit {
 #ifdef __APPLE__
                 para(F.regular, 13, kWarn,
                      tr("Download the release from its page and put its app where this one was to finish."));
+#elif defined(DOD3_UPDATE_LINUX)
+                para(F.regular, 13, kWarn, tr("Unpack the release from its page into this folder to finish."));
 #else
                 para(F.regular, 13, kWarn, tr("Unzip the release from its page into this folder to finish."));
 #endif
@@ -1873,8 +1877,8 @@ int run_launcher(const fs::path& base)
         const auto it = L.kv.find("DOD3_UPDATE_CHECK");
         if (updates_by_other_launcher())
             fprintf(stderr, "[update] RECOMPLAUNCHER is set: that launcher updates the game, no check here\n");
-        else if (L.prog.empty())   /* the Mac's: not run from an app bundle (a build folder's dod3) */
-            fprintf(stderr, "[update] not run from the app: no check\n");
+        else if (L.prog.empty())   /* the Mac's dod3 outside an app; Linux's in a build folder or one it cannot write */
+            fprintf(stderr, "[update] not run from a release's own app or folder: no check\n");
         else if (e ? strcmp(e, "0") != 0 : it == L.kv.end() || it->second != "0")
             L.upd.start();
     }
