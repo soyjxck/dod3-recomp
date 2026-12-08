@@ -475,6 +475,10 @@ static void hybrid(const hdr_t* h, const granule_t* r, const float* xr, int n, d
     float lin[576];
     const int long_lines = r->block_type == 2 ? (r->mixed ? 36 : 0) : 576;
     memcpy(lin, xr, sizeof(float) * (size_t)long_lines);
+    /* What the short part does not reach stays 0: at 8 kHz a mixed block's
+     * short part starts at subband 4 (the bands below are 8, 8, 8 wide), and
+     * lin[36..71] had been read unset. */
+    memset(lin + long_lines, 0, sizeof(float) * (size_t)(576 - long_lines));
     /* Short part: reorder into [subband][window][6]. */
     if (long_lines < 576) {
         int at = long_lines;
