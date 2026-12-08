@@ -441,3 +441,107 @@ int dod3_msdsp_reverb_hook(spu_context* ctx)
     reverb_forward(ctx);
     return 0;   /* the lifted body runs the last sample */
 }
+
+/* 0x38940: the late reverb's diffuser, 512 samples in place, four at a time (128 passes; the count in r79 up to r86).
+ * Four allpass stages in series on delay lines in local store. A stage's line is at base+12 (one word a sample), its
+ * four read positions the lanes of an index vector, each +4 a pass and wrapping by the line's length:
+ *
+ *     stage   index  base  length  past     its previous reads
+ *       A      r25   r82    r83    r89       r33
+ *       B      r62   r66    r84    r87       r76
+ *       C      r23   r65    r85    r88       r77
+ *       D      r18   r64    r90    r81       r78
+ *
+ * Each stage reads its four delayed samples d, smooths them over the last eight it read (p, the previous pass's),
+ *     s = k69*[p1 p2 p3 d0] + (k68*p + k70*d)
+ * and with h = r61 (0.5) and x the stage's input (the first stage's is the buffer at r63)
+ *     written back to the line:  h*s + x
+ *     to the next stage:         s - h*x
+ * The last stage's result times r91 plus the buffer at r67 goes back over r63's four samples; r63 and r67 move on 16.
+ * The masks that put the lanes together (r72..r75, r80) are checked against the values the plugin sets, else the
+ * lifted code runs it all. Every pass but the last, its reads and writes in the lifted loop's order, words where it
+ * moves quadwords; the lifted body runs the last pass. */
+static int late_masks_ok(const spu_context* ctx)
+{
+    static const uint32_t m[5][4] = {
+        { 0x10111213, 0x14151617, 0x18191A1B, 0x00010203 },   /* r72: lane 3 */
+        { 0x10111213, 0x14151617, 0x00010203, 0x1C1D1E1F },   /* r73: lane 2 */
+        { 0x10111213, 0x00010203, 0x18191A1B, 0x1C1D1E1F },   /* r74: lane 1 */
+        { 0x00010203, 0x14151617, 0x18191A1B, 0x1C1D1E1F },   /* r75: lane 0 */
+        { 0x04050607, 0x08090A0B, 0x0C0D0E0F, 0x10111213 },   /* r80: [p1 p2 p3 d0] */
+    };
+    static const int reg[5] = { 72, 73, 74, 75, 80 };
+    for (int k = 0; k < 5; k++)
+        for (int l = 0; l < 4; l++)
+            if (ctx->gpr[reg[k]]._u32[l] != m[k][l]) return 0;
+    return 1;
+}
+typedef struct {
+    u128 idx, prev;
+    uint32_t base;
+    u128 len, past;
+} late_stage;
+/* One stage: its four reads, the smoothing, its four writes; returns what goes on, keeps what it read. */
+static inline u128 late_stage_run(uint8_t* ls, late_stage* st, u128 x, u128 h, u128 k68, u128 k69, u128 k70)
+{
+    uint32_t a[4];
+    for (int l = 0; l < 4; l++) a[l] = st->base + 12u + (st->idx._u32[l] << 2);
+    const u128 d = lanes4(rd32(ls, a[0]), rd32(ls, a[1]), rd32(ls, a[2]), rd32(ls, a[3]));
+    const u128 p = st->prev;
+    const u128 shifted = lanes4(p._u32[1], p._u32[2], p._u32[3], d._u32[0]);
+    const u128 s = spu_fma(shifted, k69, spu_fma(p, k68, spu_fm(d, k70)));
+    const u128 w = spu_fma(h, s, x);
+    for (int l = 0; l < 4; l++) wr32(ls, a[l], w._u32[l]);
+    st->prev = d;
+    for (int l = 0; l < 4; l++) {   /* ai 4, then less the length where past (signed) */
+        const uint32_t n = st->idx._u32[l] + 4u;
+        st->idx._u32[l] = (int32_t)n > (int32_t)st->past._u32[l] ? n - st->len._u32[l] : n;
+    }
+    return spu_fnms(h, x, s);
+}
+static void late_forward(spu_context* ctx)
+{
+    uint8_t* ls = ctx->ls;
+    u128* const g = ctx->gpr;
+    const uint32_t left = g[86]._u32[0] - g[79]._u32[0];   /* passes to go, this one included */
+    if (left < 2 || left > 0x10000u || !late_masks_ok(ctx)) return;
+    if ((g[82]._u32[0] | g[66]._u32[0] | g[65]._u32[0] | g[64]._u32[0]) & 3u) return;
+    if ((g[63]._u32[0] | g[67]._u32[0]) & 15u) return;
+    const u128 h = g[61], k68 = g[68], k69 = g[69], k70 = g[70], k91 = g[91];
+    late_stage st[4] = {
+        { g[25], g[33], g[82]._u32[0], g[83], g[89] },
+        { g[62], g[76], g[66]._u32[0], g[84], g[87] },
+        { g[23], g[77], g[65]._u32[0], g[85], g[88] },
+        { g[18], g[78], g[64]._u32[0], g[90], g[81] },
+    };
+    u128 io = g[63], src = g[67], cnt = g[79];
+    for (uint32_t n = left - 1; n > 0; n--) {
+        const uint32_t o = io._u32[0], q = src._u32[0];
+        u128 x = lanes4(rd32(ls, o), rd32(ls, o + 4), rd32(ls, o + 8), rd32(ls, o + 12));
+        for (int k = 0; k < 4; k++) x = late_stage_run(ls, &st[k], x, h, k68, k69, k70);
+        const u128 add = lanes4(rd32(ls, q), rd32(ls, q + 4), rd32(ls, q + 8), rd32(ls, q + 12));
+        const u128 y = spu_fma(x, k91, add);
+        for (int l = 0; l < 4; l++) wr32(ls, o + 4u * l, y._u32[l]);
+        for (int l = 0; l < 4; l++) { io._u32[l] += 16; src._u32[l] += 16; cnt._u32[l] += 1; }
+    }
+    g[25] = st[0].idx; g[33] = st[0].prev;
+    g[62] = st[1].idx; g[76] = st[1].prev;
+    g[23] = st[2].idx; g[77] = st[2].prev;
+    g[18] = st[3].idx; g[78] = st[3].prev;
+    g[63] = io; g[67] = src; g[79] = cnt;
+}
+
+void spu_ovl_msdsp_37000_spu_func_00038940(spu_context* ctx);
+static int late_on(void)
+{
+    static int on = -1;
+    if (on < 0) { const char* e = getenv("DOD3_MSDSP_LATE"); on = !(e && e[0] == '0'); }
+    return on;
+}
+int dod3_msdsp_late_hook(spu_context* ctx)
+{
+    if (t_mode == 2 || !msdsp_on() || !late_on()) return 0;
+    if (t_mode == 0 && msdsp_checking()) return check(ctx, spu_ovl_msdsp_37000_spu_func_00038940, 0x38CF0u);
+    late_forward(ctx);
+    return 0;   /* the lifted body runs the last pass */
+}

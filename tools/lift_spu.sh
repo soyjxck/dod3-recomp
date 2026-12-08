@@ -95,6 +95,7 @@ EXTRA="$EXTRA --native-hook spu_ovl_msdsp_37000=0x39350:dod3_msdsp_biquad_a_hook
 EXTRA="$EXTRA --native-hook spu_ovl_msdsp_37000=0x39630:dod3_msdsp_biquad_b_hook"
 EXTRA="$EXTRA --native-hook spu_ovl_msdsp_37000=0x37C38:dod3_msdsp_reverb_hook"
 EXTRA="$EXTRA --native-hook spu_ovl_msdsp_37000=0x37218:dod3_msdsp_filter2_hook"
+EXTRA="$EXTRA --native-hook spu_ovl_msdsp_37000=0x38940:dod3_msdsp_late_hook"
 # The MP3 decoder, natively (src/apu/mp3_native.c): the stand-in
 # flashMP3.pic's entry, and the console decoder's decodeFrame when it is
 # lifted (DOD3_FW_MP3=1).
