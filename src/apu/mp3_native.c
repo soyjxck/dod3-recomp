@@ -247,18 +247,45 @@ static int return_to_caller(spu_context* ctx, uint32_t r3)
     return 1;
 }
 
+/* The stream's state while a frame is decoded, and the frame's result: one of
+ * each per thread, since SPU threads decode streams at the same time. On the
+ * Switch they are a block of the heap per thread rather than 13.8 KB of
+ * thread-locals: in Ryujinx 1.4.4 the title ended every time the decoder
+ * worked on them in thread-local storage (the emulator overflowing its own
+ * stack while it reported an unmapped read of a texture descriptor by the
+ * GPU), and never when the same work was done in a heap block or in static
+ * storage, or when the result was only copied into thread-local storage
+ * afterwards. Why is not known; the frames, the state and the results are the
+ * same either way, and the same as on a computer. */
+typedef struct {
+    dod3_mp3 d;
+    result_t r;
+} decode_buf;
+
+static decode_buf* decode_buffers(void)
+{
+#if defined(__SWITCH__)
+    static _Thread_local decode_buf* t_buf;
+    static decode_buf s_spare;   /* if the heap has none to give: never seen */
+    if (!t_buf) t_buf = (decode_buf*)calloc(1, sizeof *t_buf);
+    return t_buf ? t_buf : &s_spare;
+#else
+    static _Thread_local decode_buf t_buf;
+    return &t_buf;
+#endif
+}
+
 static int decode_native(spu_context* ctx, const args_t* a)
 {
     uint8_t* ls = ctx->ls;
     dod3_mp3_info info;
     const int nch = dod3_mp3_frame_bytes(ls + a->in, &info) ? info.channels : 1;
-    static _Thread_local dod3_mp3 d;
-    static _Thread_local result_t r;
-    state_load(ls, a, nch, &d);
-    decode_frame(ls, a, &d, &r);
-    if (r.samples) state_save(ls, a, r.nch, &d);
-    write_result(ls, a, &r);
-    return return_to_caller(ctx, r.ret);
+    decode_buf* b = decode_buffers();
+    state_load(ls, a, nch, &b->d);
+    decode_frame(ls, a, &b->d, &b->r);
+    if (b->r.samples) state_save(ls, a, b->r.nch, &b->d);
+    write_result(ls, a, &b->r);
+    return return_to_caller(ctx, b->r.ret);
 }
 
 /* ---- the lifted decoder ----------------------------------------------------- */
