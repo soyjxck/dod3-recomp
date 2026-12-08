@@ -9,13 +9,15 @@ how it is built, and what has and has not been run.
 The console builds are work in progress. From 0.7.3 a release has a
 PlayStation 5 download, `dod3-recomp-<version>-ps5.zip`: the title's folder,
 `PPSA93100`, built with the native bodies; [PLAYING.md](PLAYING.md#playstation-5-homebrew)
-is how a player installs it. A PlayStation 4 build and a Nintendo Switch
-build are on development branches of their own and are not described here.
+is how a player installs it. The PlayStation 4 build is described on the
+branch it is on ([below](#playstation-4)); a Nintendo Switch build is on a
+development branch of its own.
 
 | Console | `PS3RECOMP_CONSOLE` | State |
 | --- | --- | --- |
 | a console's rules on Linux | `hosttest` | builds and runs: see [State](#state) |
 | PlayStation 5 (homebrew) | `ps5` | builds and links, as a folder or as one image file with the game in it. The game has run on a console (firmware 13.60) since 2026-12-03, at about 60 frames a second at 1080p; a title with the launcher and the device setup since 2026-12-06: see [State](#state) |
+| PlayStation 4 (homebrew) | `ps4` | builds, links and packages (the port alone; the game in `/data/dod3`); runs under `hosttest` compiled without FMA, as for the console's processor; **not yet run on a console** |
 
 `hosttest` is not a release: it is where the console code paths are run and
 debugged on a computer (memory committed 64 KiB at a time on first touch,
@@ -176,6 +178,13 @@ stack each thread has used; `PAD_FILE` takes button presses
 (`tools/autoplay.sh`) and `PS3RECOMP_FRAME_GRAB` gives frames
 (`docs/DEBUGGING.md`).
 
+`-DDOD3_X86_LEVEL=x86-64-v2` builds it as the NoAVX2 download is built: no
+FMA and no AVX2 anywhere, every lifted `fmadd` a call of the C library's
+`fma()`, the SPU regions as their stubs. That is the PlayStation 4's code
+on a computer (the console's own level, `btver2`, has AMD's SSE4a, which an
+Intel processor does not run). `PS3_CONSOLE_CONTENT_DIR=<folder>` gives the
+title a content folder apart from its data folder, as a PlayStation 4 has.
+
 The launcher and the device setup come first, as on a console. They read the
 console's pad, not the game's: `PS3_CONSOLE_PAD_FILE=<file>` presses it (a
 line with a mask of the same buttons, `echo 0x4000 > file` for Cross; the
@@ -240,6 +249,108 @@ that of any native bodies it was built with included: with `DOD3_DECOMP=ON`
 that is the `decomp/` submodule's commit of the public dod3-decomp
 repository, so a title to hand out is built from that commit as it is
 (`THIRD_PARTY_NOTICES.md`, "The PlayStation 5 title").
+
+### PlayStation 4
+
+The toolchain is the one `ps3recomp/docs/PS4.md` describes (ps4-kit on the
+OpenOrbis toolchain, the kit's RADV, glslang built for the console), set up by
+`ps3recomp/tools/ps4/setup.sh`. One script configures, builds two jobs at a
+time, links, checks and packages:
+
+```sh
+RECOMP_DIR=<the lifted code> bash tools/package_ps4.sh build-ps4 dist/ps4
+```
+
+CMake links the program here (the kit's recipe is a CMake one:
+`ps3recomp_ps4_title()` in `CMakeLists.txt`), with the native bodies when the
+`decomp/` submodule is there, as on the other consoles. The script leaves:
+
+| | |
+| --- | --- |
+| `dist/ps4/IV0000-DRAK30001_00-DRAKENGARD3RECOM.pkg` | the package to install: the port alone (`eboot.bin`, its icon and modules, `dod3.default.ini`, the port's shader, the notices) |
+| `dist/ps4/title/` | the same as a folder: what `dod3_console_package` takes as `--title` |
+| `build-ps4/dod3` | the linked program, for a crash log's addresses |
+
+- **The processor.** The lifted code is compiled for the console's processor
+  as its toolchain names it (Jaguar, `-march=btver2`: no AVX2, no FMA, no
+  BMI2). A PowerPC `fmadd` is therefore a call of the C library's `fma()`,
+  exact and slow (ps3recomp's `docs/PS4.md` has what it costs), the SPU code
+  is built without `-mfma`, and the SPU regions are their stubs, as in the
+  NoAVX2 download. After the link the script checks the program for any
+  instruction the console's processor lacks
+  (`ps3recomp/tools/ps4/check_isa.sh`) and stops if there is one, and
+  refuses firmware code as `tools/package_ps5.sh` does.
+- **Flexible memory.** The program's image is loaded into the title's
+  flexible memory, as on a PlayStation 5, where a game-sized one left too
+  little for the display to open. The title writes what is left at the start
+  to its log (`flexible memory left at the start`).
+  `DOD3_PS4_FLEXIBLE_MB=<MiB>` asks the console for a size of its own (the
+  program's memory parameter, as a retail game asks); no value has been
+  tried on a console.
+- **Two folders.** The package is mounted read-only at `/app0` (the
+  content); the title writes to `/data/dod3/` (the data), which FTP reaches
+  and which a new package leaves alone: `dod3.ini` (made from the package's
+  `dod3.default.ini` at the first start), the log `dod3.log`, the saves
+  under `gamedata/`, the caches, and after a crash the kit's `crash.log`.
+- **The game is in `/data/dod3` too.** When the package has no game in it,
+  the title takes the data folder as the game's folder
+  (`dod3_console_game_dir()` in `src/os/console/setup_console.cpp`): the
+  launcher, the device setup and the game all read it there. So the game
+  gets to the console in one of three ways:
+  1. copied by FTP, once: `dod3_console_package ps4-folder --title
+     dist/ps4/title --game <the folder holding game and elf> --out <folder>`
+     writes `<folder>/dod3` with the game's files alone (`game/`, `elf/`;
+     no `BLES00000DATA`, no cache, no mods, no saves), hard links where the
+     drive allows and copies elsewhere, and reads it back; that folder goes
+     to `/data/` on the console;
+  2. installed on the console by the [device setup](#the-device-setup), which
+     opens by itself while there is no game: its install folder is
+     `/data/dod3/install`;
+  3. packed into the package with the port: `dod3_console_package ps4`
+     (below). That package is the game's size (32 GB with the DLC), and an
+     update of the port is then that package again.
+
+  In the first two ways a new version of the port is a new package of a few
+  hundred MB, installed over the old one: it never holds a `dod3.ini` or
+  saves (the script refuses to make one that does), so the game, the
+  settings and the saves in `/data/dod3` stay as they are. Both kinds of
+  package have the same content id, so either installs over the other.
+
+To install a package: GoldHEN's package installer (Debug Settings, Package
+Installer), from a USB drive formatted exFAT (FAT32 holds no file over
+4 GiB) or, from GoldHEN 2.3 on, from `/data/pkg` on the console's own
+drive. Nothing has been installed on a console yet;
+`ps3recomp/docs/PS4.md` has what is known of a PlayStation 5 running such a
+package (if `/data` cannot be written there, a package built with
+`DOD3_PS4_DOWNLOAD_MB` gives the title a `/download0` that it then uses; the
+game would then have to be in the package).
+
+A title links start-up code and stubs from the OpenOrbis toolchain
+(GPL-3.0); what was said of a PlayStation 5 title applies.
+
+#### One package with the game in it
+
+```sh
+dod3_console_package ps4 --title dist/ps4/title --game <the folder holding game and elf> --out <folder>
+```
+
+`src/install/package_ps4.cpp` lists the title's files and the game's, writes
+the package's `param.sfo` and its project (every file by its path in the
+package and the file on disk it is read from), has PkgTool write
+`DRAK30001.pkg`, and reads it back. PkgTool is LibOrbisPkg's, a program of
+its own (LGPL-3.0) that `ps3recomp/tools/ps4/build-pkgtool.sh` builds; the
+installer finds it beside itself, in `pkgtool/` there, or where
+`DOD3_PKGTOOL` says. Nothing is staged: the package is the only large thing
+written (31.67 GB from a game with the DLC, written in 5 min 24 s and read
+back in 108 s on the computer it was tried on, 2026-12-04). PkgTool maps the
+whole package into memory: on Windows the installer holds its working set
+to 1 GiB and pauses it while the computer has under 2 GiB free; on a Windows
+drive seen from WSL the tool fails. Past 8,190 files the package's table of
+paths takes more than one block, which the tool built here writes as it
+writes every other file: which form a console expects is not known, so if a
+title with the game in its package starts and finds no game, that is the
+first thing to look at. `tools/package_ps4_test.sh` runs all of it on
+made-up data.
 
 ## The game on the console
 
@@ -653,5 +764,27 @@ a copy in the process's memory, and a few small buffers. Its `[overlay]`
 lines in the log give the textures' size whenever it changes and, on a
 console, the memory left. None of it has run on a console or in an emulator
 yet.
+
+**PlayStation 4** (2026-12-08, 0.8.0's code with the native bodies;
+nothing installed on a console):
+
+- The title builds (all fourteen lifted units for a Jaguar, two jobs at a
+  time, 37 minutes with the SPU code and the native bodies), links and is
+  packaged: `eboot.bin` 393 MB, passing the kit's segment check and reading
+  back out of its package unchanged; the package 395 MB. The program's
+  image is 418 MiB in memory (335 MiB of code). `check_isa.sh`: no FMA,
+  AVX2, BMI2, AVX-512 or XOP instruction among its 71.6 million; 95 of
+  SSE4a, which the console has.
+- Under `hosttest` built without FMA (`x86-64-v2`), the content folder a
+  stand-in for the package (the port's files alone) and the data folder one
+  for `/data/dod3` with the game in it: the first start made `dod3.ini` from
+  `dod3.default.ini`, the launcher opened on the game in the data folder,
+  Play started it, and a new game reached the first battle (63 s after the
+  start) and was played in it until Zero fell, six minutes in all, with the
+  SPU regions off (`PS3_SPU_REGIONS=0`), as on the console; 6 to 9 frames a
+  second on the software driver. Nothing was written under the content
+  folder. With no game in either folder, the device setup opened with its
+  install folder in the data folder.
+- What software FMA costs there: `ps3recomp/docs/PS4.md`.
 
 Not on a console yet: the launcher's updates.
