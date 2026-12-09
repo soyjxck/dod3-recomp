@@ -38,6 +38,13 @@ toolchain file sets it) and in the sources by `PS3RECOMP_HOST_CONSOLE`:
   game can also be installed on a computer and copied over.
 - **The renderer** is the runtime's draw engine over Vulkan, its console
   variant: the console's display in one of its modes instead of a window.
+  Its upscaling is the launcher's Upscaling and Upscaling Quality (Settings >
+  Display), as on Linux: FSR 3.1 or the built-in one, the scene drawn
+  smaller than the Resolution (at 3840x2160, Quality draws it at
+  2560x1440) and the interface at the Resolution itself. On a console FSR's
+  pyramid passes run without subgroup operations, and a surface's own
+  motion is off unless `RSX_OBJECT_MOTION=1` (flexible memory;
+  `ps3recomp/docs/PS5.md`). Not run on a console yet.
 - **Guest memory** is reserved as address space and committed on first touch
   by the handler the Windows build has (`vm_commit_veh` in `src/main.cpp`): on
   a console the runtime's `VirtualAlloc` and `VirtualQuery` are a real reserve

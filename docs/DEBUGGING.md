@@ -191,6 +191,13 @@ run before as `dod3.before.log` ([CONSOLES.md](CONSOLES.md)).
   screen or a fade, as the first releases with frame generation did
   (TECHNICAL.md, frame generation). The log's `[upscaler]` lines name the
   library in use, with its version and sizes, and say why one was refused.
+  The Vulkan renderer (Linux, Android, the consoles, `RSX_BACKEND=vulkan`)
+  takes the same `RSX_TEMPORAL_SHOW=motion`, `RSX_TEMPORAL_LOG`,
+  `RSX_JITTER`, `RSX_MIP_BIAS`, `RSX_OBJECT_MOTION` and sharpening
+  switches; its FSR 3.1 has `RSX_FSR3_DEBUG=1` (the SDK's checks of what it
+  is given, in the log), `RSX_FSR3_VIEW=1` (FSR's own debug view),
+  `RSX_FSR3_WAVE=0|1` and `RSX_FSR3_FP16=0`; its log's `fsr3:` lines say
+  the context's sizes and memory, and why FSR stopped.
 - `DOD3_PERF_OVERLAY=fps|full`: the frame-rate read-out players have
   (PLAYING.md), drawn by the host overlay (`src/ui/overlay.cpp`).
 - `DOD3_VULKAN_LAYER=0`: over the Vulkan engine (Linux, Android, the

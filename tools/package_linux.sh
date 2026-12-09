@@ -105,6 +105,10 @@ cp src/res/icons/LICENSE-octicons.txt "$out/LICENSE-octicons.txt"
 cp third_party/rl_achievements/LICENSE "$out/LICENSE-recomp-achievements.txt"
 cp third_party/rl_achievements/sdk/third_party/rcheevos/LICENSE "$out/LICENSE-rcheevos.txt"
 cp third_party/rl_achievements/sdk/third_party/cjson/LICENSE "$out/LICENSE-cjson.txt"
+# FSR 3.1, compiled into the Vulkan renderer (THIRD_PARTY_NOTICES.md)
+cp ps3recomp/third_party/fidelityfx_vk/LICENSE.txt "$out/LICENSE-fidelityfx-sdk-1.1.4.txt"
+cp ps3recomp/third_party/fidelityfx_vk/LICENSE-TotK-Recomp.txt "$out/LICENSE-totk-recomp.txt"
+cp ps3recomp/third_party/fidelityfx_vk/LICENSE-SavageWindRecomp.txt "$out/LICENSE-savagewind-recomp.txt"
 # glslang and SPIRV-Tools (the Vulkan renderer's shader translation) are
 # linked into dod3 from the build system's packages (Debian/Ubuntu
 # glslang-dev, spirv-tools): their copyright files, and the Apache License

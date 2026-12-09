@@ -171,8 +171,23 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                      .label = TR_NOOP("Upscaling"),
                      .desc = TR_NOOP("Draws the scene smaller and rebuilds it at the Resolution. The interface stays sharp."),
                      .choices = { { nullptr, TR_NOOP("Off") }, { "metalfx", "MetalFX" } } });
+#elif defined(PS3RECOMP_VULKAN_ENGINE_SDL) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
+    /* The Vulkan renderer's (Linux, Android, the consoles: the toolkit's
+     * rsx_vulkan_upscale.inc): AMD's FSR 3.1 where the build has it compiled
+     * in (PS3RECOMP_VK_FSR3), and the renderer's own. */
+    {
+        Dod3RowSpec r{ .key = "RSX_UPSCALE",
+                       .label = TR_NOOP("Upscaling"),
+                       .desc = TR_NOOP("Draws the scene smaller and rebuilds it at the Resolution. The interface stays sharp."),
+                       .choices = { { nullptr, TR_NOOP("Off") } } };
+#ifdef PS3RECOMP_VK_FSR3
+        r.choices.push_back({ "fsr3", "FSR" });
 #endif
-#if defined(_WIN32) || defined(__APPLE__)
+        r.choices.push_back({ "taa", TR_NOOP("Built-in") });
+        rows.push_back(r);
+    }
+#endif
+#if defined(_WIN32) || defined(__APPLE__) || defined(PS3RECOMP_VULKAN_ENGINE_SDL) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
     rows.push_back({ .key = "RSX_UPSCALE_QUALITY",
                      .label = TR_NOOP("Upscaling Quality"),
                      .desc = TR_NOOP("How much smaller the scene is drawn. Native keeps its size and only smooths edges."),

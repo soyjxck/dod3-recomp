@@ -142,6 +142,10 @@ fi
 cp LICENSE "$app/LICENSE.txt"
 cp THIRD_PARTY_NOTICES.md "$app/THIRD_PARTY_NOTICES.md"
 cp ps3recomp/LICENSE "$app/LICENSE-ps3recomp.txt"
+# FSR 3.1, compiled into the Vulkan renderer (THIRD_PARTY_NOTICES.md)
+cp ps3recomp/third_party/fidelityfx_vk/LICENSE.txt "$app/LICENSE-fidelityfx-sdk-1.1.4.txt"
+cp ps3recomp/third_party/fidelityfx_vk/LICENSE-TotK-Recomp.txt "$app/LICENSE-totk-recomp.txt"
+cp ps3recomp/third_party/fidelityfx_vk/LICENSE-SavageWindRecomp.txt "$app/LICENSE-savagewind-recomp.txt"
 # the GPL's text, from the PS5_Vulkan checkout the title was linked with
 # (THIRD_PARTY_NOTICES.md, "The PlayStation 5 title")
 gpl="${PS5_VULKAN_DIR:?set PS5_VULKAN_DIR to a PS5_Vulkan checkout}/LICENSE"

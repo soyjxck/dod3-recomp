@@ -119,6 +119,10 @@ sed 's/\r$//; s/$/\r/' third_party/rl_achievements/LICENSE > "$out/LICENSE-recom
 sed 's/\r$//; s/$/\r/' third_party/rl_achievements/sdk/third_party/rcheevos/LICENSE > "$out/LICENSE-rcheevos.txt"
 sed 's/\r$//; s/$/\r/' third_party/rl_achievements/sdk/third_party/cjson/LICENSE > "$out/LICENSE-cjson.txt"
 sed 's/\r$//; s/$/\r/' ps3recomp/third_party/fsr1/LICENSE.txt > "$out/LICENSE-fidelityfx-fsr.txt"
+# FSR 3.1 in the Vulkan renderer (RSX_BACKEND=vulkan; THIRD_PARTY_NOTICES.md)
+sed 's/\r$//; s/$/\r/' ps3recomp/third_party/fidelityfx_vk/LICENSE.txt > "$out/LICENSE-fidelityfx-sdk-1.1.4.txt"
+sed 's/\r$//; s/$/\r/' ps3recomp/third_party/fidelityfx_vk/LICENSE-TotK-Recomp.txt > "$out/LICENSE-totk-recomp.txt"
+sed 's/\r$//; s/$/\r/' ps3recomp/third_party/fidelityfx_vk/LICENSE-SavageWindRecomp.txt > "$out/LICENSE-savagewind-recomp.txt"
 # The upscalers' and frame generation's libraries (docs/PLAYING.md, Upscaling):
 # the vendors' own files, unmodified, loaded from beside the executable if
 # they are there. Taken from the build folder, or DOD3_UPSCALER_DLLS=<folder>:
