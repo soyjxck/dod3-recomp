@@ -722,3 +722,129 @@ int dod3_msdsp_fir3_hook(spu_context* ctx)
     fir3_forward(ctx);
     return 0;
 }
+
+/* 0x377D0: an eight-tap filter over a ring of past input, a quadword a pass (the count in r30 +1 a pass up to r43).
+ * Each pass stores the input quadword at r19 into the ring (base r18, slot r28), then reads eight earlier slots: the
+ * lanes of r33 and of r32, each +1 a pass and back to 0 past its lane of r64. A tap is that slot's quadword spliced
+ * with the one the same tap read last pass (shufb with the mask at r61, r49, r47, r51 for r33's lanes; r56, r46, r45,
+ * r50 for r32's -- read from local store every pass, as the plugin does), and
+ *     v = (((((((T0*k60 + T1*k59) + T2*k58) + T3*k57) + T4*k55) + T5*k54) + T6*k53) + T7*k52) * k44
+ *     at r20:  v*k62 + [r20]*k63          at r19:  v*k65
+ * r19 and r20 then move on 16. The ring slot r28 and a second index r42 step by one and wrap modulo r21 (3000)
+ * through the compiler's shift-and-subtract signed remainder, which works on the whole quadword (its bit and its
+ * divisor shift right across lanes) and loops as long as lane 0 needs; ring_mod is that routine on the same
+ * vectors, so every lane comes out as the lifted loop's. The arithmetic is the SPU helpers'. Every pass but the
+ * last, its reads and writes in the lifted order; the lifted body runs the last one and sets the temporaries. */
+static inline u128 ring_mod(u128 v, u128 d)   /* v mod d, the sign of v, as the plugin's loop computes it */
+{
+    const u128 v_pos = spu_cgti(v, -1), d_pos = spu_cgti(d, -1);
+    const u128 av = spu_selb(spu_sfi(v, 0), v, v_pos), ad = spu_selb(spu_sfi(d, 0), d, d_pos);
+    const u128 sh = spu_sf(spu_clz(av), spu_clz(ad));   /* clz(|d|) - clz(|v|) */
+    u128 bit = spu_shl(lanes4(1, 1, 1, 1), sh), dd = spu_shl(ad, sh), rem = av;
+    do {
+        bit = spu_rotqmbii(bit, -1);
+        const u128 over = spu_clgt(dd, rem);
+        rem = spu_selb(spu_sf(dd, rem), rem, over);
+        dd = spu_rotqmbii(dd, -1);
+    } while (bit._u32[0]);
+    return spu_selb(spu_sfi(rem, 0), rem, v_pos);
+}
+/* One pass's arithmetic from its eight taps and the quadword at r20: the value for r20 and the one for r19. */
+#if MSD_RZ
+/* In the host's arithmetic, the range checked once over the pass: the chain's intermediate zeros can only be -0 where
+ * the SPU's are +0, which changes no result but a zero, and the two results stored are made +0 there. 0 when any value
+ * is at FLT_MAX or beyond: the pass is then done again with the exact helpers. */
+static inline int ring8_math_rz(const u128 tap[8], const u128 k[8], u128 k44, u128 k62, u128 k63, u128 k65, u128 y,
+                                u128* o20, u128* o19)
+{
+#define V(x) _mm_castsi128_ps(v_in(x))
+#define I(x) rz_k(_mm_castps_si128(x))
+    v4 acc = I(_mm_mul_ps(V(tap[0]), V(k[0])));
+    v4 hi = _mm_add_epi32(acc, acc);   /* the largest magnitude, doubled: the sign shifted out */
+    for (int t = 1; t < 8; t++) {
+        acc = I(_mm_fmadd_ps(V(tap[t]), V(k[t]), _mm_castsi128_ps(acc)));
+        hi = _mm_max_epu32(hi, _mm_add_epi32(acc, acc));
+    }
+    const v4 v = I(_mm_mul_ps(_mm_castsi128_ps(acc), V(k44)));
+    const v4 yk = I(_mm_mul_ps(V(y), V(k63)));
+    const v4 a = I(_mm_fmadd_ps(_mm_castsi128_ps(v), V(k62), _mm_castsi128_ps(yk)));
+    const v4 b = I(_mm_mul_ps(_mm_castsi128_ps(v), V(k65)));
+#undef V
+#undef I
+    hi = _mm_max_epu32(hi, _mm_max_epu32(_mm_add_epi32(v, v), _mm_add_epi32(yk, yk)));
+    hi = _mm_max_epu32(hi, _mm_max_epu32(_mm_add_epi32(a, a), _mm_add_epi32(b, b)));
+    const v4 two = _mm_set1_epi32((int)0xFEFFFFFEu);
+    if (_mm_movemask_ps(_mm_castsi128_ps(_mm_cmpeq_epi32(_mm_max_epu32(hi, two), hi)))) return 0;
+    *o20 = v_out(rz_canon(a));
+    *o19 = v_out(rz_canon(b));
+    return 1;
+}
+#endif
+/* One pass's arithmetic from its eight taps and the quadword at r20: the value for r20 and the one for r19. */
+static inline void ring8_math(const u128 tap[8], const u128 k[8], u128 k44, u128 k62, u128 k63, u128 k65, u128 y,
+                              u128* o20, u128* o19, uint32_t csr)
+{
+#if MSD_RZ
+    if (__builtin_expect(ring8_math_rz(tap, k, k44, k62, k63, k65, y, o20, o19), 1)) return;
+#endif
+    u128 x = hfm(tap[0], k[0], csr);
+    for (int t = 1; t < 8; t++) x = hfma(tap[t], k[t], x, csr);
+    const u128 v = hfm(x, k44, csr);
+    *o20 = hfma(v, k62, hfm(y, k63, csr), csr);
+    *o19 = hfm(v, k65, csr);
+}
+static void ring8_forward(spu_context* ctx)
+{
+    u128* const g = ctx->gpr;
+    const uint32_t passes = g[43]._u32[0] - g[30]._u32[0];   /* this one included */
+    if (passes < 2 || passes > 0x10000u || !g[21]._u32[0]) return;
+    const uint32_t ring = g[18]._u32[0];
+    const uint32_t mask_at[8] = { g[61]._u32[0], g[49]._u32[0], g[47]._u32[0], g[51]._u32[0],
+                                  g[56]._u32[0], g[46]._u32[0], g[45]._u32[0], g[50]._u32[0] };
+    const u128 k[8] = { g[60], g[59], g[58], g[57], g[55], g[54], g[53], g[52] };
+    const u128 k44 = g[44], k62 = g[62], k63 = g[63], k65 = g[65], lim = g[64], div = g[21];
+    /* the previous pass's taps, in tap order */
+    u128 prev[8] = { g[40], g[37], g[38], g[41], g[39], g[36], g[35], g[34] };
+    u128 ia = g[33], ib = g[32], slot = g[28], idx2 = g[42], cnt = g[30], in = g[19], out = g[20];
+    const u128 one = lanes4(1, 1, 1, 1);
+    const uint32_t csr = rz_begin();
+    for (uint32_t n = passes - 1; n > 0; n--) {
+        ia = step_wrap(ia, lim);
+        ib = step_wrap(ib, lim);
+        spu_ls_write128(ctx, (slot._u32[0] << 4) + ring, spu_ls_read128(ctx, in._u32[0]));
+        const uint32_t at[8] = { ia._u32[0], ia._u32[1], ia._u32[2], ia._u32[3],
+                                 ib._u32[0], ib._u32[1], ib._u32[2], ib._u32[3] };
+        u128 tap[8];
+        for (int t = 0; t < 8; t++) {
+            const u128 cur = spu_ls_read128(ctx, (at[t] << 4) + ring);
+            tap[t] = spu_shufb(prev[t], cur, spu_ls_read128(ctx, mask_at[t]));
+            prev[t] = cur;
+        }
+        u128 o20, o19;
+        ring8_math(tap, k, k44, k62, k63, k65, spu_ls_read128(ctx, out._u32[0]), &o20, &o19, csr);
+        spu_ls_write128(ctx, out._u32[0], o20);
+        spu_ls_write128(ctx, in._u32[0], o19);
+        slot = ring_mod(spu_a(slot, one), div);
+        idx2 = ring_mod(spu_a(idx2, one), div);
+        for (int l = 0; l < 4; l++) { cnt._u32[l] += 1; in._u32[l] += 16; out._u32[l] += 16; }
+    }
+    rz_end(csr);
+    g[40] = prev[0]; g[37] = prev[1]; g[38] = prev[2]; g[41] = prev[3];
+    g[39] = prev[4]; g[36] = prev[5]; g[35] = prev[6]; g[34] = prev[7];
+    g[33] = ia; g[32] = ib; g[28] = slot; g[42] = idx2; g[30] = cnt; g[19] = in; g[20] = out;
+}
+
+static int ring8_on(void)
+{
+    static int on = -1;
+    if (on < 0) { const char* e = getenv("DOD3_MSDSP_RING8"); on = !(e && e[0] == '0'); }
+    return on;
+}
+void spu_ovl_msdsp_37000_spu_func_000377D0(spu_context* ctx);
+int dod3_msdsp_ring8_hook(spu_context* ctx)
+{
+    if (t_mode == 2 || !msdsp_on() || !ring8_on()) return 0;
+    if (t_mode == 0 && msdsp_checking()) return check(ctx, spu_ovl_msdsp_37000_spu_func_000377D0, 0x37A10u);
+    ring8_forward(ctx);
+    return 0;   /* the lifted body runs the last pass */
+}
