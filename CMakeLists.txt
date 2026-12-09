@@ -894,8 +894,10 @@ if(SPU_SOURCES)
         # The compiled functions run with the rounding mode changed: with
         # -frounding-math nothing is folded or moved across the change. They
         # ask the processor for AVX2 and FMA before they run. On arm64 (Apple,
-        # Android) they are built in NEON (spu_region_neon.h, SPU_REGIONS_NEON):
-        # FPCR's rounding toward zero and flush to zero for MXCSR's.
+        # Android, the Switch) they are built in NEON (spu_region_neon.h,
+        # SPU_REGIONS_NEON): FPCR's rounding toward zero and flush to zero for
+        # MXCSR's. Not in the Switch emulator's build (its SPU helpers are
+        # plain C); PS3_SPU_REGIONS=0 turns them off in a run.
         if(SPU_REGIONS AND DOD3_NOAVX2)
             set_source_files_properties(${SPU_REGIONS} PROPERTIES
                 COMPILE_DEFINITIONS "SPU_USE_DISPATCH_MT;PS3RECOMP_NO_SPU_REGIONS")
@@ -912,6 +914,9 @@ if(SPU_SOURCES)
                 "-O2;-g0;-fno-stack-protector;-frounding-math;-ffp-contract=off")
             set_property(SOURCE ${SPU_REGIONS} APPEND PROPERTY COMPILE_DEFINITIONS SPU_REGIONS_NEON)
         elseif(SPU_REGIONS AND APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64")
+            set_source_files_properties(${SPU_REGIONS} PROPERTIES COMPILE_OPTIONS "-O2;-frounding-math;-ffp-contract=off")
+            set_property(SOURCE ${SPU_REGIONS} APPEND PROPERTY COMPILE_DEFINITIONS SPU_REGIONS_NEON)
+        elseif(SPU_REGIONS AND PS3RECOMP_CONSOLE STREQUAL "switch" AND NOT DOD3_SWITCH_EMULATOR)
             set_source_files_properties(${SPU_REGIONS} PROPERTIES COMPILE_OPTIONS "-O2;-frounding-math;-ffp-contract=off")
             set_property(SOURCE ${SPU_REGIONS} APPEND PROPERTY COMPILE_DEFINITIONS SPU_REGIONS_NEON)
         endif()
