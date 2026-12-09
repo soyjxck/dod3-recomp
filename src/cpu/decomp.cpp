@@ -57,7 +57,7 @@ extern "C" uint8_t* vm_base;
 #include <xmmintrin.h>
 #endif
 
-enum { kMaxFns = 1024 };
+enum { kMaxFns = DECOMP_MAX_FNS };   /* decomp.h: the hooks assert their index is below it */
 extern "C" unsigned char g_decomp_mode[kMaxFns];
 unsigned char g_decomp_mode[kMaxFns];
 

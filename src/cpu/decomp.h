@@ -138,6 +138,11 @@ struct DecompFn {
 /* Generated beside the native bodies: the table and its length. */
 extern const DecompFn g_decomp_fns[];
 extern const int g_decomp_count;
+/* The hooked functions the mode table and the statistics hold. The hooks
+ * index g_decomp_mode with their generated index unchecked, so a table that
+ * outgrew this read (and in check mode wrote) past the arrays: the static
+ * assertions below make it a build error instead. */
+enum { DECOMP_MAX_FNS = 2048 };
 extern "C" unsigned char g_decomp_mode[];   /* DECOMP_*, by index */
 
 void dod3_decomp_slow(int index, ppu_context* ctx);
@@ -147,6 +152,7 @@ void dod3_decomp_ab(int on);                /* DOD3_AB=decomp: the chosen bodies
 #define DECOMP_HOOK(index, hook, native)                                         \
     void hook(ppu_context* ctx)                                                  \
     {                                                                            \
+        static_assert((index) < DECOMP_MAX_FNS, "raise DECOMP_MAX_FNS");         \
         if (__builtin_expect(g_decomp_mode[index] == DECOMP_NATIVE, 1)) {        \
             native(ctx);                                                         \
             return;                                                              \
@@ -157,6 +163,7 @@ void dod3_decomp_ab(int on);                /* DOD3_AB=decomp: the chosen bodies
 #define DECOMP_HOOK_LIFTED(index, hook, lifted)                                  \
     void hook(ppu_context* ctx)                                                  \
     {                                                                            \
+        static_assert((index) < DECOMP_MAX_FNS, "raise DECOMP_MAX_FNS");         \
         if (__builtin_expect(g_decomp_mode[index] == DECOMP_LIFTED, 1)) {        \
             lifted(ctx);                                                         \
             return;                                                              \
