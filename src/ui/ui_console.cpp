@@ -120,6 +120,13 @@ bool check(VkResult r, const char* what)
     return false;
 }
 
+#if defined(__SWITCH__)
+/* Before a swap chain on the display is destroyed, with the GPU idle: the
+ * window lets go of its buffers first (ps3recomp runtime/platform/switch/
+ * switch_display.c says why). */
+extern "C" void ps3_switch_window_release(void);
+#endif
+
 void destroy_all()
 {
     if (g.device) g.vkDeviceWaitIdle(g.device);
@@ -131,6 +138,11 @@ void destroy_all()
         for (VkFramebuffer f : g.framebuffers) g.vkDestroyFramebuffer(g.device, f, nullptr);
         for (VkImageView v : g.views) g.vkDestroyImageView(g.device, v, nullptr);
         if (g.pass) g.vkDestroyRenderPass(g.device, g.pass, nullptr);
+#if defined(__SWITCH__)
+        /* the window lets go of the swap chain's buffers before the driver
+         * frees them (runtime/platform/switch/switch_display.c) */
+        if (g.swapchain) ps3_switch_window_release();
+#endif
         if (g.swapchain) g.vkDestroySwapchainKHR(g.device, g.swapchain, nullptr);
         if (g.done) g.vkDestroyFence(g.device, g.done, nullptr);
         if (g.acquired) g.vkDestroySemaphore(g.device, g.acquired, nullptr);
@@ -567,19 +579,6 @@ void ui_frame_end()
 
 void ui_shutdown()
 {
-#if defined(__SWITCH__)
-    /* On a Switch OLED the game ended a second or two after the launcher's
-     * objects were destroyed, with no crash report: the driver hands its
-     * images to the system's compositor as they are (zero-copy), which may
-     * still show the last of them. Here they are kept (and the GPU waited
-     * for) until the process ends; DOD3_LAUNCHER_KEEP_VK=0 destroys them. */
-    const char* keep = getenv("DOD3_LAUNCHER_KEEP_VK");
-    if (!keep || strcmp(keep, "0") != 0) {
-        if (g.device) g.vkDeviceWaitIdle(g.device);
-        fprintf(stderr, "[launcher] its Vulkan objects are kept (DOD3_LAUNCHER_KEEP_VK=0 destroys them)\n");
-        return;
-    }
-#endif
     destroy_all();
     size_t left = 0, all = 0;
     ps3_console_heap_budget(&left, &all);
