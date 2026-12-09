@@ -53,7 +53,9 @@ run before as `dod3.before.log` ([CONSOLES.md](CONSOLES.md)).
   thread and RenderingThreads at user-interactive QoS, whose timed sleeps
   end at most 1 ms late, against the QoS they started with, up to 5 ms),
   `encfilter` (Metal: a draw sets only the encoder state that changed, not
-  all of it; `RSX_METAL_STATE_FILTER=0` turns it off),
+  all of it; `RSX_METAL_STATE_FILTER=0` turns it off), `vstrim` (Metal:
+  a draw's vertex constants staged only as the rows its program names, and
+  the tail; `RSX_VS_CB_TRIM=0` stages all 512 rows),
   `decomp` (a build with native
   bodies: those `DOD3_DECOMP_AB=<name>[,...]` names, or all, native or
   lifted; [below](#the-native-paths-and-their-checks)), `none` (the

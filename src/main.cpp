@@ -1424,6 +1424,8 @@ static void ab_queryasync(int on) { g_rsx_query_async = on; }
 #ifdef __APPLE__
 extern "C" int g_rsx_metal_state_filter;     /* rsx_metal_backend.m: RSX_METAL_STATE_FILTER */
 static void ab_encfilter(int on) { g_rsx_metal_state_filter = on; }
+extern "C" int g_rsx_vs_cb_trim;             /* rsx_draw_engine.c: RSX_VS_CB_TRIM (Metal stages the rows named) */
+static void ab_vstrim(int on) { g_rsx_vs_cb_trim = on; }
 #endif
 static void ab_none(int) {}
 static const struct {
@@ -1453,7 +1455,7 @@ static const struct {
     { "slack", ab_slack },
 #endif
 #ifdef __APPLE__
-    { "qos", ab_qos },             { "encfilter", ab_encfilter },
+    { "qos", ab_qos },             { "encfilter", ab_encfilter }, { "vstrim", ab_vstrim },
 #endif
 #if defined(_WIN32) || defined(__APPLE__)
     { "aniso", ab_aniso },
