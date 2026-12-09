@@ -888,6 +888,9 @@ if(SPU_SOURCES)
             # would fuse a separate fm and fa into one and round once where
             # the SPU rounds twice.
             set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2;-ffp-contract=off")
+            # The DSP plugin's loops change the rounding mode (FPCR) as the
+            # SPU regions do: nothing folded or moved across the change.
+            set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/apu/msdsp_hooks.c" APPEND PROPERTY COMPILE_OPTIONS "-frounding-math")
         else()
             set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2")
         endif()

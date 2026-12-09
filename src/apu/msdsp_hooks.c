@@ -166,13 +166,13 @@ static inline uint32_t sfa(uint32_t a, uint32_t b)
  * Where any lane's result is FLT_MAX or beyond (an overflow, or an operand the SPU reads as an ordinary number and the
  * host as an infinity or NaN), the exact helper gives that operation. A loop sets the mode before it and puts the
  * thread's own back after it; the exact helpers run under the thread's own. x86-64 with FMA (not the NoAVX2 build),
- * and AArch64 with clang through spu_region_neon.h: the same operations in NEON, MXCSR's mode as FPCR's (RMode toward
- * zero with FZ); elsewhere the helpers above. */
+ * and AArch64 with clang or GCC 12+ through spu_region_neon.h: the same operations in NEON, MXCSR's mode as FPCR's
+ * (RMode toward zero with FZ); elsewhere the helpers above. */
 #if (defined(__x86_64__) || defined(_M_X64)) && defined(__FMA__)
 #include <immintrin.h>
 #define MSD_RZ 1
 #define MSD_VREG "+x"
-#elif defined(__aarch64__) && defined(__clang__) && !defined(SPU_SCALAR_HELPERS)
+#elif defined(__aarch64__) && (defined(__clang__) || __GNUC__ >= 12) && !defined(SPU_SCALAR_HELPERS)
 #include "spu_region_neon.h"
 #define MSD_RZ 1
 #define MSD_VREG "+w"
