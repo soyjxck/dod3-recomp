@@ -25,8 +25,9 @@
  * one, which leaves every register as it always was. The arithmetic is the
  * lifted code's: single-precision multiplies and adds in its order, never
  * fused, with the SPU's rounding (plain C floats had been a few bits off on
- * almost every block): on x86-64 with FMA the host's own under round toward
- * zero, as the SPU regions do, else the SPU helpers (spu_fm/spu_fa).
+ * almost every block): on x86-64 with FMA and on AArch64 (clang) the host's
+ * own under round toward zero, as the SPU regions do, else the SPU helpers
+ * (spu_fm/spu_fa).
  *
  * DOD3_MSDSP_NATIVE=0 turns the hooks off (as does DOD3_SPU_NATIVE=0).
  * DOD3_SPU_NATIVE_CHECK=1 runs each hooked loop from the same state with the
@@ -70,19 +71,31 @@ static int msdsp_checking(void)
     return on;
 }
 
-/* Local store is big-endian; a word at a 4-aligned address. */
+/* Local store is big-endian; a word at a 4-aligned address. One load and a byte swap (spu_context.h's, as its own
+ * accessors do): clang on AArch64 left the byte-by-byte form as four loads, and the biquads make some twenty a sample. */
 static inline uint32_t rd32(const uint8_t* ls, uint32_t a)
 {
     const uint8_t* p = ls + (a & ~3u & SPU_LS_MASK);
+#ifdef SPU_LS_FAST
+    uint32_t w;
+    memcpy(&w, p, 4);
+    return SPU_BSWAP32(w);
+#else
     return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
+#endif
 }
 static inline void wr32(uint8_t* ls, uint32_t a, uint32_t w)
 {
     uint8_t* p = ls + (a & ~3u & SPU_LS_MASK);
+#ifdef SPU_LS_FAST
+    w = SPU_BSWAP32(w);
+    memcpy(p, &w, 4);
+#else
     p[0] = (uint8_t)(w >> 24);
     p[1] = (uint8_t)(w >> 16);
     p[2] = (uint8_t)(w >> 8);
     p[3] = (uint8_t)w;
+#endif
 }
 
 /* One lane of the SPU's own single-precision multiply and add (spu_helpers.h), which round as the SPU does: toward
@@ -152,13 +165,21 @@ static inline uint32_t sfa(uint32_t a, uint32_t b)
  * multiply-add is the SPU's to the bit while the result is in range; a zero comes out +0, as the SPU's always is.
  * Where any lane's result is FLT_MAX or beyond (an overflow, or an operand the SPU reads as an ordinary number and the
  * host as an infinity or NaN), the exact helper gives that operation. A loop sets the mode before it and puts the
- * thread's own back after it; the exact helpers run under the thread's own. x86-64 with FMA (not the NoAVX2 build);
- * elsewhere the helpers above. */
+ * thread's own back after it; the exact helpers run under the thread's own. x86-64 with FMA (not the NoAVX2 build),
+ * and AArch64 with clang through spu_region_neon.h: the same operations in NEON, MXCSR's mode as FPCR's (RMode toward
+ * zero with FZ); elsewhere the helpers above. */
 #if (defined(__x86_64__) || defined(_M_X64)) && defined(__FMA__)
 #include <immintrin.h>
 #define MSD_RZ 1
+#define MSD_VREG "+x"
+#elif defined(__aarch64__) && defined(__clang__) && !defined(SPU_SCALAR_HELPERS)
+#include "spu_region_neon.h"
+#define MSD_RZ 1
+#define MSD_VREG "+w"
+#endif
+#if MSD_RZ
 typedef __m128i v4;
-static inline v4 rz_k(v4 v) { __asm__("" : "+x"(v)); return v; }   /* nothing is folded or moved across the mode */
+static inline v4 rz_k(v4 v) { __asm__("" : MSD_VREG(v)); return v; }   /* nothing is folded or moved across the mode */
 static inline v4 v_in(u128 a) { v4 v; memcpy(&v, &a, 16); return rz_k(v); }
 static inline u128 v_out(v4 v) { u128 a; memcpy(&a, &v, 16); return a; }
 static inline uint32_t rz_begin(void)
@@ -182,38 +203,96 @@ static inline int rz_bad(v4 r)
     return _mm_movemask_ps(_mm_castsi128_ps(_mm_cmpeq_epi32(_mm_max_epu32(m, k), m)));
 }
 static inline v4 rz_canon(v4 r) { return _mm_andnot_si128(_mm_cmpeq_epi32(_mm_add_epi32(r, r), _mm_setzero_si128()), r); }
-#define RZ_OP(name, expr, exact, ...)                                              \
+/* A lane at FLT_MAX or beyond. On x86-64 the thread's own mode goes back for the exact helper, which is cheap there.
+ * An FPCR write is not (~20 ns a pair on an M1, more with work in flight), and the filters' vectors carry lanes the
+ * SPU reads as ordinary numbers and the host as infinities often enough that the two-coefficient filter (0x37218)
+ * spent three times its own time switching: on AArch64 those lanes come from the exact integer forms (spu__*_lane,
+ * which do not depend on the mode, as the SPU regions' do), under the mode as it is, and the others are the host's. */
+#if defined(__aarch64__)
+#define MSD_LANES 1
+#else
+#define MSD_LANES 0
+#endif
+#define RZ_OP(name, expr, exact, lane, ...)                                        \
     static inline u128 name(__VA_ARGS__, uint32_t csr)                              \
     {                                                                               \
         const v4 r = rz_k(_mm_castps_si128(expr));                                  \
-        if (__builtin_expect(!rz_bad(r), 1)) return v_out(rz_canon(r));             \
+        const int m = rz_bad(r);                                                    \
+        if (__builtin_expect(!m, 1)) return v_out(rz_canon(r));                     \
+        if (MSD_LANES) {                                                            \
+            u128 o = v_out(rz_canon(r));                                            \
+            for (int i = 0; i < 4; i++)                                             \
+                if (m >> i & 1) o._u32[i] = lane;                                   \
+            return o;                                                               \
+        }                                                                           \
         rz_end(csr);                                                                \
         const u128 x = exact;                                                       \
         (void)rz_begin();                                                           \
         return x;                                                                   \
     }
 #define F(v) _mm_castsi128_ps(v_in(v))
-RZ_OP(hfm, _mm_mul_ps(F(a), F(b)), spu_fm(a, b), u128 a, u128 b)
-RZ_OP(hfa, _mm_add_ps(F(a), F(b)), spu_fa(a, b), u128 a, u128 b)
-RZ_OP(hfma, _mm_fmadd_ps(F(a), F(b), F(c)), spu_fma(a, b, c), u128 a, u128 b, u128 c)      /* a*b + c */
-RZ_OP(hfnms, _mm_fnmadd_ps(F(a), F(b), F(c)), spu_fnms(a, b, c), u128 a, u128 b, u128 c)   /* c - a*b */
+RZ_OP(hfm, _mm_mul_ps(F(a), F(b)), spu_fm(a, b), spu__fm_lane(a._u32[i], b._u32[i]), u128 a, u128 b)
+RZ_OP(hfa, _mm_add_ps(F(a), F(b)), spu_fa(a, b), spu__fa_lane(a._u32[i], b._u32[i]), u128 a, u128 b)
+RZ_OP(hfma, _mm_fmadd_ps(F(a), F(b), F(c)), spu_fma(a, b, c),                                     /* a*b + c */
+      spu__fma_lane(a._u32[i], b._u32[i], c._u32[i], 0, 0), u128 a, u128 b, u128 c)
+RZ_OP(hfnms, _mm_fnmadd_ps(F(a), F(b), F(c)), spu_fnms(a, b, c),                                  /* c - a*b */
+      spu__fma_lane(a._u32[i], b._u32[i], c._u32[i], 0x80000000u, 0), u128 a, u128 b, u128 c)
 #undef F
 /* the same in registers, for a chain of them */
 static inline v4 vfma(v4 a, v4 b, v4 c, uint32_t csr)
 {
     const v4 r = rz_k(_mm_castps_si128(_mm_fmadd_ps(_mm_castsi128_ps(a), _mm_castsi128_ps(b), _mm_castsi128_ps(c))));
-    if (__builtin_expect(!rz_bad(r), 1)) return rz_canon(r);
+    const int m = rz_bad(r);
+    if (__builtin_expect(!m, 1)) return rz_canon(r);
+    if (MSD_LANES) {
+        const u128 x = v_out(a), y = v_out(b), z = v_out(c);
+        u128 o = v_out(rz_canon(r));
+        for (int i = 0; i < 4; i++)
+            if (m >> i & 1) o._u32[i] = spu__fma_lane(x._u32[i], y._u32[i], z._u32[i], 0, 0);
+        return v_in(o);
+    }
     rz_end(csr);
     const u128 x = spu_fma(v_out(a), v_out(b), v_out(c));
     (void)rz_begin();
     return v_in(x);
 }
-static inline uint32_t hsfm(uint32_t a, uint32_t b, uint32_t csr)
+/* one lane: the host's scalar multiply and add under the mode set */
+#if defined(__aarch64__)
+#define MSD_SCALAR(name, op)                                                        \
+    static inline uint32_t name(uint32_t a, uint32_t b)                             \
+    {                                                                               \
+        float x, y, r;                                                              \
+        memcpy(&x, &a, 4);                                                          \
+        memcpy(&y, &b, 4);                                                          \
+        __asm__("" : "+w"(x), "+w"(y));                                             \
+        r = x op y;                                                                 \
+        __asm__("" : "+w"(r));                                                      \
+        uint32_t w;                                                                 \
+        memcpy(&w, &r, 4);                                                          \
+        return w;                                                                   \
+    }
+MSD_SCALAR(rz_smul, *)
+MSD_SCALAR(rz_sadd, +)
+#undef MSD_SCALAR
+#else
+static inline uint32_t rz_smul(uint32_t a, uint32_t b)
 {
-    const uint32_t w = (uint32_t)_mm_cvtsi128_si32(
+    return (uint32_t)_mm_cvtsi128_si32(
         rz_k(_mm_castps_si128(_mm_mul_ss(_mm_castsi128_ps(rz_k(_mm_cvtsi32_si128((int)a))),
                                          _mm_castsi128_ps(rz_k(_mm_cvtsi32_si128((int)b)))))));
+}
+static inline uint32_t rz_sadd(uint32_t a, uint32_t b)
+{
+    return (uint32_t)_mm_cvtsi128_si32(
+        rz_k(_mm_castps_si128(_mm_add_ss(_mm_castsi128_ps(rz_k(_mm_cvtsi32_si128((int)a))),
+                                         _mm_castsi128_ps(rz_k(_mm_cvtsi32_si128((int)b)))))));
+}
+#endif
+static inline uint32_t hsfm(uint32_t a, uint32_t b, uint32_t csr)
+{
+    const uint32_t w = rz_smul(a, b);
     if (__builtin_expect((uint32_t)(w << 1) < 0xFEFFFFFEu, 1)) return w << 1 ? w : 0;
+    if (MSD_LANES) return spu__fm_lane(a, b);
     rz_end(csr);
     const uint32_t x = sfm(a, b);
     (void)rz_begin();
@@ -221,10 +300,9 @@ static inline uint32_t hsfm(uint32_t a, uint32_t b, uint32_t csr)
 }
 static inline uint32_t hsfa(uint32_t a, uint32_t b, uint32_t csr)
 {
-    const uint32_t w = (uint32_t)_mm_cvtsi128_si32(
-        rz_k(_mm_castps_si128(_mm_add_ss(_mm_castsi128_ps(rz_k(_mm_cvtsi32_si128((int)a))),
-                                         _mm_castsi128_ps(rz_k(_mm_cvtsi32_si128((int)b)))))));
+    const uint32_t w = rz_sadd(a, b);
     if (__builtin_expect((uint32_t)(w << 1) < 0xFEFFFFFEu, 1)) return w << 1 ? w : 0;
+    if (MSD_LANES) return spu__fa_lane(a, b);
     rz_end(csr);
     const uint32_t x = sfa(a, b);
     (void)rz_begin();
