@@ -85,6 +85,7 @@
 #endif
 #ifdef __APPLE__
 #include <mach/mach.h>
+#include <pthread/qos.h>                 /* pthread_set_qos_class_self_np */
 #include <spawn.h>
 extern char** environ;
 extern "C" {   /* src/os/macos/setup_mac.mm */
@@ -536,6 +537,48 @@ static void ab_slack(int on) { s_slack_ns = on ? 1 : 50000; }
 static void slack_apply(void) {}
 #endif
 
+/* macOS: timer coalescing, the same thing larger. A timed sleep may end late
+ * by a share of its length that the thread's QoS sets (sysctl
+ * kern.timer_coalesce_tier*): at the default QoS (latency tier 1) a quarter
+ * of it, up to 5 ms; at user-interactive (tier 0) an eighth, up to 1 ms. The
+ * title's frame limiter (008EDBE8) sleeps for its wait less 2 ms and spins
+ * out the rest, so a sleep more than 2 ms late is a late frame: at the 60 cap
+ * the limiter's ~9.6 ms sleeps came back 3.2 ms late at the median (5.1 at
+ * the 90th percentile; PS3_FTRACE, Ch.5 "One"), and every level ran at
+ * 52-54 fps. The guest's main thread and its RenderingThreads run at
+ * user-interactive QoS. A thread takes it at its next guest sleep: QoS is
+ * the calling thread's to set, as prctl's slack is on Linux. DOD3_AB=qos
+ * switches it against the QoS the thread started with: on an M1 Pro in
+ * "One", 59.8 against 53.6 fps (+6.20 +/- 0.22 over 56 pairs), frames over
+ * 25 ms 0.6 against 13.3 per 1000. */
+#ifdef __APPLE__
+static std::atomic<int> s_qos_ui{ 1 };
+static void qos_apply(void)
+{
+    static thread_local int have = -1;           /* -1: not looked at; 0: not one of ours */
+    static thread_local qos_class_t was = QOS_CLASS_DEFAULT;
+    if (have == 0) return;
+    if (have < 0) {
+        char name[64] = "";
+        pthread_getname_np(pthread_self(), name, sizeof name);
+        if (strcmp(name, "main") != 0 && strncmp(name, "RenderingThread", 15) != 0) {
+            have = 0;
+            return;
+        }
+        was = qos_class_self();
+        if (was == QOS_CLASS_UNSPECIFIED) was = QOS_CLASS_DEFAULT;
+        have = 2;                                /* 2: as it started; 1: user-interactive */
+    }
+    const int want = s_qos_ui.load(std::memory_order_relaxed) ? 1 : 2;
+    if (want == have) return;
+    pthread_set_qos_class_self_np(want == 1 ? QOS_CLASS_USER_INTERACTIVE : was, 0);
+    have = want;
+}
+static void ab_qos(int on) { s_qos_ui = on; }
+#else
+static void qos_apply(void) {}
+#endif
+
 /* DOD3_USLEEP_SITES=1: guest sleeps counted by caller (the guest lr at the
  * usleep, so the return address into whoever called appSleep and friends)
  * and host thread, the top ones printed every 5 s with PPU_WAITPROF's report.
@@ -584,6 +627,7 @@ static void usleep_site_report(double secs)
 static int guest_usleep_hook(uint32_t lr, uint64_t usec)
 {
     slack_apply();
+    qos_apply();
     if (s_usleep_sites < 0) s_usleep_sites = getenv("DOD3_USLEEP_SITES") ? 1 : 0;
     if (s_usleep_sites) usleep_site_note(lr, usec);
     if (s_trace) trace(1, lr, (uint32_t)usec);
@@ -1403,6 +1447,9 @@ static const struct {
 #endif
 #ifdef __linux__
     { "slack", ab_slack },
+#endif
+#ifdef __APPLE__
+    { "qos", ab_qos },
 #endif
 #if defined(_WIN32) || defined(__APPLE__)
     { "aniso", ab_aniso },

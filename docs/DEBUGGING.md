@@ -48,7 +48,11 @@ run before as `dod3.before.log` ([CONSOLES.md](CONSOLES.md)).
   (only the texture units a fragment program samples bound), `earlysubmit`
   (the frame to the GPU every `RSX_SUBMIT_EVERY` records; on Linux's Vulkan
   engine every `RSX_VK_SUBMIT_EVERY`), `slack` (Linux: every thread's timer
-  slack 1 ns against the kernel's 50 us), `rtidle` (the render thread's idle poll backed off to `DOD3_RT_IDLE_US`), `decomp` (a build with native
+  slack 1 ns against the kernel's 50 us), `rtidle` (the render thread's idle
+  poll backed off to `DOD3_RT_IDLE_US`), `qos` (macOS: the guest's main
+  thread and RenderingThreads at user-interactive QoS, whose timed sleeps
+  end at most 1 ms late, against the QoS they started with, up to 5 ms),
+  `decomp` (a build with native
   bodies: those `DOD3_DECOMP_AB=<name>[,...]` names, or all, native or
   lifted; [below](#the-native-paths-and-their-checks)), `none` (the
   control, which must report no difference). `DOD3_AB_FROM=<s>` skips the boot and menus
