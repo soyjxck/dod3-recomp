@@ -1374,6 +1374,8 @@ extern "C" int g_dod3_msdsp_hook;       /* src/apu/msdsp_hooks.c: MultiStream DS
 static void ab_msdsp(int on) { g_dod3_msdsp_hook = on; }
 extern "C" int g_dod3_lzf_memo;
 static void ab_lzfmemo(int on) { g_dod3_lzf_memo = on; }
+extern "C" int g_spu_regions;          /* spu_region.h: the SPU functions compiled whole (spu/<image>/spu_regions.c) */
+static void ab_regions(int on) { g_spu_regions = on; }
 extern "C" int g_eng_vc_watch;   /* rsx_draw_engine.c */
 static void ab_vcwatch(int on) { g_eng_vc_watch = on; }
 #ifdef _WIN32
@@ -1443,7 +1445,7 @@ static const struct {
     { "bufpool", ab_bufpool },
 #endif
     { "kickbusy", ab_kickbusy },   { "rtidle", ab_rtidle },   { "msdsp", ab_msdsp },     { "texwatch", ab_texwatch },
-    { "patchhook", ab_patchhook }, { "lzfmemo", ab_lzfmemo }, { "vcwatch", ab_vcwatch },
+    { "patchhook", ab_patchhook }, { "lzfmemo", ab_lzfmemo }, { "vcwatch", ab_vcwatch }, { "regions", ab_regions },
     { "collnative", ab_collnative }, { "fifofast", ab_fifofast }, { "engslow", ab_engslow },
     { "pumpsleep", ab_pumpsleep }, { "hleindex", ab_hleindex },
     { "fifopackets", ab_fifopackets },
