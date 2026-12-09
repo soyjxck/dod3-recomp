@@ -131,6 +131,16 @@ run before as `dod3.before.log` ([CONSOLES.md](CONSOLES.md)).
   counts; `=2` the costliest passes. `RSX_DRAW_STATS=1`, `RSX_SNAP_STATS=1`
   (snapshots), `RSX_SYNC_STATS=1` (the walker's GPU waits), `RSX_PIPE_LOG=1`
   (pipelines built), `RSX_SURF_DUMP_DIR=<dir>` (every surface).
+- `RSX_PASS_LABELS=1` (Metal): every encoder the engine makes is labelled
+  with its pass number, target size and format, draws and load actions,
+  so a GPU trace names the passes: `xcrun xctrace record --template 'Metal
+  System Trace' --instrument 'Metal GPU Counters' --launch -- <rsx_replay or
+  dod3> ...`, read with `xctrace export`. The counters give the limiters
+  (ALU, texture sampling, bandwidth and so on). `RSX_PASS_SPLIT=1` with it
+  puts each draw of a single-sampled pass in an encoder of its own,
+  labelled with its shaders' HLSL hashes (the MSL cache's names), to time
+  draws one by one. It is for profiling only: each encoder reloads what the
+  one before stored, and occlusion counts cover one draw at a time.
 - `RSX_HDR_DEBUG=1` (with `RSX_HDR=1`): the HDR plane shown within SDR's
   range: the frame dimmed where the plane has nothing, purple where
   something was drawn over the composite's picture (the HUD should be
