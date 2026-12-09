@@ -578,6 +578,11 @@ static void ab_qos(int on) { s_qos_ui = on; }
 #else
 static void qos_apply(void) {}
 #endif
+#if defined(__linux__) || defined(__APPLE__)
+/* ps3recomp's sys_lwmutex on the lock word (the queue after 1 ms) against the queue alone (LWM_KERNEL=1). */
+extern "C" void ppu_lwm_set_kernel(int on);
+static void ab_lwmword(int on) { ppu_lwm_set_kernel(!on); }
+#endif
 
 /* DOD3_USLEEP_SITES=1: guest sleeps counted by caller (the guest lr at the
  * usleep, so the return address into whoever called appSleep and friends)
@@ -1453,6 +1458,9 @@ static const struct {
 #endif
 #ifdef __linux__
     { "slack", ab_slack },
+#endif
+#if defined(__linux__) || defined(__APPLE__)
+    { "lwmword", ab_lwmword },
 #endif
 #ifdef __APPLE__
     { "qos", ab_qos },             { "encfilter", ab_encfilter }, { "vstrim", ab_vstrim },
