@@ -49,6 +49,9 @@
 #include "util.h"
 #include "install/crypto.h"
 #include "patches/script_package.h"
+#if defined(__SWITCH__)
+#include <malloc.h>   /* mallinfo: the heap in use at each step */
+#endif
 #if DOD3_EBOOT == 101
 /* 1.01: the update's package (its PATCH folder), which its EBOOT's table
  * names; patch files have no TOC line. The overlay is game/patch101, so a
@@ -92,6 +95,10 @@ bool write_file(const fs::path& p, const void* d, size_t n)
     const bool ok = fwrite(d, 1, n, f) == n;
     if (fclose(f) != 0 || !ok) return false;
     fs::rename(tmp, p, ec);
+    if (ec) {   /* the Switch's file systems rename onto no file that is there: the old one goes first */
+        fs::remove(p, ec);
+        fs::rename(tmp, p, ec);
+    }
     return !ec;
 }
 
@@ -169,6 +176,21 @@ struct Made {
     std::string notes;      /* of a mod's package, for the log: a line each */
 };
 
+/* On a console each step of the patch says it is done (on the Switch with the
+ * heap in use): a console that ends the program here leaves no other trace. */
+void step(const char* what, size_t bytes)
+{
+#if defined(__SWITCH__)
+    const struct mallinfo mi = mallinfo();
+    fprintf(stderr, "[menu]   %s: %zu bytes (heap: %zu of %zu MiB in use)\n", what, bytes, (size_t)mi.uordblks >> 20,
+            (size_t)mi.arena >> 20);
+#elif defined(PS3RECOMP_HOST_CONSOLE)
+    fprintf(stderr, "[menu]   %s: %zu bytes\n", what, bytes);
+#else
+    (void)what, (void)bytes;
+#endif
+}
+
 /* The player's script package at `pkg`, patched: the one the patch was made
  * from whole, a mod's as far as it goes. */
 Made patched_package(const fs::path& root, const fs::path& pkg)
@@ -180,12 +202,15 @@ Made patched_package(const fs::path& root, const fs::path& pkg)
         fprintf(stderr, "[menu] the script package is missing: %s\n", utf8(pkg).c_str());
         return m;
     }
+    step("read", f.size());
     if (!dod3script::inflate_full(f, u, bs)) {
         fprintf(stderr, "[menu] SQEX03GAME.XXX: not a compressed package\n");
         return m;
     }
+    step("unpacked", u.size());
     f = Bytes();
     m.sha = dod3script::sha1_hex(u);
+    step("hashed", u.size());
     if (m.sha == kPatch.orig) {
         if (!dod3script::patch_original(u)) {
             fprintf(stderr, "[menu] the patch did not apply\n");
@@ -201,9 +226,11 @@ Made patched_package(const fs::path& root, const fs::path& pkg)
         for (const std::string& n : r.notes) m.notes += n + "\n";
         if (!r.placed) return m;
     }
+    step("patched", u.size());
     m.sha = dod3script::sha1_hex(u);
     m.z = dod3script::deflate_full(u, bs);
     m.usize = (uint32_t)u.size();
+    step("packed", m.z.size());
     return m;
 }
 
