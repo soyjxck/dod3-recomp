@@ -308,8 +308,8 @@ void dod3_photomode_tick(bool focused, uint16_t pad_pressed)
             dod3_freecam_request_photomode(false);
         } else if (!dod3_overlay_live()) {
             if (!s_said_no_layer)
-                fprintf(stderr, "[photomode] no Direct3D 12 in-game layer to draw its panel on (Vulkan has none "
-                                "yet): no photo mode; F5 flies\n");
+                fprintf(stderr, "[photomode] no in-game layer to draw its panel on (Direct3D 12 and Metal have "
+                                "one, Vulkan's has no panel yet): no photo mode; F5 flies\n");
             s_said_no_layer = true;
         } else {
             dod3_freecam_request_photomode(true);

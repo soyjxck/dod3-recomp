@@ -544,6 +544,8 @@ elseif(DOD3_HOST_CONSOLE)
     # A console's launcher (src/ui/ui_console.cpp): the launcher's pages on
     # the console's display, through ImGui's Vulkan backend, with the pad.
     # The desktop's installer pages are not built (no file pickers there).
+    # The same backend draws the in-game layer over the game's frames there
+    # (src/ui/overlay_vulkan.cpp).
     list(APPEND IMGUI_SOURCES "${IMGUI_DIR}/backends/imgui_impl_vulkan.cpp")
     list(APPEND SETUP_SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/launcher.cpp"
@@ -568,6 +570,7 @@ elseif(DOD3_HOST_CONSOLE)
        NOT PS3RECOMP_VULKAN_INCLUDE_DIR IN_LIST CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES)
         set_property(SOURCE "${IMGUI_DIR}/backends/imgui_impl_vulkan.cpp"
                             "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/ui_console.cpp"
+                            "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/overlay_vulkan.cpp"
                      APPEND PROPERTY INCLUDE_DIRECTORIES "${PS3RECOMP_VULKAN_INCLUDE_DIR}")
     endif()
 endif()
@@ -691,7 +694,7 @@ set(PORT_PATCH_SOURCES               # native replacements of the game's own cod
 set(PORT_UI_SOURCES                  # the in-game settings pages
     src/ui/settings_menu.cpp
     src/ui/overlay.cpp               # the in-game layer (ImGui over the frames, Direct3D 12 and Metal): the trophy pop-ups
-    src/ui/overlay_vulkan.cpp        # ... on Linux's Vulkan engine: the "Preparing shaders" bar
+    src/ui/overlay_vulkan.cpp        # ... over the Vulkan engine (Linux, the consoles)
     src/ui/photomode_ui.cpp          # ... and the photo mode's panel (Direct3D 12)
     src/ui/ini.cpp)                  # dod3.ini, edited in place (the pages' and the launcher's)
 set_property(SOURCE src/ui/overlay.cpp src/ui/overlay_vulkan.cpp src/ui/photomode_ui.cpp APPEND PROPERTY INCLUDE_DIRECTORIES

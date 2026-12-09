@@ -1,55 +1,121 @@
-/* The port's layer over the Vulkan engine's frames on Linux (rsx_overlay_set,
- * RSX_OVERLAY_VULKAN): ImGui through its Vulkan backend, drawn into the
- * window's image after the frame and before the present, with dynamic
- * rendering (the engine's device has it).
+/* The in-game layer over the Vulkan engine's frames (rsx_overlay_set,
+ * RSX_OVERLAY_VULKAN), on Linux and on the games consoles: ImGui through its
+ * Vulkan backend, drawn into the window's image (a console's: the display's)
+ * after the frame and before the present, with dynamic rendering (the
+ * engine's device has it). src/ui/overlay.cpp composes what it shows, as for
+ * Direct3D 12 and Metal; this file is the Vulkan backend's part, as
+ * overlay_metal.mm is Metal's.
  *
- * For now it draws one thing: the "Preparing shaders" bar while the engine
- * builds its pipeline list ahead (src/ui/warmup_bar.h, the bar every port
- * shares: when it shows, its fades, Escape to skip). ImGui is set up only
- * when the bar is first shown, and the layer takes itself off once the bar
- * is over for the run, so frames after it pay nothing. DOD3_SHADER_BAR=0
- * leaves it out. */
+ * What it shows (ui/overlay.h): the "Preparing shaders" bar while the engine
+ * builds its pipeline list ahead (ui/warmup_bar.h); with DOD3_VULKAN_LAYER=1
+ * also the trophy pop-ups, the game's message dialogs and the performance
+ * read-out (DOD3_PERF_OVERLAY). Without it the layer takes itself off once
+ * the bar is over for the run and frees what it made, so frames after it pay
+ * nothing. ImGui and its backend are set up on the first frame with something
+ * to show. There is no photo mode panel here, and the layer takes no input: a
+ * console's pad is the game's.
+ *
+ * Its cost: ImGui's font atlas, which grows with the glyphs and sizes drawn
+ * from 512 x 128 (RGBA8, in the device's memory, with a copy in the
+ * process's), the icons of the trophies shown (120 x 120 each, at most 48),
+ * and a few small buffers. The log says what its textures take when that
+ * changes, and on a console how much memory is left. */
 #include "ui/overlay_vulkan.h"
 
-#if defined(__linux__) && !defined(__ANDROID__) && !defined(PS3RECOMP_HOST_CONSOLE)
+#ifdef DOD3_OVERLAY_VK
 
 #define VK_NO_PROTOTYPES
 #include <vulkan/vulkan.h>
 
 #include "imgui.h"
 #include "backends/imgui_impl_vulkan.h"
-#include "input/kbm.h"   /* Esc for the shader bar */
 #include "rsx_draw_engine.h"   /* rsx_overlay_set */
-#include "ui/look.h"
-#include "ui/warmup_bar.h"
+#ifdef PS3RECOMP_HOST_CONSOLE
+#include "console_prof.h"   /* ps3_console_heap_budget */
+#endif
 
 #include <algorithm>
-#include <chrono>
 #include <cstdio>
-#include <cstdlib>
+#include <cstring>
+
+/* src/ui/overlay.cpp: is there anything to show (1, the context made current;
+ * 0 not this frame; -1 never again), the frame's ImGui up to ImGui::Render,
+ * the layer given up, and the layer gone (its context freed, after the
+ * backend's shutdown) */
+int dod3_overlay_vulkan_begin();
+void dod3_overlay_vulkan_compose(const rsx_overlay_frame* f, void (*new_frame)(void*), void* arg);
+void dod3_overlay_vulkan_failed();
+void dod3_overlay_vulkan_end(void (*shutdown)());
 
 namespace {
 
-using Clock = std::chrono::steady_clock;
+/* ImGui's descriptor pool: the font atlas (two while it grows) and the
+ * trophies' icons (overlay.cpp keeps at most 48) */
+constexpr uint32_t kDescriptors = 64;
 
-struct Layer {
+struct Backend {
     bool tried = false, ok = false;
-    ImGuiContext* ctx = nullptr;
     VkFormat format = VK_FORMAT_UNDEFINED;
     PFN_vkCmdBeginRendering begin = nullptr;
     PFN_vkCmdEndRendering end = nullptr;
-    dod3setup::look::Fonts fonts;
-    Clock::time_point last{};
+    uint32_t frames = 0;    /* ImGui_ImplVulkan_InitInfo::ImageCount: its buffers' round */
+    uint32_t idle = 0;      /* frames presented since the layer was over */
+    size_t tex_bytes = 0;   /* the textures' size last logged */
 };
-Layer g;
+Backend g;
 PFN_vkGetInstanceProcAddr g_gipa;
 VkInstance g_instance;
 
-PFN_vkVoidFunction load(const char* name, void*) { return g_gipa(g_instance, name); }
+/* As for the console's launcher (src/ui/ui_console.cpp): a driver none of
+ * whose memory types is device-local (NVK on the Switch: one memory, the
+ * processor's and the GPU's) leaves ImGui's backend no type for its textures
+ * -- it asks for DEVICE_LOCAL, gets index 0xFFFFFFFF, and the driver reads
+ * its type table out of bounds with it. On such a device every type is the
+ * device's own memory, so ImGui is shown them as device-local; a driver with
+ * a device-local type is left as it is. */
+PFN_vkGetPhysicalDeviceMemoryProperties g_driver_memory_properties;
+VKAPI_ATTR void VKAPI_CALL memory_properties(VkPhysicalDevice phys, VkPhysicalDeviceMemoryProperties* p)
+{
+    g_driver_memory_properties(phys, p);
+    for (uint32_t i = 0; i < p->memoryTypeCount; i++)
+        if (p->memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) return;
+    for (uint32_t i = 0; i < p->memoryTypeCount; i++) p->memoryTypes[i].propertyFlags |= VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+}
 
-/* ImGui and its Vulkan backend for this device and window format, the first
- * time the bar is to be drawn. */
-bool layer_init(const rsx_overlay_frame* f)
+PFN_vkVoidFunction load(const char* name, void*)
+{
+    if (!strcmp(name, "vkGetPhysicalDeviceMemoryProperties")) {
+        g_driver_memory_properties = (PFN_vkGetPhysicalDeviceMemoryProperties)g_gipa(g_instance, name);
+        return g_driver_memory_properties ? (PFN_vkVoidFunction)memory_properties : nullptr;
+    }
+    return g_gipa(g_instance, name);
+}
+
+/* a call of ImGui's backend that failed: logged (the first few) */
+void vk_check(VkResult r)
+{
+    static int said;
+    if (r == VK_SUCCESS || said >= 8) return;
+    said++;
+    fprintf(stderr, "[overlay] a Vulkan call of the in-game layer failed (%d)\n", (int)r);
+}
+
+/* the console's memory left, for the log ("" off a console) */
+void memory_note(char* out, size_t n)
+{
+    out[0] = 0;
+#ifdef PS3RECOMP_HOST_CONSOLE
+    size_t left = 0, all = 0;
+    ps3_console_heap_budget(&left, &all);
+    if (all) snprintf(out, n, "; memory: %zu of %zu MiB left", left >> 20, all >> 20);
+#else
+    (void)n;
+#endif
+}
+
+/* ImGui's Vulkan backend for this device and the window's format, in the
+ * layer's context (current), the first time. */
+bool backend_ready(const rsx_overlay_frame* f)
 {
     if (g.tried) return g.ok;
     g.tried = true;
@@ -59,74 +125,93 @@ bool layer_init(const rsx_overlay_frame* f)
     g.begin = (PFN_vkCmdBeginRendering)g_gipa(g_instance, "vkCmdBeginRendering");
     g.end = (PFN_vkCmdEndRendering)g_gipa(g_instance, "vkCmdEndRendering");
     if (!g.begin || !g.end) return false;
-    ImGuiContext* before = ImGui::GetCurrentContext();
-    g.ctx = ImGui::CreateContext();
-    ImGui::SetCurrentContext(g.ctx);
-    ImGuiIO& io = ImGui::GetIO();
-    io.IniFilename = nullptr;
-    io.LogFilename = nullptr;
-    io.BackendPlatformName = "dod3_vulkan_layer";
-    io.DisplaySize = ImVec2((float)f->width, (float)f->height);
-    dod3setup::look::load_fonts(g.fonts);
     g.format = (VkFormat)f->format;
-    bool ok = ImGui_ImplVulkan_LoadFunctions(VK_API_VERSION_1_3, load);
-    if (ok) {
-        ImGui_ImplVulkan_InitInfo ii{};
-        ii.ApiVersion = VK_API_VERSION_1_3;
-        ii.Instance = g_instance;
-        ii.PhysicalDevice = (VkPhysicalDevice)f->physical_device;
-        ii.Device = (VkDevice)f->device;
-        ii.QueueFamily = f->queue_family;
-        ii.Queue = (VkQueue)f->queue;
-        ii.DescriptorPoolSize = 16;
-        ii.MinImageCount = 2;
-        /* its vertex buffers go round this many frames: more than the
-         * engine may have in flight, so none is written while read */
-        ii.ImageCount = std::max<uint32_t>(f->image_count, f->frames_in_flight) + 1;
-        ii.UseDynamicRendering = true;
-        ii.PipelineInfoMain.MSAASamples = VK_SAMPLE_COUNT_1_BIT;
-        ii.PipelineInfoMain.PipelineRenderingCreateInfo = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO_KHR };
-        ii.PipelineInfoMain.PipelineRenderingCreateInfo.colorAttachmentCount = 1;
-        ii.PipelineInfoMain.PipelineRenderingCreateInfo.pColorAttachmentFormats = &g.format;
-        ok = ImGui_ImplVulkan_Init(&ii);
+    if (!ImGui_ImplVulkan_LoadFunctions(VK_API_VERSION_1_3, load)) return false;
+    ImGui_ImplVulkan_InitInfo ii{};
+    ii.ApiVersion = VK_API_VERSION_1_3;
+    ii.Instance = g_instance;
+    ii.PhysicalDevice = (VkPhysicalDevice)f->physical_device;
+    ii.Device = (VkDevice)f->device;
+    ii.QueueFamily = f->queue_family;
+    ii.Queue = (VkQueue)f->queue;
+    ii.DescriptorPoolSize = kDescriptors;
+    ii.MinImageCount = 2;
+    /* its vertex buffers go round this many frames: more than the engine may
+     * have in flight, so none is written while read */
+    ii.ImageCount = g.frames = std::max<uint32_t>(f->image_count, f->frames_in_flight) + 1;
+    ii.UseDynamicRendering = true;
+    ii.PipelineInfoMain.MSAASamples = VK_SAMPLE_COUNT_1_BIT;
+    ii.PipelineInfoMain.PipelineRenderingCreateInfo = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO_KHR };
+    ii.PipelineInfoMain.PipelineRenderingCreateInfo.colorAttachmentCount = 1;
+    ii.PipelineInfoMain.PipelineRenderingCreateInfo.pColorAttachmentFormats = &g.format;
+    ii.CheckVkResultFn = vk_check;
+    if (!ImGui_ImplVulkan_Init(&ii)) return false;
+    g.ok = true;
+    char mem[80];
+    memory_note(mem, sizeof mem);
+    fprintf(stderr, "[overlay] in-game layer on (Vulkan, format %u, %ux%u)%s\n", f->format, f->width, f->height, mem);
+    return true;
+}
+
+/* the textures ImGui keeps (the font atlas, the icons), logged when their size changes */
+void log_textures()
+{
+    size_t bytes = 0;
+    int n = 0, aw = 0, ah = 0;
+    for (ImTextureData* t : ImGui::GetPlatformIO().Textures) {
+        if (t->Status == ImTextureStatus_Destroyed) continue;
+        bytes += (size_t)t->Width * t->Height * t->BytesPerPixel;
+        n++;
     }
-    if (!ok) {
-        fprintf(stderr, "[overlay/vulkan] ImGui's Vulkan backend did not start: no shader bar\n");
-        ImGui::DestroyContext(g.ctx);
-        g.ctx = nullptr;
+    if (bytes == g.tex_bytes) return;
+    g.tex_bytes = bytes;
+    if (ImTextureData* a = ImGui::GetIO().Fonts->TexData) aw = a->Width, ah = a->Height;
+    char mem[80];
+    memory_note(mem, sizeof mem);
+    fprintf(stderr, "[overlay] its textures: %d, %zu KiB (the font atlas %dx%d), as much again in the process%s\n", n,
+            bytes >> 10, aw, ah, mem);
+}
+
+void vk_new_frame(void*) { ImGui_ImplVulkan_NewFrame(); }
+
+/* The bar alone, and it is over for the run: the layer goes. Its textures and
+ * buffers once the frames it drew in are done -- the engine waits for a frame
+ * a few presents later, fewer than the backend's round -- and its context
+ * with them; nothing at all if it never drew. */
+void leave()
+{
+    if (g.ok && ++g.idle <= g.frames) return;
+    dod3_overlay_vulkan_end(g.ok ? ImGui_ImplVulkan_Shutdown : nullptr);
+    if (g.ok) {
+        char mem[80];
+        memory_note(mem, sizeof mem);
+        fprintf(stderr, "[overlay] the Vulkan layer is over for the run: its textures and context freed%s\n", mem);
     }
-    ImGui::SetCurrentContext(before);
-    g.ok = ok;
-    return ok;
+    g.ok = false;
 }
 
 void frame(const rsx_overlay_frame* f, void*)
 {
-    if (f->api != RSX_OVERLAY_VULKAN) return;
-    /* once a frame (the bar's clock), and the only caller of it here */
-    const bool shaders = dod3_warmup_bar_wanted();
-    if (dod3_warmup_bar_finished()) {   /* over for the run: off for good */
-        rsx_overlay_set(nullptr, nullptr);
+    if (f->api != RSX_OVERLAY_VULKAN || !f->width || !f->height || !f->target || !f->list) return;
+    const int show = dod3_overlay_vulkan_begin();
+    if (show < 0) {
+        leave();
         return;
     }
-    if (shaders) dod3_kbm_bar_poll();   /* Esc to skip, also before the game reads its pad */
-    const Clock::time_point now = Clock::now();
-    const float dt = g.last.time_since_epoch().count() ? std::chrono::duration<float>(now - g.last).count() : 0.0f;
-    g.last = now;
-    if (!shaders || !layer_init(f) || (VkFormat)f->format != g.format) return;
-    ImGuiContext* before = ImGui::GetCurrentContext();
-    ImGui::SetCurrentContext(g.ctx);
-    ImGuiIO& io = ImGui::GetIO();
-    io.DisplaySize = ImVec2((float)f->width, (float)f->height);
-    io.DeltaTime = std::max(1e-4f, dt);
-    ImGui_ImplVulkan_NewFrame();
-    ImGui::NewFrame();
-    dod3_warmup_bar_draw(g.fonts, (float)f->width, (float)f->height);
-    ImGui::Render();
+    if (!show) return;   /* nothing to show this frame */
+    if (!backend_ready(f)) {
+        fprintf(stderr, "[overlay] ImGui's Vulkan backend did not start: the in-game layer is off\n");
+        dod3_overlay_vulkan_failed();
+        return;
+    }
+    /* its pipeline is made for the first format: a swap chain made again in
+     * another one (HDR switched on or off) is not drawn on */
+    if ((VkFormat)f->format != g.format) return;
+    dod3_overlay_vulkan_compose(f, vk_new_frame, nullptr);
     VkRenderingAttachmentInfo ca{ VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
     ca.imageView = (VkImageView)(uintptr_t)f->target;
     ca.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-    ca.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+    ca.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;   /* over the frame */
     ca.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
     VkRenderingInfo ri{ VK_STRUCTURE_TYPE_RENDERING_INFO };
     ri.renderArea.extent = { f->width, f->height };
@@ -135,19 +220,16 @@ void frame(const rsx_overlay_frame* f, void*)
     ri.pColorAttachments = &ca;
     const VkCommandBuffer cmd = (VkCommandBuffer)f->list;
     g.begin(cmd, &ri);
+    /* (a texture made or grown is uploaded here first, on the engine's queue,
+     * which the backend waits for: the frame it happens on is a little late) */
     ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), cmd);
     g.end(cmd);
-    ImGui::SetCurrentContext(before);
+    log_textures();
 }
 
 }  // namespace
 
-void dod3_overlay_vulkan_install()
-{
-    const char* e = getenv("DOD3_SHADER_BAR");
-    if (e && e[0] == '0') return;
-    rsx_overlay_set(frame, nullptr);
-}
+void dod3_overlay_vulkan_install() { rsx_overlay_set(frame, nullptr); }
 
 #else
 
