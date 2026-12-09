@@ -633,7 +633,20 @@ in an image is found. Writing an image on Linux or macOS has not been tried
 (the tool was not run there). No console has mounted one of these images:
 the runs above were from a folder.
 
-Not on a console yet: the trophy pop-ups, the performance read-out and the
-game's message dialogs on screen (the overlay is drawn by the Direct3D 12
-presenter only; a dialog is in `dod3.log` alone there), and the launcher's
-updates.
+**The in-game layer** (`src/ui/overlay_vulkan.cpp`): a console build draws
+the port's layer over the game's frames through ImGui's Vulkan backend, as
+Linux does, into the display's image before it is presented. By default it
+is the "Preparing shaders" bar alone (`DOD3_SHADER_BAR=0` leaves it out),
+and the layer is taken off once the bar is over. `DOD3_VULKAN_LAYER=1` in
+`dod3.ini` adds the trophy pop-ups (`DOD3_TROPHY_POPUPS=0` leaves them out),
+the game's message dialogs, which are otherwise in `dod3.log` alone, and the
+performance read-out (`DOD3_PERF_OVERLAY`); the layer then stays. It has no
+photo mode panel and takes no input: the pad is the game's. What it costs is
+ImGui's font atlas, RGBA8, which grows with the text drawn from 512 x 128
+(256 KiB), each trophy icon shown (120 x 120, 56 KiB; 48 at most), each with
+a copy in the process's memory, and a few small buffers. Its `[overlay]`
+lines in the log give the textures' size whenever it changes and, on a
+console, the memory left. None of it has run on a console or in an emulator
+yet.
+
+Not on a console yet: the launcher's updates.
