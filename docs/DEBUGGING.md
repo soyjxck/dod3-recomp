@@ -53,9 +53,9 @@ run before as `dod3.before.log` ([CONSOLES.md](CONSOLES.md)).
   thread and RenderingThreads at user-interactive QoS, whose timed sleeps
   end at most 1 ms late, against the QoS they started with, up to 5 ms),
   `encfilter` (Metal: a draw sets only the encoder state that changed, not
-  all of it; `RSX_METAL_STATE_FILTER=0` turns it off), `vstrim` (Metal:
-  a draw's vertex constants staged only as the rows its program names, and
-  the tail; `RSX_VS_CB_TRIM=0` stages all 512 rows),
+  all of it; `RSX_METAL_STATE_FILTER=0` turns it off), `vstrim` (Metal
+  and Vulkan: a draw's vertex constants staged only as the rows its program
+  names, and the tail; `RSX_VS_CB_TRIM=0` stages all 512 rows),
   `decomp` (a build with native
   bodies: those `DOD3_DECOMP_AB=<name>[,...]` names, or all, native or
   lifted; [below](#the-native-paths-and-their-checks)), `none` (the
@@ -428,6 +428,10 @@ or more), `RSX_QUERY_NOSYNC=1`,
 `RSX_VK_SUBMIT_EVERY`, default 0: on a Steam Deck 256 measured nothing and
 doubled the frames over 25 ms), `DOD3_TIMERSLACK_NS=<n>` (Linux: every
 thread's timer slack, default 1; 0 the kernel's 50 us),
+`RSX_PACE_SPIN_US=<n>` (Linux: the present pace spins the last n us before a
+present instead of sleeping, default 120, the old 350; past 50 its last sleep
+also ends n-50 us early), `RSX_VK_FEED_SPIN=<n>` (Vulkan: the idle encoder
+thread polls n times before it sleeps, default 200 on Linux, 2000 elsewhere),
 `DOD3_VBLANK_MULT=<n>` / `DOD3_VBLANK_HZ=<hz>`,
 `DOD3_FIFO_SLEEP_MS=<n>`, `DOD3_FAST_POLL_LR=<hex>` (0 for none), `DOD3_RT_IDLE_US=0` (the render thread's idle command-ring poll at the guest's 30 us throughout; default 250 after 16 empty polls),
 `PS3RECOMP_RSX_ENGINE=vtable` (the toolkit's old RSX path),
