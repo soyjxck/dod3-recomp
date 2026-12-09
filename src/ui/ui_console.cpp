@@ -567,6 +567,19 @@ void ui_frame_end()
 
 void ui_shutdown()
 {
+#if defined(__SWITCH__)
+    /* On a Switch OLED the game ended a second or two after the launcher's
+     * objects were destroyed, with no crash report: the driver hands its
+     * images to the system's compositor as they are (zero-copy), which may
+     * still show the last of them. Here they are kept (and the GPU waited
+     * for) until the process ends; DOD3_LAUNCHER_KEEP_VK=0 destroys them. */
+    const char* keep = getenv("DOD3_LAUNCHER_KEEP_VK");
+    if (!keep || strcmp(keep, "0") != 0) {
+        if (g.device) g.vkDeviceWaitIdle(g.device);
+        fprintf(stderr, "[launcher] its Vulkan objects are kept (DOD3_LAUNCHER_KEEP_VK=0 destroys them)\n");
+        return;
+    }
+#endif
     destroy_all();
     size_t left = 0, all = 0;
     ps3_console_heap_budget(&left, &all);
