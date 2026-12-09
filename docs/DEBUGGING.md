@@ -52,6 +52,8 @@ run before as `dod3.before.log` ([CONSOLES.md](CONSOLES.md)).
   poll backed off to `DOD3_RT_IDLE_US`), `qos` (macOS: the guest's main
   thread and RenderingThreads at user-interactive QoS, whose timed sleeps
   end at most 1 ms late, against the QoS they started with, up to 5 ms),
+  `encfilter` (Metal: a draw sets only the encoder state that changed, not
+  all of it; `RSX_METAL_STATE_FILTER=0` turns it off),
   `decomp` (a build with native
   bodies: those `DOD3_DECOMP_AB=<name>[,...]` names, or all, native or
   lifted; [below](#the-native-paths-and-their-checks)), `none` (the
