@@ -544,12 +544,14 @@ void dod3_decomp_init()
     int n_bodies = 0, n_mode[5] = {}, n_no_copy = 0;
     for (int i = 0; i < g_decomp_count && i < kMaxFns; i++) {
         unsigned char m = DECOMP_NATIVE;
-        if (e && !strchr(e, '=')) m = mode_of(e, strlen(e));
-        for (const char* p = e && strchr(e, '=') ? e : nullptr; p && *p;) {
+        /* In order, so a later item wins: "check,ScriptProcessEvent=native" checks all but that one. A bare mode is
+         * every function's. */
+        for (const char* p = e; p && *p;) {
             const char* c = strchr(p, ',');
             const size_t len = c ? (size_t)(c - p) : strlen(p);
             const char* q = (const char*)memchr(p, '=', len);
-            if (q && names(g_decomp_fns[i], p, (size_t)(q - p))) m = mode_of(q + 1, len - (size_t)(q + 1 - p));
+            if (!q) m = mode_of(p, len);
+            else if (names(g_decomp_fns[i], p, (size_t)(q - p))) m = mode_of(q + 1, len - (size_t)(q + 1 - p));
             p = c ? c + 1 : nullptr;
         }
         /* one with no native body has nothing to run, to compare or to time against: its lifted body runs */
