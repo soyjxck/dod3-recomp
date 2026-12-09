@@ -2962,6 +2962,14 @@ int main(int argc, char** argv)
      * 4-minute battle, against 2 boosted (AUDIO_GAPS=1 counts them). */
     dod3_setenv("PPU_QOS_INTERACTIVE", "CDevSd", 0);
     dod3_setenv("SPU_QOS_INTERACTIVE", "1", 0);
+#if defined(__SWITCH__)
+    /* There that task is the busiest thread (75-88% of a core in play on a
+     * Switch OLED, the sound crackling): the DSP plugin's biquads in plain
+     * floats (apu/msdsp_hooks.c), a few bits off and inaudible, until the
+     * exact form's FPCR path is checked on the console's GCC build.
+     * DOD3_MSDSP_FAST=0 keeps the exact form. */
+    dod3_setenv("DOD3_MSDSP_FAST", "1", 0);
+#endif
 
     if (!alloc_guest_vm()) {
         fprintf(stderr, "ERROR: could not allocate the guest address space\n");
