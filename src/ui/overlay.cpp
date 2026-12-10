@@ -24,11 +24,12 @@
 #if defined(__linux__) && !defined(PS3RECOMP_HOST_CONSOLE)
 #include <SDL3/SDL.h>   /* the message box, where the layer cannot draw a dialog */
 #endif
-#include "ui/overlay_vulkan.h"   /* DOD3_OVERLAY_VK: the layer over the Vulkan engine (Linux, the consoles) */
+#include "ui/overlay_vulkan.h"   /* DOD3_OVERLAY_VK: the layer over the Vulkan engine (every platform but macOS) */
 #include "input/kbm.h"   /* Esc for the shader bar */
 
 /* The layer itself: Direct3D 12 on Windows, Metal on macOS (overlay_metal.mm),
- * Vulkan on Linux and the consoles (overlay_vulkan.cpp). */
+ * Vulkan on Linux, Android, the consoles and Windows' Vulkan renderer
+ * (overlay_vulkan.cpp). */
 #if defined(_WIN32) || defined(__APPLE__) || defined(DOD3_OVERLAY_VK)
 #define DOD3_OVERLAY_LAYER 1
 #include "ui/look.h"
@@ -47,7 +48,7 @@ bool png_rgba(const std::vector<uint8_t>& file, std::vector<uint8_t>* rgba, int*
 }
 #endif
 #if defined(_WIN32) || defined(__APPLE__)
-#define DOD3_OVERLAY_PHOTOMODE 1   /* the photo mode's panel: Direct3D 12 and Metal (none over Vulkan) */
+#define DOD3_OVERLAY_PHOTOMODE 1   /* the photo mode's panel: Windows (either renderer) and macOS, which have its mouse */
 #include "ui/photomode_ui.h"
 #endif
 #ifdef _WIN32
@@ -121,8 +122,8 @@ void on_unlock(const TrophyUnlockEvent* e, void* user)
  * stays until the game takes it down, which for an error it never does, as on
  * the console; so does one with a progress bar; any other shows for a few
  * seconds, with the answer the HLE gave under it. Where the layer does not
- * draw one that stays (Android; the Vulkan layer without DOD3_VULKAN_LAYER=1;
- * or no frame yet), it goes into the system's message box three seconds after
+ * draw one that stays (the Vulkan layer with DOD3_VULKAN_LAYER=0, or no frame
+ * yet), it goes into the system's message box three seconds after
  * it opened, on Windows, Linux and Android (DOD3_MSGDIALOG_BOX=0 leaves the
  * box out: tests); on the consoles the log alone has it then. The layer draws
  * on Direct3D 12, Metal and Vulkan. */
@@ -178,8 +179,7 @@ void dialog_box_later(uint64_t serial)
             if (!g_dlg.up || g_dlg.serial != serial || g_dlg.drawn) return;
             text = g_dlg.text;
         }
-        fprintf(stderr, "[msgdialog] the in-game layer has not drawn it (it does on Direct3D 12, Metal, and Vulkan "
-                        "with DOD3_VULKAN_LAYER=1): %s\n",
+        fprintf(stderr, "[msgdialog] the in-game layer has not drawn it (none yet, or DOD3_VULKAN_LAYER=0): %s\n",
                 box ? "shown in a message box" : "no message box (DOD3_MSGDIALOG_BOX=0)");
         fflush(stderr);
         if (!box) return;
@@ -251,16 +251,21 @@ using namespace dod3setup::look;
 /* ---- the layer: ImGui on the renderer's thread ---------------------------- */
 
 /* the trophies' icons kept as textures, never freed, at most: over Vulkan its
- * descriptor pool's 64 less the font atlas's (overlay_vulkan.cpp); elsewhere
- * the Direct3D 12 heap's less a few for the atlas */
-#ifdef DOD3_OVERLAY_VK
-constexpr size_t kIcons = 48;
-#else
+ * descriptor pool's 64 less the font atlas's (overlay_vulkan.cpp); over
+ * Direct3D 12 the heap's less a few for the atlas */
+#ifdef _WIN32
 constexpr int kSrvHeapSize = 160;   /* (Direct3D 12) the font atlas and every icon */
-constexpr size_t kIcons = kSrvHeapSize - 8;
 #endif
-/* Over Vulkan (Linux, the consoles) the layer shows the bar alone, and goes
- * once it is over, unless DOD3_VULKAN_LAYER=1 (dod3_overlay_install). */
+bool g_vk;   /* the Vulkan layer is the one drawing (Windows has both) */
+size_t icons_max()
+{
+#ifdef _WIN32
+    if (!g_vk) return kSrvHeapSize - 8;
+#endif
+    return 48;
+}
+/* Over Vulkan, DOD3_VULKAN_LAYER=0 keeps the bar alone, and the layer goes
+ * once it is over (dod3_overlay_install). */
 bool g_bar_only;
 
 ImGuiContext* g_ctx;
@@ -718,7 +723,7 @@ void overlay_compose(const rsx_overlay_frame* f, const Wants& w, void (*new_fram
     if (g_showing) {
         if (!g_cur.rgba.empty() && !g_cur_tex) {
             auto it = g_icons.find(g_cur.key);
-            if (it == g_icons.end() && g_icons.size() < kIcons)
+            if (it == g_icons.end() && g_icons.size() < icons_max())
                 it = g_icons.emplace(g_cur.key, art_texture(g_cur.rgba, g_cur.w, g_cur.h)).first;
             if (it != g_icons.end()) g_cur_tex = it->second;
         }
@@ -737,8 +742,15 @@ void overlay_compose(const rsx_overlay_frame* f, const Wants& w, void (*new_fram
 
 #ifdef _WIN32
 void dx12_new_frame(void*) { ImGui_ImplDX12_NewFrame(); }
-void overlay_frame(const rsx_overlay_frame* f, void*)
+void overlay_frame(const rsx_overlay_frame* f, void* user)
 {
+#ifdef DOD3_OVERLAY_VK
+    if (f->api == RSX_OVERLAY_VULKAN) {   /* RSX_BACKEND=vulkan */
+        dod3_overlay_vulkan_frame(f, user);
+        return;
+    }
+#endif
+    (void)user;
     if (f->api != RSX_OVERLAY_D3D12 || !f->width || !f->height) return;
     Wants w;
     if (!overlay_wants(&w)) return;
@@ -780,13 +792,14 @@ void dod3_overlay_metal_frame(const rsx_overlay_frame* f, void* user);   /* over
 #ifdef DOD3_OVERLAY_VK
 /* For overlay_vulkan.cpp, on the presenting thread, as for Metal above.
  * begin: 1, draw (the context ready); 0, nothing this frame; -1, the bar
- * alone (no DOD3_VULKAN_LAYER=1) and it is over for the run: the layer is to
+ * alone (DOD3_VULKAN_LAYER=0) and it is over for the run: the layer is to
  * go (end). */
 namespace {
 Wants g_vk_wants;
 }
 int dod3_overlay_vulkan_begin()
 {
+    g_vk = true;
     g_vk_wants = Wants();
     const bool any = overlay_wants(&g_vk_wants);
     if (g_bar_only && dod3_warmup_bar_finished()) return -1;
@@ -821,12 +834,13 @@ void dod3_overlay_install()
 {
     const char* e = getenv("DOD3_TROPHY_POPUPS");
     bool popups = !(e && e[0] == '0');
-#ifdef DOD3_OVERLAY_VK
-    /* Over Vulkan the bar alone unless DOD3_VULKAN_LAYER=1: no pop-ups queued
-     * (nor their icons decoded) for a layer that does not show them */
+#if defined(DOD3_OVERLAY_VK) && !defined(_WIN32)
+    /* Over Vulkan the bar alone with DOD3_VULKAN_LAYER=0: no pop-ups queued
+     * (nor their icons decoded) for a layer that does not show them. (Windows'
+     * Vulkan renderer has the whole layer, as Direct3D 12 has.) */
     {
         const char* v = getenv("DOD3_VULKAN_LAYER");
-        g_bar_only = !(v && v[0] == '1');
+        g_bar_only = v && v[0] == '0';
         if (g_bar_only) popups = false;
     }
 #endif
@@ -839,15 +853,15 @@ void dod3_overlay_install()
     /* always: a dialog of the game's may come at any time (a frame with
      * nothing to draw returns at once) */
 #ifdef _WIN32
-    rsx_overlay_set(overlay_frame, nullptr);
+    rsx_overlay_set(overlay_frame, nullptr);   /* Direct3D 12's frames, and Vulkan's (RSX_BACKEND=vulkan) */
 #elif defined(__APPLE__)
     rsx_overlay_set(dod3_overlay_metal_frame, nullptr);
 #else
-    /* the Vulkan engine (Linux, the consoles): with the bar alone and the bar
-     * left out (DOD3_SHADER_BAR=0) there is nothing to draw */
+    /* the Vulkan engine (Linux, Android, the consoles): with the bar alone and
+     * the bar left out (DOD3_SHADER_BAR=0) there is nothing to draw */
     if (g_bar_only && dod3_warmup_bar_finished()) return;
     fprintf(stderr, "[overlay] the Vulkan layer: %s\n",
-            g_bar_only ? "the \"Preparing shaders\" bar (DOD3_VULKAN_LAYER=1 adds the pop-ups, dialogs and read-out)"
+            g_bar_only ? "the \"Preparing shaders\" bar alone (DOD3_VULKAN_LAYER=0)"
                        : "the bar, the trophy pop-ups, the game's dialogs and the read-out");
     dod3_overlay_vulkan_install();
 #endif

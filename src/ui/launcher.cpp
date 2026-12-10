@@ -187,20 +187,17 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                          .desc = TR_NOOP("Shows a generated frame between each two the game draws: twice the frame rate shown."),
                          .choices = { { nullptr, TR_NOOP("Off") }, { "fsr", "FSR" } } });
 #endif
-#if defined(_WIN32) || defined(__APPLE__)   /* the in-game layer: Direct3D 12 and Metal */
+    /* the in-game layer's (src/ui/overlay.h): every renderer draws it */
     rows.push_back({ .key = "DOD3_PERF_OVERLAY",
                      .label = TR_NOOP("Performance Overlay"),
                      .desc = TR_NOOP("The frame rate at the top left of the game. Detailed adds the frame times."),
                      .choices = { { nullptr, TR_NOOP("Off") },
                                   { "fps", TR_NOOP("Frame Rate") },
                                   { "full", TR_NOOP("Detailed") } } });
-#endif
-#ifndef PS3RECOMP_HOST_CONSOLE   /* the pop-ups are drawn by the Direct3D 12 and Metal presenters only */
     rows.push_back({ .key = "DOD3_TROPHY_POPUPS",
                      .label = TR_NOOP("Trophy Pop-ups"),
                      .desc = TR_NOOP("Show a trophy at the top right of the game as you earn it."),
                      .choices = { { nullptr, TR_NOOP("On") }, { "0", TR_NOOP("Off") } } });
-#endif
 #ifndef __ANDROID__   /* there it opens only with DOD3_LAUNCHER=1 (dod3.env) for now */
     rows.push_back({ .key = "DOD3_LAUNCHER",
                      .label = TR_NOOP("Launcher at Start"),

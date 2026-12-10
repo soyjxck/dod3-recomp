@@ -1,19 +1,21 @@
 /* The in-game layer over the Vulkan engine's frames (rsx_overlay_set,
- * RSX_OVERLAY_VULKAN), on Linux and on the games consoles: ImGui through its
- * Vulkan backend, drawn into the window's image (a console's: the display's)
- * after the frame and before the present, with dynamic rendering (the
- * engine's device has it). src/ui/overlay.cpp composes what it shows, as for
- * Direct3D 12 and Metal; this file is the Vulkan backend's part, as
- * overlay_metal.mm is Metal's.
+ * RSX_OVERLAY_VULKAN), wherever the game runs on it -- Linux, Android, the
+ * games consoles, Windows with RSX_BACKEND=vulkan: ImGui through its Vulkan
+ * backend, drawn into the window's image (a console's: the display's) after
+ * the frame and before the present, with dynamic rendering (the engine's
+ * device has it). src/ui/overlay.cpp composes what it shows, as for Direct3D
+ * 12 and Metal; this file is the Vulkan backend's part, as overlay_metal.mm
+ * is Metal's.
  *
- * What it shows (ui/overlay.h): the "Preparing shaders" bar while the engine
- * builds its pipeline list ahead (ui/warmup_bar.h); with DOD3_VULKAN_LAYER=1
- * also the trophy pop-ups, the game's message dialogs and the performance
- * read-out (DOD3_PERF_OVERLAY). Without it the layer takes itself off once
- * the bar is over for the run and frees what it made, so frames after it pay
- * nothing. ImGui and its backend are set up on the first frame with something
- * to show. There is no photo mode panel here, and the layer takes no input: a
- * console's pad is the game's.
+ * What it shows (ui/overlay.h): what the other renderers' layers do -- the
+ * trophy pop-ups, the game's message dialogs, the performance read-out
+ * (DOD3_PERF_OVERLAY), the "Preparing shaders" bar while the engine builds
+ * its pipeline list ahead (ui/warmup_bar.h), and on Windows the photo mode's
+ * panel. DOD3_VULKAN_LAYER=0 keeps the bar alone, for a console short of
+ * memory: the layer then takes itself off once the bar is over for the run
+ * and frees what it made, so frames after it pay nothing. ImGui and its
+ * backend are set up on the first frame with something to show. Off Windows
+ * the layer takes no input: a console's pad is the game's.
  *
  * Its cost: ImGui's font atlas, which grows with the glyphs and sizes drawn
  * from 512 x 128 (RGBA8, in the device's memory, with a copy in the
@@ -190,7 +192,9 @@ void leave()
     g.ok = false;
 }
 
-void frame(const rsx_overlay_frame* f, void*)
+}  // namespace
+
+void dod3_overlay_vulkan_frame(const rsx_overlay_frame* f, void*)
 {
     if (f->api != RSX_OVERLAY_VULKAN || !f->width || !f->height || !f->target || !f->list) return;
     const int show = dod3_overlay_vulkan_begin();
@@ -227,12 +231,11 @@ void frame(const rsx_overlay_frame* f, void*)
     log_textures();
 }
 
-}  // namespace
-
-void dod3_overlay_vulkan_install() { rsx_overlay_set(frame, nullptr); }
+void dod3_overlay_vulkan_install() { rsx_overlay_set(dod3_overlay_vulkan_frame, nullptr); }
 
 #else
 
 void dod3_overlay_vulkan_install() {}
+void dod3_overlay_vulkan_frame(const struct rsx_overlay_frame*, void*) {}
 
 #endif

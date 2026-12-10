@@ -1,5 +1,5 @@
 /* The photo mode's panel, its framing guides and the player's logo, drawn by
- * the in-game layer of Direct3D 12 and Metal (ui/photomode_ui.h, ui/overlay.cpp). */
+ * the in-game layer on Windows (Direct3D 12 or Vulkan) and macOS (ui/photomode_ui.h, ui/overlay.cpp). */
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif

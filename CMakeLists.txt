@@ -468,6 +468,23 @@ if(WIN32)
     list(APPEND IMGUI_SOURCES
         "${IMGUI_DIR}/backends/imgui_impl_win32.cpp"
         "${IMGUI_DIR}/backends/imgui_impl_dx12.cpp")
+    # The in-game layer over the Vulkan renderer too (RSX_BACKEND=vulkan:
+    # src/ui/overlay_vulkan.cpp), with the Vulkan SDK's headers, which the
+    # renderer itself is built with (ps3recomp: $VULKAN_SDK).
+    if(DEFINED ENV{VULKAN_SDK})
+        file(TO_CMAKE_PATH "$ENV{VULKAN_SDK}/Include" DOD3_VK_INCLUDE)
+        if(EXISTS "${DOD3_VK_INCLUDE}/vulkan/vulkan.h")
+            list(APPEND IMGUI_SOURCES "${IMGUI_DIR}/backends/imgui_impl_vulkan.cpp")
+            set_property(SOURCE "${IMGUI_DIR}/backends/imgui_impl_vulkan.cpp" APPEND PROPERTY
+                         COMPILE_DEFINITIONS IMGUI_IMPL_VULKAN_NO_PROTOTYPES)
+            set_property(SOURCE "${IMGUI_DIR}/backends/imgui_impl_vulkan.cpp"
+                                "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/overlay_vulkan.cpp"
+                         APPEND PROPERTY INCLUDE_DIRECTORIES "${DOD3_VK_INCLUDE}")
+            set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/overlay.cpp"
+                                "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/overlay_vulkan.cpp"
+                         APPEND PROPERTY COMPILE_DEFINITIONS DOD3_VK_HEADERS=1)
+        endif()
+    endif()
     list(APPEND SETUP_SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/wizard.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/launcher.cpp"
@@ -515,12 +532,11 @@ elseif(DOD3_LINUX)
     list(APPEND IMGUI_SOURCES
         "${IMGUI_DIR}/backends/imgui_impl_sdl3.cpp"
         "${IMGUI_DIR}/backends/imgui_impl_sdlrenderer3.cpp")
-    if(NOT ANDROID)
-        # the in-game layer over the Vulkan engine's frames (src/ui/overlay_vulkan.cpp)
-        list(APPEND IMGUI_SOURCES "${IMGUI_DIR}/backends/imgui_impl_vulkan.cpp")
-        set_property(SOURCE "${IMGUI_DIR}/backends/imgui_impl_vulkan.cpp" APPEND PROPERTY
-                     COMPILE_DEFINITIONS IMGUI_IMPL_VULKAN_NO_PROTOTYPES)
-    endif()
+    # the in-game layer over the Vulkan engine's frames (src/ui/overlay_vulkan.cpp),
+    # Android's too (the NDK has the headers)
+    list(APPEND IMGUI_SOURCES "${IMGUI_DIR}/backends/imgui_impl_vulkan.cpp")
+    set_property(SOURCE "${IMGUI_DIR}/backends/imgui_impl_vulkan.cpp" APPEND PROPERTY
+                 COMPILE_DEFINITIONS IMGUI_IMPL_VULKAN_NO_PROTOTYPES)
     list(APPEND SETUP_SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/wizard.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/launcher.cpp"
@@ -693,9 +709,9 @@ set(PORT_PATCH_SOURCES               # native replacements of the game's own cod
     src/patches/sysset.cpp)
 set(PORT_UI_SOURCES                  # the in-game settings pages
     src/ui/settings_menu.cpp
-    src/ui/overlay.cpp               # the in-game layer (ImGui over the frames, Direct3D 12 and Metal): the trophy pop-ups
-    src/ui/overlay_vulkan.cpp        # ... over the Vulkan engine (Linux, the consoles)
-    src/ui/photomode_ui.cpp          # ... and the photo mode's panel (Direct3D 12)
+    src/ui/overlay.cpp               # the in-game layer (ImGui over the frames, every renderer): the trophy pop-ups
+    src/ui/overlay_vulkan.cpp        # ... over the Vulkan engine (Windows' RSX_BACKEND=vulkan, Linux, Android, the consoles)
+    src/ui/photomode_ui.cpp          # ... and the photo mode's panel (Windows, macOS)
     src/ui/ini.cpp)                  # dod3.ini, edited in place (the pages' and the launcher's)
 set_property(SOURCE src/ui/overlay.cpp src/ui/overlay_vulkan.cpp src/ui/photomode_ui.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
              "${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui")

@@ -745,14 +745,15 @@ upscaler.
   settings [PLAYING.md](PLAYING.md#reshade) names.
 - **A host overlay** (`rsx_overlay_set`): the port's own layer over each
   presented frame, drawn with the backend's objects after the frame is in
-  the window (D3D12, Metal, and Vulkan on Linux and the consoles): the
+  the window (D3D12, Metal, and Vulkan on Windows, Linux, Android and the
+  consoles): the
   trophy pop-ups, the performance read-out
   (`DOD3_PERF_OVERLAY`), the "Preparing shaders" bar, the photo mode's
-  panel (not over Vulkan), and the game's message
+  panel (Windows and macOS, which have its mouse), and the game's message
   dialogs, which the console's system software draws and the HLE only
   answers (`msgdialog_host.h`; the game's disc read error is one, a dialog
-  without buttons that stays). Over Vulkan the layer is the bar alone
-  unless `DOD3_VULKAN_LAYER=1`. Each dialog is logged as a `[msgdialog]` line;
+  without buttons that stays). Off Windows, `DOD3_VULKAN_LAYER=0` makes the
+  Vulkan layer the bar alone. Each dialog is logged as a `[msgdialog]` line;
   where the layer has not drawn one that stays three seconds after it
   opened (Vulkan with the bar alone, or no frame yet), it goes into the
   system's message box on Windows, Linux and Android, and on macOS and the

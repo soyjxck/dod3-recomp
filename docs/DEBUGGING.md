@@ -193,11 +193,11 @@ run before as `dod3.before.log` ([CONSOLES.md](CONSOLES.md)).
   library in use, with its version and sizes, and say why one was refused.
 - `DOD3_PERF_OVERLAY=fps|full`: the frame-rate read-out players have
   (PLAYING.md), drawn by the host overlay (`src/ui/overlay.cpp`).
-- `DOD3_VULKAN_LAYER=1`: over the Vulkan engine (Linux, the consoles) the
-  host overlay draws the trophy pop-ups, the game's message dialogs and the
-  read-out as well as the shader bar, and stays after the bar
-  (`src/ui/overlay_vulkan.cpp`). Unset, it is the bar alone and goes when
-  the bar is over.
+- `DOD3_VULKAN_LAYER=0`: over the Vulkan engine (Linux, Android, the
+  consoles) the host overlay draws the shader bar alone and goes when the
+  bar is over (`src/ui/overlay_vulkan.cpp`). Unset, it draws the trophy
+  pop-ups, the game's message dialogs and the read-out too, as over Direct3D
+  12 and Metal. Windows' Vulkan renderer always has the whole layer.
 - `DOD3_SHADER_BAR=0`: no "Preparing shaders" bar (`src/ui/warmup_bar.cpp`,
   over the toolkit's `rsx_warmup.h`). Its `[shaders]` lines say when it
   came, how far the build had got, and when it ended or Esc skipped it; the

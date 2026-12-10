@@ -8,10 +8,11 @@
  * and dod3_photomode_exit when the photo mode ends -- F6 again, F5 (the plain
  * free camera goes on from where it is), a new level, a load. Everything here
  * runs on the game thread, from the free camera's tick; the panel (the
- * Direct3D 12 in-game layer's thread) only reads copies and leaves requests.
+ * in-game layer's thread) only reads copies and leaves requests.
  *
- * The panel is drawn by the Direct3D 12 renderer's in-game layer
- * (src/ui/overlay.cpp). Where there is none -- Vulkan, Linux, macOS -- F6
+ * The panel is drawn by the in-game layer (src/ui/overlay.cpp) on Windows
+ * (Direct3D 12 or Vulkan) and macOS, which give it the mouse. Where there is
+ * none -- Linux, the pad-only machines -- F6
  * says so in the log and does nothing: a photo mode that froze the world and
  * freed the mouse with no panel to show would leave the player stuck. F5's
  * free camera works on every renderer.
@@ -308,8 +309,8 @@ void dod3_photomode_tick(bool focused, uint16_t pad_pressed)
             dod3_freecam_request_photomode(false);
         } else if (!dod3_overlay_live()) {
             if (!s_said_no_layer)
-                fprintf(stderr, "[photomode] no in-game layer to draw its panel on (Direct3D 12 and Metal have "
-                                "one, Vulkan's has no panel yet): no photo mode; F5 flies\n");
+                fprintf(stderr, "[photomode] no in-game layer to draw its panel on (Windows and macOS have "
+                                "one): no photo mode; F5 flies\n");
             s_said_no_layer = true;
         } else {
             dod3_freecam_request_photomode(true);

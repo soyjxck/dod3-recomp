@@ -280,8 +280,9 @@ Play, Game Files (the setup above), Settings and Trophies. With Launcher at
 Start off (Settings > System, or DOD3_LAUNCHER = 0 in dod3.ini) the game
 starts at once; holding R1 while the title starts opens the launcher all the
 same. The game's own Settings menu has the port's pages too (Settings,
-below). The launcher does not look for updates on the console, and the
-trophies are earned and listed in the launcher without a pop-up.
+below). The launcher does not look for updates on the console; the
+trophies show their pop-up in the game, as on a computer, and are listed in
+the launcher.
 
 ### Updating on the PS5
 
@@ -474,9 +475,9 @@ folder above). It explains each setting:
 | RSX_UPSCALE_QUALITY | How much smaller the scene is drawn: native (the same size), quality (1.5 times smaller each way), balanced (1.7), performance (2), ultra (3), or a fraction from 0.25 to 1. Unset: quality; for FSR 1.0 native, where it enlarges a Resolution smaller than the window. Settings > Display > Upscaling Quality |
 | RSX_FRAMEGEN | fsr: frame generation by AMD FSR (any card): a generated frame is shown between each two the game draws, so the frame rate shown is twice the game's. The game's own rate is held to half the display's. It works best from 60 frames a second up; fast effects can smear in the generated frames. It runs FSR upscaling at Native quality when no upscaler is chosen. A window or borderless, not exclusive full screen; with HDR on as well. Settings > Display > Frame Generation. From the next start; unset is off |
 | RSX_RESHADE | ReShade (Windows, Direct3D 12): unset or auto suits the game to ReShade when ReShade is loaded with it: each frame presented before the next starts, frame generation off, and the scene's depth given to ReShade's depth effects. 1 does it without ReShade, 0 never. See ReShade below |
-| DOD3_PERF_OVERLAY | fps: the frame rate at the top left of the game (Windows, Direct3D 12 for now); full: with the frame time, the longest of the last 180 frames and their graph, whose line is 16.7 ms. In the launcher: Settings > Display > Performance Overlay. From the next start; unset is off |
+| DOD3_PERF_OVERLAY | fps: the frame rate at the top left of the game; full: with the frame time, the longest of the last 180 frames and their graph, whose line is 16.7 ms. In the launcher: Settings > Display > Performance Overlay. From the next start; unset is off |
 | DOD3_SHADER_BAR | 0 leaves out the "Preparing shaders" bar at the bottom left while the game builds its shaders in the background at start-up (Windows, Direct3D 12 for now). The game does not wait for it; Esc skips the rest, which are then built when first needed, and with the bar left out Esc is Start as ever. A start that has them ready within a moment shows no bar. Unset shows it |
-| DOD3_TROPHY_POPUPS | 0 leaves out the pop-up at the top right of the game as you earn a trophy (Windows, Direct3D 12 for now). The trophies are kept either way, in gamedata/trophies, and listed on the launcher's Trophies page. In the launcher: Settings > System > Trophy Pop-ups. Unset shows them |
+| DOD3_TROPHY_POPUPS | 0 leaves out the pop-up at the top right of the game as you earn a trophy. The trophies are kept either way, in gamedata/trophies, and listed on the launcher's Trophies page. In the launcher: Settings > System > Trophy Pop-ups. Unset shows them |
 | DOD3_CHEAT_HEALTH | 1 keeps your health full: Zero's, or the dragon's in the sky. Enemies are hurt as usual. In the launcher: Settings > Cheats > Infinite Health. From the next start; unset is off |
 | DOD3_CHEAT_INTONER | 1 fills the Intoner gauge at the first blood and keeps it full, in Intoner mode too. Settings > Cheats > Full Intoner Gauge |
 | DOD3_CHEAT_ITEMS | 1: items are not used up, and upgrading a weapon at the shop keeps its materials (the gold is still paid). Settings > Cheats > Infinite Items |
@@ -619,9 +620,9 @@ of the port carry over. Nothing goes to PSN. Only when RecompLauncher
 starts the game are they passed on, to RecompLauncher (see below).
 
 - In the game: a pop-up at the top right as you earn one, with its icon,
-  name and grade (a platinum follows the trophy that completes it). Windows
-  with Direct3D 12 for now; Settings > System > Trophy Pop-ups in the
-  launcher turns them off.
+  name and grade (a platinum follows the trophy that completes it), on
+  every platform; Settings > System > Trophy Pop-ups in the launcher turns
+  them off.
 - In the launcher: Trophies lists them all with the date you earned each, by
   grade, filtered by earned or not; hidden trophies keep their secret until
   earned (Show Hidden reveals them).
@@ -936,14 +937,11 @@ folder.
   macOS: M1 Pro; Linux: a Steam Deck, in Desktop Mode; Android: the Android
   Emulator only, never a real phone or tablet; PlayStation 5: one console,
   firmware 13.60). Reports from other hardware are welcome.
-- Trophy pop-ups and the performance overlay show on Windows with Direct3D
-  12 and on macOS; on Vulkan, Linux, Android and the PlayStation 5 the
-  trophies are earned and listed in the launcher without the pop-up. The
-  vendors' upscalers (DLSS, FSR, XeSS) and frame generation are Direct3D
-  12's; macOS has Apple's MetalFX upscaling. The photo mode is Windows' and
-  macOS's.
-- The game's own messages (a disc read error, say) are written to dod3.log
-  but not shown on the PlayStation 5 yet.
+- The vendors' upscalers (DLSS, FSR, XeSS) and frame generation are
+  Direct3D 12's; macOS has Apple's MetalFX upscaling. The photo mode is
+  Windows' and macOS's: it is opened and worked with a keyboard and mouse.
+  Trophy pop-ups, the performance overlay and the game's own messages (a
+  disc read error, say) show on every platform.
 - Android has no touch controls in the game yet: a controller is needed.
 - DLSS at Native quality: shadows flickering was reported (issue #51) and
   has not been seen here yet. If you see it, say on the issue where, with

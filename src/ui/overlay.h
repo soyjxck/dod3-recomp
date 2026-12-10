@@ -1,7 +1,7 @@
 /* The in-game layer: Dear ImGui drawn over the game's own frames, through the
  * renderer's present-time overlay (ps3recomp rsx_overlay_set: Direct3D 12,
- * Metal, and Vulkan on Linux and the consoles), and what it shows -- a
- * trophy's pop-up when the game unlocks one
+ * Metal, and Vulkan on Windows, Linux, Android and the consoles), and what it
+ * shows -- a trophy's pop-up when the game unlocks one
  * (ps3recomp's sceNpTrophy reads the disc's trophy pack, keeps the unlocks
  * and tells us, trophy_host.h).
  *
@@ -10,14 +10,15 @@
  * the top right of the window: slid in, held, slid out; a platinum the
  * unlock completes follows its trophy.
  *
- * It also draws the photo mode's panel (src/ui/photomode_ui.cpp), on Direct3D
- * 12 and Metal.
+ * It also draws the photo mode's panel (src/ui/photomode_ui.cpp), on Windows
+ * (either renderer) and macOS, where the panel has its mouse.
  *
- * Over the Vulkan engine (src/ui/overlay_vulkan.cpp: Linux and the games
- * consoles) it draws the "Preparing shaders" bar alone by default, and is
- * taken off once the bar is over; DOD3_VULKAN_LAYER=1 (dod3.ini) adds the
- * trophy pop-ups, the game's message dialogs and the performance read-out,
- * as elsewhere. A console's pad is the game's: the layer takes no input.
+ * Over the Vulkan engine (src/ui/overlay_vulkan.cpp: Windows' RSX_BACKEND=
+ * vulkan, Linux, Android, the games consoles) it draws what it draws
+ * elsewhere. DOD3_VULKAN_LAYER=0 (dod3.ini; not on Windows) keeps the
+ * "Preparing shaders" bar alone, and the layer is then taken off once the bar
+ * is over, for a console short of memory. Off Windows the layer takes no
+ * input: a console's pad is the game's.
  *
  * DOD3_TROPHY_POPUPS=0 (dod3.ini) leaves the pop-ups out; the trophies are
  * still kept. Tests: PS3_TROPHY_PREVIEW=<id>[,<id>] shows those pop-ups
@@ -38,8 +39,8 @@
  * that the player cannot cancel -- the game's "disc read error", which stops
  * it -- stays until the game takes it down, as on the console; one with a
  * progress bar too; others show for a few seconds with the answer given.
- * Where the layer does not draw it (Android; the Vulkan layer with the bar
- * alone), one that stays goes into the system's message box after three
+ * Where the layer does not draw it (the Vulkan layer with the bar alone),
+ * one that stays goes into the system's message box after three
  * seconds on Windows, Linux and Android (DOD3_MSGDIALOG_BOX=0 leaves it out);
  * macOS and the consoles log it only. */
 #pragma once
@@ -48,6 +49,6 @@
  * listeners, and the sync's client name. */
 void dod3_overlay_install();
 /* The layer that draws the photo mode's panel could draw in the last second
- * (Direct3D 12 or Metal, and it started). False over Vulkan, whose layer has
- * no panel. Any thread. */
+ * (Windows or macOS, and it started). False elsewhere, where the layer has no
+ * panel. Any thread. */
 bool dod3_overlay_live();
