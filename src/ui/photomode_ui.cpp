@@ -345,6 +345,9 @@ void draw_photomode_panel(const Fonts& fonts, float W, float H, const Dod3Photom
     ImGui::PushStyleColor(ImGuiCol_Header, ImVec4(0.77f, 0.12f, 0.18f, 0.65f));
     ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImVec4(0.87f, 0.20f, 0.25f, 0.75f));
     ImGui::PushStyleColor(ImGuiCol_PopupBg, ImVec4(0.07f, 0.07f, 0.095f, 0.97f));
+    /* the pad's place on the panel (the shared look hides ImGui's: the launcher's
+     * items show their own focus, the panel's do not) */
+    ImGui::PushStyleColor(ImGuiCol_NavCursor, ImVec4(0.96f, 0.94f, 0.98f, 0.95f));
 
     const ImGuiWindowFlags wf = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
                                 ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize;
@@ -1124,7 +1127,7 @@ void draw_photomode_panel(const Fonts& fonts, float W, float H, const Dod3Photom
     }
     ImGui::End();
 
-    ImGui::PopStyleColor(17);
+    ImGui::PopStyleColor(18);
     ImGui::PopStyleVar(7);
     ImGui::PopFont();
 }
