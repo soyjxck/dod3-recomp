@@ -1037,12 +1037,12 @@ msgstr "Пресет качества"
 
 #: src/patches/sysset.cpp
 msgid "Sets the detail rows below at once. Changing one shows Custom."
-msgstr "Задаёт сразу настройки детализации ниже. Если изменить одну, будет «Своё»."
+msgstr "Задаёт сразу настройки детализации ниже. Если изменить одну, здесь будет: Свой."
 
 #: src/patches/sysset.cpp
 msgctxt "in-game"
 msgid "Sets the detail rows below at once. Changing one shows Custom."
-msgstr "Задаёт сразу настройки детализации ниже. Если изменить одну, будет «Своё»."
+msgstr "Задаёт сразу настройки детализации ниже. Если изменить одну, здесь будет: Свой."
 
 #: src/patches/sysset.cpp
 msgid "Very Low"

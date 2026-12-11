@@ -1028,12 +1028,12 @@ msgstr "Calidad predefinida"
 
 #: src/patches/sysset.cpp
 msgid "Sets the detail rows below at once. Changing one shows Custom."
-msgstr "Ajusta a la vez los detalles de abajo. Cambiar uno muestra Personalizado."
+msgstr "Ajusta a la vez los detalles de abajo. Cambiar uno muestra Personalizada."
 
 #: src/patches/sysset.cpp
 msgctxt "in-game"
 msgid "Sets the detail rows below at once. Changing one shows Custom."
-msgstr "Ajusta a la vez los detalles de abajo. Cambiar uno muestra Personalizado."
+msgstr "Ajusta a la vez los detalles de abajo. Cambiar uno muestra Personalizada."
 
 #: src/patches/sysset.cpp
 msgid "Very Low"
