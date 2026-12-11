@@ -59,6 +59,8 @@ mkdir -p "$out/shaders/override"
 cp shaders/override/*.hlsl "$out/shaders/override/"
 # The controller mappings the pad code reads from beside the executable.
 cp third_party/gamecontrollerdb/gamecontrollerdb.txt "$out/"
+# The photo mode's placeholder logo, for the player to replace with their own.
+cp src/res/photomode_logo.png "$out/"
 cp docs/PLAYING.md "$out/README.md"
 # The shader cache (cache/spirv beside dod3, where the game keeps its own):
 # the whole game's shaders already translated to SPIR-V, so a player's
