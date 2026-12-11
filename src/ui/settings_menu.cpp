@@ -876,9 +876,7 @@ void init_rows()
 
 std::string value_text(const Row& r, int idx)
 {
-    std::string t = idx >= 0        ? std::string(page_text(r.choices[idx].text))
-                    : r.other.empty() ? std::string(page_text(TRC_NOOP("in-game", "Custom")))   /* the Quality Preset's */
-                                      : std::string(page_text(TRC_NOOP("in-game", "Custom"))) + " (" + r.other + ")";
+    std::string t = idx >= 0 ? std::string(page_text(r.choices[idx].text)) : dod3_custom_text(r.key, r.other, true);
     if (!r.live && idx != r.running) t += page_text(TRC_NOOP("in-game", " (next start)"));
     return t;
 }

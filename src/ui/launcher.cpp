@@ -1491,7 +1491,7 @@ struct Launcher : Kit {
     {
         std::string other;
         const int i = current(r, &other);
-        return i >= 0 ? tr(r.choices[i].second) : other.empty() ? tr("Custom") : other;
+        return i >= 0 ? tr(r.choices[i].second) : other.empty() ? dod3_custom_text(r.key, other, false) : other;
     }
 
     void set_value(const Dod3RowSpec& r, int i)
@@ -1590,9 +1590,7 @@ struct Launcher : Kit {
         std::string other;
         const int cur = current(r, &other);
         const std::string vt = fit_line(F.medium, px(15),
-                                        cur >= 0         ? tr(r.choices[cur].second)
-                                        : other.empty() ? tr("Custom")   /* the Quality Preset's */
-                                                        : trf("Custom ({1})", other),
+                                        cur >= 0 ? tr(r.choices[cur].second) : dod3_custom_text(r.key, other, false),
                                         sw - px(64));
         dl->AddRectFilled(b0, b1, IM_COL32(255, 255, 255, (int)(12 + 10 * a)), px(9));
         const ImVec2 vs = text_size(F.medium, 15, vt.c_str());

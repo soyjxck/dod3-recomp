@@ -2,6 +2,7 @@
  * Graphics page, the poll that applies them at start-up, and the hook
  * behind the tree detail row. */
 #pragma once
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -50,6 +51,12 @@ struct Dod3PresetRow {
 };
 /* the detail rows the presets set, and each one's values */
 const std::vector<Dod3PresetRow>& dod3_presets();
+
+/* A row's value that is none of its choices: "Custom" (the Quality Preset's,
+ * `other` empty) or "Custom (1600x900)", in the launcher's language, or with
+ * `game` in the game's menus'. Worded per row where a player meets one,
+ * since in some languages the word agrees with the setting's name (#58). */
+std::string dod3_custom_text(const char* key, const std::string& other, bool game);
 
 /* Every Settings page's rows, each page's in the order it shows them
  * (src/ui/settings_menu.cpp): the in-game pages' and the launcher's. Making

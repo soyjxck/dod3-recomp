@@ -629,16 +629,18 @@ std::string game_language()
     return s_game_code;
 }
 
-const char* trg(const char* en)
+const char* trgc(const char* context, const char* en)
 {
     if (!en || !*en) return en;
     const Catalog* chain[2] = { s_game_file.load(std::memory_order_acquire), s_game.load(std::memory_order_acquire) };
     for (const Catalog* c : chain)
         if (c)
-            if (const Catalog::Entry* e = c->find("in-game", en)) return e->forms[0].c_str();
+            if (const Catalog::Entry* e = c->find(context, en)) return e->forms[0].c_str();
     if ((chain[0] || chain[1]) && s_log.load(std::memory_order_relaxed)) missing(en);
     return en;
 }
+
+const char* trg(const char* en) { return trgc("in-game", en); }
 
 bool game_lines_only(bool (*ok)(uint32_t))
 {
@@ -647,7 +649,7 @@ bool game_lines_only(bool (*ok)(uint32_t))
         if (!c) continue;
         for (const auto& [en, entries] : c->map)
             for (const Catalog::Entry& e : entries) {
-                if (e.context != "in-game") continue;
+                if (e.context.rfind("in-game", 0) != 0) continue;   /* "in-game", and trgc's "in-game: ..." */
                 const std::string& t = e.forms[0];
                 const unsigned char *p = (const unsigned char*)t.data(), *end = p + t.size();
                 while (p < end)

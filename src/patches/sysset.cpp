@@ -744,6 +744,42 @@ const std::vector<Dod3PresetRow>& dod3_presets()
     return presets;
 }
 
+/* The rows a player meets such a value on -- the preset after a detail row
+ * is changed, a size or a rate set in dod3.ini by hand -- have a line of
+ * their own, its context the row's name (the game's menus' "in-game: ..."),
+ * so a translation can make the word agree with its name for the row. A
+ * language with no such line, and every other row, take the plain "Custom". */
+std::string dod3_custom_text(const char* key, const std::string& other, bool game)
+{
+    auto row = [&](const char* k) { return key && !strcmp(key, k); };
+    const char* en = other.empty() ? "Custom" : "Custom ({1})";
+    const char* own = nullptr;
+    if (other.empty()) {
+        if (row(DOD3_QUALITY_KEY))
+            /* TRANSLATORS: the Quality Preset row's value when the detail rows below it match no preset. Word it to
+               go with your name for the row (in some languages the word agrees with it). */
+            own = !game ? dod3::trc("Quality Preset value", "Custom") : dod3::trgc("in-game: Quality Preset value", "Custom");
+    } else if (row("RSX_SCALE")) {
+        /* TRANSLATORS: the Resolution row's value when it is none of the row's choices, {1} the value (1600x900).
+           Word it to go with your name for the row (in some languages the word agrees with it). */
+        own = !game ? dod3::trc("Resolution value", "Custom ({1})") : dod3::trgc("in-game: Resolution value", "Custom ({1})");
+    } else if (row("RSX_WINDOW")) {   /* (the launcher's alone) */
+        /* TRANSLATORS: the Window Size row's value when it is none of the row's choices, {1} the size (1366x768).
+           Word it to go with your name for the row (in some languages the word agrees with it). */
+        own = !game ? dod3::trc("Window Size value", "Custom ({1})") : nullptr;
+    } else if (row("DOD3_FPS")) {
+        /* TRANSLATORS: the Frame Rate row's value when it is none of the row's choices, {1} the number (25).
+           Word it to go with your name for the row (in some languages the word agrees with it). */
+        own = !game ? dod3::trc("Frame Rate value", "Custom ({1})") : dod3::trgc("in-game: Frame Rate value", "Custom ({1})");
+    }
+    if (own && strcmp(own, en) != 0) return dod3::fill(own, { other });
+    if (game) {
+        const std::string w = dod3::trg(TRC_NOOP("in-game", "Custom"));
+        return other.empty() ? w : w + " (" + other + ")";
+    }
+    return other.empty() ? std::string(dod3::tr("Custom")) : dod3::trf("Custom ({1})", other);
+}
+
 int dod3_choice_number(const char* text) { return text && text[0] >= '0' && text[0] <= '9' ? atoi(text) : -1; }
 
 int dod3_range_step(const std::vector<int>& num, int cur, int dir, int k, int other)

@@ -965,6 +965,58 @@ msgstr ""
 msgid "Drive {1}"
 msgstr ""
 
+#. the Quality Preset row's value when the detail rows below it match no preset. Word it to go with your name for the row (in some languages the word agrees with it).
+#: src/patches/sysset.cpp
+msgctxt "Quality Preset value"
+msgid "Custom"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgctxt "in-game: Quality Preset value"
+msgid "Custom"
+msgstr ""
+
+#. the Resolution row's value when it is none of the row's choices, {1} the value (1600x900). Word it to go with your name for the row (in some languages the word agrees with it).
+#: src/patches/sysset.cpp
+msgctxt "Resolution value"
+msgid "Custom ({1})"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgctxt "in-game: Resolution value"
+msgid "Custom ({1})"
+msgstr ""
+
+#. the Window Size row's value when it is none of the row's choices, {1} the size (1366x768). Word it to go with your name for the row (in some languages the word agrees with it).
+#: src/patches/sysset.cpp
+msgctxt "Window Size value"
+msgid "Custom ({1})"
+msgstr ""
+
+#. the Frame Rate row's value when it is none of the row's choices, {1} the number (25). Word it to go with your name for the row (in some languages the word agrees with it).
+#: src/patches/sysset.cpp
+msgctxt "Frame Rate value"
+msgid "Custom ({1})"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgctxt "in-game: Frame Rate value"
+msgid "Custom ({1})"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Custom"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgid "Custom"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgid "Custom ({1})"
+msgstr ""
+
 #: src/patches/sysset.cpp
 msgid "Quality Preset"
 msgstr ""
@@ -2327,14 +2379,6 @@ msgid "Unzip the release from its page into this folder to finish."
 msgstr ""
 
 #: src/ui/launcher.cpp
-msgid "Custom"
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "Custom ({1})"
-msgstr ""
-
-#: src/ui/launcher.cpp
 msgid "Press a key or a mouse button  ·  Esc cancels"
 msgstr ""
 
@@ -3084,11 +3128,6 @@ msgstr ""
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid "Yes"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Custom"
 msgstr ""
 
 #: src/ui/settings_menu.cpp

@@ -965,6 +965,58 @@ msgstr "Carpeta personal"
 msgid "Drive {1}"
 msgstr "Unidad {1}"
 
+#. the Quality Preset row's value when the detail rows below it match no preset. Word it to go with your name for the row (in some languages the word agrees with it).
+#: src/patches/sysset.cpp
+msgctxt "Quality Preset value"
+msgid "Custom"
+msgstr "Personalizada"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game: Quality Preset value"
+msgid "Custom"
+msgstr "Personalizada"
+
+#. the Resolution row's value when it is none of the row's choices, {1} the value (1600x900). Word it to go with your name for the row (in some languages the word agrees with it).
+#: src/patches/sysset.cpp
+msgctxt "Resolution value"
+msgid "Custom ({1})"
+msgstr "Personalizada ({1})"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game: Resolution value"
+msgid "Custom ({1})"
+msgstr "Personalizada ({1})"
+
+#. the Window Size row's value when it is none of the row's choices, {1} the size (1366x768). Word it to go with your name for the row (in some languages the word agrees with it).
+#: src/patches/sysset.cpp
+msgctxt "Window Size value"
+msgid "Custom ({1})"
+msgstr "Personalizado ({1})"
+
+#. the Frame Rate row's value when it is none of the row's choices, {1} the number (25). Word it to go with your name for the row (in some languages the word agrees with it).
+#: src/patches/sysset.cpp
+msgctxt "Frame Rate value"
+msgid "Custom ({1})"
+msgstr "Otro valor ({1})"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game: Frame Rate value"
+msgid "Custom ({1})"
+msgstr "Otro valor ({1})"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Custom"
+msgstr "Personalizado"
+
+#: src/patches/sysset.cpp
+msgid "Custom"
+msgstr "Personalizado"
+
+#: src/patches/sysset.cpp
+msgid "Custom ({1})"
+msgstr "Otro ({1})"
+
 #: src/patches/sysset.cpp
 msgid "Quality Preset"
 msgstr "Calidad predefinida"
@@ -2327,14 +2379,6 @@ msgid "Unzip the release from its page into this folder to finish."
 msgstr "Para terminar, descomprime en esta carpeta la versión descargada de su página."
 
 #: src/ui/launcher.cpp
-msgid "Custom"
-msgstr "Personalizado"
-
-#: src/ui/launcher.cpp
-msgid "Custom ({1})"
-msgstr "Otro ({1})"
-
-#: src/ui/launcher.cpp
 msgid "Press a key or a mouse button  ·  Esc cancels"
 msgstr "Pulsa una tecla o un botón del ratón  ·  Esc para cancelar"
 
@@ -3085,11 +3129,6 @@ msgstr "No"
 msgctxt "in-game"
 msgid "Yes"
 msgstr "Sí"
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Custom"
-msgstr "Personalizado"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"

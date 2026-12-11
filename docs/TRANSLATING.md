@@ -76,6 +76,10 @@ msgstr "Нужно {1}; свободно {2}."
 
 - `msgctxt` tells two uses of the same English apart: `Install` is a button,
   `Install` with the context `heading` is the name of a step and of a page.
+  `Custom` has a line of its own for each row a player meets it on, with
+  contexts such as `Resolution value` and `in-game: Resolution value`, so
+  the word can agree with your name for the row; the plain `Custom` is
+  for every other row, and for a row your file leaves empty.
 - The entry with the context `language` and the text `English` is not to be
   translated as a word: give your language's own name there (`Русский`,
   `Deutsch`). It is what the Launcher Language list shows.
@@ -180,7 +184,8 @@ A sentence the launcher or the setup shows goes through `src/lang.h`:
 A sentence is one string: it is not joined from translated pieces. The game's
 menus' text is looked up by `trg()` (its `in-game` entries): `TRG_NOOP("...")`
 marks a string both the launcher and the game show (a Settings row),
-`TRC_NOOP("in-game", "...")` one only the game shows.
+`TRC_NOOP("in-game", "...")` one only the game shows, and
+`trgc("in-game: ...", "...")` the game's own wording of one use of it.
 
 `python tools/lang.py update` writes `lang/dod3.pot` again from those calls
 and brings every `lang/*.po` in line; `python tools/lang.py check` fails when

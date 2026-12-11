@@ -128,6 +128,10 @@ std::string game_language();
  * language, else `en` itself (the same pointer). */
 const char* trg(const char* en);
 
+/* The same for a line with a context of its own, one that starts "in-game:"
+ * (the game's menus' wording of one use of it): else `en` itself. */
+const char* trgc(const char* context, const char* en);
+
 /* Is every "in-game" line of the game's language made of characters `ok`
  * accepts (code points)? True for English. */
 bool game_lines_only(bool (*ok)(uint32_t));
