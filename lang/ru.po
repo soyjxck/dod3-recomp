@@ -975,31 +975,22 @@ msgid "Drive {1}"
 msgstr "Диск {1}"
 
 #: src/patches/sysset.cpp
-msgid "Shadow Quality"
-msgstr "Качество теней"
+msgid "Quality Preset"
+msgstr "Пресет качества"
 
 #: src/patches/sysset.cpp
 msgctxt "in-game"
-msgid "Shadow Quality"
-msgstr "Качество теней"
+msgid "Quality Preset"
+msgstr "Пресет качества"
 
 #: src/patches/sysset.cpp
-msgid "How sharp shadows are, and how many objects cast one."
-msgstr "Чёткость теней и сколько объектов их отбрасывают."
+msgid "Sets the detail rows below at once. Changing one shows Custom."
+msgstr "Задаёт сразу настройки детализации ниже. Если изменить одну, будет «Своё»."
 
 #: src/patches/sysset.cpp
 msgctxt "in-game"
-msgid "How sharp shadows are, and how many objects cast one."
-msgstr "Чёткость теней и сколько объектов их отбрасывают."
-
-#: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
-msgid "Off"
-msgstr "Выкл."
-
-#: src/patches/sysset.cpp src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Off"
-msgstr "Выкл."
+msgid "Sets the detail rows below at once. Changing one shows Custom."
+msgstr "Задаёт сразу настройки детализации ниже. Если изменить одну, будет «Своё»."
 
 #: src/patches/sysset.cpp
 msgid "Very Low"
@@ -1018,6 +1009,15 @@ msgstr "Низкое"
 msgctxt "in-game"
 msgid "Low"
 msgstr "Низкое"
+
+#: src/patches/sysset.cpp
+msgid "Medium"
+msgstr "Среднее"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Medium"
+msgstr "Среднее"
 
 #: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
 msgid "Original"
@@ -1045,6 +1045,42 @@ msgstr "Очень высокое"
 msgctxt "in-game"
 msgid "Very High"
 msgstr "Очень высокое"
+
+#: src/patches/sysset.cpp
+msgid "Max"
+msgstr "Макс."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Max"
+msgstr "Макс."
+
+#: src/patches/sysset.cpp
+msgid "Shadow Quality"
+msgstr "Качество теней"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Shadow Quality"
+msgstr "Качество теней"
+
+#: src/patches/sysset.cpp
+msgid "How sharp shadows are, and how many objects cast one."
+msgstr "Чёткость теней и сколько объектов их отбрасывают."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "How sharp shadows are, and how many objects cast one."
+msgstr "Чёткость теней и сколько объектов их отбрасывают."
+
+#: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "Off"
+msgstr "Выкл."
+
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Off"
+msgstr "Выкл."
 
 #: src/patches/sysset.cpp
 msgid "Texture Quality"
@@ -1198,15 +1234,6 @@ msgstr "На каком расстоянии отрисовываются пре
 msgctxt "in-game"
 msgid "How far away props, plants and other scenery are drawn."
 msgstr "На каком расстоянии отрисовываются предметы, растения и прочее окружение."
-
-#: src/patches/sysset.cpp
-msgid "Max"
-msgstr "Макс."
-
-#: src/patches/sysset.cpp
-msgctxt "in-game"
-msgid "Max"
-msgstr "Макс."
 
 #: src/patches/sysset.cpp
 msgid "Tree Detail"
@@ -2315,6 +2342,10 @@ msgid "Unzip the release from its page into this folder to finish."
 msgstr "Чтобы завершить обновление, распакуйте архив релиза со страницы выпуска в эту папку."
 
 #: src/ui/launcher.cpp
+msgid "Custom"
+msgstr "Своё"
+
+#: src/ui/launcher.cpp
 msgid "Custom ({1})"
 msgstr "Другое ({1})"
 
@@ -2420,6 +2451,33 @@ msgid "Do not close the game."
 msgstr "Не закрывайте игру."
 
 #: src/ui/settings_menu.cpp
+msgid "Adaptive"
+msgstr "Адаптивная"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adaptive"
+msgstr "Адаптивная"
+
+#: src/ui/settings_menu.cpp
+msgid "30 (Original)"
+msgstr "30 (оригинал)"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "30 (Original)"
+msgstr "30 (оригинал)"
+
+#: src/ui/settings_menu.cpp
+msgid "Unlimited"
+msgstr "Без ограничений"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Unlimited"
+msgstr "Без ограничений"
+
+#: src/ui/settings_menu.cpp
 msgid "Resolution"
 msgstr "Разрешение"
 
@@ -2504,33 +2562,6 @@ msgstr "Ограничение частоты кадров. Рекомендуе
 msgctxt "in-game"
 msgid "The frame rate limit. 60 is recommended."
 msgstr "Ограничение частоты кадров. Рекомендуется 60."
-
-#: src/ui/settings_menu.cpp
-msgid "30 (Original)"
-msgstr "30 (оригинал)"
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "30 (Original)"
-msgstr "30 (оригинал)"
-
-#: src/ui/settings_menu.cpp
-msgid "Adaptive"
-msgstr "Адаптивная"
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Adaptive"
-msgstr "Адаптивная"
-
-#: src/ui/settings_menu.cpp
-msgid "Unlimited"
-msgstr "Без ограничений"
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Unlimited"
-msgstr "Без ограничений"
 
 #: src/ui/settings_menu.cpp
 msgid "V-Sync"

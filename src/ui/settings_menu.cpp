@@ -320,6 +320,8 @@ struct Row {
     std::string other;        /* that value */
     int page;                 /* PAGE_GRAPHICS, PAGE_SYSTEM, PAGE_VISUAL (an earlier version's pages: kOld) */
     void (*apply_fn)(const char* value);   /* a live row's own apply (src/patches/sysset.cpp) */
+    bool range;               /* a run of numbers (Dod3RowSpec::range) */
+    bool preset;              /* the Quality Preset row: its value is the detail rows' (sync_preset) */
 };
 
 /* An earlier version's pages in a mod's script package (dod3_menu_pages()
@@ -348,7 +350,8 @@ const size_t kOldRows = 7;                  /* their pages' rows, at most */
  * the next start, last. A row not listed goes after these. */
 const char* const kGraphicsOrder[] = {
     "RSX_SCALE",       "RSX_DISPLAY",        "PS3_CONSOLE_MODE", "DOD3_ASPECT",         "DOD3_FPS",
-    "RSX_VSYNC",       "DOD3_FOV",           "RSX_AA",           "RSX_ANISO",           "DOD3_TEXTURES",
+    "RSX_VSYNC",       "DOD3_FOV",           "RSX_AA",           "RSX_ANISO",           DOD3_QUALITY_KEY,
+    "DOD3_TEXTURES",
     "DOD3_SHADOWS",    "DOD3_DRAW_DISTANCE", "DOD3_TREE_LOD",    "DOD3_CHARACTER_LOD",  "DOD3_EFFECTS",
     "DOD3_DECALS",     "DOD3_POSTFX_QUALITY", "DOD3_MOTION_BLUR", "DOD3_DOF",           "DOD3_POSTFX",
     "RSX_BACKEND",
@@ -478,6 +481,44 @@ void read_current(Row& r, int& idx)
     }
 }
 
+Row* row_named(const char* key)
+{
+    for (Row& r : s_rows)
+        if (!strcmp(r.key, key)) return &r;
+    return nullptr;
+}
+
+/* The Quality Preset row (src/patches/sysset.h) shows the preset the detail
+ * rows' values being edited match, or Custom (-1); it is never written, so
+ * its saved and running values are that too. */
+void sync_preset()
+{
+    Row* q = row_named(DOD3_QUALITY_KEY);
+    if (!q) return;
+    int now = -1;
+    for (int p = 0; p < DOD3_PRESETS && now < 0; p++) {
+        bool all = true;
+        for (const Dod3PresetRow& m : dod3_presets())
+            if (const Row* r = row_named(m.key))
+                if (r->pending != find_choice(*r, m.values[p])) all = false;
+        if (all) now = p;
+    }
+    q->pending = q->saved = q->running = now;
+}
+
+/* The Quality Preset row a step on (round; from Custom, from Original): the
+ * detail rows take that preset's values. */
+void step_preset(Row* q, int dir)
+{
+    const int from = q->pending >= 0 ? q->pending : DOD3_PRESET_ORIGINAL;
+    const int p = (from + (dir > 0 ? 1 : -1) + DOD3_PRESETS) % DOD3_PRESETS;
+    for (const Dod3PresetRow& m : dod3_presets())
+        if (Row* r = row_named(m.key)) {
+            const int i = find_choice(*r, m.values[p]);
+            if (i >= 0) r->pending = i;
+        }
+}
+
 /* The renderer applies RSX_DISPLAY / RSX_VSYNC / RSX_SCALE changes at its
  * next window pump (g_rsx_display_reload); the Direct3D 12, Vulkan and
  * Metal engines do. */
@@ -487,6 +528,25 @@ void read_current(Row& r, int& idx)
 #else
 #define LIVE_DISPLAY false
 #endif
+
+/* The frame rate's choices: Adaptive, 30 (the title's own scheme: the key
+ * unset), every rate from 31 to 360, then Unlimited past it -- a range row
+ * (Dod3RowSpec::range): stepped faster while held, a slider in the launcher. */
+const int kFpsLow = 30, kFpsHigh = 360;
+std::vector<std::pair<const char*, const char*>> fps_choices()
+{
+    static char nums[kFpsHigh - kFpsLow][4];   /* "31" to "360" */
+    static const bool made = [] {
+        for (int n = kFpsLow + 1; n <= kFpsHigh; n++) snprintf(nums[n - kFpsLow - 1], sizeof nums[0], "%d", n);
+        return true;
+    }();
+    (void)made;
+    std::vector<std::pair<const char*, const char*>> c = { { "adaptive", TRG_NOOP("Adaptive") },
+                                                           { NULL, TRG_NOOP("30 (Original)") } };
+    for (const char* n : nums) c.push_back({ n, n });
+    c.push_back({ "uncapped", TRG_NOOP("Unlimited") });
+    return c;
+}
 
 /* Every page's rows: what each is, not what it is set to, in the order they
  * are made (0.7.3's, which an earlier version's pages show: kOld); by_priority
@@ -536,23 +596,12 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
     rows.push_back({ "DOD3_FPS",
                      TRG_NOOP("Frame Rate"),
                      TRG_NOOP("The frame rate limit. 60 is recommended."),
-                     { { NULL, TRG_NOOP("30 (Original)") },
-                       { "40", "40" },   /* 40 and 45: a handheld's (the Switch's) steady rate above 30 */
-                       { "45", "45" },
-                       { "50", "50" },
-                       { "60", "60" },
-                       { "72", "72" },
-                       { "90", "90" },
-                       { "120", "120" },
-                       { "144", "144" },
-                       { "165", "165" },
-                       { "240", "240" },
-                       { "adaptive", TRG_NOOP("Adaptive") },
-                       { "uncapped", TRG_NOOP("Unlimited") } },
-                     0,
+                     fps_choices(),
+                     1,
                      true,
                      nullptr,
-                     PAGE_GRAPHICS });
+                     PAGE_GRAPHICS,
+                     true });
 #if !defined(PS3RECOMP_HOST_CONSOLE) && !defined(__ANDROID__)   /* a console's display, and Android's, always waits for its refresh */
     rows.push_back({ "RSX_VSYNC",
                      TRG_NOOP("V-Sync"),
@@ -807,6 +856,9 @@ void init_rows()
         for (const auto& c : a.choices) r.choices.push_back({ c.first, c.second });
         r.page = a.page;
         r.apply_fn = a.apply;
+        r.range = a.range;
+        r.preset = !strcmp(a.key, DOD3_QUALITY_KEY);
+        if (s_old && r.preset) continue;   /* (their Graphics page is full) */
         if (s_old) {
             if (r.page != OLD_QUIT) r.page = r.page == PAGE_SYSTEM ? OLD_SYSTEM : OLD_GRAPHICS;
             for (const auto& o : kOld)
@@ -819,12 +871,14 @@ void init_rows()
         s_page_rows[r.page].push_back((int)s_rows.size());
         s_rows.push_back(r);
     }
+    sync_preset();
 }
 
 std::string value_text(const Row& r, int idx)
 {
-    std::string t = idx >= 0 ? page_text(r.choices[idx].text)
-                             : std::string(page_text(TRC_NOOP("in-game", "Custom"))) + " (" + r.other + ")";
+    std::string t = idx >= 0        ? std::string(page_text(r.choices[idx].text))
+                    : r.other.empty() ? std::string(page_text(TRC_NOOP("in-game", "Custom")))   /* the Quality Preset's */
+                                      : std::string(page_text(TRC_NOOP("in-game", "Custom"))) + " (" + r.other + ")";
     if (!r.live && idx != r.running) t += page_text(TRC_NOOP("in-game", " (next start)"));
     return t;
 }
@@ -959,15 +1013,36 @@ void apply(int page)
 std::chrono::steady_clock::time_point s_page_drawn;     /* the page's last is-default query */
 std::chrono::steady_clock::time_point s_visual_drawn;   /* Visual Settings' */
 
-/* A row's value one step on in direction `dir`, round. */
+/* A row's value one step on in direction `dir`, round. A range row (the
+ * frame rate's) stops at its ends instead, and its steps grow while they come
+ * in quick succession -- the button held, or pressed again and again: 1, then
+ * 5 after six, 10 after twenty, landing on their multiples. The Quality
+ * Preset's sets the detail rows (step_preset). */
 int step(Row* r, int dir)
 {
     if (!r) return 0;
     const int m = (int)r->choices.size();
-    int i = r->pending < 0 ? (dir > 0 ? 0 : m - 1) : r->pending + (dir > 0 ? 1 : -1);
-    if (i < 0) i = m - 1;
-    if (i >= m) i = 0;
-    r->pending = i;
+    if (r->preset) {
+        step_preset(r, dir);
+    } else if (r->range) {
+        static const Row* last_row;
+        static int last_dir, run;
+        static std::chrono::steady_clock::time_point last;
+        const auto now = std::chrono::steady_clock::now();
+        run = (r == last_row && dir == last_dir && now - last < std::chrono::milliseconds(250)) ? run + 1 : 0;
+        last_row = r;
+        last_dir = dir;
+        last = now;
+        std::vector<int> num;
+        for (const Choice& c : r->choices) num.push_back(dod3_choice_number(c.text));
+        r->pending = dod3_range_step(num, r->pending, dir, run >= 20 ? 10 : run >= 6 ? 5 : 1, atoi(r->other.c_str()));
+    } else {
+        int i = r->pending < 0 ? (dir > 0 ? 0 : m - 1) : r->pending + (dir > 0 ? 1 : -1);
+        if (i < 0) i = m - 1;
+        if (i >= m) i = 0;
+        r->pending = i;
+    }
+    sync_preset();
     return 1;
 }
 
@@ -1008,14 +1083,20 @@ int bridge(int cmd, int a, int b)
     if ((cmd < CMD_CAM_DT || cmd > CMD_CAM_VIEW) && (cmd < CMD_FREECAM_POV || cmd > CMD_FREECAM_FOV))
         init_rows();   /* the cameras' come every frame and need no rows */
     switch (cmd) {
-    case CMD_BEGIN: /* edit the saved values */ each([](Row& r) { r.pending = r.saved; }); return 0;
+    case CMD_BEGIN: /* edit the saved values */
+        each([](Row& r) { r.pending = r.saved; });
+        sync_preset();
+        return 0;
     case CMD_CHANGE: /* row a, a step in direction b */ return step(row_at(a), b);
     case CMD_ISDEF: { /* is the row shown a-th at its default? (asked for each every frame the page is drawn) */
         s_page_drawn = std::chrono::steady_clock::now();
         const Row* r = row_at(s_top + a);
         return (r && r->pending == r->def) ? 1 : 0;
     }
-    case CMD_RESET: each([](Row& r) { r.pending = r.def; }); return 0;
+    case CMD_RESET:
+        each([](Row& r) { r.pending = r.def; });
+        sync_preset();
+        return 0;
     case CMD_APPLY: apply(s_page); return 0;
     case CMD_CHANGED: return changed_on(s_page);
     case CMD_SKIPINTRO: { /* skip the boot logos and the opening movie? DOD3_SKIP_INTRO, on unless 0 */

@@ -530,6 +530,7 @@ struct Launcher : Kit {
     LanguagePage ask;   /* the first start: which language */
     std::vector<Dod3RowSpec> rows;
     int tab = kDisplay;
+    const char* sliding = nullptr;          /* a range row whose slider the mouse is dragging (its key) */
     int capture = -1, capture_frames = 0;   /* a key binding being set */
     float bind_labels_w = 0;                /* the keyboard list's widest label, this frame */
 
@@ -1440,10 +1441,36 @@ struct Launcher : Kit {
 
     /* ---- the Settings panel ---- */
 
+    const Dod3RowSpec* row_named(const char* key) const
+    {
+        for (const Dod3RowSpec& r : rows)
+            if (!strcmp(r.key, key)) return &r;
+        return nullptr;
+    }
+
+    /* The Quality Preset row (src/patches/sysset.h): the preset the detail
+     * rows match, or -1 (Custom). It is never in the file. */
+    int preset_now() const
+    {
+        for (int p = 0; p < DOD3_PRESETS; p++) {
+            bool all = true;
+            for (const Dod3PresetRow& m : dod3_presets())
+                if (const Dod3RowSpec* r = row_named(m.key))
+                    if (current(*r) != choice_of(*r, m.values[p])) all = false;
+            if (all) return p;
+        }
+        return -1;
+    }
+
     int current(const Dod3RowSpec& r, std::string* other = nullptr) const
     {
+        if (!strcmp(r.key, DOD3_QUALITY_KEY)) return preset_now();
         const auto it = kv.find(r.key);
-        const char* v = it == kv.end() ? nullptr : it->second.c_str();
+        return choice_of(r, it == kv.end() ? nullptr : it->second.c_str(), other);
+    }
+    /* the choice that is value `v` (NULL: the key unset); -1 for one not among them (`other`) */
+    int choice_of(const Dod3RowSpec& r, const char* v, std::string* other = nullptr) const
+    {
         for (size_t i = 0; i < r.choices.size(); i++) {
             const char* c = r.choices[i].first;
             if (!v || !*v) {
@@ -1461,28 +1488,43 @@ struct Launcher : Kit {
     {
         std::string other;
         const int i = current(r, &other);
-        return i >= 0 ? tr(r.choices[i].second) : other;
+        return i >= 0 ? tr(r.choices[i].second) : other.empty() ? tr("Custom") : other;
     }
 
     void set_value(const Dod3RowSpec& r, int i)
     {
+        if (!strcmp(r.key, DOD3_QUALITY_KEY)) {   /* the preset's values into the detail rows */
+            std::vector<std::pair<std::string, const char*>> keys;
+            for (const Dod3PresetRow& m : dod3_presets())
+                if (row_named(m.key)) {
+                    put(m.key, m.values[i]);
+                    keys.push_back({ m.key, m.values[i] });
+                }
+            save(keys);
+            return;
+        }
         put(r.key, r.choices[i].first);
         save({ { r.key, r.choices[i].first } });
     }
 
     /* Left or Right for the focused row `id`: -1, 1, or 0 for neither. The row
      * owns the keys meanwhile, so ImGui's navigation (which reads only keys
-     * nobody owns) does not move the focus away. */
-    int step_dir(ImGuiID id)
+     * nobody owns) does not move the focus away. `held`: how long that key
+     * has been down, in seconds. */
+    int step_dir(ImGuiID id, float* held = nullptr)
     {
         static const ImGuiKey less[] = { ImGuiKey_LeftArrow, ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadLStickLeft };
         static const ImGuiKey more[] = { ImGuiKey_RightArrow, ImGuiKey_GamepadDpadRight, ImGuiKey_GamepadLStickRight };
         for (ImGuiKey k : less) ImGui::SetKeyOwner(k, id);
         for (ImGuiKey k : more) ImGui::SetKeyOwner(k, id);
-        for (ImGuiKey k : less)
-            if (ImGui::IsKeyPressed(k, ImGuiInputFlags_Repeat, id)) return -1;
-        for (ImGuiKey k : more)
-            if (ImGui::IsKeyPressed(k, ImGuiInputFlags_Repeat, id)) return 1;
+        for (int d : { -1, 1 })
+            for (size_t i = 0; i < std::size(less); i++) {
+                const ImGuiKey k = d < 0 ? less[i] : more[i];
+                if (ImGui::IsKeyPressed(k, ImGuiInputFlags_Repeat, id)) {
+                    if (held) *held = ImGui::GetKeyData(k)->DownDuration;
+                    return d;
+                }
+            }
         return 0;
     }
 
@@ -1504,24 +1546,51 @@ struct Launcher : Kit {
         float& a = anim_of(ImGui::GetItemID());
         approach(a, hot ? 1.0f : 0.0f);
         int dir = 0;
+        float held = 0;
         if (pressed && ImGui::IsMouseReleased(0) && cooldown == 0) {   /* the left arrow steps back, anywhere else on */
             const float mx = ImGui::GetIO().MousePos.x;
             dir = mx >= sx && mx < sx + px(40) ? -1 : 1;
         }
         if (!dir && ImGui::IsItemFocused() && cooldown == 0) {
-            dir = step_dir(ImGui::GetItemID());
+            dir = step_dir(ImGui::GetItemID(), &held);
             if (!dir && ImGui::IsItemActivated() && !ImGui::IsMouseClicked(0)) dir = 1;   /* Enter, Space, a pad's confirm */
         }
         dl->AddRectFilled(p, p + ImVec2(w, h), IM_COL32(255, 255, 255, (int)(10 * a)), px(10));
         dl->AddText(F.semibold, px(15), ImVec2(p.x + px(14), p.y + px(11)), kText, tr(r.label));
         dl->AddText(F.regular, px(13), ImVec2(p.x + px(14), p.y + px(33)), kDim, desc, nullptr, dw);
+        const float cy = p.y + h / 2;
+        const ImVec2 b0(sx, cy - px(17)), b1(sx + sw, cy + px(17));
+        /* A range row's slider, under the value: pressed between the arrows
+         * (or on it) and dragged, the value follows the pointer, and is
+         * saved when it is let go. */
+        const float tx0 = sx + px(16), tx1 = sx + sw - px(16), ty = b1.y + px(7);
+        const int n = (int)r.choices.size();
+        if (r.range && n > 1) {
+            const ImGuiIO& io = ImGui::GetIO();
+            const ImVec2 m = io.MousePos;
+            if (ImGui::IsItemActivated() && ImGui::IsMouseClicked(0) && cooldown == 0 && m.x >= sx + px(40) &&
+                m.x < sx + sw - px(40) && m.y >= b0.y && m.y <= ty + px(8))
+                sliding = r.key;
+            if (sliding == r.key) {
+                if (ImGui::IsItemActive() && io.MouseDown[0]) {
+                    const float t = std::clamp((m.x - tx0) / (tx1 - tx0), 0.0f, 1.0f);
+                    put(r.key, r.choices[(size_t)std::lround(t * (float)(n - 1))].first);
+                } else {   /* let go */
+                    sliding = nullptr;
+                    const auto it = kv.find(r.key);
+                    save({ { r.key, it == kv.end() ? nullptr : it->second.c_str() } });
+                }
+                dir = 0;
+            }
+        }
         /* the value between two arrows */
         std::string other;
         const int cur = current(r, &other);
         const std::string vt = fit_line(F.medium, px(15),
-                                        cur >= 0 ? tr(r.choices[cur].second) : trf("Custom ({1})", other), sw - px(64));
-        const float cy = p.y + h / 2;
-        const ImVec2 b0(sx, cy - px(17)), b1(sx + sw, cy + px(17));
+                                        cur >= 0         ? tr(r.choices[cur].second)
+                                        : other.empty() ? tr("Custom")   /* the Quality Preset's */
+                                                        : trf("Custom ({1})", other),
+                                        sw - px(64));
         dl->AddRectFilled(b0, b1, IM_COL32(255, 255, 255, (int)(12 + 10 * a)), px(9));
         const ImVec2 vs = text_size(F.medium, 15, vt.c_str());
         dl->AddText(F.medium, px(15), ImVec2(sx + (sw - vs.x) / 2, cy - vs.y / 2), kText, vt.c_str());
@@ -1533,17 +1602,31 @@ struct Launcher : Kit {
         };
         chevron(sx + px(20), -1);
         chevron(sx + sw - px(20), 1);
-        /* the dots: where the value is among the choices */
-        if (r.choices.size() > 1 && r.choices.size() <= 10) {
-            const float gap = px(7), n = (float)r.choices.size();
-            const float x0 = sx + sw / 2 - (n - 1) * gap / 2;
-            for (size_t i = 0; i < r.choices.size(); i++)
+        if (r.range && n > 1) {   /* the slider: a track, lit up to the value's knob */
+            dl->AddRectFilled(ImVec2(tx0, ty - px(1)), ImVec2(tx1, ty + px(1)), IM_COL32(255, 255, 255, 40), px(1));
+            if (cur >= 0) {
+                const float kx = tx0 + (tx1 - tx0) * (float)cur / (float)(n - 1);
+                dl->AddRectFilled(ImVec2(tx0, ty - px(1)), ImVec2(kx, ty + px(1)), kAccentHi, px(1));
+                dl->AddCircleFilled(ImVec2(kx, ty), px(sliding == r.key ? 5.0f : 3.5f + 1.0f * a), kAccentHi);
+            }
+        } else if (n > 1 && n <= 10) {   /* the dots: where the value is among the choices */
+            const float gap = px(7);
+            const float x0 = sx + sw / 2 - (float)(n - 1) * gap / 2;
+            for (int i = 0; i < n; i++)
                 dl->AddCircleFilled(ImVec2(x0 + gap * (float)i, b1.y + px(6)), px(1.6f),
-                                    (int)i == cur ? kAccentHi : IM_COL32(255, 255, 255, 40));
+                                    i == cur ? kAccentHi : IM_COL32(255, 255, 255, 40));
         }
-        if (dir && r.choices.size() > 1) {
-            const int n = (int)r.choices.size();
-            set_value(r, cur < 0 ? (dir > 0 ? 0 : n - 1) : (cur + dir + n) % n);
+        if (dir && n > 1) {
+            if (r.range) {   /* no going round; steps of 5, then 10, the longer the key is held */
+                std::vector<int> num;
+                for (const auto& c : r.choices) num.push_back(dod3_choice_number(c.second));
+                const int i = dod3_range_step(num, cur, dir, held > 2.0f ? 10 : held > 0.8f ? 5 : 1, atoi(other.c_str()));
+                if (i != cur) set_value(r, i);
+            } else {
+                /* (the Quality Preset from Custom: from Original) */
+                const int from = cur >= 0 ? cur : !strcmp(r.key, DOD3_QUALITY_KEY) ? DOD3_PRESET_ORIGINAL : -1;
+                set_value(r, from < 0 ? (dir > 0 ? 0 : n - 1) : (from + dir + n) % n);
+            }
         }
         ImGui::PopID();
     }
@@ -1710,6 +1793,7 @@ struct Launcher : Kit {
         if (button(tr("Restore Defaults"), 0, ButtonKind::Quiet, capture < 0)) {
             std::vector<std::pair<std::string, const char*>> reset;
             for (const Dod3RowSpec* r : list) {
+                if (!strcmp(r->key, DOD3_QUALITY_KEY)) continue;   /* (never in the file: its rows are reset) */
                 put(r->key, r->choices[r->def].first);
                 reset.push_back({ r->key, r->choices[r->def].first });
             }

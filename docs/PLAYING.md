@@ -416,10 +416,18 @@ them; the game uses them from its next start.
 In the game: Settings > Graphics (on the title menu, below Audio
 Settings) sets, in this order, the resolution, display mode, aspect ratio,
 frame rate, v-sync, field of view, anti-aliasing (FXAA, or MSAA 2x/4x/8x),
-texture filtering, the engine's own shadow quality, draw distance and tree
-detail, the post-processing quality, motion blur, depth of field,
-post-processing and the renderer. It shows ten rows at a time and scrolls
-as the cursor moves past them. Settings > Visual Settings, the game's own
+texture filtering, the quality preset, the engine's own texture, shadow,
+draw distance, tree, character and effects detail and decals, the
+post-processing quality, motion blur, depth of field, post-processing and
+the renderer. It shows ten rows at a time and scrolls as the cursor moves
+past them. The frame rate goes from 30 to 360 a step at a time, faster
+while the button is held, with Adaptive below 30 and Unlimited past 360
+(the launcher has a slider for it). The quality preset (Very Low, Low,
+Medium, Original, High, Very High, Max) sets the detail rows below it at
+once; it says Custom once one of them is changed on its own. It leaves the
+resolution, anti-aliasing, texture filtering and the effects that are a
+matter of taste (motion blur, depth of field, blood) as they are.
+Settings > Visual Settings, the game's own
 brightness, gamma and blood splatter page, has the blood on the screen
 and HDR (Windows and macOS) after them. Settings > System Settings sets
 whether the logos and opening movie are skipped, what the game does while
@@ -431,9 +439,10 @@ under the cursor (what you did since the last save is lost, as when the
 window is closed). The Select menu also has Photo Mode, above Quit to
 Desktop: it closes the menu and starts the photo mode.
 Confirm with X to save them; everything but the renderer, Skip
-Intro, Shadow Quality and Post-Processing Quality changes at once (a second
-of black while the resolution or display mode switches; Tree Detail in the
-next area the game loads), those four the next time the game starts.
+Intro and Post-Processing Quality changes at once (a second of black while
+the resolution or display mode switches; Texture Quality, Tree Detail,
+Effects Detail and Decals in the next area the game loads), those three the
+next time the game starts.
 
 The first start adds the pages to the game's menu, which takes a second or
 two. The game's own files are not changed.
@@ -447,7 +456,7 @@ folder above). It explains each setting:
 | RSX_DISPLAY | windowed, borderless (recommended for full screen) or fullscreen. With several displays (Windows): the game opens on the one the launcher is on; borderless and fullscreen cover the display the window is on, at that display's size, and a borderless window moved to another display (Win+Shift+arrow) is laid out again for it |
 | RSX_WINDOW | Window size in windowed mode, e.g. 1920x1080 |
 | RSX_VSYNC | 1 to sync to the display; 0 lets the frame rate exceed its refresh |
-| DOD3_FPS | Frame-rate cap: 60 is tested and recommended, 120 works; any number from 10 up holds that rate (the Settings offer 40, 45, 50, 72, 90, 144, 165 and 240 too: 40 or 45 suits a handheld such as the Switch, and above 120 the game's timing is untested); adaptive holds the highest rate from 120 down to 30 that the scene keeps up with; uncapped removes the cap; unset keeps the original 30 |
+| DOD3_FPS | Frame-rate cap: 60 is tested and recommended, 120 works; any number from 10 up holds that rate (the Settings offer every rate from 30 to 360: 40 or 45 suits a handheld such as the Switch, and above 120 the game's timing is untested); adaptive holds the highest rate from 120 down to 30 that the scene keeps up with; uncapped removes the cap; unset keeps the original 30 |
 | DOD3_FOV | Field of view: 5 to 30 degrees added to the gameplay camera's 65; cutscenes keep their framing. Unset is the original |
 | DOD3_ASPECT | Aspect ratio, your screen's shape: 16:10, 21:9, 32:9, a ratio such as 2.39, or auto (the window's). Wider shows more at the sides in play and cutscenes, 16:10 more above and below; the HUD keeps its 16:9 layout in the middle, and the title, menus and movies are 16:9 in the middle of the screen. A screen of another shape shows it with bars (a 16:9 screen set to 21:9 shows what a 21:9 one would). A wider view is 1280 game pixels wide, so raise RSX_SCALE to keep it sharp. Unset is 16:9 |
 | RSX_ANISO | Texture filtering: 1 (original) to 16 (16x anisotropic, the default; on the Switch 2x is) |

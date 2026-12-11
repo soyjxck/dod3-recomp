@@ -718,8 +718,74 @@ void apply_player_settings()
 
 }  // namespace
 
+/* The Quality Preset row's presets: Very Low, Low, Medium, Original, High,
+ * Very High, Max. Original is every row's own default (the PS3's look); the
+ * ones below it are for a weak GPU (the Switch's), shadows first, then the
+ * scenery's distance, the effects and the texture memory; the ones above it
+ * add the sharper shadows, the farther scenery and the smoother
+ * post-processing. The anti-aliasing, the texture filtering, the resolution
+ * and the effects that are a matter of taste (motion blur, depth of field,
+ * blood) are left as they are. A row this build does not have is left out. */
+const std::vector<Dod3PresetRow>& dod3_presets()
+{
+    static const std::vector<Dod3PresetRow> presets = {
+        /*                       Very Low   Low        Medium   Original High    Very High Max */
+        { "DOD3_TEXTURES",       { "verylow", "low",     "low",   nullptr, nullptr, nullptr, nullptr } },
+        { "DOD3_SHADOWS",        { "off",     "verylow", "low",   nullptr, "high",  "ultra", "ultra" } },
+        { "DOD3_DRAW_DISTANCE",  { "0.5",     "0.5",     "0.75",  nullptr, "2",     "3",     "10" } },
+#ifdef DOD3_FN_TREE_CREATE_PROXY
+        { "DOD3_TREE_LOD",       { "0.5",     "0.5",     "0.75",  nullptr, "2",     "3",     "10" } },
+#endif
+        { "DOD3_CHARACTER_LOD",  { "verylow", "low",     nullptr, nullptr, nullptr, nullptr, nullptr } },
+        { "DOD3_EFFECTS",        { "verylow", "low",     "low",   nullptr, nullptr, nullptr, nullptr } },
+        { "DOD3_DECALS",         { "0",       nullptr,   nullptr, nullptr, nullptr, nullptr, nullptr } },
+        { "DOD3_POSTFX_QUALITY", { nullptr,   nullptr,   nullptr, nullptr, "high",  "high",  "high" } },
+    };
+    return presets;
+}
+
+int dod3_choice_number(const char* text) { return text && text[0] >= '0' && text[0] <= '9' ? atoi(text) : -1; }
+
+int dod3_range_step(const std::vector<int>& num, int cur, int dir, int k, int other)
+{
+    const int n = (int)num.size();
+    if (n == 0) return cur;
+    dir = dir > 0 ? 1 : -1;
+    if (cur < 0 || cur >= n) {   /* a value not among them: the next number past it that way, or that end */
+        int to = dir > 0 ? n - 1 : 0;
+        for (int i = 0; i < n; i++)
+            if (num[i] >= 0 && (dir > 0 ? num[i] > other : num[i] < other)) {
+                to = i;
+                if (dir > 0) break;
+            }
+        return to;
+    }
+    int i = cur + dir;
+    if (k > 1 && num[cur] >= 0) {   /* on to the next multiple of k that way, or the last number before it */
+        const int want = dir > 0 ? (num[cur] / k + 1) * k : ((num[cur] + k - 1) / k - 1) * k;
+        int j = cur;
+        while (j + dir >= 0 && j + dir < n && num[j + dir] >= 0 && (dir > 0 ? num[j + dir] <= want : num[j + dir] >= want))
+            j += dir;
+        if (j != cur) i = j;
+    }
+    return i < 0 ? 0 : i >= n ? n - 1 : i;
+}
+
 void dod3_sysset_rows(std::vector<Dod3RowSpec>& rows)
 {
+    rows.push_back({ DOD3_QUALITY_KEY,
+                     TRG_NOOP("Quality Preset"),
+                     TRG_NOOP("Sets the detail rows below at once. Changing one shows Custom."),
+                     { { "verylow", TRG_NOOP("Very Low") },
+                       { "low", TRG_NOOP("Low") },
+                       { "medium", TRG_NOOP("Medium") },
+                       { nullptr, TRG_NOOP("Original") },
+                       { "high", TRG_NOOP("High") },
+                       { "veryhigh", TRG_NOOP("Very High") },
+                       { "max", TRG_NOOP("Max") } },
+                     DOD3_PRESET_ORIGINAL,
+                     true,
+                     nullptr });
     rows.push_back({ "DOD3_SHADOWS",
                      TRG_NOOP("Shadow Quality"),
                      TRG_NOOP("How sharp shadows are, and how many objects cast one."),

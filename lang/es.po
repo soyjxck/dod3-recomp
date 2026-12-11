@@ -966,31 +966,22 @@ msgid "Drive {1}"
 msgstr "Unidad {1}"
 
 #: src/patches/sysset.cpp
-msgid "Shadow Quality"
-msgstr "Calidad de las sombras"
+msgid "Quality Preset"
+msgstr "Calidad predefinida"
 
 #: src/patches/sysset.cpp
 msgctxt "in-game"
-msgid "Shadow Quality"
-msgstr "Calidad de las sombras"
+msgid "Quality Preset"
+msgstr "Calidad predefinida"
 
 #: src/patches/sysset.cpp
-msgid "How sharp shadows are, and how many objects cast one."
-msgstr "Lo nítidas que son las sombras y cuántos objetos las proyectan."
+msgid "Sets the detail rows below at once. Changing one shows Custom."
+msgstr "Ajusta a la vez los detalles de abajo. Cambiar uno muestra Personalizado."
 
 #: src/patches/sysset.cpp
 msgctxt "in-game"
-msgid "How sharp shadows are, and how many objects cast one."
-msgstr "Lo nítidas que son las sombras y cuántos objetos las proyectan."
-
-#: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
-msgid "Off"
-msgstr "No"
-
-#: src/patches/sysset.cpp src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Off"
-msgstr "No"
+msgid "Sets the detail rows below at once. Changing one shows Custom."
+msgstr "Ajusta a la vez los detalles de abajo. Cambiar uno muestra Personalizado."
 
 #: src/patches/sysset.cpp
 msgid "Very Low"
@@ -1009,6 +1000,15 @@ msgstr "Baja"
 msgctxt "in-game"
 msgid "Low"
 msgstr "Baja"
+
+#: src/patches/sysset.cpp
+msgid "Medium"
+msgstr "Media"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Medium"
+msgstr "Media"
 
 #: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
 msgid "Original"
@@ -1036,6 +1036,42 @@ msgstr "Muy alta"
 msgctxt "in-game"
 msgid "Very High"
 msgstr "Muy alta"
+
+#: src/patches/sysset.cpp
+msgid "Max"
+msgstr "Máxima"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Max"
+msgstr "Máxima"
+
+#: src/patches/sysset.cpp
+msgid "Shadow Quality"
+msgstr "Calidad de las sombras"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Shadow Quality"
+msgstr "Calidad de las sombras"
+
+#: src/patches/sysset.cpp
+msgid "How sharp shadows are, and how many objects cast one."
+msgstr "Lo nítidas que son las sombras y cuántos objetos las proyectan."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "How sharp shadows are, and how many objects cast one."
+msgstr "Lo nítidas que son las sombras y cuántos objetos las proyectan."
+
+#: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "Off"
+msgstr "No"
+
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Off"
+msgstr "No"
 
 #: src/patches/sysset.cpp
 msgid "Texture Quality"
@@ -1189,15 +1225,6 @@ msgstr "Hasta dónde se dibujan objetos, plantas y escenario."
 msgctxt "in-game"
 msgid "How far away props, plants and other scenery are drawn."
 msgstr "Hasta dónde se dibujan objetos, plantas y escenario."
-
-#: src/patches/sysset.cpp
-msgid "Max"
-msgstr "Máxima"
-
-#: src/patches/sysset.cpp
-msgctxt "in-game"
-msgid "Max"
-msgstr "Máxima"
 
 #: src/patches/sysset.cpp
 msgid "Tree Detail"
@@ -2300,6 +2327,10 @@ msgid "Unzip the release from its page into this folder to finish."
 msgstr "Para terminar, descomprime en esta carpeta la versión descargada de su página."
 
 #: src/ui/launcher.cpp
+msgid "Custom"
+msgstr "Personalizado"
+
+#: src/ui/launcher.cpp
 msgid "Custom ({1})"
 msgstr "Otro ({1})"
 
@@ -2404,6 +2435,33 @@ msgid "Do not close the game."
 msgstr "No cierres el juego."
 
 #: src/ui/settings_menu.cpp
+msgid "Adaptive"
+msgstr "Adaptativo"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adaptive"
+msgstr "Adaptativo"
+
+#: src/ui/settings_menu.cpp
+msgid "30 (Original)"
+msgstr "30 (original)"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "30 (Original)"
+msgstr "30 (original)"
+
+#: src/ui/settings_menu.cpp
+msgid "Unlimited"
+msgstr "Sin límite"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Unlimited"
+msgstr "Sin límite"
+
+#: src/ui/settings_menu.cpp
 msgid "Resolution"
 msgstr "Resolución"
 
@@ -2488,33 +2546,6 @@ msgstr "El límite de fotogramas por segundo. Se recomienda 60."
 msgctxt "in-game"
 msgid "The frame rate limit. 60 is recommended."
 msgstr "El límite de fotogramas por segundo. Se recomienda 60."
-
-#: src/ui/settings_menu.cpp
-msgid "30 (Original)"
-msgstr "30 (original)"
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "30 (Original)"
-msgstr "30 (original)"
-
-#: src/ui/settings_menu.cpp
-msgid "Adaptive"
-msgstr "Adaptativo"
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Adaptive"
-msgstr "Adaptativo"
-
-#: src/ui/settings_menu.cpp
-msgid "Unlimited"
-msgstr "Sin límite"
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Unlimited"
-msgstr "Sin límite"
 
 #: src/ui/settings_menu.cpp
 msgid "V-Sync"
