@@ -9,15 +9,17 @@ how it is built, and what has and has not been run.
 The console builds are work in progress. From 0.7.3 a release has a
 PlayStation 5 download, `dod3-recomp-<version>-ps5.zip`: the title's folder,
 `PPSA93100`, built with the native bodies; [PLAYING.md](PLAYING.md#playstation-5-homebrew)
-is how a player installs it. The PlayStation 4 build is described on the
-branch it is on ([below](#playstation-4)); a Nintendo Switch build is on a
-development branch of its own.
+is how a player installs it. The PlayStation 4 and Nintendo Switch builds
+are in the same code but have no download yet: the PlayStation 4 one is
+[below](#playstation-4), the Switch one is made with
+`ps3recomp/cmake/toolchains/switch.cmake` (`ps3recomp/docs/SWITCH.md`).
 
 | Console | `PS3RECOMP_CONSOLE` | State |
 | --- | --- | --- |
 | a console's rules on Linux | `hosttest` | builds and runs: see [State](#state) |
 | PlayStation 5 (homebrew) | `ps5` | builds and links, as a folder or as one image file with the game in it. The game has run on a console (firmware 13.60) since 2026-12-03, at about 60 frames a second at 1080p; a title with the launcher and the device setup since 2026-12-06: see [State](#state) |
 | PlayStation 4 (homebrew) | `ps4` | builds, links and packages (the port alone; the game in `/data/dod3`); runs under `hosttest` compiled without FMA, as for the console's processor; **not yet run on a console** |
+| Nintendo Switch (homebrew) | `switch` | builds as an `.nsp`; has run on a console (2026-12-09) with the launcher off, its default there (the launcher's window and then the game's froze the console): the title at 27-30 frames a second, play at 10-15; no download yet |
 
 `hosttest` is not a release: it is where the console code paths are run and
 debugged on a computer (memory committed 64 KiB at a time on first touch,
