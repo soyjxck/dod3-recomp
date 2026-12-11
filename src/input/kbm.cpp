@@ -511,7 +511,17 @@ int host_input(void*, int focused, CellPadHostInput* out)
         s_front = true;
         note_stale();
     }
-    if (dod3_freecam_has_input()) return 0;   /* the free camera's keys and wheel: none reach the game */
+    if (dod3_freecam_has_input()) {   /* the free camera's keys and wheel: none reach the game */
+#ifdef __ANDROID__
+        /* The on-screen pad is a pad, not keys: the photo mode's panel and the
+         * free camera read it from the game's pad data (input/freecam.cpp,
+         * which keeps it from the game meanwhile). Without it a player with
+         * no controller could neither work the panel nor leave it. */
+        return focused && tp_merge_host_input(out);
+#else
+        return 0;
+#endif
+    }
     /* the wheel: the photo panel's while it has the cursor, nobody's out of focus (taken above) */
     const int wheel = !focused || dod3_freecam_cursor_free() ? 0 : rsx_host_mouse_take_wheel();
     if (wheel > 0) s_wheel_until[0] = now + 70000;
