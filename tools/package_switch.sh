@@ -67,8 +67,10 @@ app="$pkg/switch/dod3"
 mkdir -p "$app/shaders/override"
 cp "$nsp" "$pkg/exefs.nsp"
 cp "$elf" "$out/dod3-switch.elf"
-# (dod3.ini is the player's: the title makes it from this one at its first start)
-cp src/os/console/dod3.ini "$app/dod3.default.ini"
+# (dod3.ini is the player's: the title makes it from this one at its first start;
+# the Switch's GPU starts at 2x texture filtering, not the other consoles' 16x)
+sed 's/^RSX_ANISO = 16$/RSX_ANISO = 2/' src/os/console/dod3.ini > "$app/dod3.default.ini"
+grep -q '^RSX_ANISO = 2$' "$app/dod3.default.ini" || { echo "package_switch: dod3.default.ini has no RSX_ANISO = 16 to lower"; exit 1; }
 cp shaders/override/*.hlsl "$app/shaders/override/"
 cp LICENSE "$app/LICENSE.txt"
 cp THIRD_PARTY_NOTICES.md "$app/THIRD_PARTY_NOTICES.md"

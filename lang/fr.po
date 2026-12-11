@@ -975,13 +975,40 @@ msgid "Shadow Quality"
 msgstr "Qualité des ombres"
 
 #: src/patches/sysset.cpp
-msgid "Sharper, more defined shadows."
-msgstr "Des ombres plus nettes et mieux définies."
+msgid "How sharp shadows are, and how many objects cast one."
+msgstr "La netteté des ombres, et combien d'objets en projettent."
 
 #: src/patches/sysset.cpp
 msgctxt "in-game"
-msgid "Sharper, more defined shadows."
-msgstr "Des ombres plus nettes et mieux définies."
+msgid "How sharp shadows are, and how many objects cast one."
+msgstr "La netteté des ombres, et combien d'objets en projettent."
+
+#: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "Off"
+msgstr "Non"
+
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Off"
+msgstr "Non"
+
+#: src/patches/sysset.cpp
+msgid "Very Low"
+msgstr "Très faible"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Very Low"
+msgstr "Très faible"
+
+#: src/patches/sysset.cpp
+msgid "Low"
+msgstr "Faible"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Low"
+msgstr "Faible"
 
 #: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
 msgid "Original"
@@ -1002,13 +1029,94 @@ msgid "High"
 msgstr "Élevée"
 
 #: src/patches/sysset.cpp
-msgid "Ultra"
-msgstr "Ultra"
+msgid "Very High"
+msgstr "Très élevée"
 
 #: src/patches/sysset.cpp
 msgctxt "in-game"
-msgid "Ultra"
-msgstr "Ultra"
+msgid "Very High"
+msgstr "Très élevée"
+
+#: src/patches/sysset.cpp
+msgid "Texture Quality"
+msgstr "Qualité des textures"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Texture Quality"
+msgstr "Qualité des textures"
+
+#: src/patches/sysset.cpp
+msgid "Lower is softer and lighter on memory. From the next area."
+msgstr "Plus bas : plus flou et moins de mémoire. À la prochaine zone."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Lower is softer and lighter on memory. From the next area."
+msgstr "Plus bas : plus flou et moins de mémoire. À la prochaine zone."
+
+#: src/patches/sysset.cpp
+msgid "Character Detail"
+msgstr "Détail des personnages"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Character Detail"
+msgstr "Détail des personnages"
+
+#: src/patches/sysset.cpp
+msgid "Simpler character models, sooner, where the game has them."
+msgstr "Modèles de personnages simplifiés plus tôt, là où le jeu en a."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Simpler character models, sooner, where the game has them."
+msgstr "Modèles de personnages simplifiés plus tôt, là où le jeu en a."
+
+#: src/patches/sysset.cpp
+msgid "Effects Detail"
+msgstr "Détail des effets"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Effects Detail"
+msgstr "Détail des effets"
+
+#: src/patches/sysset.cpp
+msgid "Fewer particles and small details. From the next area."
+msgstr "Moins de particules et de petits détails. À la prochaine zone."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Fewer particles and small details. From the next area."
+msgstr "Moins de particules et de petits détails. À la prochaine zone."
+
+#: src/patches/sysset.cpp
+msgid "Decals"
+msgstr "Décals"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Decals"
+msgstr "Décals"
+
+#: src/patches/sysset.cpp
+msgid "Marks such as blood on the ground and walls. From the next area."
+msgstr "Marques comme le sang au sol et sur les murs. À la prochaine zone."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Marks such as blood on the ground and walls. From the next area."
+msgstr "Marques comme le sang au sol et sur les murs. À la prochaine zone."
+
+#: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "On"
+msgstr "Oui"
+
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "On"
+msgstr "Oui"
 
 #: src/patches/sysset.cpp
 msgid "Motion Blur"
@@ -1027,24 +1135,6 @@ msgstr "Flou lors des mouvements rapides de la caméra et des personnages."
 msgctxt "in-game"
 msgid "Blur on fast movement of the camera and characters."
 msgstr "Flou lors des mouvements rapides de la caméra et des personnages."
-
-#: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
-msgid "On"
-msgstr "Oui"
-
-#: src/patches/sysset.cpp src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "On"
-msgstr "Oui"
-
-#: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
-msgid "Off"
-msgstr "Non"
-
-#: src/patches/sysset.cpp src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Off"
-msgstr "Non"
 
 #: src/patches/sysset.cpp
 msgid "Post-Processing"
@@ -1101,6 +1191,15 @@ msgid "How far away props, plants and other scenery are drawn."
 msgstr "La distance d'affichage des objets, des plantes et du décor."
 
 #: src/patches/sysset.cpp
+msgid "Max"
+msgstr "Maximale"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Max"
+msgstr "Maximale"
+
+#: src/patches/sysset.cpp
 msgid "Tree Detail"
 msgstr "Détail des arbres"
 
@@ -1144,6 +1243,24 @@ msgstr "Bordure seule"
 msgctxt "in-game"
 msgid "Border Only"
 msgstr "Bordure seule"
+
+#: src/patches/sysset.cpp
+msgid "Combo Counter"
+msgstr "Compteur de combo"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Combo Counter"
+msgstr "Compteur de combo"
+
+#: src/patches/sysset.cpp
+msgid "The number of hits shown while you attack."
+msgstr "Le nombre de coups affiché pendant vos attaques."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "The number of hits shown while you attack."
+msgstr "Le nombre de coups affiché pendant vos attaques."
 
 #: src/ui/device_setup.cpp
 msgid "Picked by hand"
@@ -2245,6 +2362,15 @@ msgid "The resolution the game is drawn at."
 msgstr "La résolution du rendu du jeu."
 
 #: src/ui/settings_menu.cpp
+msgid "1280x720 (Original)"
+msgstr "1280x720 (d'origine)"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "1280x720 (Original)"
+msgstr "1280x720 (d'origine)"
+
+#: src/ui/settings_menu.cpp
 msgid "Display Mode"
 msgstr "Mode d'affichage"
 
@@ -2385,13 +2511,13 @@ msgid "Sharper ground and walls when seen at an angle."
 msgstr "Sols et murs plus nets vus de biais."
 
 #: src/ui/settings_menu.cpp
-msgid "Trilinear"
-msgstr "Trilinéaire"
+msgid "Original (Trilinear)"
+msgstr "D'origine (trilinéaire)"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Trilinear"
-msgstr "Trilinéaire"
+msgid "Original (Trilinear)"
+msgstr "D'origine (trilinéaire)"
 
 #: src/ui/settings_menu.cpp
 msgid "2x Anisotropic"
@@ -2890,8 +3016,8 @@ msgstr " Appliqué au redémarrage."
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "PC Graphics"
-msgstr "Graphismes PC"
+msgid "Graphics"
+msgstr "Graphismes"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
@@ -3627,3 +3753,21 @@ msgstr "Le portage et votre jeu installé, en un seul dossier pour une PlayStati
 #~ msgstr "Les objets ne sont pas consommés."
 #~ msgid "Enlarges the picture to the window with Apple's MetalFX instead of plain scaling: sharper when the window has more pixels than the Resolution."
 #~ msgstr "Agrandit l'image à la fenêtre avec MetalFX d'Apple au lieu d'une mise à l'échelle simple : plus nette quand la fenêtre a plus de pixels que la Résolution."
+#~ msgid "Sharper, more defined shadows."
+#~ msgstr "Des ombres plus nettes et mieux définies."
+#~ msgctxt "in-game"
+#~ msgid "Sharper, more defined shadows."
+#~ msgstr "Des ombres plus nettes et mieux définies."
+#~ msgid "Ultra"
+#~ msgstr "Ultra"
+#~ msgctxt "in-game"
+#~ msgid "Ultra"
+#~ msgstr "Ultra"
+#~ msgid "Trilinear"
+#~ msgstr "Trilinéaire"
+#~ msgctxt "in-game"
+#~ msgid "Trilinear"
+#~ msgstr "Trilinéaire"
+#~ msgctxt "in-game"
+#~ msgid "PC Graphics"
+#~ msgstr "Graphismes PC"

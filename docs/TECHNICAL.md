@@ -766,7 +766,7 @@ The replay tool (`rsx_replay`) replays captured command streams
 
 ## The settings menu
 
-The game's own Settings menu gains PC Graphics and System Settings, and its
+The game's own Settings menu gains Graphics and System Settings, and its
 Visual Settings page the port's HDR and blood rows after its own. The menu is
 UnrealScript in `SQEX03GAME.XXX`; `tools/menu_patch.py` rewrites 71 script
 functions of the 1.01 update's package (the root list, an unused page the
@@ -813,7 +813,7 @@ flowchart TD
     PY["tools/menu_patch.py: edits of 71 script functions,<br>kept in src/patches"] --> MP["menu_patch.cpp at boot:<br>the package's hash checked, edits applied"]
     PKG["the update's SQEX03GAME.XXX,<br>from the player's files"] --> MP
     MP --> OVL["the patched package in game/patch101,<br>its hash in the EBOOT's table"]
-    OVL --> SCR["the game's script: its Settings menu:<br>PC Graphics, System Settings, Visual rows"]
+    OVL --> SCR["the game's script: its Settings menu:<br>Graphics, System Settings, Visual rows"]
     SCR -->|"GetString, UpdateDisplayParam"| SM["settings_menu.cpp:<br>rows, values; text from lang/*.po"]
     SM --> INI["dod3.ini"]
     SM --> SYS["sysset.cpp:<br>the engine's own switches"]

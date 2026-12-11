@@ -984,13 +984,40 @@ msgid "Shadow Quality"
 msgstr "Качество теней"
 
 #: src/patches/sysset.cpp
-msgid "Sharper, more defined shadows."
-msgstr "Более резкие и чёткие тени."
+msgid "How sharp shadows are, and how many objects cast one."
+msgstr "Чёткость теней и сколько объектов их отбрасывают."
 
 #: src/patches/sysset.cpp
 msgctxt "in-game"
-msgid "Sharper, more defined shadows."
-msgstr "Более резкие и чёткие тени."
+msgid "How sharp shadows are, and how many objects cast one."
+msgstr "Чёткость теней и сколько объектов их отбрасывают."
+
+#: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "Off"
+msgstr "Выкл."
+
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Off"
+msgstr "Выкл."
+
+#: src/patches/sysset.cpp
+msgid "Very Low"
+msgstr "Очень низкое"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Very Low"
+msgstr "Очень низкое"
+
+#: src/patches/sysset.cpp
+msgid "Low"
+msgstr "Низкое"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Low"
+msgstr "Низкое"
 
 #: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
 msgid "Original"
@@ -1011,13 +1038,94 @@ msgid "High"
 msgstr "Высокое"
 
 #: src/patches/sysset.cpp
-msgid "Ultra"
-msgstr "Ультра"
+msgid "Very High"
+msgstr "Очень высокое"
 
 #: src/patches/sysset.cpp
 msgctxt "in-game"
-msgid "Ultra"
-msgstr "Ультра"
+msgid "Very High"
+msgstr "Очень высокое"
+
+#: src/patches/sysset.cpp
+msgid "Texture Quality"
+msgstr "Качество текстур"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Texture Quality"
+msgstr "Качество текстур"
+
+#: src/patches/sysset.cpp
+msgid "Lower is softer and lighter on memory. From the next area."
+msgstr "Ниже — мягче и меньше памяти. Со следующей зоны."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Lower is softer and lighter on memory. From the next area."
+msgstr "Ниже — мягче и меньше памяти. Со следующей зоны."
+
+#: src/patches/sysset.cpp
+msgid "Character Detail"
+msgstr "Детализация персонажей"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Character Detail"
+msgstr "Детализация персонажей"
+
+#: src/patches/sysset.cpp
+msgid "Simpler character models, sooner, where the game has them."
+msgstr "Упрощённые модели персонажей раньше, где они есть в игре."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Simpler character models, sooner, where the game has them."
+msgstr "Упрощённые модели персонажей раньше, где они есть в игре."
+
+#: src/patches/sysset.cpp
+msgid "Effects Detail"
+msgstr "Детализация эффектов"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Effects Detail"
+msgstr "Детализация эффектов"
+
+#: src/patches/sysset.cpp
+msgid "Fewer particles and small details. From the next area."
+msgstr "Меньше частиц и мелких деталей. Со следующей зоны."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Fewer particles and small details. From the next area."
+msgstr "Меньше частиц и мелких деталей. Со следующей зоны."
+
+#: src/patches/sysset.cpp
+msgid "Decals"
+msgstr "Декали"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Decals"
+msgstr "Декали"
+
+#: src/patches/sysset.cpp
+msgid "Marks such as blood on the ground and walls. From the next area."
+msgstr "Следы вроде крови на земле и стенах. Со следующей зоны."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Marks such as blood on the ground and walls. From the next area."
+msgstr "Следы вроде крови на земле и стенах. Со следующей зоны."
+
+#: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "On"
+msgstr "Вкл."
+
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "On"
+msgstr "Вкл."
 
 #: src/patches/sysset.cpp
 msgid "Motion Blur"
@@ -1036,24 +1144,6 @@ msgstr "Размытие при быстром движении камеры и 
 msgctxt "in-game"
 msgid "Blur on fast movement of the camera and characters."
 msgstr "Размытие при быстром движении камеры и персонажей."
-
-#: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
-msgid "On"
-msgstr "Вкл."
-
-#: src/patches/sysset.cpp src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "On"
-msgstr "Вкл."
-
-#: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
-msgid "Off"
-msgstr "Выкл."
-
-#: src/patches/sysset.cpp src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Off"
-msgstr "Выкл."
 
 #: src/patches/sysset.cpp
 msgid "Post-Processing"
@@ -1110,6 +1200,15 @@ msgid "How far away props, plants and other scenery are drawn."
 msgstr "На каком расстоянии отрисовываются предметы, растения и прочее окружение."
 
 #: src/patches/sysset.cpp
+msgid "Max"
+msgstr "Макс."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Max"
+msgstr "Макс."
+
+#: src/patches/sysset.cpp
 msgid "Tree Detail"
 msgstr "Детализация деревьев"
 
@@ -1153,6 +1252,24 @@ msgstr "Только рамка"
 msgctxt "in-game"
 msgid "Border Only"
 msgstr "Только рамка"
+
+#: src/patches/sysset.cpp
+msgid "Combo Counter"
+msgstr "Счётчик комбо"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Combo Counter"
+msgstr "Счётчик комбо"
+
+#: src/patches/sysset.cpp
+msgid "The number of hits shown while you attack."
+msgstr "Число ударов, которое видно во время атаки."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "The number of hits shown while you attack."
+msgstr "Число ударов, которое видно во время атаки."
 
 #: src/ui/device_setup.cpp
 msgid "Picked by hand"
@@ -2261,6 +2378,15 @@ msgid "The resolution the game is drawn at."
 msgstr "Разрешение, в котором отрисовывается игра."
 
 #: src/ui/settings_menu.cpp
+msgid "1280x720 (Original)"
+msgstr "1280x720 (оригинал)"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "1280x720 (Original)"
+msgstr "1280x720 (оригинал)"
+
+#: src/ui/settings_menu.cpp
 msgid "Display Mode"
 msgstr "Режим экрана"
 
@@ -2401,13 +2527,13 @@ msgid "Sharper ground and walls when seen at an angle."
 msgstr "Земля и стены под углом выглядят чётче."
 
 #: src/ui/settings_menu.cpp
-msgid "Trilinear"
-msgstr "Трилинейная"
+msgid "Original (Trilinear)"
+msgstr "Оригинал (трилинейная)"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Trilinear"
-msgstr "Трилинейная"
+msgid "Original (Trilinear)"
+msgstr "Оригинал (трилинейная)"
 
 #: src/ui/settings_menu.cpp
 msgid "2x Anisotropic"
@@ -2906,8 +3032,8 @@ msgstr " Применяется после перезапуска."
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "PC Graphics"
-msgstr "Графика ПК"
+msgid "Graphics"
+msgstr "Графика"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
@@ -3646,3 +3772,21 @@ msgstr "Порт и установленная игра одной папкой 
 #~ msgstr "Предметы не расходуются."
 #~ msgid "Enlarges the picture to the window with Apple's MetalFX instead of plain scaling: sharper when the window has more pixels than the Resolution."
 #~ msgstr "Увеличивает изображение до размера окна с помощью Apple MetalFX вместо обычного масштабирования: чётче, когда у окна больше пикселей, чем у разрешения."
+#~ msgid "Sharper, more defined shadows."
+#~ msgstr "Более резкие и чёткие тени."
+#~ msgctxt "in-game"
+#~ msgid "Sharper, more defined shadows."
+#~ msgstr "Более резкие и чёткие тени."
+#~ msgid "Ultra"
+#~ msgstr "Ультра"
+#~ msgctxt "in-game"
+#~ msgid "Ultra"
+#~ msgstr "Ультра"
+#~ msgid "Trilinear"
+#~ msgstr "Трилинейная"
+#~ msgctxt "in-game"
+#~ msgid "Trilinear"
+#~ msgstr "Трилинейная"
+#~ msgctxt "in-game"
+#~ msgid "PC Graphics"
+#~ msgstr "Графика ПК"

@@ -37,7 +37,7 @@
  *   TRG_NOOP("Resolution")               one the launcher and the game's
  *                                        menus both show: two entries, the
  *                                        second with the context "in-game"
- *   TRC_NOOP("in-game", "PC Graphics")   one only stored here, with a
+ *   TRC_NOOP("in-game", "Graphics")   one only stored here, with a
  *                                        context: the game's menus alone
  *
  * Tests: tools/lang.py pseudo writes a made-up translation of every string

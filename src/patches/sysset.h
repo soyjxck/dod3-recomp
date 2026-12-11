@@ -1,11 +1,11 @@
 /* The engine's graphics switches (src/patches/sysset.cpp): their rows on the
- * PC Graphics page, the poll that applies them at start-up, and the hook
+ * Graphics page, the poll that applies them at start-up, and the hook
  * behind the tree detail row. */
 #pragma once
 #include <utility>
 #include <vector>
 
-/* The in-game Settings pages a row is on: the port's two (PC Graphics,
+/* The in-game Settings pages a row is on: the port's two (Graphics,
  * System Settings) and the title's own Visual Settings, whose rows are
  * followed by the port's there. */
 enum { PAGE_GRAPHICS, PAGE_SYSTEM, PAGE_VISUAL };
@@ -21,7 +21,7 @@ struct Dod3RowSpec {
     int page = PAGE_GRAPHICS;
 };
 
-/* The engine's switches' rows (PC Graphics; Blood on Screen on Visual Settings). */
+/* The engine's switches' rows (Graphics; Blood on Screen on Visual Settings). */
 void dod3_sysset_rows(std::vector<Dod3RowSpec>& rows);
 
 /* Every Settings page's rows, each page's in the order it shows them

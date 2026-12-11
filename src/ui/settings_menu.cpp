@@ -1,9 +1,9 @@
-/* The PC Graphics and System Settings pages in the title's own Settings menu,
+/* The Graphics and System Settings pages in the title's own Settings menu,
  * and the port's rows on its Visual Settings page.
  *
  * tools/menu_patch.py rewrites a few script functions in SQEX03GAME.XXX (the
  * copy served through PS3_VFS_OVERLAY): the Settings root gets two more
- * entries, "PC Graphics" and "System Settings", above Restore Defaults.
+ * entries, "Graphics" and "System Settings", above Restore Defaults.
  * Both open the page the title shipped unused (Sqex03GameHUDOptionDisplay,
  * with its layout HUD_Pause.menu.select_option_display), rewritten as a list
  * of rows whose count, text and values come from here; the root says which
@@ -15,7 +15,7 @@
  * reaches this file through two natives:
  *
  *   Sqex03DataMessage.GetString(i)   i in [MAGIC, MAGIC + 1000): text from here
- *     MAGIC+0 / +1         PC Graphics: the root entry's label / description
+ *     MAGIC+0 / +1         Graphics: the root entry's label / description
  *     MAGIC+2 / +3         System Settings: the same
  *     MAGIC+20 / +29       the title menu's Quit to Desktop entry / its description
  *     MAGIC+21 / +22       the Select menu's Quit to Desktop entry / description
@@ -31,10 +31,10 @@
  *     3 reset   4 apply   5 changed?   6 skip the intro? (the title's
  *     version-check page then hands straight to "Press START": no company,
  *     middleware or UE3 logos, no opening movie; DOD3_SKIP_INTRO=0 keeps them)
- *     7 open(root entry): 3 PC Graphics, 4 System, 5 Restore Defaults (the
+ *     7 open(root entry): 3 Graphics, 4 System, 5 Restore Defaults (the
  *     reset and apply that follow cover every page, Visual's rows too)
  *     8 the page's rows
- *     9 the camera's FOV   10 is PC Graphics or Visual Settings on
+ *     9 the camera's FOV   10 is Graphics or Visual Settings on
  *     screen? (in play, the pause screen's dimming and frost are then left out)
  *     11 to 14: the camera's stick and the view's rotation, for
  *     src/input/camera.cpp
@@ -343,18 +343,19 @@ const struct {
 const char* const kQuitKey = "DOD3_QUIT";   /* that Quit Game row: a name only, never in dod3.ini */
 const size_t kOldRows = 7;                  /* their pages' rows, at most */
 
-/* PC Graphics, most wanted first: the screen, the frame rate, the camera,
+/* Graphics, most wanted first: the screen, the frame rate, the camera,
  * then how the picture is made and its effects; the renderer, which waits for
  * the next start, last. A row not listed goes after these. */
 const char* const kGraphicsOrder[] = {
     "RSX_SCALE",       "RSX_DISPLAY",        "PS3_CONSOLE_MODE", "DOD3_ASPECT",         "DOD3_FPS",
-    "RSX_VSYNC",       "DOD3_FOV",           "RSX_AA",           "RSX_ANISO",           "DOD3_SHADOWS",
-    "DOD3_DRAW_DISTANCE", "DOD3_TREE_LOD",   "DOD3_POSTFX_QUALITY", "DOD3_MOTION_BLUR", "DOD3_DOF",
-    "DOD3_POSTFX",     "RSX_BACKEND",
+    "RSX_VSYNC",       "DOD3_FOV",           "RSX_AA",           "RSX_ANISO",           "DOD3_TEXTURES",
+    "DOD3_SHADOWS",    "DOD3_DRAW_DISTANCE", "DOD3_TREE_LOD",    "DOD3_CHARACTER_LOD",  "DOD3_EFFECTS",
+    "DOD3_DECALS",     "DOD3_POSTFX_QUALITY", "DOD3_MOTION_BLUR", "DOD3_DOF",           "DOD3_POSTFX",
+    "RSX_BACKEND",
 };
 
 std::vector<Row> s_rows;            /* every page's */
-const int NPAGES = 2;               /* the root's entries: PC Graphics, System */
+const int NPAGES = 2;               /* the root's entries: Graphics, System */
 const int kShown = 10;              /* a page's rows on screen at once (tools/menu_patch.py draws as many as asked) */
 std::vector<int> s_page_rows[OLD_PAGES];   /* each page's, in order (PAGE_VISUAL: the Visual rows) */
 int s_page;                         /* the page open; -1: every page (Restore Defaults) */
@@ -489,19 +490,22 @@ void read_current(Row& r, int& idx)
 
 /* Every page's rows: what each is, not what it is set to, in the order they
  * are made (0.7.3's, which an earlier version's pages show: kOld); by_priority
- * puts PC Graphics' in its order. The launcher (src/ui/launcher.cpp) shows the
+ * puts Graphics' in its order. The launcher (src/ui/launcher.cpp) shows the
  * same list. */
 void build_rows(std::vector<Dod3RowSpec>& rows)
 {
     rows.push_back({ "RSX_SCALE",
                      TRG_NOOP("Resolution"),
                      TRG_NOOP("The resolution the game is drawn at."),
-                     { { "1", "1280x720" },
+                     { { "0.5", "640x360" },   /* below the original: for a handheld's GPU (the Switch) */
+                       { "0.625", "800x450" },
+                       { "0.75", "960x540" },
+                       { "1", TRG_NOOP("1280x720 (Original)") },
                        { "1.5", "1920x1080" },
                        { "2", "2560x1440" },
                        { "3", "3840x2160" },
                        { "4", "5120x2880" } },
-                     0,
+                     3,
                      LIVE_DISPLAY,
                      nullptr,
                      PAGE_GRAPHICS });
@@ -566,12 +570,16 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
     rows.push_back({ "RSX_ANISO",
                      TRG_NOOP("Texture Filtering"),
                      TRG_NOOP("Sharper ground and walls when seen at an angle."),
-                     { { "1", TRG_NOOP("Trilinear") },
+                     { { "1", TRG_NOOP("Original (Trilinear)") },
                        { "2", TRG_NOOP("2x Anisotropic") },
                        { "4", TRG_NOOP("4x Anisotropic") },
                        { "8", TRG_NOOP("8x Anisotropic") },
                        { "16", TRG_NOOP("16x Anisotropic") } },
+#if defined(__SWITCH__)
+                     1,   /* the renderer's own default there (16x costs the Switch's GPU dearly) */
+#else
                      4,
+#endif
                      true,
                      nullptr,
                      PAGE_GRAPHICS });
@@ -659,7 +667,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      PAGE_SYSTEM });
 #endif
 #ifndef PS3RECOMP_HOST_CONSOLE   /* one renderer */
-    /* (on PC Graphics; made here, where it was on System Settings, for kOld) */
+    /* (on Graphics; made here, where it was on System Settings, for kOld) */
     rows.push_back({ "RSX_BACKEND",
                      TRG_NOOP("Renderer"),
                      TRG_NOOP("The graphics API the game is drawn with."),
@@ -675,7 +683,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      nullptr,
                      PAGE_GRAPHICS });
 #endif /* !PS3RECOMP_HOST_CONSOLE */
-    /* the engine's own switches (src/patches/sysset.cpp): PC Graphics, and
+    /* the engine's own switches (src/patches/sysset.cpp): Graphics, and
      * Blood on Screen on Visual Settings */
     dod3_sysset_rows(rows);
     /* HDR: on Visual Settings */
@@ -751,7 +759,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      PAGE_GRAPHICS });
 }
 
-/* PC Graphics' rows first, in kGraphicsOrder; the others after them, in the
+/* Graphics' rows first, in kGraphicsOrder; the others after them, in the
  * order they were made. */
 void by_priority(std::vector<Dod3RowSpec>& rows)
 {
@@ -829,7 +837,7 @@ bool menu_text(int i, std::string& out)
      * the description of the selected row, by its number */
     const Row* r = k < 300 ? row_at(s_top + k % 100) : k < 400 ? row_at(k % 100) : visual_at(k % 100);
     static const char* const kRoot[] = {   /* the Settings root's entries: label, description */
-        TRC_NOOP("in-game", "PC Graphics"),
+        TRC_NOOP("in-game", "Graphics"),
         TRC_NOOP("in-game", "Adjust the resolution, frame rate, picture quality and effects."),
         TRC_NOOP("in-game", "System Settings"),
         TRC_NOOP("in-game", "Adjust the start-up, focus, prompt and mouse options."),
@@ -1042,8 +1050,18 @@ int bridge(int cmd, int a, int b)
         fov = (float)(2.0 * atan(tan(fov * kRadian / 2) * s_fov_k) / kRadian);
         return as_bits(fov > 150.0f ? 150.0f : fov);
     }
-    case CMD_GRAPHICS_SHOWN:   /* is PC Graphics or Visual Settings on screen? The pause screen's
-                                * dimming and frost are left out while it is, so changes can be seen. */
+    case CMD_GRAPHICS_SHOWN:   /* is Graphics or Visual Settings on screen? The pause screen's
+                                * dimming and frost are left out while it is. They are kept now: the
+                                * game is paused behind the menu and its picture is not drawn again,
+                                * so a change shows only once it goes on (the player's call, 0.8.1).
+                                * DOD3_MENU_SEE_THROUGH=1 leaves them out as before. */
+    {
+        static const bool see_through = [] {
+            const char* e = getenv("DOD3_MENU_SEE_THROUGH");
+            return e && e[0] == '1';
+        }();
+        if (!see_through) return 0;
+    }
         if (s_old)
             return (s_page == OLD_GRAPHICS || s_page == OLD_ADVANCED || s_page == OLD_PICTURE) &&
                    drawn_lately(s_page_drawn);

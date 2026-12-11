@@ -413,7 +413,7 @@ In the launcher: Settings, in five tabs (Display, Graphics, Controls,
 System, Cheats), sets the settings below and saves them to dod3.ini as you change
 them; the game uses them from its next start.
 
-In the game: Settings > PC Graphics (on the title menu, below Audio
+In the game: Settings > Graphics (on the title menu, below Audio
 Settings) sets, in this order, the resolution, display mode, aspect ratio,
 frame rate, v-sync, field of view, anti-aliasing (FXAA, or MSAA 2x/4x/8x),
 texture filtering, the engine's own shadow quality, draw distance and tree
@@ -443,16 +443,16 @@ folder above). It explains each setting:
 
 | Setting | What it does |
 |---|---|
-| RSX_SCALE | Internal resolution as a multiple of 1280x720: 1.5 = 1080p, 2 = 1440p, 3 = 4K. Above the window's size it is averaged down: supersampling |
+| RSX_SCALE | Internal resolution as a multiple of 1280x720: 1.5 = 1080p, 2 = 1440p, 3 = 4K. Above the window's size it is averaged down: supersampling. Below 1 (0.5 = 640x360, 0.625 = 800x450, 0.75 = 960x540) it is drawn smaller than the original, for a weak GPU such as the Switch's |
 | RSX_DISPLAY | windowed, borderless (recommended for full screen) or fullscreen. With several displays (Windows): the game opens on the one the launcher is on; borderless and fullscreen cover the display the window is on, at that display's size, and a borderless window moved to another display (Win+Shift+arrow) is laid out again for it |
 | RSX_WINDOW | Window size in windowed mode, e.g. 1920x1080 |
 | RSX_VSYNC | 1 to sync to the display; 0 lets the frame rate exceed its refresh |
 | DOD3_FPS | Frame-rate cap: 60 is tested and recommended, 120 works; adaptive holds the highest rate from 120 down to 30 that the scene keeps up with; uncapped removes the cap; unset keeps the original 30 |
 | DOD3_FOV | Field of view: 5 to 30 degrees added to the gameplay camera's 65; cutscenes keep their framing. Unset is the original |
 | DOD3_ASPECT | Aspect ratio, your screen's shape: 16:10, 21:9, 32:9, a ratio such as 2.39, or auto (the window's). Wider shows more at the sides in play and cutscenes, 16:10 more above and below; the HUD keeps its 16:9 layout in the middle, and the title, menus and movies are 16:9 in the middle of the screen. A screen of another shape shows it with bars (a 16:9 screen set to 21:9 shows what a 21:9 one would). A wider view is 1280 game pixels wide, so raise RSX_SCALE to keep it sharp. Unset is 16:9 |
-| RSX_ANISO | Texture filtering: 1 (original) to 16 (16x anisotropic, the default) |
+| RSX_ANISO | Texture filtering: 1 (original) to 16 (16x anisotropic, the default; on the Switch 2x is) |
 | RSX_AA | fxaa, or msaa2 / msaa4 / msaa8 (MSAA costs a lot at 4K); unset is off |
-| DOD3_SHADOWS | high or ultra: sharper, more defined shadows (ultra costs a few percent); unset is the original. From the next start |
+| DOD3_SHADOWS | high or ultra (Very High): sharper, more defined shadows (ultra costs a few percent); low or verylow: blurrier, and small or far objects lose their shadows sooner, for a weak GPU; off: no shadows but the baked ones. Unset is the original. At once |
 | DOD3_MOTION_BLUR | 0 turns motion blur off |
 | DOD3_POSTFX | 0 turns off depth of field, bloom and the colour grading |
 | DOD3_DOF | 0 turns off only the depth of field, the blur of what is near and far; the bloom and the colour grading stay |
@@ -463,8 +463,13 @@ folder above). It explains each setting:
 | RSX_HDR_WHITE | The brightness of white in HDR, in nits (100 to 400). Windows: unset is 203 nits, where HDR games put it; `windows` follows Windows' SDR content brightness slider. On a Mac, unset is the system's SDR white, which a setting counts as 100 nits |
 | DOD3_POSTFX_QUALITY | high: above 1280x720, the depth of field and bloom are drawn smoothly, and what is out of focus stays soft instead of showing sharp detail through the blur (the port's own version of the game's post-processing shader). The same picture as Original at 1280x720. Unset is the original. From the next start |
 | DOD3_SCREEN_BLOOD | Blood over the screen in combat: border leaves out the splashes and keeps the blood around the edges at low health, a warning; 0 leaves out both. Unset is the original |
-| DOD3_DRAW_DISTANCE | 2, 3, 5 or 10: props, bushes and small trees are drawn from that many times as far away; unset is the original |
-| DOD3_TREE_LOD | 2, 3, 5 or 10: the large trees are drawn, and stay their full models, that many times as far away; unset is the original. From the next area loaded |
+| DOD3_COMBO_COUNTER | 0 hides the combo counter, the number of hits shown while you attack. Unset shows it |
+| DOD3_DRAW_DISTANCE | 0.5, 0.75, 2, 3 or 10 (Very Low, Low, High, Very High, Max; any value from 0.25 to 100 works): props, bushes and small trees are drawn from that many times as far away; unset is the original |
+| DOD3_TREE_LOD | 0.5, 0.75, 2, 3 or 10 (any value from 0.1 to 20 works): the large trees are drawn, and stay their full models, that many times as far away; unset is the original. From the next area loaded |
+| DOD3_TEXTURES | low or verylow: the world's, characters', effects' and the sky's textures one or two steps softer, lighter on memory and the GPU; the interface keeps its own. For the textures loaded from then on. Unset is the original |
+| DOD3_CHARACTER_LOD | low or verylow: characters switch to their simpler models sooner, where the game has them. At once. Unset is the original |
+| DOD3_EFFECTS | low or verylow: fewer particles and small details, for the effects and areas started from then on. Unset is the original |
+| DOD3_DECALS | 0: no new marks such as blood on the ground and walls. Unset is the original |
 | DOD3_LANGUAGE | fr: the game in French, the disc's other language -- its text and subtitles, the 1.01 update's and the DLC's too, and the port's Settings pages; the voices stay as they are. In the launcher: Settings > System > Language. Unset is English |
 | DOD3_SKIP_INTRO | 1 (default) skips the logos and the opening movie at start-up; 0 keeps them |
 | DOD3_LAUNCHER | 0 starts the game straight away, without the launcher; holding Shift (Option on a Mac, R1 on a PlayStation 5) while it starts opens the launcher anyway. Unset opens it at every start. Android does not read it: the launcher opens there at every start |
@@ -839,7 +844,7 @@ every mod that is on.
 
 A mod may bring a script package of its own (SQEX03GAME.XXX), as some
 translations do; the card says when one does. The port's additions are made
-to that package, so the port puts them into the mod's: the PC Graphics
+to that package, so the port puts them into the mod's: the Graphics
 and System Settings pages and the rows on Visual Settings, Quit to Desktop
 on the title and Select menus, Photo Mode on the Select menu, Change
 Outfits/Music without Purchase

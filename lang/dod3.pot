@@ -975,12 +975,39 @@ msgid "Shadow Quality"
 msgstr ""
 
 #: src/patches/sysset.cpp
-msgid "Sharper, more defined shadows."
+msgid "How sharp shadows are, and how many objects cast one."
 msgstr ""
 
 #: src/patches/sysset.cpp
 msgctxt "in-game"
-msgid "Sharper, more defined shadows."
+msgid "How sharp shadows are, and how many objects cast one."
+msgstr ""
+
+#: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "Off"
+msgstr ""
+
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Off"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgid "Very Low"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Very Low"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgid "Low"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Low"
 msgstr ""
 
 #: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
@@ -1002,12 +1029,93 @@ msgid "High"
 msgstr ""
 
 #: src/patches/sysset.cpp
-msgid "Ultra"
+msgid "Very High"
 msgstr ""
 
 #: src/patches/sysset.cpp
 msgctxt "in-game"
-msgid "Ultra"
+msgid "Very High"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgid "Texture Quality"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Texture Quality"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgid "Lower is softer and lighter on memory. From the next area."
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Lower is softer and lighter on memory. From the next area."
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgid "Character Detail"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Character Detail"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgid "Simpler character models, sooner, where the game has them."
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Simpler character models, sooner, where the game has them."
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgid "Effects Detail"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Effects Detail"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgid "Fewer particles and small details. From the next area."
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Fewer particles and small details. From the next area."
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgid "Decals"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Decals"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgid "Marks such as blood on the ground and walls. From the next area."
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Marks such as blood on the ground and walls. From the next area."
+msgstr ""
+
+#: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "On"
+msgstr ""
+
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "On"
 msgstr ""
 
 #: src/patches/sysset.cpp
@@ -1026,24 +1134,6 @@ msgstr ""
 #: src/patches/sysset.cpp
 msgctxt "in-game"
 msgid "Blur on fast movement of the camera and characters."
-msgstr ""
-
-#: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
-msgid "On"
-msgstr ""
-
-#: src/patches/sysset.cpp src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "On"
-msgstr ""
-
-#: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
-msgid "Off"
-msgstr ""
-
-#: src/patches/sysset.cpp src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Off"
 msgstr ""
 
 #: src/patches/sysset.cpp
@@ -1101,6 +1191,15 @@ msgid "How far away props, plants and other scenery are drawn."
 msgstr ""
 
 #: src/patches/sysset.cpp
+msgid "Max"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Max"
+msgstr ""
+
+#: src/patches/sysset.cpp
 msgid "Tree Detail"
 msgstr ""
 
@@ -1143,6 +1242,24 @@ msgstr ""
 #: src/patches/sysset.cpp
 msgctxt "in-game"
 msgid "Border Only"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgid "Combo Counter"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Combo Counter"
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgid "The number of hits shown while you attack."
+msgstr ""
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "The number of hits shown while you attack."
 msgstr ""
 
 #: src/ui/device_setup.cpp
@@ -2245,6 +2362,15 @@ msgid "The resolution the game is drawn at."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgid "1280x720 (Original)"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "1280x720 (Original)"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
 msgid "Display Mode"
 msgstr ""
 
@@ -2385,12 +2511,12 @@ msgid "Sharper ground and walls when seen at an angle."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
-msgid "Trilinear"
+msgid "Original (Trilinear)"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Trilinear"
+msgid "Original (Trilinear)"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
@@ -2890,7 +3016,7 @@ msgstr ""
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "PC Graphics"
+msgid "Graphics"
 msgstr ""
 
 #: src/ui/settings_menu.cpp

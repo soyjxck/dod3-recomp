@@ -15,12 +15,29 @@
  *                                         LODBias, Filter, NumStreamedMips,
  *                                         MipGenSettings}, read by 0x002C4B00
  *
- * The PC Graphics page (src/ui/settings_menu.cpp) offers the ones that
+ * The Graphics page (src/ui/settings_menu.cpp) offers the ones that
  * change something worth having on this renderer (dod3_sysset_rows):
  *   DOD3_SHADOWS=high|ultra  higher shadow-map resolution caps and texel
  *       density, a finer filter, shadows kept on smaller and farther objects.
- *       The engine sizes its shadow buffers once, so it takes effect at the
- *       next start. Ultra: ~7% of the frame in the chapter 1 battle (M1 Pro).
+ *       Ultra (the row's Very High): ~7% of the frame in the chapter 1 battle
+ *       (M1 Pro). Every shadow field is read each frame, so the row is live
+ *       (a level put back to Original restores the INI's values first); the
+ *       caps are min'd with the shadow buffer's size (512 from start-up), so
+ *       above it the density, the fade and the filter are what change.
+ *   DOD3_SHADOWS=low|verylow  the other way, for a weak GPU (the Switch's):
+ *       caps below 512 and a lower texel density, and the shadows of small
+ *       and far objects dropped sooner (fewer shadow passes); verylow also
+ *       leaves out the whole-scene dominant shadow. The PS3's own values,
+ *       which Original keeps: MaxShadowResolution 1120, the whole-scene
+ *       shadow's 1344, ShadowTexelsPerPixel 1.27, MinShadowResolution 64,
+ *       ShadowFadeResolution 128.
+ *   DOD3_SHADOWS=off         no dynamic shadows at all (DynamicShadows and
+ *       LightEnvironmentShadows off); the lightmaps' baked shadows stay.
+ *   DOD3_TEXTURES=low|verylow  the texture groups' LODBias one or two steps
+ *       lower (from the textures loaded next), DOD3_CHARACTER_LOD=low|verylow
+ *       SkeletalMeshLODBias 1 or 2 (live), DOD3_EFFECTS=low|verylow
+ *       ParticleLODBias 1 or 2 and DetailMode 1 or 0 (what is started or
+ *       loaded next), DOD3_DECALS=0 no new decals: the detail section below.
  *   DOD3_MOTION_BLUR=0       off (read by the renderer every frame: live)
  *   DOD3_POSTFX=0            the post pass off: depth of field, bloom and the
  *       colour grade together (DepthOfField gates all three; live)
@@ -38,18 +55,26 @@
  *       small trees of the open areas (4,000 to 30,000 units on the first
  *       chapter's coast), which otherwise appear as the player comes within
  *       it. The prologue's city has none, and looks the same at any value.
- *       The SpeedTrees have distances of their own: DOD3_TREE_LOD.
+ *       The SpeedTrees have distances of their own: DOD3_TREE_LOD. Below 1
+ *       (0.5, 0.75: the rows' Very Low and Low) such scenery goes sooner,
+ *       which a weak GPU (the Switch's) is spared.
  *   DOD3_TREE_LOD=<x>        the distances at which a tree gives way to a
  *       flat picture of itself and then to nothing, times x (the tree detail
- *       section below; from the next level loaded)
- * and the title's Visual Settings page one, after the title's own rows:
+ *       section below; from the next level loaded); below 1 as well
+ * and the title's Visual Settings page two, after the title's own rows:
  *   DOD3_SCREEN_BLOOD=border|0  blood over the screen in combat: no splashes,
  *       or no splashes and no near-death border (below; live)
+ *   DOD3_COMBO_COUNTER=0     the combo's hit count not shown (below; live)
  * Tried and left out: Bloom, AmbientOcclusion, LensFlares, light shafts,
- * FogVolumes, Distortion, decals, DetailMode, the LOD biases (no visible
- * change in play; the detail settings are already at their highest),
- * bAllowSeparateTranslucency (black screen) and the world texture groups'
- * LODBias 0 (the texture pool overflows: geometry renders black).
+ * FogVolumes, Distortion (no visible change in play; the title sets several
+ * of them itself), raising DetailMode or the LOD biases (already at their
+ * highest), bAllowSeparateTranslucency (black screen) and the world texture
+ * groups' LODBias 0 (the texture pool overflows: geometry renders black).
+ * Read nowhere but here (so no use): bUseMaxQualityMode,
+ * FloatingPointRenderTargets, AllowImageReflections, HighPrecisionGBuffers,
+ * bAllowPostprocessMLAA, TessellationAdaptivePixelsPerTriangle.
+ * (The addresses in this comment are 1.00's where not marked 1.01;
+ * src/cpu/eboot.h has 1.01's GSystemSettings, 0x01A12D88.)
  *
  * For finding out what each switch does:
  *   DOD3_SYSSET=Name=value[,Name=value...]   applied once the INI is loaded,
@@ -64,6 +89,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <atomic>
+#include <mutex>
+#include <vector>
 #include <string>
 #include <sys/stat.h>
 #include "ppu_recomp.h"
@@ -310,14 +337,140 @@ void dump()
 
 /* ---- the engine's switches' rows ------------------------------------------ */
 
+/* Every shadow setting below is read each frame (InitViews and the per-object
+ * shadow set-up; 1.01: MinShadowResolution by 0x00771D88 and 7 more,
+ * MaxShadowResolution by 11, each taking the smaller of it and the shadow
+ * buffer's size, which start-up sets to 512), so the row applies at once.
+ * Above 512 the caps change nothing; the texel density, the fade and the
+ * filter do. Below it they shrink every shadow map. */
 const char* const kShadows[][2] = {
-    { "high", "MaxShadowResolution=1536,MaxWholeSceneDominantShadowResolution=2048,ShadowTexelsPerPixel=2,"
+    { "off", "DynamicShadows=0,LightEnvironmentShadows=0" },
+    { "verylow", "MaxShadowResolution=256,MaxWholeSceneDominantShadowResolution=384,ShadowTexelsPerPixel=0.6,"
+                 "MinShadowResolution=96,ShadowFadeResolution=192,PreShadowFadeResolution=24,ShadowFilterQualityBias=-1,"
+                 "bAllowWholeSceneDominantShadows=0" },
+    { "low", "MaxShadowResolution=384,MaxWholeSceneDominantShadowResolution=512,ShadowTexelsPerPixel=0.9,"
+             "MinShadowResolution=80,ShadowFadeResolution=160,PreShadowFadeResolution=20,ShadowFilterQualityBias=-1" },
+    { "high","MaxShadowResolution=1536,MaxWholeSceneDominantShadowResolution=2048,ShadowTexelsPerPixel=2,"
               "MinShadowResolution=48,ShadowFadeResolution=64,PreShadowFadeResolution=12" },
     { "ultra", "MaxShadowResolution=2048,MaxWholeSceneDominantShadowResolution=2048,ShadowTexelsPerPixel=2.5,"
                "ShadowFilterQualityBias=1,MinShadowResolution=32,ShadowFadeResolution=32,PreShadowFadeResolution=8" },
 };
+const char* const kShadowFields[] = { "DynamicShadows", "LightEnvironmentShadows", "MaxShadowResolution",
+                                      "MaxWholeSceneDominantShadowResolution", "ShadowTexelsPerPixel",
+                                      "MinShadowResolution", "ShadowFadeResolution", "PreShadowFadeResolution",
+                                      "ShadowFilterQualityBias", "bAllowWholeSceneDominantShadows" };
 
 bool s_loaded = false;   /* the INI is in: writes stick */
+bool off(const char* v);
+
+/* The INI's value of each field a row below writes, taken before its first
+ * write, so a row set back to Original (live) puts the title's own back. */
+const Field* field_named(const char* name)
+{
+    for (const Field& f : kFields)
+        if (!strcasecmp(f.name, name)) return &f;
+    return nullptr;
+}
+std::mutex s_saved_mu;
+std::vector<std::pair<const Field*, uint32_t>> s_saved;
+void remember(const Field* f)
+{
+    std::lock_guard<std::mutex> lk(s_saved_mu);
+    for (const auto& s : s_saved)
+        if (s.first == f) return;
+    s_saved.push_back({ f, vm_read32(kData + f->off) });
+}
+/* "Name=value,..." written over the fields, their INI values kept first */
+void apply_preset(const char* list)
+{
+    std::string all(list);
+    size_t p = 0;
+    while (p < all.size()) {
+        size_t q = all.find(',', p);
+        if (q == std::string::npos) q = all.size();
+        const std::string item = all.substr(p, q - p);
+        p = q + 1;
+        const size_t eq = item.find('=');
+        if (eq == std::string::npos) continue;
+        if (const Field* f = field_named(item.substr(0, eq).c_str())) remember(f);
+        if (!apply_one(item)) fprintf(stderr, "[sysset] '%s' not applied\n", item.c_str());
+    }
+}
+/* the named fields back to the INI's values (those written before) */
+template <size_t N> void restore_fields(const char* const (&names)[N])
+{
+    std::lock_guard<std::mutex> lk(s_saved_mu);
+    for (const char* n : names)
+        for (const auto& s : s_saved)
+            if (s.first == field_named(n)) vm_write32(kData + s.first->off, s.second);
+}
+
+/* DOD3_SHADOWS: the INI's shadow values, then the level's over them. */
+void set_shadows(const char* v)
+{
+    if (!s_loaded) return;   /* (apply_player_settings, once the INI is in) */
+    restore_fields(kShadowFields);
+    if (v && *v)
+        for (const auto& p : kShadows)
+            if (!strcmp(v, p[0])) apply_preset(p[1]);
+}
+
+/* ---- detail below the original ---------------------------------------------
+ * The other fields the title reads that a weak GPU (the Switch's) gains from
+ * lowering, and when (1.01's readers):
+ *   SkeletalMeshLODBias  added to every skinned mesh's LOD in its
+ *       UpdateLODStatus (0x0053C590), each tick: live (where a model has
+ *       lower LODs).
+ *   ParticleLODBias      added in SetLODLevel (0x0074E7D8): effects started
+ *       from then on. DetailMode: a primitive or emitter whose detail mode is
+ *       above it is not added to the scene (16 readers; at attach): what is
+ *       loaded or spawned from then on. Together: DOD3_EFFECTS.
+ *   StaticDecals, DynamicDecals  decals attached from then on (0x0022C4D4;
+ *       the script asks ADecalManager before spawning one): DOD3_DECALS.
+ *   The texture groups' LODBias  each texture's bias is worked out as it
+ *       loads (0x0030A4B8, 0x0030963C): textures loaded from then on.
+ *       DOD3_TEXTURES lowers the world's, characters', weapons', vehicles',
+ *       cinematics', effects' and the sky's, not the interface's, lightmaps',
+ *       shadow maps' or render targets'. */
+int level_of(const char* v)   /* NULL/"" 0 (Original), low 1, verylow 2 */
+{
+    return !v || !*v ? 0 : !strcmp(v, "low") ? 1 : !strcmp(v, "verylow") ? 2 : 0;
+}
+void set_character_lod(const char* v)
+{
+    if (!s_loaded) return;
+    static const char* const k[] = { "SkeletalMeshLODBias" };
+    restore_fields(k);
+    if (const int n = level_of(v)) apply_preset(n == 1 ? "SkeletalMeshLODBias=1" : "SkeletalMeshLODBias=2");
+}
+void set_effects(const char* v)
+{
+    if (!s_loaded) return;
+    static const char* const k[] = { "ParticleLODBias", "DetailMode" };
+    restore_fields(k);
+    if (const int n = level_of(v)) apply_preset(n == 1 ? "ParticleLODBias=1,DetailMode=1" : "ParticleLODBias=2,DetailMode=0");
+}
+void set_decals(const char* v)
+{
+    if (!s_loaded) return;
+    static const char* const k[] = { "StaticDecals", "DynamicDecals" };
+    restore_fields(k);
+    if (off(v)) apply_preset("StaticDecals=0,DynamicDecals=0");
+}
+const uint32_t kTexturesLowered[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15 };   /* kGroups' indices */
+int s_tex_lowered = 0;   /* the steps added to those groups' LODBias */
+void set_textures(const char* v)
+{
+    if (!s_loaded) return;
+    const int want = level_of(v);
+    if (want == s_tex_lowered) return;
+    for (uint32_t gi : kTexturesLowered) {
+        const uint32_t a = kTexGroups + gi * 24u + 8u;
+        vm_write32(a, (uint32_t)((int)vm_read32(a) + want - s_tex_lowered));
+    }
+    fprintf(stderr, "[sysset] textures %d step(s) below the original, for those loaded from here on\n", want);
+    s_tex_lowered = want;
+}
 
 bool off(const char* v) { return v && v[0] == '0'; }
 std::atomic<bool> s_blur_off{ false }, s_dof_off{ false };   /* the player's Off, kept (below) */
@@ -449,11 +602,36 @@ void set_screen_blood(const char* v)
     s_blood_mode = !v || !*v ? 0 : !strcmp(v, "border") ? 1 : off(v) ? 2 : 0;
 }
 
+/* ---- the combo counter -----------------------------------------------------
+ * The hit count shown while the player attacks is USqex03GameHUDChain: the
+ * title's SetChainInfo gives it the count, its Update runs the fade, and its
+ * Draw (func_009E5BB0, the vtable's slot 0x158, reached through the shared
+ * no-argument exec thunk 0x010DE6A8) only draws. DOD3_COMBO_COUNTER=0 skips
+ * that Draw: the count goes on as before (the game's own use of it is not
+ * touched), it is just not shown. Takes effect at once. */
+std::atomic<bool> s_combo_off{ false };
+#ifdef DOD3_FN_HUD_CHAIN_DRAW
+void hook_hud_chain_draw(ppu_context* ctx)
+{
+    if (s_combo_off.load(std::memory_order_relaxed)) {   /* void, no arguments: its exec thunk has finished */
+        static bool said;
+        if (!said) {
+            said = true;
+            fprintf(stderr, "[sysset] combo counter off: not drawn\n");
+        }
+        return;
+    }
+    DOD3_FN_HUD_CHAIN_DRAW(ctx);
+    dod3_drain(ctx);
+}
+#endif
+void set_combo_counter(const char* v) { s_combo_off = off(v); }
+
 void set_draw_distance(const char* v)
 {
     const double x = v ? atof(v) : 1.0;
     char b[48];
-    snprintf(b, sizeof b, "MaxDrawDistanceScale=%g", x >= 1.0 && x <= 100.0 ? x : 1.0);
+    snprintf(b, sizeof b, "MaxDrawDistanceScale=%g", x >= 0.25 && x <= 100.0 ? x : 1.0);
     if (s_loaded) apply_one(b);
 }
 
@@ -524,13 +702,16 @@ void set_tree_lod(const char* v)
 
 void apply_player_settings()
 {
-    if (const char* v = getenv("DOD3_SHADOWS"))
-        for (const auto& p : kShadows)
-            if (!strcmp(v, p[0])) apply_list(p[1], ',');
+    if (const char* v = getenv("DOD3_SHADOWS")) set_shadows(v);
+    if (const char* v = getenv("DOD3_TEXTURES")) set_textures(v);
+    if (const char* v = getenv("DOD3_CHARACTER_LOD")) set_character_lod(v);
+    if (const char* v = getenv("DOD3_EFFECTS")) set_effects(v);
+    if (const char* v = getenv("DOD3_DECALS")) set_decals(v);
     if (const char* v = getenv("DOD3_MOTION_BLUR")) set_motion_blur(v);
     if (const char* v = getenv("DOD3_POSTFX")) set_postfx(v);
     if (const char* v = getenv("DOD3_DOF")) set_dof(v);
     if (const char* v = getenv("DOD3_SCREEN_BLOOD")) set_screen_blood(v);
+    if (const char* v = getenv("DOD3_COMBO_COUNTER")) set_combo_counter(v);
     if (const char* v = getenv("DOD3_DRAW_DISTANCE")) set_draw_distance(v);
     if (const char* v = getenv("DOD3_TREE_LOD")) set_tree_lod(v);
 }
@@ -541,13 +722,44 @@ void dod3_sysset_rows(std::vector<Dod3RowSpec>& rows)
 {
     rows.push_back({ "DOD3_SHADOWS",
                      TRG_NOOP("Shadow Quality"),
-                     TRG_NOOP("Sharper, more defined shadows."),
-                     { { nullptr, TRG_NOOP("Original") },
+                     TRG_NOOP("How sharp shadows are, and how many objects cast one."),
+                     { { "off", TRG_NOOP("Off") },
+                       { "verylow", TRG_NOOP("Very Low") },
+                       { "low", TRG_NOOP("Low") },
+                       { nullptr, TRG_NOOP("Original") },
                        { "high", TRG_NOOP("High") },
-                       { "ultra", TRG_NOOP("Ultra") } },
+                       { "ultra", TRG_NOOP("Very High") } },
+                     3,
+                     true,
+                     set_shadows });
+    rows.push_back({ "DOD3_TEXTURES",
+                     TRG_NOOP("Texture Quality"),
+                     TRG_NOOP("Lower is softer and lighter on memory. From the next area."),
+                     { { "verylow", TRG_NOOP("Very Low") }, { "low", TRG_NOOP("Low") }, { nullptr, TRG_NOOP("Original") } },
+                     2,
+                     true,
+                     set_textures });
+    rows.push_back({ "DOD3_CHARACTER_LOD",
+                     TRG_NOOP("Character Detail"),
+                     TRG_NOOP("Simpler character models, sooner, where the game has them."),
+                     { { "verylow", TRG_NOOP("Very Low") }, { "low", TRG_NOOP("Low") }, { nullptr, TRG_NOOP("Original") } },
+                     2,
+                     true,
+                     set_character_lod });
+    rows.push_back({ "DOD3_EFFECTS",
+                     TRG_NOOP("Effects Detail"),
+                     TRG_NOOP("Fewer particles and small details. From the next area."),
+                     { { "verylow", TRG_NOOP("Very Low") }, { "low", TRG_NOOP("Low") }, { nullptr, TRG_NOOP("Original") } },
+                     2,
+                     true,
+                     set_effects });
+    rows.push_back({ "DOD3_DECALS",
+                     TRG_NOOP("Decals"),
+                     TRG_NOOP("Marks such as blood on the ground and walls. From the next area."),
+                     { { nullptr, TRG_NOOP("On") }, { "0", TRG_NOOP("Off") } },
                      0,
-                     false,
-                     nullptr });
+                     true,
+                     set_decals });
     rows.push_back({ "DOD3_MOTION_BLUR",
                      TRG_NOOP("Motion Blur"),
                      TRG_NOOP("Blur on fast movement of the camera and characters."),
@@ -574,24 +786,26 @@ void dod3_sysset_rows(std::vector<Dod3RowSpec>& rows)
     rows.push_back({ "DOD3_DRAW_DISTANCE",
                      TRG_NOOP("Draw Distance"),
                      TRG_NOOP("How far away props, plants and other scenery are drawn."),
-                     { { nullptr, TRG_NOOP("Original") },
-                       { "2", "2x" },
-                       { "3", "3x" },
-                       { "5", "5x" },
-                       { "10", "10x" } },
-                     0,
+                     { { "0.5", TRG_NOOP("Very Low") },
+                       { "0.75", TRG_NOOP("Low") },
+                       { nullptr, TRG_NOOP("Original") },
+                       { "2", TRG_NOOP("High") },
+                       { "3", TRG_NOOP("Very High") },
+                       { "10", TRG_NOOP("Max") } },   /* 5, a choice before, shows as Custom */
+                     2,
                      true,
                      set_draw_distance });
 #ifdef DOD3_FN_TREE_CREATE_PROXY
     rows.push_back({ "DOD3_TREE_LOD",
                      TRG_NOOP("Tree Detail"),
                      TRG_NOOP("How far trees show and stay detailed. From the next area."),
-                     { { nullptr, TRG_NOOP("Original") },
-                       { "2", "2x" },
-                       { "3", "3x" },
-                       { "5", "5x" },
-                       { "10", "10x" } },
-                     0,
+                     { { "0.5", TRG_NOOP("Very Low") },
+                       { "0.75", TRG_NOOP("Low") },
+                       { nullptr, TRG_NOOP("Original") },
+                       { "2", TRG_NOOP("High") },
+                       { "3", TRG_NOOP("Very High") },
+                       { "10", TRG_NOOP("Max") } },
+                     2,
                      true,
                      set_tree_lod });
 #endif
@@ -603,6 +817,16 @@ void dod3_sysset_rows(std::vector<Dod3RowSpec>& rows)
                      0,
                      true,
                      set_screen_blood,
+                     PAGE_VISUAL });
+#endif
+#ifdef DOD3_FN_HUD_CHAIN_DRAW
+    rows.push_back({ "DOD3_COMBO_COUNTER",
+                     TRG_NOOP("Combo Counter"),
+                     TRG_NOOP("The number of hits shown while you attack."),
+                     { { nullptr, TRG_NOOP("On") }, { "0", TRG_NOOP("Off") } },
+                     0,
+                     true,
+                     set_combo_counter,
                      PAGE_VISUAL });
 #endif
 }
@@ -627,6 +851,9 @@ void dod3_sysset_install()
 #ifdef DOD3_FN_HUD_BLOOD_DRAW
     ppu_register_function(DOD3_A_HUD_BLOOD_DRAW, hook_hud_blood_draw);
     ppu_register_function(DOD3_A_HUD_DYING_UPDATE, hook_hud_dying_update);
+#endif
+#ifdef DOD3_FN_HUD_CHAIN_DRAW
+    ppu_register_function(DOD3_A_HUD_CHAIN_DRAW, hook_hud_chain_draw);
 #endif
 }
 

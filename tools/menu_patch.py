@@ -15,7 +15,7 @@ one is in the original, and the SHA-1s of the bodies earlier versions of this
 patch gave it -- a mod may be made on one of those. A header written over
 leaves its own bodies' hashes in the new one; --past adds an older header's.
 
-Settings root: PAGES more entries, "PC Graphics" and "System Settings", from
+Settings root: PAGES more entries, "Graphics" and "System Settings", from
 the empty row between Audio Settings and Restore Defaults down (Restore
 Defaults moves below them). Both open the title's unused Display page
 (Sqex03GameHUDOptionDisplay, layout HUD_Pause.menu.select_option_display),
@@ -32,17 +32,17 @@ shows up to the port's count of rows at once (bridge 25), the ones past the
 seventh drawn with the seventh's sprites a row lower each, and scrolls: the
 port keeps the first row shown and says, for the selected row, which of the
 shown ones it is (bridge 24). A page can have any number of rows.
-Text: MAGIC+2p/+2p+1 page p's root label and description (0 PC Graphics,
+Text: MAGIC+2p/+2p+1 page p's root label and description (0 Graphics,
 1 System), MAGIC+100+k the label of the row shown k-th, MAGIC+200+k its
 value, MAGIC+300+row a row's description.
 Bridge: 0 begin (pending = current), 1 change(row, dir), 2 is-default(the
 row shown k-th), 3 reset (pending = defaults), 4 apply, 5 changed?, 6 skip
 the intro?,
 7 open(root entry: 3 + page, or 3 + PAGES = Restore Defaults = every page),
-8 the open page's row count, 9 the camera's field of view, 10 is PC
-Graphics or Visual Settings on screen? (in play the pause screen's dimming
-and frost are left out while it is, so what a setting changes can be seen
-behind it),
+8 the open page's row count, 9 the camera's field of view, 10 leave out
+the pause screen's dimming and frost? (the port says no unless
+DOD3_MENU_SEE_THROUGH=1; then while Graphics or Visual Settings is on
+screen, so what a setting changes can be seen behind it),
 11 the frame's fDelta (and: is the pawn the dragon?), 12 is the mouse
 turning the camera?, 13 the camera
 stick's value (axis, the title's own) -> the one to use, 14 the view's
@@ -114,7 +114,7 @@ from ue3.script import Node
 MAGIC = 900000
 MAX_ROWS = 7     # the rows the layout places (HUD_Pause.menu.select_option_display)
 ROW_H = 40.0     # their spacing; a row past them is drawn with the last one's sprites, this much lower each
-PAGES = 2        # our root entries: PC Graphics, System
+PAGES = 2        # our root entries: Graphics, System
 VISUAL_ROWS = 3  # the title's own rows on its Visual Settings page (Brightness, Gamma, Blood Splatter)
 VISUAL_ROW_H = 36.0
 CMD_BEGIN, CMD_CHANGE, CMD_ISDEF, CMD_RESET, CMD_APPLY, CMD_CHANGED, CMD_SKIPINTRO, CMD_OPEN, CMD_ROWS, CMD_FOV, \
@@ -195,7 +195,7 @@ def main():
         return c
 
     # ---- in play, the pause screen's dimming (a black rectangle) and frost
-    # (HUD_Pause's pause_bg) are left out while PC Graphics or Visual
+    # (HUD_Pause's pause_bg) are left out while Graphics or Visual
     # Settings is on screen, so what a setting changes can be seen behind it ----
     def unless_graphics(cls, fn, text):
         f = pk.func(cls, fn); st = pk.parse(f)
@@ -1207,7 +1207,7 @@ def no_purchase(pk, new):
 
 
 def graphics_page(pk, new, show):
-    """Sqex03GameHUDOptionDisplay -> the PC Graphics and System pages."""
+    """Sqex03GameHUDOptionDisplay -> the Graphics and System pages."""
     DISP = 'Sqex03GameHUDOptionDisplay'
 
     # the bridge call, from ReflectValue's `self.m_xGameInfo.self.m_xOption.UpdateDisplayParam()`

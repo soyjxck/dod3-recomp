@@ -248,7 +248,7 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
 
 /* Each row's tab, in the order it is shown there; a row not listed goes on
  * Graphics, after these, in the order of the list (dod3_setting_rows: the
- * in-game PC Graphics page's, then Visual Settings' rows). */
+ * in-game Graphics page's, then Visual Settings' rows). */
 const struct {
     const char* key;
     Tab tab;

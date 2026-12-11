@@ -76,6 +76,7 @@
 #define DOD3_FN_DOFBLOOM_CREATE_PROXY  func_001B1B64 /* UDOFAndBloomEffect::CreateSceneProxy */
 #define DOD3_FN_HUD_BLOOD_DRAW         func_009E5150 /* USqex03GameHUDBlood::Draw (patches/sysset.cpp) */
 #define DOD3_FN_HUD_DYING_UPDATE       func_009E8028 /* USqex03GameHUDDying::Update */
+#define DOD3_FN_HUD_CHAIN_DRAW         func_009E5BB0 /* USqex03GameHUDChain::Draw: the combo counter (patches/sysset.cpp) */
 #define DOD3_FN_LUT_PUSH               func_0019B658 /* FLUTBlender::PushLUT(UTexture*, float) (photomode/postfx.cpp) */
 /* code addresses */
 #define DOD3_A_EXEC_GETSTRING    0x0145E274u
@@ -118,6 +119,12 @@
 #define DOD3_A_DOFBLOOM_CREATE_PROXY 0x001B1B64u
 #define DOD3_A_HUD_BLOOD_DRAW       0x009E5150u
 #define DOD3_A_HUD_DYING_UPDATE     0x009E8028u
+/* USqex03GameHUDChain's vtable 0x0173DCC8 (88 slots): Update 0x154, Draw
+ * 0x158, SetChainInfo 0x15C -- the slots its exec thunks call (execDraw is
+ * the shared slot-0x158 thunk 0x010DE6A8, execSetChainInfo 0x0149E880 calls
+ * 0x15C); the HUD classes' vtables lie in their names' order, Chain's
+ * between BossName's (87 slots) and ChanceCursor's. */
+#define DOD3_A_HUD_CHAIN_DRAW       0x009E5BB0u
 #define DOD3_O_HUD_DYING_ALPHA      0xB4u   /* USqex03GameHUDDying: m_fFrameColor */
 #define DOD3_O_DOF_PROXY_BLUR_NEAR  0x14u   /* FDOFPostProcessSceneProxy: MaxNearBlurAmount (MaxFar at +0x1C) */
 /* the photo mode's post-processing (photomode/postfx.cpp): FDOFAndBloomPostProcessSceneProxy

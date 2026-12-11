@@ -220,7 +220,7 @@ saves and the logs on each system.
 Settings (resolution, display mode, frame-rate cap, upscaling,
 anti-aliasing, field of view, draw distance, the language (English or the
 game's own French text), skipping the intro, the keyboard's keys) are in the
-launcher's Settings, in the game's own Settings menu (PC Graphics, System
+launcher's Settings, in the game's own Settings menu (Graphics, System
 Settings, and HDR and blood on Visual Settings), or in `dod3.ini`.
 [docs/PLAYING.md](docs/PLAYING.md) has the controls, the saves, the Japanese
 voices, and what to do if something goes wrong.
@@ -362,7 +362,7 @@ quitting to the desktop from the title menu and in play, trophies (their list in
 launcher and, on Windows and macOS, a pop-up as you earn one), cheats, the
 button prompts of the pad you hold, and a frame-rate read-out (Windows and
 macOS) --
-set in the launcher, or in a PC Graphics
+set in the launcher, or in a Graphics
 and a System Settings page added to the game's own Settings menu (HDR and
 the blood on the screen join its Visual Settings). F5 is a free camera, in play and
 in cutscenes, and F6 a photo mode (Select, then Triangle, on a controller). The

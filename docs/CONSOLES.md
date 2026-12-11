@@ -95,9 +95,9 @@ rows a console has no use for. Besides them:
   file. The title never ships a `dod3.ini` of its own: a new version is
   copied over the old folder (below), and must not overwrite the player's
   settings;
-- the game's own Settings menu writes the data folder's file (PC Graphics,
+- the game's own Settings menu writes the data folder's file (Graphics,
   System Settings, and the rows after the game's own on Visual Settings),
-  and makes it when it is missing. On a console PC Graphics has the
+  and makes it when it is missing. On a console the Graphics page has the
   display's mode in place of the window's, and the rows for a window, a
   mouse and a choice of renderer are left out;
 - it is a text file: fetch it, edit it, send it back (where the data folder
