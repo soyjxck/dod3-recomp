@@ -11,8 +11,8 @@ struct ppu_context;   /* cpu/ppu.h */
 
 /* Once at boot, after dod3.ini has been read (src/main.cpp). */
 void dod3_photomode_install();
-/* The photo mode is there to be switched on (DOD3_PHOTOMODE=0 leaves it out;
- * so does a system with no Direct3D 12 in-game layer). */
+/* The photo mode is there to be switched on (DOD3_PHOTOMODE=0 leaves it out).
+ * Every platform has it; F6 says so if the in-game layer is not drawing. */
 bool dod3_photomode_enabled();
 /* Is the photo mode on now? Any thread. */
 bool dod3_photomode_active();

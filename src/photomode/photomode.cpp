@@ -198,10 +198,8 @@ bool take_test_tab(char* out, size_t n)
 void dod3_photomode_install()
 {
     s_enabled = !getenv("DOD3_PHOTOMODE") || strcmp(getenv("DOD3_PHOTOMODE"), "0") != 0;
-#if !defined(_WIN32) && !defined(__APPLE__)
-    if (s_enabled) fprintf(stderr, "[photomode] its panel is the in-game layer's (Direct3D 12, Metal): no photo mode here; F5 flies\n");
-    s_enabled = false;
-#endif
+    /* on every platform: where the in-game layer is not drawing the panel,
+     * F6 says so when it is pressed (dod3_overlay_live) */
     if (!s_enabled) return;
     if (const char* e = getenv("DOD3_PHOTOMODE_AUTO_FREEZE")) s_auto_freeze = strcmp(e, "0") != 0;
     for (int b = 0; b < kKeyCount; b++) {
