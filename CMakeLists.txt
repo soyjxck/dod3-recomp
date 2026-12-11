@@ -863,8 +863,11 @@ if(SPU_SOURCES)
         # -ffp-contract=off and fuses a*b+c wherever it has FMA. No lifted SPU
         # unit had a multiply-add to fuse (clang-cl 22's front end on the 0.8.1
         # build: none in the 58 SPU sources but src/apu/mp3dec.c's seven and
-        # mp3_native.c's check mode's two, the port's own MP3 decoder, which
-        # now rounds as the NoAVX2 build's does).
+        # mp3_native.c's check mode's two). The port's own MP3 decoder keeps
+        # its options of before, -msse4.1 -mfma with clang-cl's contraction,
+        # so that its output stays what it was, those multiply-adds fused.
+        set(_dod3_mp3_sources "${CMAKE_CURRENT_SOURCE_DIR}/src/apu/mp3dec.c"
+                              "${CMAKE_CURRENT_SOURCE_DIR}/src/apu/mp3_native.c")
         if(DOD3_NOAVX2)
             if(DOD3_X86_LEVEL)
                 set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2;-march=${DOD3_X86_LEVEL};-msse4.1")
@@ -874,6 +877,7 @@ if(SPU_SOURCES)
         elseif(MSVC AND DOD3_X86_LEVEL AND CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
             set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS
                 "-O2;-march=${DOD3_X86_LEVEL};/clang:-ffp-contract=off")
+            set_source_files_properties(${_dod3_mp3_sources} PROPERTIES COMPILE_OPTIONS "-O2;-msse4.1;-mfma")
         elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
             set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2;-msse4.1;-mfma")
         elseif(ANDROID)
