@@ -14,8 +14,8 @@ void tp_init_android(void);
 /* The pad in a frame the in-game layer draws on (src/ui/overlay_vulkan.cpp),
  * called twice a frame: before the layer's pass (over_layer 0) and after it
  * (1). It draws in one of them: over the layer while its drawer or Edit
- * Layout is up, under it otherwise. */
-void tp_overlay_draw(const struct rsx_overlay_frame* frame, int over_layer);
+ * Layout is up, under it otherwise. 1 when it drew (a pass recorded). */
+int tp_overlay_draw(const struct rsx_overlay_frame* frame, int over_layer);
 void tp_draw_launcher_controls(void* kit_ptr);
 int tp_merge_host_input(struct CellPadHostInput* out);
 int tp_is_paused(void);

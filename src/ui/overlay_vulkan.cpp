@@ -197,24 +197,25 @@ void leave()
     g.gone = true;
 }
 
-/* The layer's part of a frame: ImGui's pass, when there is anything to show. */
-void layer_frame(const rsx_overlay_frame* f)
+/* The layer's part of a frame: ImGui's pass, when there is anything to show
+ * (true when it recorded one). */
+bool layer_frame(const rsx_overlay_frame* f)
 {
-    if (g.gone) return;   /* over for the run (leave); Android keeps the frames for its pad */
+    if (g.gone) return false;   /* over for the run (leave); Android keeps the frames for its pad */
     const int show = dod3_overlay_vulkan_begin();
     if (show < 0) {
         leave();
-        return;
+        return false;
     }
-    if (!show) return;   /* nothing to show this frame */
+    if (!show) return false;   /* nothing to show this frame */
     if (!backend_ready(f)) {
         fprintf(stderr, "[overlay] ImGui's Vulkan backend did not start: the in-game layer is off\n");
         dod3_overlay_vulkan_failed();
-        return;
+        return false;
     }
     /* its pipeline is made for the first format: a swap chain made again in
      * another one (HDR switched on or off) is not drawn on */
-    if ((VkFormat)f->format != g.format) return;
+    if ((VkFormat)f->format != g.format) return false;
     dod3_overlay_vulkan_compose(f, vk_new_frame, nullptr);
     VkRenderingAttachmentInfo ca{ VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
     ca.imageView = (VkImageView)(uintptr_t)f->target;
@@ -233,21 +234,45 @@ void layer_frame(const rsx_overlay_frame* f)
     ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), cmd);
     g.end(cmd);
     log_textures();
+    return true;
 }
+
+#ifdef __ANDROID__
+/* Between two passes on the window's image (the pad's, the layer's): the
+ * second loads what the first stored. */
+void pass_barrier(const rsx_overlay_frame* f)
+{
+    static PFN_vkCmdPipelineBarrier barrier;
+    static bool tried;
+    if (!tried) {
+        tried = true;
+        const auto gipa = (PFN_vkGetInstanceProcAddr)f->get_instance_proc_addr;
+        if (gipa && f->instance) barrier = (PFN_vkCmdPipelineBarrier)gipa((VkInstance)f->instance, "vkCmdPipelineBarrier");
+        if (!barrier) fprintf(stderr, "[overlay] no vkCmdPipelineBarrier: the pad's and the layer's passes go unordered\n");
+    }
+    if (!barrier) return;
+    VkMemoryBarrier mb{ VK_STRUCTURE_TYPE_MEMORY_BARRIER };
+    mb.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    mb.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    barrier((VkCommandBuffer)f->list, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+            VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0, 1, &mb, 0, nullptr, 0, nullptr);
+}
+#endif
 
 }  // namespace
 
 /* Android: the on-screen pad in every frame, the layer's pass or none, under
- * it or over it (tp_overlay_draw); the engine has one overlay function. */
+ * it or over it (tp_overlay_draw); the engine has one overlay function. A
+ * pass that drew is ordered before the next (pass_barrier). */
 void dod3_overlay_vulkan_frame(const rsx_overlay_frame* f, void*)
 {
     if (f->api != RSX_OVERLAY_VULKAN || !f->width || !f->height || !f->target || !f->list) return;
 #ifdef __ANDROID__
-    tp_overlay_draw(f, 0);
-#endif
-    layer_frame(f);
-#ifdef __ANDROID__
+    if (tp_overlay_draw(f, 0)) pass_barrier(f);
+    if (layer_frame(f)) pass_barrier(f);
     tp_overlay_draw(f, 1);
+#else
+    layer_frame(f);
 #endif
 }
 

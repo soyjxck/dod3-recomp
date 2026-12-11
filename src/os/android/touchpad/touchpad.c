@@ -53,6 +53,12 @@ static PFN_vkCmdDraw p_CmdDraw = NULL;
 static VkPipelineLayout g_pipe_layout = VK_NULL_HANDLE;
 static VkPipeline g_pipeline = VK_NULL_HANDLE;
 static uint32_t g_pipe_format = 0;
+/* The pipelines made for other formats (a swap chain made again in another
+ * one, HDR on or off): kept, not destroyed, as frames still in flight may
+ * use them; and the format whose pipeline could not be made (not retried). */
+#define TP_PIPES_KEPT 4
+static struct { uint32_t fmt; VkPipeline pipe; } g_pipes_kept[TP_PIPES_KEPT];
+static uint32_t g_pipe_failed_fmt = 0;
 static uint32_t g_last_sw = 0;
 static uint32_t g_last_sh = 0;
 
@@ -334,12 +340,21 @@ static void exit_pause(void)
 static void process_pending_actions(void)
 {
     uint32_t acts = __atomic_exchange_n(&g_pending_actions, 0, __ATOMIC_ACQ_REL);
-    if (!acts) return;
+    /* The pause follows the state, the drawer or Edit Layout up, every frame
+     * (ACT_ENTER_PAUSE / ACT_EXIT_PAUSE only say there is work): taken from
+     * the edges, a close and an open between two frames left the drawer up
+     * over a running game. */
+    tp_lock(&g_touch_lock);
+    const int want_pause = g_drawer_open || g_edit_mode;
+    tp_unlock(&g_touch_lock);
+    if (!acts && want_pause == __atomic_load_n(&g_is_paused, __ATOMIC_ACQUIRE)) return;
 
     tp_lock(&g_act_lock);
-    if (acts & ACT_SYNC_ENV) { sync_env_settings(); }
-    if (acts & ACT_ENTER_PAUSE) { enter_pause(); }
-    if (acts & ACT_EXIT_PAUSE) { exit_pause(); }
+    /* the settings' values as the drawer opens -- not over a Res, FPS or
+     * V-Sync tap in the same frame, which they would undo */
+    if ((acts & ACT_SYNC_ENV) && !(acts & (ACT_APPLY_RES | ACT_APPLY_FPS | ACT_APPLY_VSYNC))) { sync_env_settings(); }
+    if (want_pause) enter_pause();
+    else exit_pause();
     if (acts & ACT_APPLY_RES) {
         int ri = __atomic_load_n(&g_res_idx, __ATOMIC_RELAXED) & 3;
         tp_bridge_apply_res(RES_ENV[ri]);
@@ -377,9 +392,12 @@ static int ensure_vk_procs(const rsx_overlay_frame* frame)
 
     PFN_vkGetDeviceProcAddr gd = (PFN_vkGetDeviceProcAddr)gipa(inst, "vkGetDeviceProcAddr");
     g_vk_dev = dev;
+    /* a new device: the old one's objects went with it */
     g_pipeline = VK_NULL_HANDLE;
     g_pipe_layout = VK_NULL_HANDLE;
     g_pipe_format = 0;
+    memset(g_pipes_kept, 0, sizeof g_pipes_kept);
+    g_pipe_failed_fmt = 0;
 
 #define LOAD_VK(fn) (gd ? gd(dev, fn) : gipa(inst, fn))
     p_CreateShaderModule = (PFN_vkCreateShaderModule)LOAD_VK("vkCreateShaderModule");
@@ -411,10 +429,24 @@ static void ensure_overlay_pipeline(uint32_t fmt)
     if (g_pipeline && g_pipe_format == fmt) return;
     if (!g_vk_dev || !p_CreateGraphicsPipelines || !p_CreatePipelineLayout || !p_CreateShaderModule) return;
 
-    if (g_pipeline && p_DestroyPipeline) {
-        p_DestroyPipeline(g_vk_dev, g_pipeline, NULL);
+    if (g_pipeline) {   /* another format's: kept (see g_pipes_kept) */
+        int k = 0;
+        while (k < TP_PIPES_KEPT && g_pipes_kept[k].pipe && g_pipes_kept[k].fmt != g_pipe_format) k++;
+        if (k < TP_PIPES_KEPT) {
+            g_pipes_kept[k].fmt = g_pipe_format;
+            g_pipes_kept[k].pipe = g_pipeline;
+        }   /* (more formats than that in a run: let go, not destroyed) */
         g_pipeline = VK_NULL_HANDLE;
+        g_pipe_format = 0;
     }
+    for (int k = 0; k < TP_PIPES_KEPT; k++)
+        if (g_pipes_kept[k].pipe && g_pipes_kept[k].fmt == fmt) {
+            g_pipeline = g_pipes_kept[k].pipe;
+            g_pipe_format = fmt;
+            g_pipes_kept[k].pipe = VK_NULL_HANDLE;
+            return;
+        }
+    if (fmt == g_pipe_failed_fmt) return;
     if (!g_pipe_layout) {
         VkPushConstantRange pcr = { VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(PushConst) };
         VkPipelineLayoutCreateInfo plci;
@@ -531,6 +563,11 @@ static void ensure_overlay_pipeline(uint32_t fmt)
 
     if (p_CreateGraphicsPipelines(g_vk_dev, VK_NULL_HANDLE, 1, &gp, NULL, &g_pipeline) == VK_SUCCESS) {
         g_pipe_format = fmt;
+    } else {
+        g_pipeline = VK_NULL_HANDLE;
+        g_pipe_failed_fmt = fmt;
+        fprintf(stderr, "[touchpad] its pipeline for format %u could not be made: the on-screen pad is not drawn\n",
+                fmt);
     }
 
     p_DestroyShaderModule(g_vk_dev, vert_mod, NULL);
@@ -683,6 +720,53 @@ static void get_edit_bar_btn(int idx, float sw, float sh, float* cx, float* cy, 
     *hh = step * 0.38f;
 }
 
+/* A finger lifted (or lost): its slot freed, and a stick it held centred
+ * unless another finger holds it. Under g_touch_lock. */
+static void finger_release_locked(FingerState* fs, uint32_t* pending)
+{
+    int tc = fs->target_ctrl;
+    if (g_edit_mode && tc >= 0) { *pending |= ACT_SAVE_CFG; }
+    fs->active = 0;
+    if (tc == -3 || tc == CTRL_RSTICK) {
+        int still_held = 0;
+        for (int j = 0; j < MAX_FINGERS; j++) {
+            if (g_fingers[j].active && g_fingers[j].target_ctrl == CTRL_RSTICK) {
+                still_held = 1;
+                break;
+            }
+        }
+        if (!still_held) {
+            g_rx = 0.0f;
+            g_ry = 0.0f;
+        }
+    } else if (tc == CTRL_LSTICK) {
+        int still_held = 0;
+        for (int j = 0; j < MAX_FINGERS; j++) {
+            if (g_fingers[j].active && g_fingers[j].target_ctrl == CTRL_LSTICK) {
+                still_held = 1;
+                break;
+            }
+        }
+        if (!still_held) {
+            g_lx = 0.0f;
+            g_ly = 0.0f;
+        }
+    }
+}
+
+/* Every finger let go: the app going to the background or the window losing
+ * the focus, after which a finger's UP may never come. */
+static void drop_all_fingers(void)
+{
+    tp_lock(&g_touch_lock);
+    for (int i = 0; i < MAX_FINGERS; i++) g_fingers[i].active = 0;
+    g_lx = g_ly = g_rx = g_ry = 0.0f;
+    g_latched_buttons = 0;
+    g_latched_l2 = 0;
+    g_latched_r2 = 0;
+    tp_unlock(&g_touch_lock);
+}
+
 /* --- SDL Touch Event Handler (called on 120Hz SDL_AddEventWatch thread) --- */
 static void handle_touch_event(const SDL_Event* ev)
 {
@@ -706,6 +790,9 @@ static void handle_touch_event(const SDL_Event* ev)
     tp_lock(&g_touch_lock);
 
     if (type == SDL_EVENT_FINGER_DOWN) { /* FINGER_DOWN */
+        /* an id still held is a finger whose UP was lost: let it go first */
+        for (int i = 0; i < MAX_FINGERS; i++)
+            if (g_fingers[i].active && g_fingers[i].finger_id == finger_id) finger_release_locked(&g_fingers[i], &pending);
         int slot = -1;
         for (int i = 0; i < MAX_FINGERS; i++) {
             if (!g_fingers[i].active) {
@@ -966,34 +1053,7 @@ static void handle_touch_event(const SDL_Event* ev)
         for (int i = 0; i < MAX_FINGERS; i++) {
             FingerState* fs = &g_fingers[i];
             if (fs->active && fs->finger_id == finger_id) {
-                int tc = fs->target_ctrl;
-                if (g_edit_mode && tc >= 0) { pending |= ACT_SAVE_CFG; }
-                fs->active = 0;
-                if (tc == -3 || tc == CTRL_RSTICK) {
-                    int still_held = 0;
-                    for (int j = 0; j < MAX_FINGERS; j++) {
-                        if (g_fingers[j].active && g_fingers[j].target_ctrl == CTRL_RSTICK) {
-                            still_held = 1;
-                            break;
-                        }
-                    }
-                    if (!still_held) {
-                        g_rx = 0.0f;
-                        g_ry = 0.0f;
-                    }
-                } else if (tc == CTRL_LSTICK) {
-                    int still_held = 0;
-                    for (int j = 0; j < MAX_FINGERS; j++) {
-                        if (g_fingers[j].active && g_fingers[j].target_ctrl == CTRL_LSTICK) {
-                            still_held = 1;
-                            break;
-                        }
-                    }
-                    if (!still_held) {
-                        g_lx = 0.0f;
-                        g_ly = 0.0f;
-                    }
-                }
+                finger_release_locked(fs, &pending);
                 break;
             }
         }
@@ -1006,6 +1066,11 @@ static void handle_touch_event(const SDL_Event* ev)
 static bool SDLCALL tp_event_watch(void* ud, SDL_Event* sdl_event)
 {
     (void)ud;
+    if (sdl_event && (sdl_event->type == SDL_EVENT_WILL_ENTER_BACKGROUND ||
+                      sdl_event->type == SDL_EVENT_WINDOW_FOCUS_LOST)) {
+        if (__atomic_load_n(&g_initialized, __ATOMIC_ACQUIRE)) drop_all_fingers();
+        return true;
+    }
     handle_touch_event(sdl_event);
     return true;
 }
@@ -1063,6 +1128,10 @@ int tp_merge_host_input(CellPadHostInput* out)
     uint16_t buttons = (uint16_t)(held_buttons | latched_btn);
     uint8_t l2 = held_l2 > latched_l2 ? held_l2 : latched_l2;
     uint8_t r2 = held_r2 > latched_r2 ? held_r2 : latched_r2;
+    /* The triggers' digital bits too (CELL_PAD_CTRL_L2/R2), as the keyboard
+     * and the pads give them: cellPad takes l2/r2 as pressure only. */
+    if (l2 >= 128) buttons |= 1u << 8;
+    if (r2 >= 128) buttons |= 1u << 9;
 
     out->buttons |= buttons;
     if (l2 > out->l2) out->l2 = l2;
@@ -1167,10 +1236,10 @@ static void fmt_float_0_xx(char* out, float v)
 }
 
 /* --- Drawn by the in-game layer's frame (src/ui/overlay_vulkan.cpp) --- */
-void tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
+int tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
 {
-    if (!__atomic_load_n(&g_initialized, __ATOMIC_ACQUIRE)) return;
-    if (!frame || frame->api != RSX_OVERLAY_VULKAN || !frame->list || !frame->target) return;
+    if (!__atomic_load_n(&g_initialized, __ATOMIC_ACQUIRE)) return 0;
+    if (!frame || frame->api != RSX_OVERLAY_VULKAN || !frame->list || !frame->target) return 0;
 
     if (!over_layer) process_pending_actions();   /* once a frame: the call under the layer comes first */
     {
@@ -1181,18 +1250,18 @@ void tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
         tp_lock(&g_touch_lock);
         const int on_top = g_drawer_open || g_edit_mode;
         tp_unlock(&g_touch_lock);
-        if (on_top != (over_layer != 0)) return;
+        if (on_top != (over_layer != 0)) return 0;
     }
 
     __atomic_store_n(&g_last_sw, frame->width, __ATOMIC_RELAXED);
     __atomic_store_n(&g_last_sh, frame->height, __ATOMIC_RELAXED);
     float sw = (float)frame->width;
     float sh = (float)frame->height;
-    if (sw < 100.0f || sh < 100.0f) return;
+    if (sw < 100.0f || sh < 100.0f) return 0;
 
-    if (!ensure_vk_procs(frame)) return;
+    if (!ensure_vk_procs(frame)) return 0;
     ensure_overlay_pipeline(frame->format);
-    if (!g_pipeline) return;
+    if (!g_pipeline) return 0;
 
     /* Snapshot touch state safely under spinlock */
     tp_lock(&g_touch_lock);
@@ -1403,6 +1472,7 @@ void tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
               1.5f * u, sw, sh, 0, 0, 0, 0.45f);
 
     p_CmdEndRendering(cmd);
+    return 1;
 }
 
 /* --- Launcher Controls Tab (direct C++ bridge via touchpad_bridge.h) --- */
