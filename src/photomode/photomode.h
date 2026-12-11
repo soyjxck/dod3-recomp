@@ -30,6 +30,12 @@ void dod3_photomode_set_panel_open(bool open);
 /* The photo mode is on and its panel shows: the pad's D-pad, Cross, Circle,
  * L1 and R1 are the panel's (src/input/freecam.cpp). Any thread. */
 bool dod3_photomode_panel_shown();
+/* The Select menu's Photo Mode entry (src/ui/settings_menu.cpp, bridge 33):
+ * can the photo mode start (it is on and not running, and the in-game layer
+ * draws), and start it with the next frame of play, once the menu has
+ * closed. */
+bool dod3_photomode_available();
+void dod3_photomode_start_from_menu();
 
 /* The post-processing and framing settings (the panel's; applied as the
  * engine makes each frame's post-process proxies, src/patches/sysset.cpp). */

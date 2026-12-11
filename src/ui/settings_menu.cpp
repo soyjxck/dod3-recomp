@@ -20,6 +20,7 @@
  *     MAGIC+20 / +29       the title menu's Quit to Desktop entry / its description
  *     MAGIC+21 / +22       the Select menu's Quit to Desktop entry / description
  *     MAGIC+23 / +24       their questions, in the title's Yes/No window
+ *     MAGIC+25 / +26       the Select menu's Photo Mode entry / description
  *     MAGIC+100+k          the label of the row shown k-th (of the open page)
  *     MAGIC+200+k          its value (the one being edited)
  *     MAGIC+300+row        a row's description
@@ -46,6 +47,7 @@
  *     25 the rows shown at once
  *     26 to 32: the Visual rows: their count, begin, reset, apply,
  *     changed?, change(row, dir), is-default(row)
+ *     33 the Select menu's Photo Mode: (0) is it there? (1) it was chosen
  *   (tools/menu_patch.py has the same numbers, as CMD_*; Cmd below)
  *
  * A mod's script package that this version's functions could not be put
@@ -81,6 +83,7 @@
 #include "cpu/uscript.h"     /* the script VM, for the two thunks */
 #include "input/camera.h"    /* bridge 11 to 14: the camera's stick and the mouse */
 #include "input/freecam.h"   /* bridge 20 to 23: the free camera's view */
+#include "photomode/photomode.h" /* bridge 33: the Select menu's Photo Mode */
 #include "patches/prompts.h"     /* DOD3_PROMPTS: the button prompts' glyphs */
 #include "patches/sysset.h"      /* the Advanced Graphics page's rows */
 #include "lang.h"                /* TR_NOOP: the rows' text, for the launcher's translations */
@@ -160,6 +163,7 @@ enum Cmd {
     CMD_V_CHANGED,
     CMD_V_CHANGE,
     CMD_V_ISDEF,
+    CMD_PHOTOMODE,
 };
 
 /* The script passes floats as their bits in an int. */
@@ -849,12 +853,18 @@ bool menu_text(int i, std::string& out)
         TRC_NOOP("in-game", "Quit the game and return to the desktop?"),
         TRC_NOOP("in-game", "Quit to the desktop? Unsaved progress is lost."),
     };
+    static const char* const kPhoto[] = {   /* the Select menu's Photo Mode entry */
+        TRC_NOOP("in-game", "Photo Mode"),
+        TRC_NOOP("in-game", "Free the camera and set up a picture. The game is held still meanwhile."),
+    };
     if (!s_old && k >= 0 && k < (int)std::size(kRoot))
         out = page_text(kRoot[k]);
     else if (s_old && k >= 0 && k < (int)std::size(kRootOld))
         out = page_text(kRootOld[k]);
     else if (k >= 20 && k < 25)
         out = page_text(kQuit[k - 20]);
+    else if (k >= 25 && k < 27)
+        out = page_text(kPhoto[k - 25]);
     else if (k == 29)   /* the title menu looks for an entry's description nine on */
         out = page_text(kQuit[2]);
     else if (k >= 100 && k < 200 && r)
@@ -1084,6 +1094,10 @@ int bridge(int cmd, int a, int b)
         return dod3_dlc_jpvoice() ? 1 : 0;
     case CMD_QUIT: /* Yes to the title menu's or the Select menu's question */
         dod3_quit();
+        return 0;
+    case CMD_PHOTOMODE: /* the Select menu's Photo Mode: 0, is it there (as the menu opens)? 1, chosen */
+        if (a == 0) return dod3_photomode_available() ? 1 : 0;
+        dod3_photomode_start_from_menu();
         return 0;
     /* the free camera (src/input/freecam.cpp; CMD_FREECAM_POV takes a TPOV: hook_bridge) */
     case CMD_FREECAM_LOC: return dod3_freecam_loc(a);

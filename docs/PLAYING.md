@@ -428,7 +428,8 @@ controller's buttons the game shows and the mouse's sensitivity. The title
 menu's last entry, Quit to Desktop, closes the game, and in play so does
 the Select menu's last entry, Quit to Desktop: each asks first, with No
 under the cursor (what you did since the last save is lost, as when the
-window is closed).
+window is closed). The Select menu also has Photo Mode, above Quit to
+Desktop: it closes the menu and starts the photo mode.
 Confirm with X to save them; everything but the renderer, Skip
 Intro, Shadow Quality and Post-Processing Quality changes at once (a second
 of black while the resolution or display mode switches; Tree Detail in the
@@ -750,7 +751,8 @@ repository).
 F6 is the photo mode: the same camera with a panel for the look of the
 picture (depth of field, bloom, colour, presets), Zero's pose and face,
 framing guides and a logo of your own. Tab shows and hides the panel; F6
-again puts everything back. On a controller, Select then Triangle starts
+again puts everything back. It can also be started from the Select menu
+(Photo Mode). On a controller, Select then Triangle starts
 and ends it (as for the free camera's Select then Start), Triangle shows
 and hides the panel, and while it shows the D-pad, Cross and Circle work
 it and L1 and R1 change its tab. It works on every platform.
@@ -839,7 +841,8 @@ A mod may bring a script package of its own (SQEX03GAME.XXX), as some
 translations do; the card says when one does. The port's additions are made
 to that package, so the port puts them into the mod's: the PC Graphics
 and System Settings pages and the rows on Visual Settings, Quit to Desktop
-on the title and Select menus, Change Outfits/Music without Purchase
+on the title and Select menus, Photo Mode on the Select menu, Change
+Outfits/Music without Purchase
 Content, and what works through them (the wider field of view, the free
 camera and the photo mode, the Aspect Ratio setting's wider view, the
 mouse on the camera, skipping the intro). The

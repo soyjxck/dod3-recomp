@@ -122,7 +122,7 @@ CMD_BEGIN, CMD_CHANGE, CMD_ISDEF, CMD_RESET, CMD_APPLY, CMD_CHANGED, CMD_SKIPINT
     CMD_ASPECT, CMD_ASPECT_FOV, CMD_HUD, CMD_DLC_JPVOICE, CMD_QUIT, \
     CMD_FREECAM_POV, CMD_FREECAM_LOC, CMD_FREECAM_ROT, CMD_FREECAM_FOV, \
     CMD_SCROLL, CMD_SHOWN, CMD_V_ROWS, CMD_V_BEGIN, CMD_V_RESET, CMD_V_APPLY, CMD_V_CHANGED, CMD_V_CHANGE, \
-    CMD_V_ISDEF = range(33)
+    CMD_V_ISDEF, CMD_PHOTOMODE = range(34)
 
 # The functions that go into a mod's package (one that replaces the game's)
 # together: a key, what it is for the log, whether it goes in whole or not at
@@ -138,7 +138,7 @@ GROUPS = (
     ('dlc', "the DLC chapters' Japanese voices", False, None),
     ('ask', "the question before quitting", False, None),
     ('title', "Quit to Desktop on the title menu", True, 'ask'),
-    ('select', "Quit to Desktop on the Select menu", True, 'ask'),
+    ('select', "Quit to Desktop and Photo Mode on the Select menu", True, 'ask'),
     ('outfits', "Purchase Content left out of Change Outfits/Music", False, None),
 )
 # Each function's group, by its name or its class's. The rest are 'full':
@@ -737,14 +737,21 @@ def write_header(path, pk, bodies, size, sha, full, past):
 
 
 def quit_entries(pk, new, bridge):
-    """Quit Game on the title menu, Quit to Desktop on the Select menu.
+    """Quit Game on the title menu, Quit to Desktop and Photo Mode on the Select menu.
 
-    Both ask first, in the title's own Yes/No window with No under the
-    cursor, and Yes tells the port (bridge CMD_QUIT), which ends the game once
-    no save is being written. Text: MAGIC+20 the title menu's entry and
+    The Quit entries ask first, in the title's own Yes/No window with No under
+    the cursor, and Yes tells the port (bridge CMD_QUIT), which ends the game
+    once no save is being written. Text: MAGIC+20 the title menu's entry and
     MAGIC+29 its description (the menu looks nine entries on), MAGIC+21 and
-    +22 the Select menu's, MAGIC+23 and +24 the questions."""
+    +22 the Select menu's, MAGIC+23 and +24 the questions.
+
+    Photo Mode (entry 4, between Abandon Mission and Quit to Desktop) is there
+    when the port says the photo mode can start (bridge CMD_PHOTOMODE, 0, as
+    the menu opens); chosen, it tells the port (CMD_PHOTOMODE, 1) and the menu
+    closes as Back closes it. The photo mode starts with the next frame of
+    play. Text: MAGIC+25 its label, +26 its description."""
     T_LABEL, S_LABEL, S_DESC, T_ASK, S_ASK = MAGIC + 20, MAGIC + 21, MAGIC + 22, MAGIC + 23, MAGIC + 24
+    P_LABEL, P_DESC = MAGIC + 25, MAGIC + 26
     def swap_int(node, old, new_):
         hits = []
         def pred(n):
@@ -838,7 +845,11 @@ def quit_entries(pk, new, bridge):
     ROW = 36.0
     f = pk.func(SR, 'SetIn'); st = pk.parse(f)
     i = pk.find(st, 'self.m_xList.AddItem(2)')
-    st.insert(i + 1, swap_int(clone(st[i]), pk.int_(2), pk.int_(3)))
+    quit_item = swap_int(clone(st[i]), pk.int_(2), pk.int_(3))
+    photo_item = swap_int(clone(st[i]), pk.int_(2), pk.int_(4))
+    st[i + 1:i + 1] = [unless(pk.native('NotEqual_IntInt', bridge(CMD_PHOTOMODE), pk.int_(0)),
+                              label(quit_item, 'no_photo')),
+                       photo_item, quit_item]
     new[f] = st
 
     f = pk.func(SR, 'UpdateSelect'); st = pk.parse(f)
@@ -851,13 +862,19 @@ def quit_entries(pk, new, bridge):
                            '<empty>, <empty>, <empty>)')]
     other = pk.find(st, 'self.m_xParent.self.m_iNextType = Add_IntInt(1, self.m_xList[self.m_iSelect])')
     out = clone(st[pk.find(st, 'goto 0x02cd')])
+    cursor = clone(st[pk.find(st, 'self.m_xHUD.self.m_Common.SetCommonCursorMode(b0)', 2)[0]])
+    # Back's own way out of the menu (state 0): the parent told 5, the page let go
+    close = [clone(st[pk.find(st, 'self.m_xParent.self.m_iNextType = 5', 2)[0]]),
+             clone(st[pk.find(st, 'self.m_bActive = false', 2)[0]]),
+             clone(st[pk.find(st, 'self.m_eHudState = b3', 3)[0]])]
     quit_ = unless(pk.native('EqualEqual_IntInt', clone(entry), pk.int_(3)), label(st[other], 'child'))
-    quit_.mem = st[other].mem              # the jump past the Retire entry lands on this test
-    st[other:other] = [quit_, ask(open_, 4, S_ASK), set_sstate(4), out]
+    photo = unless(pk.native('EqualEqual_IntInt', clone(entry), pk.int_(4)), label(quit_, 'quit_test'))
+    photo.mem = st[other].mem              # the jump past the Retire entry lands on these tests
+    st[other:other] = [photo, bridge(CMD_PHOTOMODE, pk.int_(1)), clone(cursor), set_sstate(0)] + close + [clone(out),
+                       quit_, ask(open_, 4, S_ASK), set_sstate(4), out]
     # state 4, the question asked; 5, Yes: nothing more happens
     res = clone(st[pk.find(st, 'iResult = self.m_xHUD.GetCommonSelectWindowResult()')])
     result = res.parts[0][1]
-    cursor = clone(st[pk.find(st, 'self.m_xHUD.self.m_Common.SetCommonCursorMode(b0)', 2)[0]])
     ret_mem = st[pk.find(st, 'return nothing')].mem
     def leave():
         return Node(0x06, [('jmp', ret_mem)])
@@ -885,8 +902,9 @@ def quit_entries(pk, new, bridge):
     # the row's text, after the switch that finds the title's own
     i = pk.find(st, 'if !(Less_IntInt(I, 2)) goto 0x0344')
     t = unless(pk.native('EqualEqual_IntInt', clone(row_entry), pk.int_(3)), label(st[i], 'row_text'))
-    t.mem = st[i].mem
-    st[i:i] = [t, text(S_LABEL)]
+    t4 = unless(pk.native('EqualEqual_IntInt', clone(row_entry), pk.int_(4)), label(t, 'row_text_quit'))
+    t4.mem = st[i].mem
+    st[i:i] = [t4, text(P_LABEL), t, text(S_LABEL)]
     # the rows from the third on: a row lower each
     down = lambda n: pk.native('Multiply_FloatFloat', pk.float_(ROW),  # noqa: E731
                                Node(0x38, [('u8', 0x3F), ('e', pk.native('Subtract_IntInt', n, pk.int_(2)))]))
@@ -912,8 +930,9 @@ def quit_entries(pk, new, bridge):
     i = pk.find(st, 'self.m_xParent.DrawString(sText, xParam.m_fPosX, xParam.m_fPosY, <empty>, <empty>, false, fAlpha, '
                     'b0, 14f, <empty>, <empty>)', 3)[2]
     t = unless(pk.native('EqualEqual_IntInt', clone(sel_entry), pk.int_(3)), label(st[i], 'desc_text'))
-    t.mem = st[i].mem
-    st[i:i] = [t, text(S_DESC)]
+    t4 = unless(pk.native('EqualEqual_IntInt', clone(sel_entry), pk.int_(4)), label(t, 'desc_text_quit'))
+    t4.mem = st[i].mem
+    st[i:i] = [t4, text(P_DESC), t, text(S_DESC)]
     new[f] = st
 
 

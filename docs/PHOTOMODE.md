@@ -1,6 +1,8 @@
 # The photo mode
 
-Press F6 in play or in a cutscene. The camera comes loose as with the free
+Press F6 in play or in a cutscene, or choose Photo Mode on the Select menu
+(Select in play; on a controller, Select then Triangle also starts it). The
+camera comes loose as with the free
 camera (F5, [FREECAM.md](FREECAM.md)), the world holds still, and a panel
 opens on the right with everything for a picture: the look of the image,
 Zero's pose and face, guides for framing, your own logo. F6 again puts it

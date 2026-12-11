@@ -67,6 +67,7 @@ int s_keys[kKeyCount][4];
 int s_nkeys[kKeyCount];
 bool s_held[kKeyCount];
 bool s_said_no_layer = false;
+std::atomic<bool> s_menu_start{ false };   /* the Select menu's Photo Mode, chosen */
 
 std::mutex s_status_mu;
 Dod3PhotomodeStatus s_status{};
@@ -227,6 +228,14 @@ void dod3_photomode_install()
 
 bool dod3_photomode_enabled() { return s_enabled; }
 bool dod3_photomode_active() { return s_enabled && s_active.load(std::memory_order_relaxed); }
+bool dod3_photomode_available() { return s_enabled && !s_active.load() && dod3_overlay_live(); }
+
+void dod3_photomode_start_from_menu()
+{
+    s_menu_start.store(true);
+    fprintf(stderr, "[photomode] chosen on the Select menu: on with the next frame of play\n");
+}
+
 bool dod3_photomode_panel_shown()
 {
     return s_enabled && s_active.load(std::memory_order_relaxed) && s_panel_open.load(std::memory_order_relaxed);
@@ -309,7 +318,10 @@ void dod3_photomode_tick(bool focused, uint16_t pad_pressed)
     }
     if (has_cmd && s_active.load()) set_panel(req_open);
 
-    if (edge(kToggle) || dod3_freecam_take_pad_photo_toggle()) {
+    /* the Select menu's entry (it only ever starts the photo mode), F6, the
+     * pad's Select then Triangle */
+    const bool from_menu = s_menu_start.exchange(false) && !s_active.load();
+    if (edge(kToggle) || dod3_freecam_take_pad_photo_toggle() || from_menu) {
         if (s_active.load()) {
             dod3_freecam_request_photomode(false);
         } else if (!dod3_overlay_live()) {

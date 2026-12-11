@@ -2958,6 +2958,16 @@ msgctxt "in-game"
 msgid "Quit to the desktop? Unsaved progress is lost."
 msgstr "Retour au bureau ? La progression non sauvegardée sera perdue."
 
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Photo Mode"
+msgstr "Mode photo"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Free the camera and set up a picture. The game is held still meanwhile."
+msgstr "Libère la caméra pour composer une image. Le jeu reste figé pendant ce temps."
+
 #: src/ui/setup_shared.cpp
 msgid "  ·  {1} MB/s  ·  about {2} s left"
 msgstr "  ·  {1} Mo/s  ·  environ {2} s restantes"
