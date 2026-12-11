@@ -1,0 +1,1588 @@
+#define VK_NO_PROTOTYPES
+#include <vulkan/vulkan.h>
+
+#include <math.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <SDL3/SDL.h>
+
+#include "rsx_draw_engine.h"
+#include "shaders_spv.h"
+#include "touchpad_bridge.h"
+
+/* --- Push Constant layout matching overlay.vert / overlay.frag --- */
+typedef struct {
+    float cx, cy, hw, hh;
+    float shape, icon, alpha, pressed;
+    float radius, border_px, screen_w, screen_h;
+    float r, g, b, border_alpha;
+} PushConst;
+
+/* --- PS3 Pad State (matches CellPadHostInput in cellPad.h) --- */
+typedef struct CellPadHostInput {
+    uint16_t buttons;
+    uint8_t lx, ly, rx, ry;
+    uint8_t l2, r2;
+} CellPadHostInput;
+
+/* --- Global state --- */
+static int g_initialized = 0;
+
+/* Vulkan device & functions (resolved lazily in tp_overlay_cb) */
+static VkDevice g_vk_dev = VK_NULL_HANDLE;
+static int g_vk_procs_ok = 0;
+static PFN_vkCreateShaderModule p_CreateShaderModule = NULL;
+static PFN_vkDestroyShaderModule p_DestroyShaderModule = NULL;
+static PFN_vkCreatePipelineLayout p_CreatePipelineLayout = NULL;
+static PFN_vkCreateGraphicsPipelines p_CreateGraphicsPipelines = NULL;
+static PFN_vkDestroyPipeline p_DestroyPipeline = NULL;
+static PFN_vkCmdBeginRendering p_CmdBeginRendering = NULL;
+static PFN_vkCmdEndRendering p_CmdEndRendering = NULL;
+static PFN_vkCmdBindPipeline p_CmdBindPipeline = NULL;
+static PFN_vkCmdSetViewport p_CmdSetViewport = NULL;
+static PFN_vkCmdSetScissor p_CmdSetScissor = NULL;
+static PFN_vkCmdPushConstants p_CmdPushConstants = NULL;
+static PFN_vkCmdDraw p_CmdDraw = NULL;
+
+/* Overlay Vulkan pipeline */
+static VkPipelineLayout g_pipe_layout = VK_NULL_HANDLE;
+static VkPipeline g_pipeline = VK_NULL_HANDLE;
+static uint32_t g_pipe_format = 0;
+static uint32_t g_last_sw = 0;
+static uint32_t g_last_sh = 0;
+
+/* --- Virtual Gamepad Controls --- */
+enum {
+    CTRL_L2 = 0,
+    CTRL_L1,
+    CTRL_L3,
+    CTRL_R2,
+    CTRL_R1,
+    CTRL_R3,
+    CTRL_SELECT,
+    CTRL_START,
+    CTRL_DPAD_UP,
+    CTRL_DPAD_DOWN,
+    CTRL_DPAD_LEFT,
+    CTRL_DPAD_RIGHT,
+    CTRL_TRIANGLE,
+    CTRL_CIRCLE,
+    CTRL_CROSS,
+    CTRL_SQUARE,
+    CTRL_LSTICK,
+    CTRL_RSTICK,
+    CTRL_COUNT
+};
+
+typedef struct {
+    float nx, ny;     /* Normalized center (0..1) */
+    float size;       /* Scale multiplier (default 1.0) */
+    uint8_t visible;  /* 1 = shown, 0 = hidden */
+    uint8_t shape;    /* 0=circle, 1=roundbox */
+    uint8_t icon;     /* SDF icon id */
+    uint16_t bit;     /* cellPad bitmask (0 for sticks/L2/R2) */
+    float base_hw, base_hh; /* Reference half-size at 1200p height */
+} ControlItem;
+
+typedef struct {
+    uint32_t magic;
+    uint32_t version;
+    float global_alpha;
+    float global_scale;
+    uint8_t show_overlay;
+    uint8_t show_rstick;
+    uint8_t touch_camera;
+    uint8_t _pad;
+    ControlItem items[CTRL_COUNT];
+} TouchpadConfig;
+
+#define CFG_MAGIC 0x44335450 /* "D3TP" */
+#define CFG_VER   1
+
+static TouchpadConfig g_cfg;
+static int g_cfg_loaded = 0;
+
+/* Active touch state */
+#define MAX_FINGERS 10
+typedef struct {
+    int active;
+    uint64_t finger_id;
+    int target_ctrl; /* -1 = none, -2 = UI, -3 = touch camera, >=0 = ControlItem */
+    float start_x, start_y;
+    float cur_x, cur_y;
+    float drag_off_x, drag_off_y;
+} FingerState;
+
+static FingerState g_fingers[MAX_FINGERS];
+static int g_drawer_open = 0;
+static int g_edit_mode = 0;
+static int g_selected_ctrl = -1;
+static int g_is_paused = 0;
+
+/* Synchronization for 120Hz SDL_AddEventWatch input thread */
+static volatile int g_touch_lock = 0;
+static volatile int g_act_lock = 0;
+
+enum {
+    ACT_SAVE_CFG = 1u << 0,
+    ACT_SYNC_ENV = 1u << 1,
+    ACT_ENTER_PAUSE = 1u << 2,
+    ACT_EXIT_PAUSE = 1u << 3,
+    ACT_APPLY_RES = 1u << 4,
+    ACT_APPLY_FPS = 1u << 5,
+    ACT_APPLY_VSYNC = 1u << 6,
+};
+static volatile uint32_t g_pending_actions = 0;
+
+static inline void tp_lock(volatile int* lk)
+{
+    while (__atomic_test_and_set(lk, __ATOMIC_ACQUIRE)) {}
+}
+
+static inline void tp_unlock(volatile int* lk) { __atomic_clear(lk, __ATOMIC_RELEASE); }
+
+static inline float tp_fabsf(float x) { return x < 0.0f ? -x : x; }
+
+/* Port settings cycles */
+static int g_res_idx = 1; /* 0: 0.75, 1: 1.0, 2: 1.5, 3: 2.0 */
+static int g_fps_idx = 0; /* 0: 30, 1: 60, 2: AUTO, 3: MAX */
+static int g_vsync_on = 1;
+
+static const char* const RES_ENV[4] = { "0.75", "1.0", "1.5", "2.0" };
+static const char* const RES_LABEL[4] = { "RES: 0.75", "RES: 1.0", "RES: 1.5", "RES: 2.0" };
+static const char* const FPS_ENV[4] = { "30", "60", "adaptive", "uncapped" };
+static const char* const FPS_LABEL[4] = { "FPS: 30", "FPS: 60", "FPS: AUTO", "FPS: MAX" };
+
+/* Stick values (-1..1): instant for cellPad, smoothed for visual thumb ring */
+static volatile float g_lx = 0.0f, g_ly = 0.0f;
+static volatile float g_rx = 0.0f, g_ry = 0.0f;
+static float g_vis_lx = 0.0f, g_vis_ly = 0.0f;
+static float g_vis_rx = 0.0f, g_vis_ry = 0.0f;
+
+/* Button tap latch (prevents missed quick taps between cellPad polls) */
+static volatile uint16_t g_latched_buttons = 0;
+static volatile uint8_t g_latched_l2 = 0;
+static volatile uint8_t g_latched_r2 = 0;
+
+/* --- String helpers (freestanding) --- */
+static int tp_streq(const char* a, const char* b)
+{
+    if (!a || !b) return 0;
+    while (*a && *b) {
+        if (*a != *b) return 0;
+        a++;
+        b++;
+    }
+    return *a == *b;
+}
+
+static int tp_strlen(const char* s)
+{
+    int n = 0;
+    if (!s) return 0;
+    while (s[n]) n++;
+    return n;
+}
+
+static void sync_env_settings(void)
+{
+    const char* scale = getenv("RSX_SCALE");
+    if (scale && scale[0]) {
+        if (tp_streq(scale, "0.75"))
+            g_res_idx = 0;
+        else if (tp_streq(scale, "1.5") || tp_streq(scale, "1.50"))
+            g_res_idx = 2;
+        else if (tp_streq(scale, "2.0") || tp_streq(scale, "2") || tp_streq(scale, "2.00"))
+            g_res_idx = 3;
+        else
+            g_res_idx = 1;
+    } else {
+        g_res_idx = 1;
+    }
+
+    const char* fps = getenv("DOD3_FPS");
+    if (fps && fps[0]) {
+        if (tp_streq(fps, "60"))
+            g_fps_idx = 1;
+        else if (tp_streq(fps, "adaptive") || tp_streq(fps, "0"))
+            g_fps_idx = 2;
+        else if (tp_streq(fps, "uncapped"))
+            g_fps_idx = 3;
+        else
+            g_fps_idx = 0;
+    } else {
+        g_fps_idx = 0;
+    }
+
+    const char* vs = getenv("RSX_VSYNC");
+    if (vs && vs[0]) {
+        g_vsync_on = tp_streq(vs, "0") ? 0 : 1;
+    } else {
+        g_vsync_on = 1;
+    }
+}
+
+/* --- Config defaults & persistence --- */
+static void reset_default_config(void)
+{
+    memset(&g_cfg, 0, sizeof(g_cfg));
+    g_cfg.magic = CFG_MAGIC;
+    g_cfg.version = CFG_VER;
+    g_cfg.global_alpha = 0.85f;
+    g_cfg.global_scale = 1.0f;
+    g_cfg.show_overlay = 1;
+    g_cfg.show_rstick = 0;
+    g_cfg.touch_camera = 1;
+
+    /* Layout matching Winlator Ludashi screenshot */
+    ControlItem* c = g_cfg.items;
+    c[CTRL_L2] = (ControlItem){ 0.100f, 0.160f, 1.0f, 1, 1, 10, 0, 62.0f, 34.0f };
+    c[CTRL_L1] = (ControlItem){ 0.100f, 0.310f, 1.0f, 1, 1, 9, 0x0400, 62.0f, 34.0f };
+    c[CTRL_L3] = (ControlItem){ 0.080f, 0.500f, 1.0f, 1, 0, 11, 0x0002, 34.0f, 34.0f };
+
+    c[CTRL_R2] = (ControlItem){ 0.885f, 0.160f, 1.0f, 1, 1, 13, 0, 62.0f, 34.0f };
+    c[CTRL_R1] = (ControlItem){ 0.885f, 0.310f, 1.0f, 1, 1, 12, 0x0800, 62.0f, 34.0f };
+    c[CTRL_R3] = (ControlItem){ 0.935f, 0.500f, 1.0f, 1, 0, 14, 0x0004, 34.0f, 34.0f };
+
+    c[CTRL_SELECT] = (ControlItem){ 0.465f, 0.910f, 1.0f, 1, 1, 15, 0x0001, 44.0f, 24.0f };
+    c[CTRL_START] = (ControlItem){ 0.545f, 0.910f, 1.0f, 1, 1, 16, 0x0008, 44.0f, 24.0f };
+
+    /* D-Pad */
+    c[CTRL_DPAD_UP] = (ControlItem){ 0.310f, 0.630f, 1.0f, 1, 1, 5, 0x0010, 32.0f, 32.0f };
+    c[CTRL_DPAD_DOWN] = (ControlItem){ 0.310f, 0.855f, 1.0f, 1, 1, 6, 0x0040, 32.0f, 32.0f };
+    c[CTRL_DPAD_LEFT] = (ControlItem){ 0.262f, 0.742f, 1.0f, 1, 1, 7, 0x0080, 32.0f, 32.0f };
+    c[CTRL_DPAD_RIGHT] = (ControlItem){ 0.358f, 0.742f, 1.0f, 1, 1, 8, 0x0020, 32.0f, 32.0f };
+
+    /* PlayStation Face Buttons (Triangle, Circle, Cross, Square) */
+    c[CTRL_TRIANGLE] = (ControlItem){ 0.865f, 0.590f, 1.0f, 1, 0, 1, 0x1000, 48.0f, 48.0f };
+    c[CTRL_CIRCLE] = (ControlItem){ 0.930f, 0.720f, 1.0f, 1, 0, 2, 0x2000, 48.0f, 48.0f };
+    c[CTRL_CROSS] = (ControlItem){ 0.865f, 0.850f, 1.0f, 1, 0, 3, 0x4000, 48.0f, 48.0f };
+    c[CTRL_SQUARE] = (ControlItem){ 0.800f, 0.720f, 1.0f, 1, 0, 4, 0x8000, 48.0f, 48.0f };
+
+    /* Left & Right Sticks */
+    c[CTRL_LSTICK] = (ControlItem){ 0.145f, 0.740f, 1.0f, 1, 0, 0, 0, 108.0f, 108.0f };
+    c[CTRL_RSTICK] = (ControlItem){ 0.715f, 0.740f, 1.0f, 0, 0, 0, 0, 96.0f, 96.0f };
+}
+
+static void load_config(void)
+{
+    reset_default_config();
+    FILE* f = fopen(tp_bridge_cfg_path(), "rb");
+    if (f) {
+        TouchpadConfig tmp;
+        if (fread(&tmp, 1, sizeof(tmp), f) == sizeof(tmp) && tmp.magic == CFG_MAGIC && tmp.version == CFG_VER) {
+            g_cfg = tmp;
+        }
+        fclose(f);
+    }
+    if (!(g_cfg.global_scale >= 0.60f)) g_cfg.global_scale = 0.60f;
+    if (g_cfg.global_scale > 1.60f) g_cfg.global_scale = 1.60f;
+    if (!(g_cfg.global_alpha >= 0.25f)) g_cfg.global_alpha = 0.25f;
+    if (g_cfg.global_alpha > 1.00f) g_cfg.global_alpha = 1.00f;
+    g_cfg_loaded = 1;
+}
+
+static void save_config(void)
+{
+    FILE* f = fopen(tp_bridge_cfg_path(), "wb");
+    if (f) {
+        fwrite(&g_cfg, 1, sizeof(g_cfg), f);
+        fclose(f);
+    }
+}
+
+/* --- Pause control --- */
+static void clear_game_touches_locked(void)
+{
+    for (int i = 0; i < MAX_FINGERS; i++) {
+        if (g_fingers[i].active && g_fingers[i].target_ctrl != -2) { g_fingers[i].active = 0; }
+    }
+    g_lx = g_ly = g_rx = g_ry = 0.0f;
+    g_latched_buttons = 0;
+    g_latched_l2 = 0;
+    g_latched_r2 = 0;
+}
+
+static void clear_game_touches(void)
+{
+    tp_lock(&g_touch_lock);
+    clear_game_touches_locked();
+    tp_unlock(&g_touch_lock);
+}
+
+static void enter_pause(void)
+{
+    if (__atomic_load_n(&g_is_paused, __ATOMIC_RELAXED)) return;
+    __atomic_store_n(&g_is_paused, 1, __ATOMIC_RELEASE);
+    clear_game_touches();
+    tp_bridge_set_paused(1);
+}
+
+static void exit_pause(void)
+{
+    if (!__atomic_load_n(&g_is_paused, __ATOMIC_RELAXED)) return;
+    __atomic_store_n(&g_is_paused, 0, __ATOMIC_RELEASE);
+    clear_game_touches();
+    tp_bridge_set_paused(0);
+}
+
+static void process_pending_actions(void)
+{
+    uint32_t acts = __atomic_exchange_n(&g_pending_actions, 0, __ATOMIC_ACQ_REL);
+    if (!acts) return;
+
+    tp_lock(&g_act_lock);
+    if (acts & ACT_SYNC_ENV) { sync_env_settings(); }
+    if (acts & ACT_ENTER_PAUSE) { enter_pause(); }
+    if (acts & ACT_EXIT_PAUSE) { exit_pause(); }
+    if (acts & ACT_APPLY_RES) {
+        int ri = __atomic_load_n(&g_res_idx, __ATOMIC_RELAXED) & 3;
+        tp_bridge_apply_res(RES_ENV[ri]);
+    }
+    if (acts & ACT_APPLY_FPS) {
+        int fi = __atomic_load_n(&g_fps_idx, __ATOMIC_RELAXED) & 3;
+        tp_bridge_apply_fps(FPS_ENV[fi]);
+    }
+    if (acts & ACT_APPLY_VSYNC) {
+        int vs = __atomic_load_n(&g_vsync_on, __ATOMIC_RELAXED);
+        tp_bridge_apply_vsync(vs ? "1" : "0");
+    }
+    if (acts & ACT_SAVE_CFG) {
+        TouchpadConfig cfg_copy;
+        tp_lock(&g_touch_lock);
+        cfg_copy = g_cfg;
+        tp_unlock(&g_touch_lock);
+        FILE* f = fopen(tp_bridge_cfg_path(), "wb");
+        if (f) {
+            fwrite(&cfg_copy, 1, sizeof(cfg_copy), f);
+            fclose(f);
+        }
+    }
+    tp_unlock(&g_act_lock);
+}
+
+/* --- Vulkan proc resolution & overlay pipeline creation --- */
+static int ensure_vk_procs(const rsx_overlay_frame* frame)
+{
+    VkDevice dev = (VkDevice)frame->device;
+    VkInstance inst = (VkInstance)frame->instance;
+    PFN_vkGetInstanceProcAddr gipa = (PFN_vkGetInstanceProcAddr)frame->get_instance_proc_addr;
+    if (!dev || !inst || !gipa) return 0;
+    if (g_vk_procs_ok && g_vk_dev == dev) return 1;
+
+    PFN_vkGetDeviceProcAddr gd = (PFN_vkGetDeviceProcAddr)gipa(inst, "vkGetDeviceProcAddr");
+    g_vk_dev = dev;
+    g_pipeline = VK_NULL_HANDLE;
+    g_pipe_layout = VK_NULL_HANDLE;
+    g_pipe_format = 0;
+
+#define LOAD_VK(fn) (gd ? gd(dev, fn) : gipa(inst, fn))
+    p_CreateShaderModule = (PFN_vkCreateShaderModule)LOAD_VK("vkCreateShaderModule");
+    p_DestroyShaderModule = (PFN_vkDestroyShaderModule)LOAD_VK("vkDestroyShaderModule");
+    p_CreatePipelineLayout = (PFN_vkCreatePipelineLayout)LOAD_VK("vkCreatePipelineLayout");
+    p_CreateGraphicsPipelines = (PFN_vkCreateGraphicsPipelines)LOAD_VK("vkCreateGraphicsPipelines");
+    p_DestroyPipeline = (PFN_vkDestroyPipeline)LOAD_VK("vkDestroyPipeline");
+    p_CmdBeginRendering = (PFN_vkCmdBeginRendering)LOAD_VK("vkCmdBeginRendering");
+    if (!p_CmdBeginRendering) p_CmdBeginRendering = (PFN_vkCmdBeginRendering)LOAD_VK("vkCmdBeginRenderingKHR");
+    p_CmdEndRendering = (PFN_vkCmdEndRendering)LOAD_VK("vkCmdEndRendering");
+    if (!p_CmdEndRendering) p_CmdEndRendering = (PFN_vkCmdEndRendering)LOAD_VK("vkCmdEndRenderingKHR");
+    p_CmdBindPipeline = (PFN_vkCmdBindPipeline)LOAD_VK("vkCmdBindPipeline");
+    p_CmdSetViewport = (PFN_vkCmdSetViewport)LOAD_VK("vkCmdSetViewport");
+    p_CmdSetScissor = (PFN_vkCmdSetScissor)LOAD_VK("vkCmdSetScissor");
+    p_CmdPushConstants = (PFN_vkCmdPushConstants)LOAD_VK("vkCmdPushConstants");
+    p_CmdDraw = (PFN_vkCmdDraw)LOAD_VK("vkCmdDraw");
+#undef LOAD_VK
+
+    g_vk_procs_ok = (p_CreateShaderModule && p_DestroyShaderModule && p_CreatePipelineLayout &&
+                     p_CreateGraphicsPipelines && p_DestroyPipeline && p_CmdBeginRendering && p_CmdEndRendering &&
+                     p_CmdBindPipeline && p_CmdSetViewport && p_CmdSetScissor && p_CmdPushConstants && p_CmdDraw)
+                        ? 1
+                        : 0;
+    return g_vk_procs_ok;
+}
+
+static void ensure_overlay_pipeline(uint32_t fmt)
+{
+    if (g_pipeline && g_pipe_format == fmt) return;
+    if (!g_vk_dev || !p_CreateGraphicsPipelines || !p_CreatePipelineLayout || !p_CreateShaderModule) return;
+
+    if (g_pipeline && p_DestroyPipeline) {
+        p_DestroyPipeline(g_vk_dev, g_pipeline, NULL);
+        g_pipeline = VK_NULL_HANDLE;
+    }
+    if (!g_pipe_layout) {
+        VkPushConstantRange pcr = { VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(PushConst) };
+        VkPipelineLayoutCreateInfo plci;
+        memset(&plci, 0, sizeof(plci));
+        plci.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+        plci.pushConstantRangeCount = 1;
+        plci.pPushConstantRanges = &pcr;
+        if (p_CreatePipelineLayout(g_vk_dev, &plci, NULL, &g_pipe_layout) != VK_SUCCESS) return;
+    }
+
+    VkShaderModule vert_mod = VK_NULL_HANDLE, frag_mod = VK_NULL_HANDLE;
+    VkShaderModuleCreateInfo smci;
+    memset(&smci, 0, sizeof(smci));
+    smci.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
+    smci.codeSize = sizeof(vert_spv);
+    smci.pCode = vert_spv;
+    if (p_CreateShaderModule(g_vk_dev, &smci, NULL, &vert_mod) != VK_SUCCESS) return;
+    smci.codeSize = sizeof(frag_spv);
+    smci.pCode = frag_spv;
+    if (p_CreateShaderModule(g_vk_dev, &smci, NULL, &frag_mod) != VK_SUCCESS) {
+        p_DestroyShaderModule(g_vk_dev, vert_mod, NULL);
+        return;
+    }
+
+    VkPipelineShaderStageCreateInfo stages[2];
+    memset(stages, 0, sizeof(stages));
+    stages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
+    stages[0].module = vert_mod;
+    stages[0].pName = "main";
+    stages[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+    stages[1].module = frag_mod;
+    stages[1].pName = "main";
+
+    VkPipelineVertexInputStateCreateInfo vi;
+    memset(&vi, 0, sizeof(vi));
+    vi.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
+
+    VkPipelineInputAssemblyStateCreateInfo ia;
+    memset(&ia, 0, sizeof(ia));
+    ia.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
+    ia.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+
+    VkPipelineViewportStateCreateInfo vp;
+    memset(&vp, 0, sizeof(vp));
+    vp.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
+    vp.viewportCount = 1;
+    vp.scissorCount = 1;
+
+    VkPipelineRasterizationStateCreateInfo rs;
+    memset(&rs, 0, sizeof(rs));
+    rs.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
+    rs.polygonMode = VK_POLYGON_MODE_FILL;
+    rs.cullMode = VK_CULL_MODE_NONE;
+    rs.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
+    rs.lineWidth = 1.0f;
+
+    VkPipelineMultisampleStateCreateInfo ms;
+    memset(&ms, 0, sizeof(ms));
+    ms.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
+    ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+
+    VkPipelineDepthStencilStateCreateInfo ds;
+    memset(&ds, 0, sizeof(ds));
+    ds.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
+
+    VkPipelineColorBlendAttachmentState cba;
+    memset(&cba, 0, sizeof(cba));
+    cba.blendEnable = VK_TRUE;
+    cba.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
+    cba.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    cba.colorBlendOp = VK_BLEND_OP_ADD;
+    cba.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+    cba.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    cba.alphaBlendOp = VK_BLEND_OP_ADD;
+    cba.colorWriteMask = 0xF;
+
+    VkPipelineColorBlendStateCreateInfo cb;
+    memset(&cb, 0, sizeof(cb));
+    cb.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
+    cb.attachmentCount = 1;
+    cb.pAttachments = &cba;
+
+    VkDynamicState dyn_states[2] = { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR };
+    VkPipelineDynamicStateCreateInfo dyn;
+    memset(&dyn, 0, sizeof(dyn));
+    dyn.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
+    dyn.dynamicStateCount = 2;
+    dyn.pDynamicStates = dyn_states;
+
+    VkFormat color_fmt = (VkFormat)fmt;
+    VkPipelineRenderingCreateInfo rend;
+    memset(&rend, 0, sizeof(rend));
+    rend.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
+    rend.colorAttachmentCount = 1;
+    rend.pColorAttachmentFormats = &color_fmt;
+
+    VkGraphicsPipelineCreateInfo gp;
+    memset(&gp, 0, sizeof(gp));
+    gp.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
+    gp.pNext = &rend;
+    gp.stageCount = 2;
+    gp.pStages = stages;
+    gp.pVertexInputState = &vi;
+    gp.pInputAssemblyState = &ia;
+    gp.pViewportState = &vp;
+    gp.pRasterizationState = &rs;
+    gp.pMultisampleState = &ms;
+    gp.pDepthStencilState = &ds;
+    gp.pColorBlendState = &cb;
+    gp.pDynamicState = &dyn;
+    gp.layout = g_pipe_layout;
+
+    if (p_CreateGraphicsPipelines(g_vk_dev, VK_NULL_HANDLE, 1, &gp, NULL, &g_pipeline) == VK_SUCCESS) {
+        g_pipe_format = fmt;
+    }
+
+    p_DestroyShaderModule(g_vk_dev, vert_mod, NULL);
+    p_DestroyShaderModule(g_vk_dev, frag_mod, NULL);
+}
+
+/* --- Geometry helpers --- */
+static void get_screen_size(float* sw_out, float* sh_out)
+{
+    uint32_t w = __atomic_load_n(&g_last_sw, __ATOMIC_RELAXED);
+    uint32_t h = __atomic_load_n(&g_last_sh, __ATOMIC_RELAXED);
+    *sw_out = (float)w;
+    *sh_out = (float)h;
+}
+
+static void get_ctrl_rect(int idx, float sw, float sh, float* cx, float* cy, float* hw, float* hh)
+{
+    float unit = sh / 1200.0f;
+    ControlItem* it = &g_cfg.items[idx];
+    *cx = it->nx * sw;
+    *cy = it->ny * sh;
+    float sc = it->size * g_cfg.global_scale * unit;
+    *hw = it->base_hw * sc;
+    *hh = it->base_hh * sc;
+}
+
+static int hit_test_rect(float px, float py, float cx, float cy, float hw, float hh, int shape)
+{
+    float dx = px - cx;
+    float dy = py - cy;
+    if (shape == 0) {
+        float r = hw * 1.12f;
+        return (dx * dx + dy * dy) <= (r * r);
+    }
+    return (dx >= -hw * 1.05f && dx <= hw * 1.05f && dy >= -hh * 1.05f && dy <= hh * 1.05f);
+}
+
+static int hit_test_ctrl_gameplay(float px, float py, float cx, float cy, float hw, float hh, int shape, float sh)
+{
+    float dx = px - cx;
+    float dy = py - cy;
+    float u = sh / 1200.0f;
+    if (shape == 0) {
+        float r = hw * 1.38f + 16.0f * u;
+        return (dx * dx + dy * dy) <= (r * r);
+    }
+    float ehw = hw * 1.35f + 18.0f * u;
+    float ehh = hh * 1.35f + 18.0f * u;
+    return (dx >= -ehw && dx <= ehw && dy >= -ehh && dy <= ehh);
+}
+
+static void update_stick_from_touch(int ctrl, float px, float py, float sw, float sh)
+{
+    float cx, cy, hw, hh;
+    get_ctrl_rect(ctrl, sw, sh, &cx, &cy, &hw, &hh);
+    float dx = (px - cx) / hw;
+    float dy = (py - cy) / hh;
+    float len = sqrtf(dx * dx + dy * dy);
+    if (len > 1.0f) {
+        dx /= len;
+        dy /= len;
+    }
+    if (len < 0.08f) {
+        dx = 0.0f;
+        dy = 0.0f;
+    }
+    if (ctrl == CTRL_LSTICK) {
+        g_lx = dx;
+        g_ly = dy;
+    } else if (ctrl == CTRL_RSTICK) {
+        g_rx = dx;
+        g_ry = dy;
+    }
+}
+
+/* Top-center menu toggle button */
+static void get_menu_btn(float sw, float sh, float* cx, float* cy, float* hw, float* hh)
+{
+    float u = sh / 1200.0f;
+    *cx = sw * 0.50f;
+    *cy = 34.0f * u;
+    *hw = 32.0f * u;
+    *hh = 22.0f * u;
+}
+
+/* Left-side Drawer geometry (width = 0.28 * sw, full height) */
+enum {
+    ROW_RESUME = 0,
+    ROW_CONTROLS,
+    ROW_EDIT,
+    ROW_SCALE,
+    ROW_OPACITY,
+    ROW_RSTICK,
+    ROW_RES,
+    ROW_FPS,
+    ROW_VSYNC,
+    DRAWER_ROW_COUNT
+};
+
+static void get_drawer_row_rect(int row, float sw, float sh, float* cx, float* cy, float* hw, float* hh)
+{
+    float dw = sw * 0.28f;
+    float pad_x = dw * 0.06f;
+    float top = sh * 0.095f;
+    float bot = sh * 0.975f;
+    float step = (bot - top) / (float)DRAWER_ROW_COUNT;
+    *cx = dw * 0.50f;
+    *cy = top + ((float)row + 0.50f) * step;
+    *hw = (dw - 2.0f * pad_x) * 0.50f;
+    *hh = step * 0.42f;
+}
+
+static void get_drawer_step_btns(int row, float sw, float sh, float* mcx, float* mcy, float* pcx, float* pcy,
+                                 float* bhw, float* bhh)
+{
+    float cx, cy, hw, hh;
+    get_drawer_row_rect(row, sw, sh, &cx, &cy, &hw, &hh);
+    float right = cx + hw;
+    float bw = hh * 0.72f;
+    float gap = bw * 0.35f;
+    *bhh = hh * 0.72f;
+    *bhw = bw;
+    *pcx = right - bw - gap * 0.6f;
+    *pcy = cy;
+    *mcx = *pcx - 2.0f * bw - gap;
+    *mcy = cy;
+}
+
+/* Edit Mode compact left bar (5 buttons) */
+enum {
+    EDIT_BTN_SIZE_MINUS = 0,
+    EDIT_BTN_SIZE_PLUS,
+    EDIT_BTN_TOGGLE_VIS,
+    EDIT_BTN_RESET,
+    EDIT_BTN_DONE,
+    EDIT_BTN_COUNT
+};
+
+static float get_edit_bar_width(float sw) { return sw * 0.16f; }
+
+static void get_edit_bar_btn(int idx, float sw, float sh, float* cx, float* cy, float* hw, float* hh)
+{
+    float bw = get_edit_bar_width(sw);
+    float top = sh * 0.16f;
+    float bot = sh * 0.84f;
+    float step = (bot - top) / (float)EDIT_BTN_COUNT;
+    *cx = bw * 0.50f;
+    *cy = top + ((float)idx + 0.50f) * step;
+    *hw = bw * 0.42f;
+    *hh = step * 0.38f;
+}
+
+/* --- SDL Touch Event Handler (called on 120Hz SDL_AddEventWatch thread) --- */
+static void handle_touch_event(const SDL_Event* ev)
+{
+    if (!__atomic_load_n(&g_initialized, __ATOMIC_ACQUIRE) || !ev) return;
+    uint32_t type = ev->type;
+    if (type != SDL_EVENT_FINGER_DOWN && type != SDL_EVENT_FINGER_UP && type != SDL_EVENT_FINGER_MOTION &&
+        type != SDL_EVENT_FINGER_CANCELED) {
+        return;
+    }
+
+    uint64_t finger_id = (uint64_t)ev->tfinger.fingerID;
+    float nx = ev->tfinger.x;
+    float ny = ev->tfinger.y;
+    float sw = 0.0f, sh = 0.0f;
+    get_screen_size(&sw, &sh);
+    if (sw < 100.0f || sh < 100.0f) return;
+    float px = nx * sw;
+    float py = ny * sh;
+
+    uint32_t pending = 0;
+    tp_lock(&g_touch_lock);
+
+    if (type == SDL_EVENT_FINGER_DOWN) { /* FINGER_DOWN */
+        int slot = -1;
+        for (int i = 0; i < MAX_FINGERS; i++) {
+            if (!g_fingers[i].active) {
+                slot = i;
+                break;
+            }
+        }
+        if (slot < 0) {
+            tp_unlock(&g_touch_lock);
+            return;
+        }
+
+        FingerState* fs = &g_fingers[slot];
+        fs->active = 1;
+        fs->finger_id = finger_id;
+        fs->start_x = px;
+        fs->start_y = py;
+        fs->cur_x = px;
+        fs->cur_y = py;
+        fs->target_ctrl = -1;
+
+        /* 1. Top-center menu button */
+        float mcx, mcy, mhw, mhh;
+        get_menu_btn(sw, sh, &mcx, &mcy, &mhw, &mhh);
+        if (hit_test_rect(px, py, mcx, mcy, mhw * 1.15f, mhh * 1.15f, 1)) {
+            if (g_edit_mode) {
+                g_edit_mode = 0;
+                g_selected_ctrl = -1;
+                g_drawer_open = 1;
+                pending |= ACT_SAVE_CFG;
+            } else if (g_drawer_open) {
+                g_drawer_open = 0;
+                pending |= ACT_SAVE_CFG | ACT_EXIT_PAUSE;
+            } else {
+                g_drawer_open = 1;
+                pending |= ACT_SYNC_ENV | ACT_ENTER_PAUSE;
+            }
+            fs->target_ctrl = -2;
+            tp_unlock(&g_touch_lock);
+            if (pending) __atomic_fetch_or(&g_pending_actions, pending, __ATOMIC_RELEASE);
+            return;
+        }
+
+        /* 2. Left-Side Port Settings Drawer */
+        if (g_drawer_open) {
+            float dw = sw * 0.28f;
+            if (px > dw) {
+                /* Tapping outside drawer resumes */
+                g_drawer_open = 0;
+                pending |= ACT_SAVE_CFG | ACT_EXIT_PAUSE;
+                fs->target_ctrl = -2;
+                tp_unlock(&g_touch_lock);
+                __atomic_fetch_or(&g_pending_actions, pending, __ATOMIC_RELEASE);
+                return;
+            }
+            for (int r = 0; r < DRAWER_ROW_COUNT; r++) {
+                float rcx, rcy, rhw, rhh;
+                get_drawer_row_rect(r, sw, sh, &rcx, &rcy, &rhw, &rhh);
+                if (!hit_test_rect(px, py, rcx, rcy, rhw, rhh, 1)) continue;
+
+                if (r == ROW_RESUME) {
+                    g_drawer_open = 0;
+                    pending |= ACT_SAVE_CFG | ACT_EXIT_PAUSE;
+                } else if (r == ROW_CONTROLS) {
+                    g_cfg.show_overlay = !g_cfg.show_overlay;
+                    pending |= ACT_SAVE_CFG;
+                } else if (r == ROW_EDIT) {
+                    g_drawer_open = 0;
+                    g_edit_mode = 1;
+                    g_selected_ctrl = -1;
+                } else if (r == ROW_SCALE || r == ROW_OPACITY) {
+                    float bmcx, bmcy, bpcx, bpcy, bhw, bhh;
+                    get_drawer_step_btns(r, sw, sh, &bmcx, &bmcy, &bpcx, &bpcy, &bhw, &bhh);
+                    if (hit_test_rect(px, py, bmcx, bmcy, bhw * 1.15f, bhh * 1.15f, 1)) {
+                        if (r == ROW_SCALE) {
+                            g_cfg.global_scale -= 0.08f;
+                            if (g_cfg.global_scale < 0.50f) g_cfg.global_scale = 0.50f;
+                        } else {
+                            g_cfg.global_alpha -= 0.08f;
+                            if (g_cfg.global_alpha < 0.20f) g_cfg.global_alpha = 0.20f;
+                        }
+                        pending |= ACT_SAVE_CFG;
+                    } else if (hit_test_rect(px, py, bpcx, bpcy, bhw * 1.15f, bhh * 1.15f, 1)) {
+                        if (r == ROW_SCALE) {
+                            g_cfg.global_scale += 0.08f;
+                            if (g_cfg.global_scale > 1.60f) g_cfg.global_scale = 1.60f;
+                        } else {
+                            g_cfg.global_alpha += 0.08f;
+                            if (g_cfg.global_alpha > 1.00f) g_cfg.global_alpha = 1.00f;
+                        }
+                        pending |= ACT_SAVE_CFG;
+                    }
+                } else if (r == ROW_RSTICK) {
+                    g_cfg.show_rstick = !g_cfg.show_rstick;
+                    pending |= ACT_SAVE_CFG;
+                } else if (r == ROW_RES) {
+                    g_res_idx = (g_res_idx + 1) & 3;
+                    pending |= ACT_APPLY_RES;
+                } else if (r == ROW_FPS) {
+                    g_fps_idx = (g_fps_idx + 1) & 3;
+                    pending |= ACT_APPLY_FPS;
+                } else if (r == ROW_VSYNC) {
+                    g_vsync_on = !g_vsync_on;
+                    pending |= ACT_APPLY_VSYNC;
+                }
+                break;
+            }
+            fs->target_ctrl = -2;
+            tp_unlock(&g_touch_lock);
+            if (pending) __atomic_fetch_or(&g_pending_actions, pending, __ATOMIC_RELEASE);
+            return;
+        }
+
+        /* 3. Edit Layout compact left bar */
+        if (g_edit_mode) {
+            float ebw = get_edit_bar_width(sw);
+            if (px <= ebw) {
+                for (int i = 0; i < EDIT_BTN_COUNT; i++) {
+                    float bcx, bcy, bhw, bhh;
+                    get_edit_bar_btn(i, sw, sh, &bcx, &bcy, &bhw, &bhh);
+                    if (!hit_test_rect(px, py, bcx, bcy, bhw, bhh, 1)) continue;
+
+                    if (i == EDIT_BTN_SIZE_MINUS && g_selected_ctrl >= 0) {
+                        ControlItem* it = &g_cfg.items[g_selected_ctrl];
+                        it->size -= 0.10f;
+                        if (it->size < 0.50f) it->size = 0.50f;
+                        pending |= ACT_SAVE_CFG;
+                    } else if (i == EDIT_BTN_SIZE_PLUS && g_selected_ctrl >= 0) {
+                        ControlItem* it = &g_cfg.items[g_selected_ctrl];
+                        it->size += 0.10f;
+                        if (it->size > 2.00f) it->size = 2.00f;
+                        pending |= ACT_SAVE_CFG;
+                    } else if (i == EDIT_BTN_TOGGLE_VIS && g_selected_ctrl >= 0) {
+                        g_cfg.items[g_selected_ctrl].visible = !g_cfg.items[g_selected_ctrl].visible;
+                        pending |= ACT_SAVE_CFG;
+                    } else if (i == EDIT_BTN_RESET) {
+                        reset_default_config();
+                        g_selected_ctrl = -1;
+                        pending |= ACT_SAVE_CFG;
+                    } else if (i == EDIT_BTN_DONE) {
+                        g_edit_mode = 0;
+                        g_selected_ctrl = -1;
+                        pending |= ACT_SAVE_CFG | ACT_EXIT_PAUSE;
+                    }
+                    break;
+                }
+                fs->target_ctrl = -2;
+                tp_unlock(&g_touch_lock);
+                if (pending) __atomic_fetch_or(&g_pending_actions, pending, __ATOMIC_RELEASE);
+                return;
+            }
+        }
+
+        /* 4. Hit-test gamepad controls (pick closest center among overlapping hitboxes) */
+        if (g_cfg.show_overlay || g_edit_mode) {
+            int best_ctrl = -1;
+            float best_d2 = 1e30f;
+            float best_cx = 0.0f, best_cy = 0.0f;
+            for (int i = 0; i < CTRL_COUNT; i++) {
+                if (!g_edit_mode && !g_cfg.items[i].visible) continue;
+                if (i == CTRL_RSTICK && !g_edit_mode && !g_cfg.show_rstick) continue;
+                float cx, cy, hw, hh;
+                get_ctrl_rect(i, sw, sh, &cx, &cy, &hw, &hh);
+                int hit = g_edit_mode ? hit_test_rect(px, py, cx, cy, hw, hh, g_cfg.items[i].shape)
+                                      : hit_test_ctrl_gameplay(px, py, cx, cy, hw, hh, g_cfg.items[i].shape, sh);
+                if (hit) {
+                    float ddx = px - cx;
+                    float ddy = py - cy;
+                    float d2 = ddx * ddx + ddy * ddy;
+                    if (d2 < best_d2) {
+                        best_d2 = d2;
+                        best_ctrl = i;
+                        best_cx = cx;
+                        best_cy = cy;
+                    }
+                }
+            }
+            if (best_ctrl >= 0) {
+                fs->target_ctrl = best_ctrl;
+                fs->drag_off_x = px - best_cx;
+                fs->drag_off_y = py - best_cy;
+                if (g_edit_mode) {
+                    g_selected_ctrl = best_ctrl;
+                } else {
+                    if (best_ctrl == CTRL_LSTICK || best_ctrl == CTRL_RSTICK) {
+                        update_stick_from_touch(best_ctrl, px, py, sw, sh);
+                    } else if (best_ctrl == CTRL_L2) {
+                        g_latched_l2 = 255;
+                    } else if (best_ctrl == CTRL_R2) {
+                        g_latched_r2 = 255;
+                    } else if (g_cfg.items[best_ctrl].bit) {
+                        __atomic_fetch_or(&g_latched_buttons, g_cfg.items[best_ctrl].bit, __ATOMIC_RELAXED);
+                    }
+                }
+                tp_unlock(&g_touch_lock);
+                return;
+            }
+        }
+
+        /* 5. Right half empty space -> camera touch if enabled */
+        if (!g_edit_mode && g_cfg.touch_camera && nx >= 0.45f) { fs->target_ctrl = -3; }
+    } else if (type == SDL_EVENT_FINGER_MOTION) { /* FINGER_MOTION */
+        for (int i = 0; i < MAX_FINGERS; i++) {
+            FingerState* fs = &g_fingers[i];
+            if (fs->active && fs->finger_id == finger_id) {
+                float dx = px - fs->cur_x;
+                float dy = py - fs->cur_y;
+                fs->cur_x = px;
+                fs->cur_y = py;
+                if (g_edit_mode && fs->target_ctrl >= 0) {
+                    ControlItem* it = &g_cfg.items[fs->target_ctrl];
+                    it->nx = (px - fs->drag_off_x) / sw;
+                    it->ny = (py - fs->drag_off_y) / sh;
+                    if (it->nx < 0.03f) it->nx = 0.03f;
+                    if (it->nx > 0.97f) it->nx = 0.97f;
+                    if (it->ny < 0.05f) it->ny = 0.05f;
+                    if (it->ny > 0.95f) it->ny = 0.95f;
+                } else if (!g_edit_mode && !g_drawer_open) {
+                    if (fs->target_ctrl == CTRL_LSTICK || fs->target_ctrl == CTRL_RSTICK) {
+                        update_stick_from_touch(fs->target_ctrl, px, py, sw, sh);
+                    } else if (fs->target_ctrl >= CTRL_DPAD_UP && fs->target_ctrl <= CTRL_DPAD_RIGHT) {
+                        int best_dpad = -1;
+                        float best_d2 = 1e30f;
+                        for (int d = CTRL_DPAD_UP; d <= CTRL_DPAD_RIGHT; d++) {
+                            if (!g_cfg.items[d].visible) continue;
+                            float cx, cy, hw, hh;
+                            get_ctrl_rect(d, sw, sh, &cx, &cy, &hw, &hh);
+                            if (hit_test_ctrl_gameplay(px, py, cx, cy, hw, hh, g_cfg.items[d].shape, sh)) {
+                                float ddx = px - cx;
+                                float ddy = py - cy;
+                                float d2 = ddx * ddx + ddy * ddy;
+                                if (d2 < best_d2) {
+                                    best_d2 = d2;
+                                    best_dpad = d;
+                                }
+                            }
+                        }
+                        if (best_dpad >= 0 && best_dpad != fs->target_ctrl) {
+                            fs->target_ctrl = best_dpad;
+                            __atomic_fetch_or(&g_latched_buttons, g_cfg.items[best_dpad].bit, __ATOMIC_RELAXED);
+                        }
+                    } else if (fs->target_ctrl == -3) {
+                        float sens = 18.0f / (sh / 1200.0f);
+                        float vx = (dx / sens);
+                        float vy = (dy / sens);
+                        if (vx > 1.0f) vx = 1.0f;
+                        if (vx < -1.0f) vx = -1.0f;
+                        if (vy > 1.0f) vy = 1.0f;
+                        if (vy < -1.0f) vy = -1.0f;
+                        g_rx = vx;
+                        g_ry = vy;
+                    }
+                }
+                break;
+            }
+        }
+    } else if (type == SDL_EVENT_FINGER_UP || type == SDL_EVENT_FINGER_CANCELED) { /* FINGER_UP */
+        for (int i = 0; i < MAX_FINGERS; i++) {
+            FingerState* fs = &g_fingers[i];
+            if (fs->active && fs->finger_id == finger_id) {
+                int tc = fs->target_ctrl;
+                if (g_edit_mode && tc >= 0) { pending |= ACT_SAVE_CFG; }
+                fs->active = 0;
+                if (tc == -3 || tc == CTRL_RSTICK) {
+                    int still_held = 0;
+                    for (int j = 0; j < MAX_FINGERS; j++) {
+                        if (g_fingers[j].active && g_fingers[j].target_ctrl == CTRL_RSTICK) {
+                            still_held = 1;
+                            break;
+                        }
+                    }
+                    if (!still_held) {
+                        g_rx = 0.0f;
+                        g_ry = 0.0f;
+                    }
+                } else if (tc == CTRL_LSTICK) {
+                    int still_held = 0;
+                    for (int j = 0; j < MAX_FINGERS; j++) {
+                        if (g_fingers[j].active && g_fingers[j].target_ctrl == CTRL_LSTICK) {
+                            still_held = 1;
+                            break;
+                        }
+                    }
+                    if (!still_held) {
+                        g_lx = 0.0f;
+                        g_ly = 0.0f;
+                    }
+                }
+                break;
+            }
+        }
+    }
+
+    tp_unlock(&g_touch_lock);
+    if (pending) __atomic_fetch_or(&g_pending_actions, pending, __ATOMIC_RELEASE);
+}
+
+static bool SDLCALL tp_event_watch(void* ud, SDL_Event* sdl_event)
+{
+    (void)ud;
+    handle_touch_event(sdl_event);
+    return true;
+}
+
+/* --- cellPad Host Input Merge --- */
+int tp_merge_host_input(CellPadHostInput* out)
+{
+    if (!out || !__atomic_load_n(&g_initialized, __ATOMIC_ACQUIRE)) return 0;
+
+    tp_lock(&g_touch_lock);
+    if (g_drawer_open || g_edit_mode || __atomic_load_n(&g_is_paused, __ATOMIC_ACQUIRE)) {
+        tp_unlock(&g_touch_lock);
+        return 0;
+    }
+
+    uint16_t held_buttons = 0;
+    uint8_t held_l2 = 0, held_r2 = 0;
+    int lstick_active = 0, rstick_active = 0;
+
+    for (int i = 0; i < MAX_FINGERS; i++) {
+        FingerState* fs = &g_fingers[i];
+        if (!fs->active) continue;
+        int c = fs->target_ctrl;
+        if (c < 0) continue;
+
+        if (c == CTRL_LSTICK) {
+            lstick_active = 1;
+        } else if (c == CTRL_RSTICK) {
+            rstick_active = 1;
+        } else if (c == CTRL_L2) {
+            held_l2 = 255;
+        } else if (c == CTRL_R2) {
+            held_r2 = 255;
+        } else {
+            held_buttons |= g_cfg.items[c].bit;
+        }
+    }
+
+    float lx = g_lx, ly = g_ly;
+    float rx = g_rx, ry = g_ry;
+    if (!rstick_active) {
+        float nrx = rx * 0.65f;
+        float nry = ry * 0.65f;
+        if (nrx > -0.02f && nrx < 0.02f) nrx = 0.0f;
+        if (nry > -0.02f && nry < 0.02f) nry = 0.0f;
+        g_rx = nrx;
+        g_ry = nry;
+    }
+    tp_unlock(&g_touch_lock);
+
+    uint16_t latched_btn = __atomic_exchange_n(&g_latched_buttons, 0, __ATOMIC_ACQ_REL);
+    uint8_t latched_l2 = __atomic_exchange_n(&g_latched_l2, 0, __ATOMIC_ACQ_REL);
+    uint8_t latched_r2 = __atomic_exchange_n(&g_latched_r2, 0, __ATOMIC_ACQ_REL);
+
+    uint16_t buttons = (uint16_t)(held_buttons | latched_btn);
+    uint8_t l2 = held_l2 > latched_l2 ? held_l2 : latched_l2;
+    uint8_t r2 = held_r2 > latched_r2 ? held_r2 : latched_r2;
+
+    out->buttons |= buttons;
+    if (l2 > out->l2) out->l2 = l2;
+    if (r2 > out->r2) out->r2 = r2;
+
+    int active = (buttons != 0 || l2 != 0 || r2 != 0);
+
+    if (lstick_active || lx != 0.0f || ly != 0.0f) {
+        int ix = 128 + (int)(lx * 127.0f);
+        int iy = 128 + (int)(ly * 127.0f);
+        if (ix < 0) ix = 0;
+        if (ix > 255) ix = 255;
+        if (iy < 0) iy = 0;
+        if (iy > 255) iy = 255;
+        if (ix != 128 || iy != 128) {
+            out->lx = (uint8_t)ix;
+            out->ly = (uint8_t)iy;
+        }
+        active = 1;
+    }
+    if (rstick_active || rx != 0.0f || ry != 0.0f) {
+        int ix = 128 + (int)(rx * 127.0f);
+        int iy = 128 + (int)(ry * 127.0f);
+        if (ix < 0) ix = 0;
+        if (ix > 255) ix = 255;
+        if (iy < 0) iy = 0;
+        if (iy > 255) iy = 255;
+        if (ix != 128 || iy != 128) {
+            out->rx = (uint8_t)ix;
+            out->ry = (uint8_t)iy;
+        }
+        active = 1;
+    }
+
+    return active;
+}
+
+/* --- Vulkan Overlay Rendering helpers --- */
+static void draw_elem(VkCommandBuffer cmd, float cx, float cy, float hw, float hh, float shape, float icon, float alpha,
+                      float pressed, float radius, float border_px, float sw, float sh, float r, float g, float b,
+                      float ba)
+{
+    PushConst pc = { cx, cy, hw, hh, shape, icon, alpha, pressed, radius, border_px, sw, sh, r, g, b, ba };
+    p_CmdPushConstants(cmd, g_pipe_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(pc),
+                       &pc);
+    p_CmdDraw(cmd, 6, 1, 0, 0);
+}
+
+static void draw_text(VkCommandBuffer cmd, float x_left, float cy, float char_h, const char* str, float alpha, float sw,
+                      float sh, float r, float g, float b)
+{
+    if (!str || !str[0]) return;
+    float char_w = char_h * (6.0f / 7.0f);
+    float cur_x = x_left;
+    int pos = 0;
+    while (str[pos]) {
+        uint32_t c[8] = { 32, 32, 32, 32, 32, 32, 32, 32 };
+        int n = 0;
+        while (n < 8 && str[pos + n]) {
+            uint8_t ch = (uint8_t)str[pos + n];
+            if (ch >= 'a' && ch <= 'z') ch -= 32;
+            if (ch >= 128) ch = ' ';
+            c[n] = (uint32_t)ch;
+            n++;
+        }
+        float chunk_w = (float)n * char_w;
+        float hw = chunk_w * 0.5f;
+        float hh = char_h * 0.5f;
+        uint32_t p0 = c[0] | (c[1] << 7) | (c[2] << 14);
+        uint32_t p1 = c[3] | (c[4] << 7) | (c[5] << 14);
+        uint32_t p2 = c[6] | (c[7] << 7);
+
+        PushConst pc = { cur_x + hw, cy,        hw, hh, 3.0f, (float)n, alpha, (float)p2,
+                         (float)p0,  (float)p1, sw, sh, r,    g,        b,     1.0f };
+        p_CmdPushConstants(cmd, g_pipe_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(pc),
+                           &pc);
+        p_CmdDraw(cmd, 6, 1, 0, 0);
+
+        cur_x += chunk_w;
+        pos += n;
+    }
+}
+
+static void draw_text_centered(VkCommandBuffer cmd, float cx, float cy, float char_h, const char* str, float alpha,
+                               float sw, float sh, float r, float g, float b)
+{
+    int n = tp_strlen(str);
+    if (n <= 0) return;
+    float total_w = (float)n * char_h * (6.0f / 7.0f);
+    draw_text(cmd, cx - total_w * 0.5f, cy, char_h, str, alpha, sw, sh, r, g, b);
+}
+
+static void fmt_float_0_xx(char* out, float v)
+{
+    if (v < 0.0f) v = 0.0f;
+    int centi = (int)(v * 100.0f + 0.5f);
+    out[0] = (char)('0' + (centi / 100) % 10);
+    out[1] = '.';
+    out[2] = (char)('0' + (centi / 10) % 10);
+    out[3] = (char)('0' + centi % 10);
+    out[4] = '\0';
+}
+
+/* --- RSX Vulkan Overlay Callback --- */
+static void tp_overlay_cb(const rsx_overlay_frame* frame, void* userdata)
+{
+    (void)userdata;
+    if (!__atomic_load_n(&g_initialized, __ATOMIC_ACQUIRE)) return;
+    if (!frame || frame->api != RSX_OVERLAY_VULKAN || !frame->list || !frame->target) return;
+
+    process_pending_actions();
+
+    __atomic_store_n(&g_last_sw, frame->width, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_last_sh, frame->height, __ATOMIC_RELAXED);
+    float sw = (float)frame->width;
+    float sh = (float)frame->height;
+    if (sw < 100.0f || sh < 100.0f) return;
+
+    if (!ensure_vk_procs(frame)) return;
+    ensure_overlay_pipeline(frame->format);
+    if (!g_pipeline) return;
+
+    /* Snapshot touch state safely under spinlock */
+    tp_lock(&g_touch_lock);
+    uint32_t pressed_mask = 0;
+    for (int f = 0; f < MAX_FINGERS; f++) {
+        if (g_fingers[f].active && g_fingers[f].target_ctrl >= 0 && g_fingers[f].target_ctrl < CTRL_COUNT) {
+            pressed_mask |= (1u << g_fingers[f].target_ctrl);
+        }
+    }
+    float lx = g_lx, ly = g_ly;
+    float rx = g_rx, ry = g_ry;
+    int drawer_open = g_drawer_open;
+    int edit_mode = g_edit_mode;
+    int selected_ctrl = g_selected_ctrl;
+    uint8_t show_overlay = g_cfg.show_overlay;
+    uint8_t show_rstick = g_cfg.show_rstick;
+    float alpha = g_cfg.global_alpha;
+    tp_unlock(&g_touch_lock);
+
+    /* Smooth stick thumb ring visual (instant input stays in g_lx/ly/rx/ry) */
+    g_vis_lx += (lx - g_vis_lx) * 0.42f;
+    g_vis_ly += (ly - g_vis_ly) * 0.42f;
+    if (tp_fabsf(lx - g_vis_lx) < 0.005f) g_vis_lx = lx;
+    if (tp_fabsf(ly - g_vis_ly) < 0.005f) g_vis_ly = ly;
+
+    g_vis_rx += (rx - g_vis_rx) * 0.42f;
+    g_vis_ry += (ry - g_vis_ry) * 0.42f;
+    if (tp_fabsf(rx - g_vis_rx) < 0.005f) g_vis_rx = rx;
+    if (tp_fabsf(ry - g_vis_ry) < 0.005f) g_vis_ry = ry;
+
+    VkRenderingAttachmentInfo att;
+    memset(&att, 0, sizeof(att));
+    att.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+    att.imageView = (VkImageView)(uintptr_t)frame->target;
+    att.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    att.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+    att.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+
+    VkRenderingInfo ri;
+    memset(&ri, 0, sizeof(ri));
+    ri.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
+    ri.renderArea = (VkRect2D){ { 0, 0 }, { frame->width, frame->height } };
+    ri.layerCount = 1;
+    ri.colorAttachmentCount = 1;
+    ri.pColorAttachments = &att;
+
+    VkCommandBuffer cmd = (VkCommandBuffer)frame->list;
+    p_CmdBeginRendering(cmd, &ri);
+    p_CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, g_pipeline);
+    VkViewport vp = { 0.0f, 0.0f, sw, sh, 0.0f, 1.0f };
+    VkRect2D sc = { { 0, 0 }, { frame->width, frame->height } };
+    p_CmdSetViewport(cmd, 0, 1, &vp);
+    p_CmdSetScissor(cmd, 0, 1, &sc);
+
+    float u = sh / 1200.0f;
+
+    /* 1. Draw virtual gamepad controls (hidden behind drawer unless edit mode or normal play) */
+    if ((show_overlay && !drawer_open) || edit_mode) {
+        for (int i = 0; i < CTRL_COUNT; i++) {
+            ControlItem* it = &g_cfg.items[i];
+            if (!edit_mode && !it->visible) continue;
+            if (i == CTRL_RSTICK && !edit_mode && !show_rstick) continue;
+
+            float cx, cy, hw, hh;
+            get_ctrl_rect(i, sw, sh, &cx, &cy, &hw, &hh);
+
+            float pressed = (pressed_mask & (1u << i)) ? 1.0f : 0.0f;
+            float a = it->visible ? alpha : (alpha * 0.30f);
+            float r = 0.0f, g = 0.0f, b = 0.0f;
+            if (edit_mode && selected_ctrl == i) {
+                r = 0.85f;
+                g = 0.25f;
+                b = 0.25f;
+                pressed = 1.0f;
+            }
+
+            float rad = (it->shape == 1) ? (hh * 0.45f) : hw;
+            if (i >= CTRL_DPAD_UP && i <= CTRL_DPAD_RIGHT) rad = hh * 0.28f;
+
+            draw_elem(cmd, cx, cy, hw, hh, (float)it->shape, (float)it->icon, a, pressed, rad, 1.8f * u, sw, sh, r, g,
+                      b, 0.45f);
+
+            if (i == CTRL_LSTICK || i == CTRL_RSTICK) {
+                float sx = (i == CTRL_LSTICK) ? g_vis_lx : g_vis_rx;
+                float sy = (i == CTRL_LSTICK) ? g_vis_ly : g_vis_ry;
+                float tcx = cx + sx * hw * 0.52f;
+                float tcy = cy + sy * hh * 0.52f;
+                float thw = hw * 0.46f;
+                draw_elem(cmd, tcx, tcy, thw, thw, 2.0f, 0.0f, a, pressed, thw, 3.0f * u, sw, sh, 0, 0, 0, 0.9f);
+            }
+        }
+    }
+
+    /* 2. Left-Side Port Settings Drawer */
+    if (drawer_open) {
+        float dw = sw * 0.28f;
+        /* Full-height dark semi-transparent panel on left edge */
+        draw_elem(cmd, dw * 0.5f, sh * 0.5f, dw * 0.5f, sh * 0.5f, 1.0f, 0.0f, 0.92f, 0.0f, 0.0f, 1.5f * u, sw, sh,
+                  0.04f, 0.05f, 0.07f, 0.40f);
+
+        float max_ch_w = dw * 0.058f;
+        float char_h = 24.0f * u;
+        if (char_h > max_ch_w) char_h = max_ch_w;
+
+        /* Header */
+        draw_text_centered(cmd, dw * 0.5f, sh * 0.05f, char_h * 1.15f, "PORT MENU", 0.95f, sw, sh, 0.92f, 0.94f, 0.98f);
+
+        for (int r = 0; r < DRAWER_ROW_COUNT; r++) {
+            float rcx, rcy, rhw, rhh;
+            get_drawer_row_rect(r, sw, sh, &rcx, &rcy, &rhw, &rhh);
+
+            float br = 0.09f, bg = 0.11f, bb = 0.15f;
+            if (r == ROW_RESUME) {
+                br = 0.14f;
+                bg = 0.18f;
+                bb = 0.23f;
+            }
+            draw_elem(cmd, rcx, rcy, rhw, rhh, 1.0f, 0.0f, 0.88f, 0.0f, 10.0f * u, 1.4f * u, sw, sh, br, bg, bb, 0.55f);
+
+            if (r == ROW_RESUME) {
+                draw_text_centered(cmd, rcx, rcy, char_h, "RESUME", 0.98f, sw, sh, 0.96f, 0.97f, 1.0f);
+            } else if (r == ROW_CONTROLS) {
+                draw_text_centered(cmd, rcx, rcy, char_h, show_overlay ? "CONTROLS: ON" : "CONTROLS: OFF", 0.95f, sw,
+                                   sh, 0.90f, 0.93f, 0.96f);
+            } else if (r == ROW_EDIT) {
+                draw_text_centered(cmd, rcx, rcy, char_h, "EDIT LAYOUT", 0.95f, sw, sh, 0.90f, 0.93f, 0.96f);
+            } else if (r == ROW_SCALE || r == ROW_OPACITY) {
+                float bmcx, bmcy, bpcx, bpcy, bhw, bhh;
+                get_drawer_step_btns(r, sw, sh, &bmcx, &bmcy, &bpcx, &bpcy, &bhw, &bhh);
+
+                float left_edge = rcx - rhw + 14.0f * u;
+                float bar_right = bmcx - bhw - 12.0f * u;
+                float bar_w = bar_right - left_edge;
+                float norm = (r == ROW_SCALE) ? ((g_cfg.global_scale - 0.50f) / (1.60f - 0.50f))
+                                              : ((g_cfg.global_alpha - 0.20f) / (1.00f - 0.20f));
+                if (norm < 0.0f) norm = 0.0f;
+                if (norm > 1.0f) norm = 1.0f;
+
+                char valbuf[8];
+                fmt_float_0_xx(valbuf, (r == ROW_SCALE) ? g_cfg.global_scale : g_cfg.global_alpha);
+                draw_text(cmd, left_edge, rcy - rhh * 0.34f, char_h * 0.85f, (r == ROW_SCALE) ? "SCALE" : "OPACITY",
+                          0.95f, sw, sh, 0.88f, 0.91f, 0.95f);
+                draw_text(cmd, bar_right - 4.0f * char_h * 0.85f * (6.0f / 7.0f), rcy - rhh * 0.34f, char_h * 0.85f,
+                          valbuf, 0.95f, sw, sh, 0.78f, 0.84f, 0.92f);
+
+                /* Progress bar track + fill */
+                if (bar_w > 16.0f) {
+                    float bar_y = rcy + rhh * 0.32f;
+                    float bar_hh = 6.0f * u;
+                    draw_elem(cmd, left_edge + bar_w * 0.5f, bar_y, bar_w * 0.5f, bar_hh, 1.0f, 0.0f, 0.90f, 0.0f,
+                              bar_hh, 0.0f, sw, sh, 0.03f, 0.04f, 0.06f, 0.0f);
+                    float fw = bar_w * norm;
+                    if (fw > 4.0f) {
+                        draw_elem(cmd, left_edge + fw * 0.5f, bar_y, fw * 0.5f, bar_hh, 1.0f, 0.0f, 0.95f, 0.0f, bar_hh,
+                                  0.0f, sw, sh, 0.75f, 0.82f, 0.90f, 0.0f);
+                    }
+                }
+
+                /* - and + buttons */
+                draw_elem(cmd, bmcx, bmcy, bhw, bhh, 1.0f, 20.0f, 0.92f, 0.0f, 8.0f * u, 1.2f * u, sw, sh, 0.14f, 0.17f,
+                          0.22f, 0.65f);
+                draw_elem(cmd, bpcx, bpcy, bhw, bhh, 1.0f, 19.0f, 0.92f, 0.0f, 8.0f * u, 1.2f * u, sw, sh, 0.14f, 0.17f,
+                          0.22f, 0.65f);
+            } else if (r == ROW_RSTICK) {
+                draw_text_centered(cmd, rcx, rcy, char_h, show_rstick ? "RIGHT STICK: ON" : "RIGHT STICK: OFF", 0.95f,
+                                   sw, sh, 0.90f, 0.93f, 0.96f);
+            } else if (r == ROW_RES) {
+                draw_text_centered(cmd, rcx, rcy, char_h, RES_LABEL[g_res_idx], 0.95f, sw, sh, 0.90f, 0.93f, 0.96f);
+            } else if (r == ROW_FPS) {
+                draw_text_centered(cmd, rcx, rcy, char_h, FPS_LABEL[g_fps_idx], 0.95f, sw, sh, 0.90f, 0.93f, 0.96f);
+            } else if (r == ROW_VSYNC) {
+                draw_text_centered(cmd, rcx, rcy, char_h, g_vsync_on ? "VSYNC: ON" : "VSYNC: OFF", 0.95f, sw, sh, 0.90f,
+                                   0.93f, 0.96f);
+            }
+        }
+    }
+
+    /* 3. Edit Layout compact left bar */
+    if (edit_mode) {
+        float ebw = get_edit_bar_width(sw);
+        draw_elem(cmd, ebw * 0.5f, sh * 0.5f, ebw * 0.5f, sh * 0.5f, 1.0f, 0.0f, 0.85f, 0.0f, 0.0f, 1.4f * u, sw, sh,
+                  0.04f, 0.05f, 0.07f, 0.40f);
+
+        float char_h = 20.0f * u;
+        float max_cw = ebw * 0.072f;
+        if (char_h > max_cw) char_h = max_cw;
+
+        const char* vis_lbl = "HIDE/SHOW";
+        if (selected_ctrl >= 0) { vis_lbl = g_cfg.items[selected_ctrl].visible ? "HIDE" : "SHOW"; }
+        const char* labels[EDIT_BTN_COUNT] = { "SIZE -", "SIZE +", vis_lbl, "RESET", "DONE" };
+
+        for (int i = 0; i < EDIT_BTN_COUNT; i++) {
+            float bcx, bcy, bhw, bhh;
+            get_edit_bar_btn(i, sw, sh, &bcx, &bcy, &bhw, &bhh);
+            float br = (i == EDIT_BTN_DONE) ? 0.16f : 0.10f;
+            float bg = (i == EDIT_BTN_DONE) ? 0.22f : 0.12f;
+            float bb = (i == EDIT_BTN_DONE) ? 0.28f : 0.16f;
+            draw_elem(cmd, bcx, bcy, bhw, bhh, 1.0f, 0.0f, 0.90f, 0.0f, 10.0f * u, 1.4f * u, sw, sh, br, bg, bb, 0.60f);
+            draw_text_centered(cmd, bcx, bcy, char_h, labels[i], 0.96f, sw, sh, 0.94f, 0.96f, 0.99f);
+        }
+    }
+
+    /* 4. Single small semi-transparent menu button at top-center */
+    float mcx, mcy, mhw, mhh;
+    get_menu_btn(sw, sh, &mcx, &mcy, &mhw, &mhh);
+    int menu_act = (drawer_open || edit_mode);
+    draw_elem(cmd, mcx, mcy, mhw, mhh, 1.0f, 16.0f, menu_act ? 0.88f : 0.36f, menu_act ? 1.0f : 0.0f, 12.0f * u,
+              1.5f * u, sw, sh, 0, 0, 0, 0.45f);
+
+    p_CmdEndRendering(cmd);
+}
+
+/* --- Launcher Controls Tab (direct C++ bridge via touchpad_bridge.h) --- */
+static void draw_native_toggle_row(void* kit, float s, const char* id, const char* title, const char* desc,
+                                   uint8_t* val, int* changed)
+{
+    tp_ui_push_id(id);
+    TpVec2 p0 = tp_ui_get_cursor_screen_pos();
+    TpVec2 avail = tp_ui_get_content_region_avail();
+    float row_h = 62.0f * s;
+
+    float hit_w = avail.x - 64.0f * s;
+    if (hit_w < 10.0f) hit_w = 10.0f;
+    int row_click = tp_ui_invisible_button("##row", hit_w, row_h, 0);
+    int row_hov = tp_ui_is_item_hovered(0);
+
+    if (row_hov) { tp_ui_dl_rect_filled(p0.x, p0.y, p0.x + avail.x, p0.y + row_h, 0x0AFFFFFFu, 0.0f, 0); }
+
+    float wrap_w = avail.x - 90.0f * s;
+    if (wrap_w < 80.0f * s) wrap_w = 80.0f * s;
+
+    tp_ui_dl_text(kit, TP_FONT_SEMIBOLD, 15.0f * s, p0.x + 14.0f * s, p0.y + 11.0f * s, 0xFFECF0F2u, title, 0.0f);
+    tp_ui_dl_text(kit, TP_FONT_REGULAR, 13.0f * s, p0.x + 14.0f * s, p0.y + 33.0f * s, 0xFFACA6AAu, desc, wrap_w);
+
+    tp_ui_set_cursor_screen_pos(p0.x + avail.x - 54.0f * s, p0.y + (row_h - 24.0f * s) * 0.5f);
+    int tog_click = tp_ui_kit_toggle(kit, "##tog", *val ? 1 : 0, 1);
+
+    if (row_click || tog_click) {
+        *val = !(*val);
+        *changed = 1;
+    }
+
+    tp_ui_set_cursor_screen_pos(p0.x, p0.y + row_h);
+    tp_ui_dummy(0.0f, 0.0f);
+    tp_ui_pop_id();
+}
+
+static void draw_native_stepper_row(void* kit, float s, const char* id, const char* title, const char* desc,
+                                    const float* steps, const char* const* labels, int count, float* val, int* changed)
+{
+    int active_idx = 0;
+    float best_diff = tp_fabsf(*val - steps[0]);
+    for (int k = 1; k < count; k++) {
+        float d = tp_fabsf(*val - steps[k]);
+        if (d < best_diff) {
+            best_diff = d;
+            active_idx = k;
+        }
+    }
+
+    tp_ui_push_id(id);
+    TpVec2 p0 = tp_ui_get_cursor_screen_pos();
+    TpVec2 avail = tp_ui_get_content_region_avail();
+    float row_h = 62.0f * s;
+
+    float pill_w = 250.0f * s;
+    float pill_h = 34.0f * s;
+    float pill_x0 = p0.x + avail.x - 260.0f * s;
+    float pill_x1 = pill_x0 + pill_w;
+    float pill_cy = p0.y + row_h * 0.5f;
+    float pill_y0 = pill_cy - 17.0f * s;
+    float pill_y1 = pill_cy + 17.0f * s;
+
+    float hit_w = avail.x - 270.0f * s;
+    if (hit_w < 10.0f) hit_w = 10.0f;
+    tp_ui_invisible_button("##row", hit_w, row_h, 0);
+    int row_hov = tp_ui_is_item_hovered(0);
+
+    tp_ui_set_cursor_screen_pos(pill_x0, pill_y0);
+    int prev_click = tp_ui_invisible_button("##prev", pill_w * 0.5f, pill_h, 0);
+    int prev_hov = tp_ui_is_item_hovered(0);
+
+    tp_ui_set_cursor_screen_pos(pill_x0 + pill_w * 0.5f, pill_y0);
+    int next_click = tp_ui_invisible_button("##next", pill_w * 0.5f, pill_h, 0);
+    int next_hov = tp_ui_is_item_hovered(0);
+
+    int pill_hov = (prev_hov || next_hov) ? 1 : 0;
+
+    if (row_hov || pill_hov) { tp_ui_dl_rect_filled(p0.x, p0.y, p0.x + avail.x, p0.y + row_h, 0x0AFFFFFFu, 0.0f, 0); }
+
+    float wrap_w = avail.x - 294.0f * s;
+    if (wrap_w < 60.0f * s) wrap_w = 60.0f * s;
+
+    tp_ui_dl_text(kit, TP_FONT_SEMIBOLD, 15.0f * s, p0.x + 14.0f * s, p0.y + 11.0f * s, 0xFFECF0F2u, title, 0.0f);
+    tp_ui_dl_text(kit, TP_FONT_REGULAR, 13.0f * s, p0.x + 14.0f * s, p0.y + 33.0f * s, 0xFFACA6AAu, desc, wrap_w);
+
+    /* Pill background */
+    tp_ui_dl_rect_filled(pill_x0, pill_y0, pill_x1, pill_y1, pill_hov ? 0x16FFFFFFu : 0x0CFFFFFFu, 9.0f * s, 0);
+
+    /* Centered value label */
+    const char* lbl = labels[active_idx];
+    TpVec2 tsz = tp_ui_kit_text_size(kit, TP_FONT_MEDIUM, 15.0f, lbl, 0.0f);
+    tp_ui_dl_text(kit, TP_FONT_MEDIUM, 15.0f * s, pill_x0 + (pill_w - tsz.x) * 0.5f, pill_cy - tsz.y * 0.5f,
+                  0xFFECF0F2u, lbl, 0.0f);
+
+    /* Left & right chevrons */
+    float ch_h = 4.5f * s;
+    float ch_hw = ch_h * 0.5f;
+    uint32_t ch_col = pill_hov ? 0xF2ECF0F2u : 0x73ECF0F2u;
+    float lcx = pill_x0 + 20.0f * s;
+    float rcx = pill_x1 - 20.0f * s;
+    TpVec2 lpts[3] = { { lcx + ch_hw, pill_cy - ch_h }, { lcx - ch_hw, pill_cy }, { lcx + ch_hw, pill_cy + ch_h } };
+    TpVec2 rpts[3] = { { rcx - ch_hw, pill_cy - ch_h }, { rcx + ch_hw, pill_cy }, { rcx - ch_hw, pill_cy + ch_h } };
+    tp_ui_dl_polyline(lpts, 3, ch_col, 0, 1.8f * s);
+    tp_ui_dl_polyline(rpts, 3, ch_col, 0, 1.8f * s);
+
+    /* Option dots below pill */
+    float dot_step = 7.0f * s;
+    float total_w = (float)(count - 1) * dot_step;
+    float start_x = pill_x0 + pill_w * 0.5f - total_w * 0.5f;
+    float dot_y = pill_y1 + 6.0f * s;
+    float dot_r = 1.6f * s;
+    for (int k = 0; k < count; k++) {
+        tp_ui_dl_circle_filled(start_x + (float)k * dot_step, dot_y, dot_r,
+                               (k == active_idx) ? 0xFF4032DEu : 0x28FFFFFFu, 0);
+    }
+
+    if (prev_click) {
+        active_idx = (active_idx + count - 1) % count;
+        *val = steps[active_idx];
+        *changed = 1;
+    } else if (next_click) {
+        active_idx = (active_idx + 1) % count;
+        *val = steps[active_idx];
+        *changed = 1;
+    }
+
+    tp_ui_set_cursor_screen_pos(p0.x, p0.y + row_h);
+    tp_ui_dummy(0.0f, 0.0f);
+    tp_ui_pop_id();
+}
+
+void tp_draw_launcher_controls(void* kit_ptr)
+{
+    if (!g_cfg_loaded) load_config();
+    if (!kit_ptr) return;
+
+    float s = tp_ui_kit_scale(kit_ptr);
+    if (s <= 0.0f) return;
+
+    /* Section divider + TOUCH CONTROLS header */
+    tp_ui_dummy(0.0f, 8.0f * s);
+    TpVec2 div_p0 = tp_ui_get_cursor_screen_pos();
+    TpVec2 div_av = tp_ui_get_content_region_avail();
+    tp_ui_dl_line(div_p0.x, div_p0.y, div_p0.x + div_av.x, div_p0.y, 0x1AFFFFFFu, 1.0f * s);
+    tp_ui_dummy(0.0f, 12.0f * s);
+
+    tp_ui_kit_label(kit_ptr, TP_FONT_SEMIBOLD, 13.0f, 0xFF7C7476u, "TOUCH CONTROLS");
+    tp_ui_dummy(0.0f, 6.0f * s);
+
+    int changed = 0;
+    draw_native_toggle_row(kit_ptr, s, "tp_show_overlay", "On-Screen Controls",
+                           "Show virtual gamepad overlay during gameplay.", &g_cfg.show_overlay, &changed);
+
+    draw_native_toggle_row(kit_ptr, s, "tp_touch_camera", "Touch Camera",
+                           "Swipe the right half of the screen to move the camera.", &g_cfg.touch_camera, &changed);
+
+    draw_native_toggle_row(kit_ptr, s, "tp_show_rstick", "Right Analog Stick",
+                           "Show a dedicated right stick on screen.", &g_cfg.show_rstick, &changed);
+
+    static const float SCALE_STEPS[7] = { 0.70f, 0.85f, 1.00f, 1.15f, 1.30f, 1.45f, 1.60f };
+    static const char* const SCALE_LABELS[7] = { "0.70", "0.85", "1.00", "1.15", "1.30", "1.45", "1.60" };
+    draw_native_stepper_row(kit_ptr, s, "tp_btn_scale", "Button Scale", "Size of on-screen buttons and sticks.",
+                            SCALE_STEPS, SCALE_LABELS, 7, &g_cfg.global_scale, &changed);
+
+    static const float ALPHA_STEPS[6] = { 0.30f, 0.45f, 0.60f, 0.75f, 0.85f, 1.00f };
+    static const char* const ALPHA_LABELS[6] = { "30%", "45%", "60%", "75%", "85%", "100%" };
+    draw_native_stepper_row(kit_ptr, s, "tp_btn_alpha", "Button Opacity", "Transparency of the virtual gamepad.",
+                            ALPHA_STEPS, ALPHA_LABELS, 6, &g_cfg.global_alpha, &changed);
+
+    tp_ui_dummy(0.0f, 8.0f * s);
+    if (tp_ui_kit_button(kit_ptr, "Reset Touch Layout", 0.0f, 0, 1, 40.0f)) {
+        reset_default_config();
+        changed = 1;
+    }
+
+    if (changed) save_config();
+}
+
+/* --- Entry Point called from dod3_overlay_vulkan_install() on Android --- */
+void tp_init_android(void)
+{
+    if (__atomic_load_n(&g_initialized, __ATOMIC_ACQUIRE)) return;
+
+    if (!g_cfg_loaded) load_config();
+    sync_env_settings();
+
+    rsx_overlay_set(tp_overlay_cb, NULL);
+    SDL_AddEventWatch(tp_event_watch, NULL);
+
+    __atomic_store_n(&g_initialized, 1, __ATOMIC_RELEASE);
+}

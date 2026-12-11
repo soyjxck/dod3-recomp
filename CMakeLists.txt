@@ -440,6 +440,13 @@ elseif(DOD3_LINUX)
     # The data folder, the log file and the setup's start: the counterpart of
     # os/win32/setup_win.cpp and os/macos/setup_mac.mm.
     list(APPEND PORT_PLATFORM_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/os/linux/setup_linux.cpp")
+    if(ANDROID)
+        list(APPEND PORT_PLATFORM_SOURCES
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/os/android/touchpad/touchpad.c"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/os/android/touchpad/touchpad_bridge.cpp")
+        set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/os/android/touchpad/touchpad_bridge.cpp"
+                     APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui")
+    endif()
 elseif(DOD3_HOST_CONSOLE)
     # The title's folder and everything in it by its full path, the settings
     # file, the log: the counterpart of the three above, with no window.

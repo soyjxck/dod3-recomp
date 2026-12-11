@@ -60,6 +60,9 @@
 #include "ui/link_icons.h"     /* generated: the footer links' icons, as outlines */
 
 #include "imgui_internal.h"    /* SetKeyOwner */
+#ifdef __ANDROID__
+#include "os/android/touchpad/touchpad_bridge.h"
+#endif
 
 /* The launcher's own updates from GitHub (install/update.h): Windows' and
  * Linux's files in the program's folder, the Mac's app bundle. */
@@ -1629,7 +1632,9 @@ struct Launcher : Kit {
         /* DOD3_LAUNCHER_SCROLL=<pixels>: the list scrolled that far, for a test's grab of its lower rows */
         if (const char* sc = getenv("DOD3_LAUNCHER_SCROLL")) ImGui::SetScrollY(px((float)atof(sc)));
         for (const Dod3RowSpec* r : list) setting_row(*r);
-#ifndef __ANDROID__   /* no keyboard or mouse has been tried there */
+#ifdef __ANDROID__
+        if (tab == kControls) tp_draw_launcher_controls(static_cast<dod3setup::look::Kit*>(this));
+#else
 #ifdef PS3RECOMP_HOST_CONSOLE
         if (false) {   /* a console has no keyboard */
 #else

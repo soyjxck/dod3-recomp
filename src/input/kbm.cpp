@@ -75,6 +75,9 @@
 #include "rsx_host_mouse.h"
 #include "ui/warmup_bar.h"
 #include "util.h"
+#ifdef __ANDROID__
+#include "os/android/touchpad/touchpad_bridge.h"
+#endif
 
 #if defined(_WIN32) || defined(__APPLE__) || defined(PS3RECOMP_VULKAN_ENGINE_SDL)
 #ifdef _WIN32
@@ -526,6 +529,9 @@ int host_input(void*, int focused, CellPadHostInput* out)
     stick(on[kBindLookUp], on[kBindLookDown], on[kBindLookLeft], on[kBindLookRight], out->rx, out->ry);
     if (on[kBindL2]) out->l2 = 255;
     if (on[kBindR2]) out->r2 = 255;
+#ifdef __ANDROID__
+    if (focused && tp_merge_host_input(out)) any = true;
+#endif
     if (s_log) {
         static CellPadHostInput last;
         if (memcmp(&last, out, sizeof last)) {
@@ -536,6 +542,14 @@ int host_input(void*, int focused, CellPadHostInput* out)
     }
     return any || now - dod3_camera_mouse_time() < 150000;
 }
+
+#ifdef __ANDROID__
+int tp_pad_host_input(void*, int focused, CellPadHostInput* out)
+{
+    if (!focused || !out) return 0;
+    return tp_merge_host_input(out);
+}
+#endif
 
 }  // namespace
 
@@ -561,7 +575,12 @@ static bool on_steam_deck()
 void dod3_kbm_install()
 {
     if (const char* e = getenv("DOD3_KEYBOARD"))
-        if (!strcmp(e, "0")) return;
+        if (!strcmp(e, "0")) {
+#ifdef __ANDROID__
+            cellPad_set_host_input(tp_pad_host_input, nullptr);
+#endif
+            return;
+        }
 #ifdef __linux__
     /* A Steam Deck, started outside Steam (Desktop Mode, from a terminal or
      * the file manager): Steam's Desktop Configuration turns the Deck's own
