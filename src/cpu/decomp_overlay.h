@@ -65,6 +65,7 @@ struct OvlState {
     uint64_t ev = 0;             /* the imports and system calls stubbed in this run, hashed (DOD3_DECOMP_STUBS) */
     uint32_t nev = 0;
     uint32_t sp0 = 0;            /* the stack pointer the run began with: stack addresses differ between the bodies */
+    uint32_t evl[6][3] = {};     /* the first stubbed calls: kind (1 import, 2 system call), id, r3 -- for the report */
 };
 enum : uint32_t { kOvlMaxSteps = 300000 };
 thread_local OvlState* t_ovl;
@@ -149,7 +150,7 @@ void dod3_ovl_give_up(uint32_t target, const char* what)
  * stubs, so what is compared is the body's own work -- and the two runs must make the same calls with the same
  * arguments, in the same order. */
 bool g_ovl_stubs = false;
-static void ovl_event(uint32_t kind, uint32_t id, const ppu_context* ctx, int nargs = 8)
+static void ovl_event(uint32_t kind, uint32_t id, const ppu_context* ctx, int nargs = 1)
 {
     uint64_t h = (t_ovl->ev ^ ((uint64_t)kind << 32 | id)) * 0x100000001B3ull;
     for (int r = 3; r < 3 + nargs; r++) {
@@ -157,6 +158,11 @@ static void ovl_event(uint32_t kind, uint32_t id, const ppu_context* ctx, int na
         /* an address in the stack (a local's): the two bodies' frames need not match */
         if (v - (t_ovl->sp0 - 0x100000u) < 0x200000u) v = 0x5747AC00u;
         h = (h ^ v) * 0x100000001B3ull;
+    }
+    if (t_ovl->nev < 6) {
+        t_ovl->evl[t_ovl->nev][0] = kind;
+        t_ovl->evl[t_ovl->nev][1] = id;
+        t_ovl->evl[t_ovl->nev][2] = (uint32_t)ctx->gpr[3];
     }
     t_ovl->ev = h;
     t_ovl->nev++;
@@ -178,6 +184,8 @@ void dod3_ovl_import(uint32_t nid, ppu_context* ctx)
         break;
     }
     default:
+        /* Only r3 is hashed: how many arguments an import takes is not known here, and a register it does not take
+         * holds whatever each body left in it (sys_memory_allocate's r6-r10 differed in every allocator). */
         ovl_event(1, nid, ctx);
     }
     ctx->gpr[3] = 0;
@@ -185,7 +193,9 @@ void dod3_ovl_import(uint32_t nid, ppu_context* ctx)
 void dod3_ovl_syscall(ppu_context* ctx)
 {
     const uint32_t n = (uint32_t)ctx->gpr[11];
-    if (!g_ovl_stubs) dod3_ovl_give_up(n, "the system call");
+    /* Memory given out by the system (sys_mmapper_* 324-337, sys_memory_* 348-352) has no answer both runs could
+     * share -- the address would be one nothing backs -- so the check is given up there, as without the stubs. */
+    if (!g_ovl_stubs || (n >= 324 && n <= 337) || (n >= 348 && n <= 352)) dod3_ovl_give_up(n, "the system call");
     ovl_event(2, n, ctx);
     ctx->gpr[3] = 0;
 }

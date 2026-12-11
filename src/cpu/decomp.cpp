@@ -230,6 +230,8 @@ void check(int index, ppu_context* ctx)
         const bool ran0 = ovl_run(k.s, k.o[0], &k.seen, f.lifted_check, &k.a, true);
         const uint64_t ev0 = k.s.ev;
         const uint32_t nev0 = k.s.nev;
+        uint32_t evl0[6][3];
+        memcpy(evl0, k.s.evl, sizeof evl0);
         if (!ran0 || !ovl_run(k.s, k.o[1], &k.seen, f.native_check, &k.b, true)) {
             s.given_up++;
             s.last_give_up = k.s.gave_up_at;
@@ -260,12 +262,12 @@ void check(int index, ppu_context* ctx)
         }
         uint32_t at = 0;
         const char* what = "memory";
-        const bool mem = ovl_same_memory(k.s, k.o[0], k.o[1], sp, &at);
-        bool same = mem && ovl_same_regs(f.ret, k.a, k.b, &what);
-        if (same && (k.s.ev != ev0 || k.s.nev != nev0)) {
-            same = false;
-            what = "the stubbed imports and system calls";
-        }
+        /* Runs that made different stubbed calls are reported as that, whatever else differs: after the first
+         * difference there, each run went on with what its stub left, so nothing after it is a finding. */
+        const bool ev_same = k.s.ev == ev0 && k.s.nev == nev0;
+        const bool mem = !ev_same || ovl_same_memory(k.s, k.o[0], k.o[1], sp, &at);
+        bool same = ev_same && mem && ovl_same_regs(f.ret, k.a, k.b, &what);
+        if (!ev_same) what = "the stubbed imports and system calls";
         char regs_txt[40];
         uint32_t extra = 0;
         if (same && s_ret_all) {
@@ -310,6 +312,19 @@ void check(int index, ppu_context* ctx)
             snprintf(line + p, sizeof line - p, "; in r3 %08X r4 %08X r5 %08X r6 %08X", (uint32_t)k.saved.gpr[3], (uint32_t)k.saved.gpr[4],
                      (uint32_t)k.saved.gpr[5], (uint32_t)k.saved.gpr[6]);
             if (show) fprintf(stderr, "%s\n", line);
+            if (show && what[0] == 't' && !strncmp(what, "the stubbed", 11)) {   /* the two runs' first stubbed calls */
+                char t[2][6 * 28 + 1];
+                for (int which = 0; which < 2; which++) {
+                    const uint32_t(*l)[3] = which ? k.s.evl : evl0;
+                    const uint32_t n = which ? k.s.nev : nev0;
+                    int q = 0;
+                    t[which][0] = 0;
+                    for (uint32_t i = 0; i < n && i < 6; i++)
+                        q += snprintf(t[which] + q, sizeof t[which] - q, "%s%s%X(%X)", i ? " " : "", l[i][0] == 2 ? "sc" : "i",
+                                      l[i][1], l[i][2]);
+                }
+                fprintf(stderr, "[decomp]   stubbed calls: lifted %u: %s | native %u: %s\n", nev0, t[0], k.s.nev, t[1]);
+            }
             if (show && !mem) {      /* the words around it as either body left them: what the store belongs to */
                 char around[2][8 * 9 + 1];
                 const uint32_t from = (at & ~3u) - 16;
