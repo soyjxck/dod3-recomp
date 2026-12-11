@@ -562,9 +562,11 @@ if(WIN32)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/setup_shared.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/png.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/ui_win.cpp"
-        # the game as a folder for a console (the setup's "Prepare for PS5")
+        # the game as a folder for a console (the setup's "Prepare for PS5");
+        # console_package.cpp's PlayStation 4 targets are package_ps4.cpp's
         "${CMAKE_CURRENT_SOURCE_DIR}/src/install/console_package.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/install/package_ps5.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/install/package_ps4.cpp"
         # the launcher's updates from GitHub (WinHTTP)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/install/update.cpp"
         ${IMGUI_SOURCES})
@@ -584,9 +586,11 @@ elseif(APPLE)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/ui_mac.mm"
         # the in-game layer over the Metal renderer's frames (src/ui/overlay.cpp composes it)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/overlay_metal.mm"
-        # the game as a folder for a console (the setup's "Prepare for PS5")
+        # the game as a folder for a console (the setup's "Prepare for PS5");
+        # console_package.cpp's PlayStation 4 targets are package_ps4.cpp's
         "${CMAKE_CURRENT_SOURCE_DIR}/src/install/console_package.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/install/package_ps5.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/install/package_ps4.cpp"
         # the launcher's updates from GitHub (the system's libcurl; the app bundle replaced)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/install/update.cpp"
         ${IMGUI_SOURCES})
@@ -614,9 +618,11 @@ elseif(DOD3_LINUX)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/setup_shared.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/png.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/ui_linux.cpp"
-        # the game as a folder for a console (the setup's "Prepare for PS5")
+        # the game as a folder for a console (the setup's "Prepare for PS5");
+        # console_package.cpp's PlayStation 4 targets are package_ps4.cpp's
         "${CMAKE_CURRENT_SOURCE_DIR}/src/install/console_package.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/install/package_ps5.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/install/package_ps4.cpp"
         ${IMGUI_SOURCES})
     if(NOT ANDROID)
         # the launcher's updates from GitHub (libcurl loaded when the check is
