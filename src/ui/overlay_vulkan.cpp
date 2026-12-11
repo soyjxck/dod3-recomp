@@ -24,7 +24,12 @@
  * changes, and on a console how much memory is left. */
 #include "ui/overlay_vulkan.h"
 
-#ifdef DOD3_OVERLAY_VK
+/* Android has the port's own layer over the engine's frames instead
+ * (src/os/android/touchpad), installed through this function's __ANDROID__
+ * branch below: DOD3_OVERLAY_VK is defined there too (__linux__ is), so
+ * without this the ImGui layer would take the single rsx_overlay slot and
+ * the on-screen pad and its touch input would never be installed. */
+#if defined(DOD3_OVERLAY_VK) && !defined(__ANDROID__)
 
 #define VK_NO_PROTOTYPES
 #include <vulkan/vulkan.h>

@@ -20,6 +20,9 @@ void tp_draw_launcher_controls(void* kit_ptr);
 int tp_merge_host_input(struct CellPadHostInput* out);
 int tp_is_paused(void);
 
+/* The launcher's language (src/lang.h) for the touch page's text. */
+const char* tp_tr(const char* en);
+
 /* Host bridge helpers called from touchpad.c. */
 const char* tp_bridge_cfg_path(void);
 void tp_bridge_apply_res(const char* val);

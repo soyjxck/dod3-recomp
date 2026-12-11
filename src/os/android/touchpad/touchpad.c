@@ -108,7 +108,7 @@ typedef struct {
 } TouchpadConfig;
 
 #define CFG_MAGIC 0x44335450 /* "D3TP" */
-#define CFG_VER   1
+#define CFG_VER   3
 
 static TouchpadConfig g_cfg;
 static int g_cfg_loaded = 0;
@@ -119,6 +119,7 @@ typedef struct {
     int active;
     uint64_t finger_id;
     int target_ctrl; /* -1 = none, -2 = UI, -3 = touch camera, >=0 = ControlItem */
+    int slider_row;  /* -1 = none, ROW_SCALE / ROW_OPACITY when FINGER_DOWN started in slider */
     float start_x, start_y;
     float cur_x, cur_y;
     float drag_off_x, drag_off_y;
@@ -245,44 +246,59 @@ static void reset_default_config(void)
     g_cfg.show_rstick = 0;
     g_cfg.touch_camera = 1;
 
-    /* Layout matching Winlator Ludashi screenshot */
+    /* Layout matching Winlator Ludashi screenshot (+30% base button size) */
     ControlItem* c = g_cfg.items;
-    c[CTRL_L2] = (ControlItem){ 0.100f, 0.160f, 1.0f, 1, 1, 10, 0, 62.0f, 34.0f };
-    c[CTRL_L1] = (ControlItem){ 0.100f, 0.310f, 1.0f, 1, 1, 9, 0x0400, 62.0f, 34.0f };
-    c[CTRL_L3] = (ControlItem){ 0.080f, 0.500f, 1.0f, 1, 0, 11, 0x0002, 34.0f, 34.0f };
+    c[CTRL_L2] = (ControlItem){ 0.100f, 0.145f, 1.0f, 1, 1, 10, 0, 62.0f * 1.30f, 34.0f * 1.30f };
+    c[CTRL_L1] = (ControlItem){ 0.100f, 0.295f, 1.0f, 1, 1, 9, 0x0400, 62.0f * 1.30f, 34.0f * 1.30f };
+    c[CTRL_L3] = (ControlItem){ 0.095f, 0.460f, 1.0f, 1, 0, 11, 0x0002, 34.0f * 1.30f, 34.0f * 1.30f };
 
-    c[CTRL_R2] = (ControlItem){ 0.885f, 0.160f, 1.0f, 1, 1, 13, 0, 62.0f, 34.0f };
-    c[CTRL_R1] = (ControlItem){ 0.885f, 0.310f, 1.0f, 1, 1, 12, 0x0800, 62.0f, 34.0f };
-    c[CTRL_R3] = (ControlItem){ 0.935f, 0.500f, 1.0f, 1, 0, 14, 0x0004, 34.0f, 34.0f };
+    c[CTRL_R2] = (ControlItem){ 0.900f, 0.145f, 1.0f, 1, 1, 13, 0, 62.0f * 1.30f, 34.0f * 1.30f };
+    c[CTRL_R1] = (ControlItem){ 0.900f, 0.295f, 1.0f, 1, 1, 12, 0x0800, 62.0f * 1.30f, 34.0f * 1.30f };
+    c[CTRL_R3] = (ControlItem){ 0.905f, 0.460f, 1.0f, 1, 0, 14, 0x0004, 34.0f * 1.30f, 34.0f * 1.30f };
 
-    c[CTRL_SELECT] = (ControlItem){ 0.465f, 0.910f, 1.0f, 1, 1, 15, 0x0001, 44.0f, 24.0f };
-    c[CTRL_START] = (ControlItem){ 0.545f, 0.910f, 1.0f, 1, 1, 16, 0x0008, 44.0f, 24.0f };
+    c[CTRL_SELECT] = (ControlItem){ 0.455f, 0.915f, 1.0f, 1, 1, 15, 0x0001, 44.0f * 1.30f, 24.0f * 1.30f };
+    c[CTRL_START] = (ControlItem){ 0.545f, 0.915f, 1.0f, 1, 1, 16, 0x0008, 44.0f * 1.30f, 24.0f * 1.30f };
 
     /* D-Pad */
-    c[CTRL_DPAD_UP] = (ControlItem){ 0.310f, 0.630f, 1.0f, 1, 1, 5, 0x0010, 32.0f, 32.0f };
-    c[CTRL_DPAD_DOWN] = (ControlItem){ 0.310f, 0.855f, 1.0f, 1, 1, 6, 0x0040, 32.0f, 32.0f };
-    c[CTRL_DPAD_LEFT] = (ControlItem){ 0.262f, 0.742f, 1.0f, 1, 1, 7, 0x0080, 32.0f, 32.0f };
-    c[CTRL_DPAD_RIGHT] = (ControlItem){ 0.358f, 0.742f, 1.0f, 1, 1, 8, 0x0020, 32.0f, 32.0f };
+    c[CTRL_DPAD_UP] = (ControlItem){ 0.320f, 0.625f, 1.0f, 1, 1, 5, 0x0010, 32.0f * 1.30f, 32.0f * 1.30f };
+    c[CTRL_DPAD_DOWN] = (ControlItem){ 0.320f, 0.855f, 1.0f, 1, 1, 6, 0x0040, 32.0f * 1.30f, 32.0f * 1.30f };
+    c[CTRL_DPAD_LEFT] = (ControlItem){ 0.265f, 0.740f, 1.0f, 1, 1, 7, 0x0080, 32.0f * 1.30f, 32.0f * 1.30f };
+    c[CTRL_DPAD_RIGHT] = (ControlItem){ 0.375f, 0.740f, 1.0f, 1, 1, 8, 0x0020, 32.0f * 1.30f, 32.0f * 1.30f };
 
     /* PlayStation Face Buttons (Triangle, Circle, Cross, Square) */
-    c[CTRL_TRIANGLE] = (ControlItem){ 0.865f, 0.590f, 1.0f, 1, 0, 1, 0x1000, 48.0f, 48.0f };
-    c[CTRL_CIRCLE] = (ControlItem){ 0.930f, 0.720f, 1.0f, 1, 0, 2, 0x2000, 48.0f, 48.0f };
-    c[CTRL_CROSS] = (ControlItem){ 0.865f, 0.850f, 1.0f, 1, 0, 3, 0x4000, 48.0f, 48.0f };
-    c[CTRL_SQUARE] = (ControlItem){ 0.800f, 0.720f, 1.0f, 1, 0, 4, 0x8000, 48.0f, 48.0f };
+    c[CTRL_TRIANGLE] = (ControlItem){ 0.870f, 0.590f, 1.0f, 1, 0, 1, 0x1000, 48.0f * 1.30f, 48.0f * 1.30f };
+    c[CTRL_CIRCLE] = (ControlItem){ 0.938f, 0.720f, 1.0f, 1, 0, 2, 0x2000, 48.0f * 1.30f, 48.0f * 1.30f };
+    c[CTRL_CROSS] = (ControlItem){ 0.870f, 0.850f, 1.0f, 1, 0, 3, 0x4000, 48.0f * 1.30f, 48.0f * 1.30f };
+    c[CTRL_SQUARE] = (ControlItem){ 0.802f, 0.720f, 1.0f, 1, 0, 4, 0x8000, 48.0f * 1.30f, 48.0f * 1.30f };
 
     /* Left & Right Sticks */
-    c[CTRL_LSTICK] = (ControlItem){ 0.145f, 0.740f, 1.0f, 1, 0, 0, 0, 108.0f, 108.0f };
-    c[CTRL_RSTICK] = (ControlItem){ 0.715f, 0.740f, 1.0f, 0, 0, 0, 0, 96.0f, 96.0f };
+    c[CTRL_LSTICK] = (ControlItem){ 0.135f, 0.740f, 1.0f, 1, 0, 0, 0, 108.0f * 1.30f, 108.0f * 1.30f };
+    c[CTRL_RSTICK] = (ControlItem){ 0.690f, 0.740f, 1.0f, 0, 0, 0, 0, 96.0f * 1.30f, 96.0f * 1.30f };
 }
+
+static void save_config(void);
 
 static void load_config(void)
 {
     reset_default_config();
+    int migrated = 0;
     FILE* f = fopen(tp_bridge_cfg_path(), "rb");
     if (f) {
         TouchpadConfig tmp;
-        if (fread(&tmp, 1, sizeof(tmp), f) == sizeof(tmp) && tmp.magic == CFG_MAGIC && tmp.version == CFG_VER) {
-            g_cfg = tmp;
+        if (fread(&tmp, 1, sizeof(tmp), f) == sizeof(tmp) && tmp.magic == CFG_MAGIC) {
+            if (tmp.version == 1 || tmp.version == 2) {
+                /* Migrate v1/v2 cleanly: keep user toggles & opacity, use new
+                 * +30% base geometry and adjusted positions with global_scale 1.0f. */
+                g_cfg.show_overlay = tmp.show_overlay ? 1 : 0;
+                g_cfg.touch_camera = tmp.touch_camera ? 1 : 0;
+                g_cfg.show_rstick = tmp.show_rstick ? 1 : 0;
+                g_cfg.global_alpha = tmp.global_alpha;
+                g_cfg.global_scale = 1.0f;
+                g_cfg.version = CFG_VER;
+                migrated = 1;
+            } else if (tmp.version == CFG_VER) {
+                g_cfg = tmp;
+            }
         }
         fclose(f);
     }
@@ -291,6 +307,7 @@ static void load_config(void)
     if (!(g_cfg.global_alpha >= 0.25f)) g_cfg.global_alpha = 0.25f;
     if (g_cfg.global_alpha > 1.00f) g_cfg.global_alpha = 1.00f;
     g_cfg_loaded = 1;
+    if (migrated) save_config();
 }
 
 static void save_config(void)
@@ -306,12 +323,20 @@ static void save_config(void)
 static void clear_game_touches_locked(void)
 {
     for (int i = 0; i < MAX_FINGERS; i++) {
-        if (g_fingers[i].active && g_fingers[i].target_ctrl != -2) { g_fingers[i].active = 0; }
+        if (g_fingers[i].active && g_fingers[i].target_ctrl != -2) {
+            g_fingers[i].active = 0;
+            g_fingers[i].slider_row = -1;
+        }
     }
     g_lx = g_ly = g_rx = g_ry = 0.0f;
     g_latched_buttons = 0;
     g_latched_l2 = 0;
     g_latched_r2 = 0;
+}
+
+static void clear_drawer_sliders_locked(void)
+{
+    for (int i = 0; i < MAX_FINGERS; i++) { g_fingers[i].slider_row = -1; }
 }
 
 static void clear_game_touches(void)
@@ -696,6 +721,41 @@ static void get_drawer_step_btns(int row, float sw, float sh, float* mcx, float*
     *mcy = cy;
 }
 
+static void get_drawer_slider_rect(int row, float sw, float sh, float* x0, float* x1, float* y0, float* y1)
+{
+    float u = sh / 1200.0f;
+    float rcx, rcy, rhw, rhh;
+    get_drawer_row_rect(row, sw, sh, &rcx, &rcy, &rhw, &rhh);
+    float bmcx, bmcy, bpcx, bpcy, bhw, bhh;
+    get_drawer_step_btns(row, sw, sh, &bmcx, &bmcy, &bpcx, &bpcy, &bhw, &bhh);
+    (void)bmcy;
+    (void)bpcx;
+    (void)bpcy;
+    (void)bhh;
+    *x0 = rcx - rhw + 14.0f * u;
+    *x1 = bmcx - bhw - 12.0f * u;
+    *y0 = rcy - rhh;
+    *y1 = rcy + rhh;
+}
+
+static void update_drawer_slider_from_touch(int row, float px, float sw, float sh)
+{
+    float x0, x1, y0, y1;
+    get_drawer_slider_rect(row, sw, sh, &x0, &x1, &y0, &y1);
+    (void)y0;
+    (void)y1;
+    float bar_w = x1 - x0;
+    if (bar_w <= 16.0f) return;
+    float t = (px - x0) / bar_w;
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+    if (row == ROW_SCALE) {
+        g_cfg.global_scale = 0.60f + t * (1.60f - 0.60f);
+    } else if (row == ROW_OPACITY) {
+        g_cfg.global_alpha = 0.25f + t * (1.00f - 0.25f);
+    }
+}
+
 /* Edit Mode compact left bar (5 buttons) */
 enum {
     EDIT_BTN_SIZE_MINUS = 0,
@@ -726,6 +786,10 @@ static void finger_release_locked(FingerState* fs, uint32_t* pending)
 {
     int tc = fs->target_ctrl;
     if (g_edit_mode && tc >= 0) { *pending |= ACT_SAVE_CFG; }
+    if (fs->slider_row >= 0) {   /* a drawer slider let go: its value saved */
+        *pending |= ACT_SAVE_CFG;
+        fs->slider_row = -1;
+    }
     fs->active = 0;
     if (tc == -3 || tc == CTRL_RSTICK) {
         int still_held = 0;
@@ -813,21 +877,27 @@ static void handle_touch_event(const SDL_Event* ev)
         fs->cur_x = px;
         fs->cur_y = py;
         fs->target_ctrl = -1;
+        fs->slider_row = -1;
 
-        /* 1. Top-center menu button */
+        /* 1. Top-center menu button (hitbox reaches y = 0 and +24px left/right) */
         float mcx, mcy, mhw, mhh;
         get_menu_btn(sw, sh, &mcx, &mcy, &mhw, &mhh);
-        if (hit_test_rect(px, py, mcx, mcy, mhw * 1.15f, mhh * 1.15f, 1)) {
+        if (px >= (mcx - mhw * 1.15f - 24.0f) && px <= (mcx + mhw * 1.15f + 24.0f) && py >= 0.0f &&
+            py <= (mcy + mhh * 1.15f)) {
             if (g_edit_mode) {
                 g_edit_mode = 0;
                 g_selected_ctrl = -1;
                 g_drawer_open = 1;
+                clear_drawer_sliders_locked();
                 pending |= ACT_SAVE_CFG;
             } else if (g_drawer_open) {
                 g_drawer_open = 0;
+                clear_drawer_sliders_locked();
                 pending |= ACT_SAVE_CFG | ACT_EXIT_PAUSE;
             } else {
                 g_drawer_open = 1;
+                clear_game_touches_locked();
+                clear_drawer_sliders_locked();
                 pending |= ACT_SYNC_ENV | ACT_ENTER_PAUSE;
             }
             fs->target_ctrl = -2;
@@ -842,6 +912,7 @@ static void handle_touch_event(const SDL_Event* ev)
             if (px > dw) {
                 /* Tapping outside drawer resumes */
                 g_drawer_open = 0;
+                clear_drawer_sliders_locked();
                 pending |= ACT_SAVE_CFG | ACT_EXIT_PAUSE;
                 fs->target_ctrl = -2;
                 tp_unlock(&g_touch_lock);
@@ -855,12 +926,14 @@ static void handle_touch_event(const SDL_Event* ev)
 
                 if (r == ROW_RESUME) {
                     g_drawer_open = 0;
+                    clear_drawer_sliders_locked();
                     pending |= ACT_SAVE_CFG | ACT_EXIT_PAUSE;
                 } else if (r == ROW_CONTROLS) {
                     g_cfg.show_overlay = !g_cfg.show_overlay;
                     pending |= ACT_SAVE_CFG;
                 } else if (r == ROW_EDIT) {
                     g_drawer_open = 0;
+                    clear_drawer_sliders_locked();
                     g_edit_mode = 1;
                     g_selected_ctrl = -1;
                 } else if (r == ROW_SCALE || r == ROW_OPACITY) {
@@ -869,10 +942,10 @@ static void handle_touch_event(const SDL_Event* ev)
                     if (hit_test_rect(px, py, bmcx, bmcy, bhw * 1.15f, bhh * 1.15f, 1)) {
                         if (r == ROW_SCALE) {
                             g_cfg.global_scale -= 0.08f;
-                            if (g_cfg.global_scale < 0.50f) g_cfg.global_scale = 0.50f;
+                            if (g_cfg.global_scale < 0.60f) g_cfg.global_scale = 0.60f;
                         } else {
                             g_cfg.global_alpha -= 0.08f;
-                            if (g_cfg.global_alpha < 0.20f) g_cfg.global_alpha = 0.20f;
+                            if (g_cfg.global_alpha < 0.25f) g_cfg.global_alpha = 0.25f;
                         }
                         pending |= ACT_SAVE_CFG;
                     } else if (hit_test_rect(px, py, bpcx, bpcy, bhw * 1.15f, bhh * 1.15f, 1)) {
@@ -884,6 +957,14 @@ static void handle_touch_event(const SDL_Event* ev)
                             if (g_cfg.global_alpha > 1.00f) g_cfg.global_alpha = 1.00f;
                         }
                         pending |= ACT_SAVE_CFG;
+                    } else {
+                        float sx0, sx1, sy0, sy1;
+                        get_drawer_slider_rect(r, sw, sh, &sx0, &sx1, &sy0, &sy1);
+                        if ((sx1 - sx0) > 16.0f && px >= sx0 && px <= sx1 && py >= sy0 && py <= sy1) {
+                            fs->slider_row = r;
+                            update_drawer_slider_from_touch(r, px, sw, sh);
+                            pending |= ACT_SAVE_CFG;
+                        }
                     }
                 } else if (r == ROW_RSTICK) {
                     g_cfg.show_rstick = !g_cfg.show_rstick;
@@ -1010,6 +1091,11 @@ static void handle_touch_event(const SDL_Event* ev)
                     if (it->nx > 0.97f) it->nx = 0.97f;
                     if (it->ny < 0.05f) it->ny = 0.05f;
                     if (it->ny > 0.95f) it->ny = 0.95f;
+                } else if (!g_edit_mode && g_drawer_open) {
+                    /* Only respond to a finger whose FINGER_DOWN started inside this slider while drawer_open == 1 */
+                    if (fs->target_ctrl == -2 && (fs->slider_row == ROW_SCALE || fs->slider_row == ROW_OPACITY)) {
+                        update_drawer_slider_from_touch(fs->slider_row, px, sw, sh);
+                    }
                 } else if (!g_edit_mode && !g_drawer_open) {
                     if (fs->target_ctrl == CTRL_LSTICK || fs->target_ctrl == CTRL_RSTICK) {
                         update_stick_from_touch(fs->target_ctrl, px, py, sw, sh);
@@ -1392,11 +1478,13 @@ int tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
                 float bmcx, bmcy, bpcx, bpcy, bhw, bhh;
                 get_drawer_step_btns(r, sw, sh, &bmcx, &bmcy, &bpcx, &bpcy, &bhw, &bhh);
 
-                float left_edge = rcx - rhw + 14.0f * u;
-                float bar_right = bmcx - bhw - 12.0f * u;
+                float left_edge, bar_right, sy0, sy1;
+                get_drawer_slider_rect(r, sw, sh, &left_edge, &bar_right, &sy0, &sy1);
+                (void)sy0;
+                (void)sy1;
                 float bar_w = bar_right - left_edge;
-                float norm = (r == ROW_SCALE) ? ((g_cfg.global_scale - 0.50f) / (1.60f - 0.50f))
-                                              : ((g_cfg.global_alpha - 0.20f) / (1.00f - 0.20f));
+                float norm = (r == ROW_SCALE) ? ((g_cfg.global_scale - 0.60f) / (1.60f - 0.60f))
+                                              : ((g_cfg.global_alpha - 0.25f) / (1.00f - 0.25f));
                 if (norm < 0.0f) norm = 0.0f;
                 if (norm > 1.0f) norm = 1.0f;
 
@@ -1620,31 +1708,34 @@ void tp_draw_launcher_controls(void* kit_ptr)
     tp_ui_dl_line(div_p0.x, div_p0.y, div_p0.x + div_av.x, div_p0.y, 0x1AFFFFFFu, 1.0f * s);
     tp_ui_dummy(0.0f, 12.0f * s);
 
-    tp_ui_kit_label(kit_ptr, TP_FONT_SEMIBOLD, 13.0f, 0xFF7C7476u, "TOUCH CONTROLS");
+    tp_ui_kit_label(kit_ptr, TP_FONT_SEMIBOLD, 13.0f, 0xFF7C7476u, tp_tr("TOUCH CONTROLS"));
     tp_ui_dummy(0.0f, 6.0f * s);
 
     int changed = 0;
-    draw_native_toggle_row(kit_ptr, s, "tp_show_overlay", "On-Screen Controls",
-                           "Show virtual gamepad overlay during gameplay.", &g_cfg.show_overlay, &changed);
+    draw_native_toggle_row(kit_ptr, s, "tp_show_overlay", tp_tr("On-Screen Controls"),
+                           tp_tr("Show virtual gamepad overlay during gameplay."), &g_cfg.show_overlay, &changed);
 
-    draw_native_toggle_row(kit_ptr, s, "tp_touch_camera", "Touch Camera",
-                           "Swipe the right half of the screen to move the camera.", &g_cfg.touch_camera, &changed);
+    draw_native_toggle_row(kit_ptr, s, "tp_touch_camera", tp_tr("Touch Camera"),
+                           tp_tr("Swipe the right half of the screen to move the camera."), &g_cfg.touch_camera,
+                           &changed);
 
-    draw_native_toggle_row(kit_ptr, s, "tp_show_rstick", "Right Analog Stick",
-                           "Show a dedicated right stick on screen.", &g_cfg.show_rstick, &changed);
+    draw_native_toggle_row(kit_ptr, s, "tp_show_rstick", tp_tr("Right Analog Stick"),
+                           tp_tr("Show a dedicated right stick on screen."), &g_cfg.show_rstick, &changed);
 
     static const float SCALE_STEPS[7] = { 0.70f, 0.85f, 1.00f, 1.15f, 1.30f, 1.45f, 1.60f };
     static const char* const SCALE_LABELS[7] = { "0.70", "0.85", "1.00", "1.15", "1.30", "1.45", "1.60" };
-    draw_native_stepper_row(kit_ptr, s, "tp_btn_scale", "Button Scale", "Size of on-screen buttons and sticks.",
-                            SCALE_STEPS, SCALE_LABELS, 7, &g_cfg.global_scale, &changed);
+    draw_native_stepper_row(kit_ptr, s, "tp_btn_scale", tp_tr("Button Scale"),
+                            tp_tr("Size of on-screen buttons and sticks."), SCALE_STEPS, SCALE_LABELS, 7,
+                            &g_cfg.global_scale, &changed);
 
     static const float ALPHA_STEPS[6] = { 0.30f, 0.45f, 0.60f, 0.75f, 0.85f, 1.00f };
     static const char* const ALPHA_LABELS[6] = { "30%", "45%", "60%", "75%", "85%", "100%" };
-    draw_native_stepper_row(kit_ptr, s, "tp_btn_alpha", "Button Opacity", "Transparency of the virtual gamepad.",
-                            ALPHA_STEPS, ALPHA_LABELS, 6, &g_cfg.global_alpha, &changed);
+    draw_native_stepper_row(kit_ptr, s, "tp_btn_alpha", tp_tr("Button Opacity"),
+                            tp_tr("Transparency of the virtual gamepad."), ALPHA_STEPS, ALPHA_LABELS, 6,
+                            &g_cfg.global_alpha, &changed);
 
     tp_ui_dummy(0.0f, 8.0f * s);
-    if (tp_ui_kit_button(kit_ptr, "Reset Touch Layout", 0.0f, 0, 1, 40.0f)) {
+    if (tp_ui_kit_button(kit_ptr, tp_tr("Reset Touch Layout"), 0.0f, 0, 1, 40.0f)) {
         reset_default_config();
         changed = 1;
     }

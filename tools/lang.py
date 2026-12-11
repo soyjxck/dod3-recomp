@@ -27,7 +27,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POT = os.path.join(ROOT, "lang", "dod3.pot")
 CALLS = {"tr": "id", "trf": "id", "TR_NOOP": "id", "trc": "ctx", "trcf": "ctx", "trgc": "ctx", "TRC_NOOP": "ctx",
-         "trn": "n", "trnf": "n", "TRG_NOOP": "game"}
+         "trn": "n", "trnf": "n", "TRG_NOOP": "game", "tp_tr": "id"}
 IN_GAME = "in-game"   # the context of the game's menus' strings
 OWN_NAME = ("language", "English")
 OWN_NAME_NOTE = ('This language\'s own name, as the launcher\'s Settings list shows it '

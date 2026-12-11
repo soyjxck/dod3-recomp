@@ -28,6 +28,8 @@
  * The task only takes a copy request of up to 64 KB, hence the short copy.
  *
  * DOD3_ZLIB_NATIVE=0 leaves every request to the task.
+ * DOD3_ZLIB_ASYNC=0 inflates synchronously on the pushing PPU thread.
+ * DOD3_ZLIB_THREADS=<n> sets the async worker count (default 2, max 16).
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -35,18 +37,27 @@
 #include <string.h>
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
+#include <mutex>
 #include <new>
+#include <thread>
+#include <vector>
 #include <zlib.h>
 #include "cpu/eboot.h"   /* the EBOOT version's addresses */
+#include "ppu_context.h"
 #include "util.h"
 
 extern "C" uint8_t* vm_base;
+extern "C" PPU_THREAD_LOCAL ppu_context* g_active_ctx;
+extern "C" void ppu_resv_register(ppu_context* c);
+extern "C" int dod3_lfq_push_32(ppu_context* ctx, uint32_t q_ea, const uint32_t words[8]);
 
 namespace {
 
 constexpr uint32_t kAddInflateQueueElementPush = DOD3_A_INFLATE_PUSH_LR;   /* lr of its LFQueue push */
 
 std::atomic<unsigned long long> s_native, s_to_task, s_bad, s_bytes_in, s_bytes_out, s_ns;
+std::atomic<unsigned long long> s_async_enqueued, s_async_pushed, s_async_push_err;
 
 bool enabled()
 {
@@ -55,17 +66,48 @@ bool enabled()
         const char* e = getenv("DOD3_ZLIB_NATIVE");
         on = !(e && e[0] == '0');
     }
-    return on;
+    return on != 0;
+}
+
+bool async_enabled()
+{
+    static int on = -1;
+    if (on < 0) {
+        const char* e = getenv("DOD3_ZLIB_ASYNC");
+        on = !(e && e[0] == '0');
+    }
+    return on != 0;
+}
+
+int configured_threads(int max_workers)
+{
+    const char* e = getenv("DOD3_ZLIB_THREADS");
+    int n = (e && *e) ? atoi(e) : 2;
+    if (n < 1) n = 1;
+    if (n > max_workers) n = max_workers;
+    return n;
 }
 
 void report()
 {
     const double ms = (double)s_ns.load() / 1e6;
-    fprintf(stderr,
-            "[edgezlib] %llu chunks inflated natively (%.1f MB -> %.1f MB in %.0f ms), "
-            "%llu left to the SPU task, %llu that failed to inflate or check\n",
-            s_native.load(), (double)s_bytes_in.load() / 1048576.0, (double)s_bytes_out.load() / 1048576.0, ms,
-            s_to_task.load(), s_bad.load());
+    const unsigned long long enq = s_async_enqueued.load();
+    const unsigned long long pushed = s_async_pushed.load();
+    const unsigned long long perr = s_async_push_err.load();
+    if (enq || pushed || perr) {
+        fprintf(stderr,
+                "[edgezlib] %llu chunks inflated natively (%.1f MB -> %.1f MB in %.0f ms), "
+                "%llu left to the SPU task, %llu that failed to inflate or check "
+                "(async queued=%llu pushed=%llu push_err=%llu)\n",
+                s_native.load(), (double)s_bytes_in.load() / 1048576.0, (double)s_bytes_out.load() / 1048576.0, ms,
+                s_to_task.load(), s_bad.load(), enq, pushed, perr);
+    } else {
+        fprintf(stderr,
+                "[edgezlib] %llu chunks inflated natively (%.1f MB -> %.1f MB in %.0f ms), "
+                "%llu left to the SPU task, %llu that failed to inflate or check\n",
+                s_native.load(), (double)s_bytes_in.load() / 1048576.0, (double)s_bytes_out.load() / 1048576.0, ms,
+                s_to_task.load(), s_bad.load());
+    }
 }
 
 struct ThreadZStream {
@@ -143,22 +185,13 @@ bool inflate_exact(const uint8_t* in, uint32_t in_size, uint8_t* out, uint32_t t
     return true;
 }
 
-}  // namespace
-
-/* Called by the LFQueue push with the request about to be queued (8 words,
- * host order). Returns 1 when the chunk was inflated here and req now holds
- * the copy request to queue in its place. */
-extern "C" int dod3_edgezlib_push(uint32_t lr, uint32_t req[8])
+bool inflate_request(uint32_t req[8])
 {
-    if (lr != kAddInflateQueueElementPush || !enabled()) return 0;
-    static bool s_atexit = (atexit(report), true);
-    (void)s_atexit;
-
     const uint32_t in_ea = req[0], out_ea = req[1], in_size = req[2], out_size = req[3];
     const uint32_t skip_begin = req[6] & 0xFFFFu, skip_end = req[7] >> 16;
     if (!(req[4] & 1u) || !out_size || !in_size) {
         s_to_task++;
-        return 0;
+        return false;
     }
 
     const auto t0 = std::chrono::steady_clock::now();
@@ -178,7 +211,7 @@ extern "C" int dod3_edgezlib_push(uint32_t lr, uint32_t req[8])
                     "[edgezlib] chunk in=0x%08X (%u B) out=0x%08X (%u B, skip %u/%u) "
                     "did not inflate cleanly here; left to the SPU task\n",
                     in_ea, in_size, out_ea, out_size, skip_begin, skip_end);
-        return 0;
+        return false;
     }
     s_ns +=
         (unsigned long long)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0)
@@ -201,5 +234,157 @@ extern "C" int dod3_edgezlib_push(uint32_t lr, uint32_t req[8])
     req[4] &= ~1u;                          /* copy */
     req[6] &= 0xFFFF0000u;                  /* event flag bits stay; no skips */
     req[7] = 0;
-    return 1;
+    return true;
+}
+
+struct ZlibJob {
+    uint32_t q_ea;
+    uint32_t req[8];
+};
+
+struct AsyncPool {
+    static constexpr size_t kQueueCap = 256;
+    static constexpr int kMaxWorkers = 16;
+    static constexpr uint64_t kResvInvalid = 0x100000000ull;
+
+    std::mutex mu;
+    std::condition_variable cv_work;
+    std::condition_variable cv_space;
+    ZlibJob ring[kQueueCap]{};
+    size_t head = 0;
+    size_t tail = 0;
+    size_t count = 0;
+    bool started = false;
+    bool stopping = false;
+    std::vector<std::thread> workers;
+    /* Registered in ppu_loader's append-only g_resv_ctxs (no unregister API),
+     * so these contexts remain in static storage for the process lifetime. */
+    ppu_context worker_ctxs[kMaxWorkers]{};
+
+    void worker_main(int idx)
+    {
+        ppu_context* ctx = &worker_ctxs[idx];
+        ppu_context_init(ctx);
+        ctx->thread_id = 0x7FFF0000ull + (uint64_t)idx;
+        ctx->reserve_addr = kResvInvalid;
+        ppu_resv_register(ctx);
+        g_active_ctx = ctx;
+
+        for (;;) {
+            ZlibJob job{};
+            {
+                std::unique_lock<std::mutex> lk(mu);
+                cv_work.wait(lk, [this] { return count > 0 || stopping; });
+                if (count == 0 && stopping) break;
+                job = ring[head];
+                head = (head + 1) % kQueueCap;
+                --count;
+                cv_space.notify_one();
+            }
+
+            inflate_request(job.req);
+
+            const int rc = dod3_lfq_push_32(ctx, job.q_ea, job.req);
+            if (rc != 0) {
+                if (s_async_push_err++ < 8)
+                    fprintf(stderr, "[edgezlib] worker %d dod3_lfq_push_32(q=0x%08X) failed rc=0x%08X\n",
+                            idx, job.q_ea, (unsigned)rc);
+            } else {
+                s_async_pushed++;
+            }
+        }
+
+        ctx->reserve_addr = kResvInvalid;
+        g_active_ctx = nullptr;
+    }
+
+    void start_locked()
+    {
+        started = true;
+        const int nthreads = configured_threads(kMaxWorkers);
+        workers.reserve((size_t)nthreads);
+        for (int i = 0; i < nthreads; i++) {
+            workers.emplace_back(&AsyncPool::worker_main, this, i);
+        }
+        fprintf(stderr, "[edgezlib] async worker pool started (%d thread%s, queue capacity %zu)\n",
+                nthreads, nthreads == 1 ? "" : "s", kQueueCap);
+    }
+
+    bool try_enqueue(uint32_t q_ea, const uint32_t req[8])
+    {
+        std::unique_lock<std::mutex> lk(mu);
+        if (stopping) return false;
+        if (!started) start_locked();
+        if (stopping || workers.empty()) return false;
+
+        cv_space.wait(lk, [this] { return count < kQueueCap || stopping; });
+        if (stopping) return false;
+
+        ZlibJob& slot = ring[tail];
+        slot.q_ea = q_ea;
+        memcpy(slot.req, req, sizeof slot.req);
+        tail = (tail + 1) % kQueueCap;
+        ++count;
+        s_async_enqueued++;
+        lk.unlock();
+        cv_work.notify_one();
+        return true;
+    }
+
+    void shutdown()
+    {
+        std::vector<std::thread> to_join;
+        {
+            std::lock_guard<std::mutex> lk(mu);
+            if (stopping && workers.empty()) return;
+            stopping = true;
+            to_join.swap(workers);
+        }
+        cv_work.notify_all();
+        cv_space.notify_all();
+        for (auto& t : to_join) {
+            if (t.joinable()) t.join();
+        }
+    }
+
+    ~AsyncPool() { shutdown(); }
+};
+
+AsyncPool s_pool;
+std::once_flag s_atexit_once;
+
+void on_exit_cleanup()
+{
+    s_pool.shutdown();
+    report();
+}
+
+void ensure_atexit()
+{
+    std::call_once(s_atexit_once, [] { atexit(on_exit_cleanup); });
+}
+
+}  // namespace
+
+/* Enqueues a blocking Edge zlib inflate request to the async worker pool.
+ * Returns 1 when queued (the caller returns CELL_OK immediately without
+ * pushing to the guest LFQueue; a worker inflates and pushes via
+ * dod3_lfq_push_32). Returns 0 to fall back to synchronous handling. */
+extern "C" int dod3_edgezlib_try_enqueue(uint32_t lr, uint32_t q_ea, const uint32_t req[8])
+{
+    if (lr != kAddInflateQueueElementPush || !enabled() || !async_enabled()) return 0;
+    if (!q_ea || !req) return 0;
+    if (!(req[4] & 1u) || !req[3] || !req[2]) return 0;
+    ensure_atexit();
+    return s_pool.try_enqueue(q_ea, req) ? 1 : 0;
+}
+
+/* Called by the LFQueue push with the request about to be queued (8 words,
+ * host order). Returns 1 when the chunk was inflated here and req now holds
+ * the copy request to queue in its place. */
+extern "C" int dod3_edgezlib_push(uint32_t lr, uint32_t req[8])
+{
+    if (lr != kAddInflateQueueElementPush || !enabled()) return 0;
+    ensure_atexit();
+    return inflate_request(req) ? 1 : 0;
 }
