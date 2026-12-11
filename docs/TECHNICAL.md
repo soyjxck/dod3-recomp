@@ -482,7 +482,7 @@ keeps what it made:
 | Backend | HLSL becomes | Kept on disk | Built ahead |
 |---|---|---|---|
 | Direct3D 12 | DXBC (`D3DCompile`) | `cache/dxbc`, by the HLSL's hash | the states listed in `cache/dxbc/pipelines.bin`, at start-up |
-| Vulkan | SPIR-V (glslang: `rsx_shader_spirv.cpp`) | `cache/spirv`, by the HLSL and the translator's source; the driver's own cache besides | on a console, a guest list in its content (`RSX_GUEST_PREWARM`) |
+| Vulkan | SPIR-V (glslang: `rsx_shader_spirv.cpp`) | `cache/spirv`, by the HLSL and the translator's source; the driver's own cache besides (`cache/spirv/vk_pipeline_cache.bin`) | the pipelines listed in `cache/spirv/pipelines.list`, while the title boots (Linux, consoles, and Windows with `RSX_BACKEND=vulkan`); on a console also a guest list in its content (`RSX_GUEST_PREWARM`) |
 | Metal | MSL, through SPIR-V (glslang, SPIRV-Cross: `rsx_shader_msl.cpp`) | `cache/msl` | the pipelines listed in `cache/pipelines.list`, while the title boots |
 
 ```mermaid

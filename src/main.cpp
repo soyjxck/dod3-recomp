@@ -2946,9 +2946,13 @@ int main(int argc, char** argv)
     /* ...and compiled DXBC on Windows (rsx_d3d12_engine.c). */
     dod3_setenv("PS3RECOMP_DXBC_CACHE", data_path("cache/dxbc").c_str(), 0);
     mkdir(data_path("cache").c_str(), 0755);
-#if defined(PS3RECOMP_VULKAN_ENGINE_SDL) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
+#if defined(PS3RECOMP_VULKAN_ENGINE_SDL) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE) || defined(_WIN32)
     /* ...and the SPIR-V the guest's programs translate to (rsx_shader_spirv.cpp;
-     * the directory has to exist). */
+     * the directory has to exist), with the Vulkan engine's list of the
+     * pipelines built (warmed up at the next start) and the driver's pipeline
+     * cache beside it (rsx_vulkan_engine.c). Windows too, for its
+     * RSX_BACKEND=vulkan: it had none of the three, and translated every
+     * program again each start. */
     mkdir(data_path("cache/spirv").c_str(), 0755);
     dod3_setenv("PS3RECOMP_SPIRV_CACHE", data_path("cache/spirv").c_str(), 0);
 #endif
