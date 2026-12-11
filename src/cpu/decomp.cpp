@@ -47,9 +47,12 @@ extern "C" uint8_t* vm_base;
 #define D3_OVL_BACKING(block, out) (memcpy((out), vm_base + (block), 16), true)
 #include "cpu/decomp_overlay.h"
 #include "cpu/cycles.h"
+#include "cpu/decomp_since_080.h"   /* the bodies kept to their lifted code by default */
 #include <stdio.h>
 #include <math.h>
+#include <algorithm>
 #include <atomic>
+#include <iterator>
 #include <mutex>
 #include <string>
 #include <unordered_map>
@@ -543,7 +546,12 @@ void dod3_decomp_init()
     const char* ab = getenv("DOD3_DECOMP_AB");
     int n_bodies = 0, n_mode[5] = {}, n_no_copy = 0;
     for (int i = 0; i < g_decomp_count && i < kMaxFns; i++) {
-        unsigned char m = DECOMP_NATIVE;
+        /* With no DOD3_DECOMP, a body added or changed since 0.8.0 runs its lifted code
+         * (decomp_since_080.h, issue #60); DOD3_DECOMP=native runs every body. */
+        unsigned char m = !e && std::binary_search(std::begin(kDecompSince080), std::end(kDecompSince080),
+                                                   g_decomp_fns[i].addr)
+                              ? DECOMP_LIFTED
+                              : DECOMP_NATIVE;
         /* In order, so a later item wins: "check,ScriptProcessEvent=native" checks all but that one. A bare mode is
          * every function's. */
         for (const char* p = e; p && *p;) {
