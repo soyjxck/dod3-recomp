@@ -12,7 +12,9 @@
 #
 # Contents: lib/arm64-v8a/{libmain.so, libSDL3.so, libc++_shared.so}; assets the
 # data folder takes on the first run (src/os/linux/setup_linux.cpp): the default
-# dod3.ini as committed, the controller mappings, our own shaders; the licences
+# dod3.ini as committed, the controller mappings, our own shaders, the shader
+# cache (DOD3_SPIRV_CACHE=<folder>|none, below; copied by a thread of its own on
+# the first start of each translator); the licences
 # in assets/licenses; the icon, tools/make_icon.py's drawing as an adaptive icon
 # (needs Pillow). Nothing from the game: its files go into the app's data
 # folder through the app's own setup (the device setup).
@@ -114,6 +116,40 @@ git show HEAD:dod3.ini > "$work/assets/dod3.ini"   # as committed (a local one m
 cp third_party/gamecontrollerdb/gamecontrollerdb.txt "$work/assets/"
 cp src/res/photomode_logo.png "$work/assets/"   # the photo mode's placeholder, copied beside dod3.ini once
 cp shaders/override/*.hlsl "$work/assets/shaders/override/"
+# The shader cache, as tools/package_linux.sh ships it (SPIR-V is the same on
+# every device: it depends on the guest's program and the translator alone),
+# copied into the data folder's cache/spirv on the first start of each
+# translator (src/os/linux/setup_linux.cpp, ship_spirv_cache): the whole game's
+# shaders already translated, about 30 ms each that a phone would otherwise
+# spend while playing, and pipelines.list for the boot's warm-up.
+# DOD3_SPIRV_CACHE=<folder>: tools/spirv_cache_linux.sh's output, or the
+# cache/spirv of a Linux release whose translator this source still has; each
+# file must carry the translator key this source gives. DOD3_SPIRV_CACHE=none
+# packages without one (a test build).
+spv=${DOD3_SPIRV_CACHE:?package_android: set DOD3_SPIRV_CACHE=<folder> (tools/spirv_cache_linux.sh, or the cache/spirv of a Linux release) or DOD3_SPIRV_CACHE=none}
+if [ "$spv" != none ]; then
+  sha256() { if command -v sha256sum > /dev/null; then sha256sum; else shasum -a 256; fi; }
+  id=$({ tr -d '\r' < ps3recomp/libs/video/rsx_shader_spirv.cpp; tr -d '\r' < ps3recomp/libs/video/rsx_shader_spirv.h; } |
+       sha256 | cut -c1-23)
+  n=0; stale=0
+  for f in "$spv"/*.spv; do
+    [ -f "$f" ] || continue
+    n=$((n + 1))
+    # bytes 20-42 of the header: the translator key (rsx_shader_spirv.cpp, cache_header)
+    [ "$(dd if="$f" bs=1 skip=20 count=23 2>/dev/null)" = "$id" ] || stale=$((stale + 1))
+  done
+  [ "$n" -gt 0 ] || { echo "package_android: no .spv files in $spv"; exit 1; }
+  if [ "$stale" -gt 0 ]; then
+    echo "package_android: $stale of $n files in $spv are for another translator than $id; make the cache again with this source"; exit 1
+  fi
+  [ -f "$spv/pipelines.list" ] || { echo "package_android: no pipelines.list in $spv"; exit 1; }
+  mkdir -p "$work/assets/cache/spirv"
+  cp "$spv"/*.spv "$spv/pipelines.list" "$work/assets/cache/spirv/"
+  { echo "$id"; (cd "$spv" && ls -1 -- *.spv pipelines.list); } > "$work/assets/cache/spirv/index.txt"
+  echo "package_android: shader cache, $n translations (translator $id)"
+else
+  echo "package_android: no shader cache (DOD3_SPIRV_CACHE=none)"
+fi
 # The licences, as the desktop packages carry them, and those of the
 # libraries built into the APK (tools/build_android_deps.sh)
 lic="$work/assets/licenses"

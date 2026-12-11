@@ -36,6 +36,8 @@
 #ifdef __ANDROID__
 #include <android/log.h>
 #include <fstream>
+#include <sys/stat.h>
+#include <vector>
 #endif
 #include <pthread.h>
 #include <stdio.h>
@@ -51,6 +53,84 @@ namespace {
 const char kTitle[] = "Drakengard 3 Recompiled";
 
 #ifdef __ANDROID__
+/* An asset of the APK, whole; false if there is none. */
+bool read_asset(const char* name, std::string& data)
+{
+    SDL_IOStream* io = SDL_IOFromFile(name, "rb");
+    if (!io) return false;
+    const Sint64 n = SDL_GetIOSize(io);
+    data.assign(n > 0 ? (size_t)n : 0, '\0');
+    size_t got = 0;
+    while (got < data.size()) {
+        const size_t r = SDL_ReadIO(io, data.data() + got, data.size() - got);
+        if (r == 0) break;
+        got += r;
+    }
+    SDL_CloseIO(io);
+    return got == data.size();
+}
+
+/* The shader cache the APK carries (tools/package_android.sh: assets/cache/spirv, with index.txt = the translator's
+ * key, then the files' names), as a Linux release carries it beside the game: the game's shaders already translated
+ * to SPIR-V, so the phone does not translate them while the game is played, and pipelines.list, the pipelines the
+ * renderer builds while the game boots. Copied into the data folder's cache/spirv, where the renderer keeps its own
+ * (main.cpp, PS3RECOMP_SPIRV_CACHE), once for each key: pipelines.list here and now if there is none (a list the
+ * game has written is the player's), the translations by a thread of their own, each to a temporary name first
+ * and renamed, so that the renderer never reads half a file (it checks a file's key, and translates again when
+ * one is not for its translator). A stamp (.shipped) records the key when all are there. */
+void ship_spirv_cache(const std::string& dir)
+{
+    std::string index;
+    if (!read_asset("cache/spirv/index.txt", index)) return;
+    std::vector<std::string> names;
+    std::string key;
+    for (size_t p = 0; p < index.size();) {
+        size_t e = index.find('\n', p);
+        if (e == std::string::npos) e = index.size();
+        std::string l = index.substr(p, e - p);
+        while (!l.empty() && (l.back() == '\r' || l.back() == ' ')) l.pop_back();
+        if (key.empty()) key = l;
+        else if (!l.empty() && l.find('/') == std::string::npos) names.push_back(l);
+        p = e + 1;
+    }
+    if (key.empty() || names.empty()) return;
+    const std::string d = dir + "/cache/spirv", stamp = d + "/.shipped";
+    mkdir((dir + "/cache").c_str(), 0755);
+    mkdir(d.c_str(), 0755);
+    std::string have;
+    if (FILE* f = fopen(stamp.c_str(), "rb")) {
+        char b[64] = "";
+        if (fgets(b, sizeof b, f)) have = b;
+        fclose(f);
+        while (!have.empty() && (have.back() == '\n' || have.back() == '\r')) have.pop_back();
+    }
+    if (have == key) return;
+    auto put = [](const std::string& asset, const std::string& dst) {
+        std::string data;
+        if (!read_asset(asset.c_str(), data)) return false;
+        const std::string tmp = dst + ".part";
+        {
+            std::ofstream o(tmp, std::ios::binary);
+            o.write(data.data(), (std::streamsize)data.size());
+            if (!o) return false;
+        }
+        return rename(tmp.c_str(), dst.c_str()) == 0;
+    };
+    if (access((d + "/pipelines.list").c_str(), F_OK) != 0) put("cache/spirv/pipelines.list", d + "/pipelines.list");
+    std::thread([names, d, stamp, key, put] {
+        unsigned ok = 0, n = 0;
+        for (const std::string& nm : names) {
+            if (nm == "pipelines.list") continue;
+            n++;
+            ok += put("cache/spirv/" + nm, d + "/" + nm) ? 1u : 0u;
+        }
+        if (ok == n)
+            if (FILE* f = fopen(stamp.c_str(), "wb")) { fprintf(f, "%s\n", key.c_str()); fclose(f); }
+        __android_log_print(ANDROID_LOG_INFO, "dod3", "shader cache: %u of %u translations copied from the APK (translator %s)",
+                            ok, n, key.c_str());
+    }).detach();
+}
+
 /* An asset of the APK (SDL reads a relative path from there) copied to dst,
  * unless dst is there already. */
 void copy_asset(const char* name, const std::string& dst)
@@ -84,6 +164,7 @@ const std::string& android_data_dir()
     copy_asset("dod3.ini", dir + "/dod3.ini");
     copy_asset("gamecontrollerdb.txt", dir + "/gamecontrollerdb.txt");
     copy_asset("photomode_logo.png", dir + "/photomode_logo.png");   /* the photo mode's placeholder, the player's to replace */
+    ship_spirv_cache(dir);
     __android_log_print(ANDROID_LOG_INFO, "dod3", "data folder: %s", dir.c_str());
     return dir;
 }
