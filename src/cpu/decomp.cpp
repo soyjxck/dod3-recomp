@@ -83,6 +83,7 @@ Check& check_state()
 struct Stat {
     std::atomic<uint64_t> calls{0}, checked{0}, differ{0}, unsettled{0}, moved{0}, given_up{0}, shown{0};
     std::atomic<uint32_t> moved_at{0};
+    std::atomic<uint32_t> ret_regs{0};   /* the return registers that differed (kRegR3...), whatever ret= says */
     /* the first differing call, the first unsettled one, the first given up (s_first_lock) */
     char first[200] = "", first_unsettled[200] = "", first_up[80] = "";
     std::atomic<uint64_t> cyc[2]{}, n[2]{};
@@ -95,6 +96,30 @@ struct Stat {
 Stat s_stat[kMaxFns];
 unsigned char s_chosen[kMaxFns];
 int s_every = 1, s_rec_max = 1500, s_show = 12;
+/* The check compares every register a caller may take a result from -- r3, r4, f1 to f4 and v2 -- after every body,
+ * whatever its ret= says: a body that leaves out a register its original hands back differs there (00532328,
+ * GetGravityZ, ret=none: its f1 was the world's gravity, issue #60). DOD3_DECOMP_RETALL=0: only ret='s. */
+bool s_ret_all = true;
+enum : uint32_t { kRegR3 = 1, kRegR4 = 2, kRegF1 = 4, kRegF2 = 8, kRegF3 = 16, kRegF4 = 32, kRegV2 = 64 };
+uint32_t ret_regs_differ(const ppu_context& a, const ppu_context& b)
+{
+    uint32_t m = 0;
+    if ((uint32_t)a.gpr[3] != (uint32_t)b.gpr[3]) m |= kRegR3;
+    if ((uint32_t)a.gpr[4] != (uint32_t)b.gpr[4]) m |= kRegR4;
+    for (int r = 1; r <= 4; r++)
+        if (memcmp(&a.fpr[r], &b.fpr[r], 8)) m |= kRegF1 << (r - 1);
+    if (memcmp(&a.vr[2], &b.vr[2], 16)) m |= kRegV2;
+    return m;
+}
+const char* ret_regs_text(uint32_t m, char* out, size_t n)
+{
+    static const char* const names[] = { "r3", "r4", "f1", "f2", "f3", "f4", "v2" };
+    size_t p = 0;
+    out[0] = 0;
+    for (int i = 0; i < 7; i++)
+        if (m & (1u << i)) p += (size_t)snprintf(out + p, n > p ? n - p : 0, "%s%s", p ? "+" : "", names[i]);
+    return out;
+}
 uint64_t s_from_us, s_start_us;
 std::atomic<bool> s_started{false};
 std::mutex s_rec_lock;
@@ -226,7 +251,15 @@ void check(int index, ppu_context* ctx)
         uint32_t at = 0;
         const char* what = "memory";
         const bool mem = ovl_same_memory(k.s, k.o[0], k.o[1], sp, &at);
-        const bool same = mem && ovl_same_regs(f.ret, k.a, k.b, &what);
+        bool same = mem && ovl_same_regs(f.ret, k.a, k.b, &what);
+        char regs_txt[40];
+        if (same && s_ret_all) {
+            if (const uint32_t m = ret_regs_differ(k.a, k.b)) {
+                same = false;
+                s.ret_regs |= m;
+                what = ret_regs_text(m, regs_txt, sizeof regs_txt);
+            }
+        }
         if (!same && moved_at && tries < kTries) continue;
         s.checked++;
         if (same) break;
@@ -372,9 +405,14 @@ void report(int index)
         snprintf(up, sizeof up, ", %llu given up (last: %s %08X)", (unsigned long long)s.given_up.load(), s.last_why ? s.last_why : "?",
                  s.last_give_up);
     if (g_decomp_mode[index] == DECOMP_CHECK) {
-        fprintf(stderr, "[decomp] %08X %s: %.0f calls/s; %llu checked, %llu differ, %llu unsettled; memory moved under %llu%s\n", f.addr,
+        char rr[40] = "";
+        if (s.ret_regs) {
+            char t[32];
+            snprintf(rr, sizeof rr, "; return registers differ: %s", ret_regs_text(s.ret_regs, t, sizeof t));
+        }
+        fprintf(stderr, "[decomp] %08X %s: %.0f calls/s; %llu checked, %llu differ, %llu unsettled; memory moved under %llu%s%s\n", f.addr,
                 f.name, rate, (unsigned long long)s.checked.load(), (unsigned long long)s.differ.load(),
-                (unsigned long long)s.unsettled.load(), (unsigned long long)s.moved.load(), up);
+                (unsigned long long)s.unsettled.load(), (unsigned long long)s.moved.load(), up, rr);
     } else if (g_decomp_mode[index] == DECOMP_TIME && s.n[0] && s.n[1]) {
         const double l = (double)s.cyc[0] / (double)s.n[0], n = (double)s.cyc[1] / (double)s.n[1];
         fprintf(stderr, "[decomp] %08X %s: %.0f calls/s; lifted %.0f cycles a call, native %.0f (%.2fx), %.2f Mcycles/s saved\n", f.addr,
@@ -432,7 +470,7 @@ void write_table()
     summary(line, sizeof line);
     fprintf(f, "# %s\n", line);
     fprintf(f, "address\tname\tmode\tcalls\tcompared\tdiffering\tunsettled\tgiven_up\tmoved\tfirst_difference\tfirst_unsettled\t"
-               "first_given_up\tfirst_moved_at\n");
+               "first_given_up\tfirst_moved_at\tret_regs_differ\n");
     for (int i = 0; i < g_decomp_count && i < kMaxFns; i++) {
         const DecompFn& fn = g_decomp_fns[i];
         if (!fn.native) continue;
@@ -445,10 +483,12 @@ void write_table()
             memcpy(up, s.first_up, sizeof up);
         }
         if (s.moved_at) snprintf(at, sizeof at, "%08X", s.moved_at.load());
-        fprintf(f, "%08X\t%s\t%s\t%llu\t%llu\t%llu\t%llu\t%llu\t%llu\t%s\t%s\t%s\t%s\n", fn.addr, fn.name, mode_name(g_decomp_mode[i]),
+        char rr[32];
+        ret_regs_text(s.ret_regs, rr, sizeof rr);
+        fprintf(f, "%08X\t%s\t%s\t%llu\t%llu\t%llu\t%llu\t%llu\t%llu\t%s\t%s\t%s\t%s\t%s\n", fn.addr, fn.name, mode_name(g_decomp_mode[i]),
                 (unsigned long long)s.calls.load(), (unsigned long long)s.checked.load(), (unsigned long long)s.differ.load(),
                 (unsigned long long)s.unsettled.load(), (unsigned long long)s.given_up.load(), (unsigned long long)s.moved.load(), first,
-                uns, up, at);
+                uns, up, at, rr);
     }
     /* the memory other threads change most while a call is checked: the 40 blocks that moved most often */
     std::vector<std::pair<uint64_t, uint32_t>> top;
@@ -539,6 +579,7 @@ void dod3_decomp_init()
     s_start_us = dod3_now_us();
     if (const char* e = getenv("DOD3_DECOMP_EVERY")) s_every = atoi(e) > 0 ? atoi(e) : 1;
     if (const char* e = getenv("DOD3_DECOMP_SHOW")) s_show = atoi(e) >= 0 ? atoi(e) : 12;
+    if (const char* e = getenv("DOD3_DECOMP_RETALL")) s_ret_all = *e != '0';
     if (const char* e = getenv("DOD3_DECOMP_FROM")) s_from_us = (uint64_t)atoi(e) * 1000000ull;
     if (const char* e = getenv("DOD3_DECOMP_REC_MAX")) s_rec_max = atoi(e);
     if (const char* e = getenv("DOD3_DECOMP_REC")) s_rec = fopen(e, "wb");
