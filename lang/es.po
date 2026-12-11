@@ -901,6 +901,54 @@ msgstr "Mantén esta aplicación en pantalla hasta que termine la instalación: 
 msgid "Uninstalling the app deletes the installed game, unless you choose to keep the app's data when Android asks."
 msgstr "Desinstalar la aplicación borra el juego instalado, salvo que elijas conservar los datos de la aplicación cuando Android lo pregunte."
 
+#: src/os/android/touchpad/touchpad.c
+msgid "TOUCH CONTROLS"
+msgstr "CONTROLES TÁCTILES"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "On-Screen Controls"
+msgstr "Controles en pantalla"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Show virtual gamepad overlay during gameplay."
+msgstr "Mostrar el mando virtual durante el juego."
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Touch Camera"
+msgstr "Cámara táctil"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Swipe the right half of the screen to move the camera."
+msgstr "Desliza la mitad derecha de la pantalla para mover la cámara."
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Right Analog Stick"
+msgstr "Stick analógico derecho"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Show a dedicated right stick on screen."
+msgstr "Mostrar un stick derecho dedicado en pantalla."
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Button Scale"
+msgstr "Tamaño de los botones"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Size of on-screen buttons and sticks."
+msgstr "Tamaño de los botones y sticks en pantalla."
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Button Opacity"
+msgstr "Opacidad de los botones"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Transparency of the virtual gamepad."
+msgstr "Transparencia del mando virtual."
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Reset Touch Layout"
+msgstr "Restablecer diseño táctil"
+
 #: src/os/console/setup_console.cpp
 msgid "USB drive {1}"
 msgstr "Unidad USB {1}"

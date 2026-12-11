@@ -1,6 +1,7 @@
 #include "os/android/touchpad/touchpad_bridge.h"
 
 #include "imgui.h"
+#include "lang.h"
 #include "ui/look.h"
 
 #include <atomic>
@@ -28,6 +29,8 @@ ImFont* pick_font(const dod3setup::look::Kit* k, int font_id)
 }  // namespace
 
 extern "C" {
+
+const char* tp_tr(const char* en) { return dod3::tr(en ? en : ""); }
 
 const char* tp_bridge_cfg_path(void)
 {
