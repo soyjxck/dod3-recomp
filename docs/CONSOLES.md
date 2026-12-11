@@ -57,6 +57,7 @@ toolchain file sets it) and in the sources by `PS3RECOMP_HOST_CONSOLE`:
   | `game/disc/`, `elf/EBOOT_101.ELF` | the installed game, as the setup lays it out on a computer |
   | `dod3.default.ini` | the settings the title comes with (`dod3.ini` is made from it) |
   | `shaders/override/` | the port's own post-processing shader |
+  | `photomode_logo.default.png` | the photo mode's placeholder logo, used while the data folder has no `photomode_logo.png` of the player's |
   | `shaders/guest/` | a list of the game's pipelines, if there is one (below) |
 
   | In the data folder | |
@@ -223,6 +224,7 @@ folder (2048).
 | `PPSA93100/eboot.bin` | the title, 422 MB (the lifted code is most of it) |
 | `PPSA93100/sce_sys/`, `sce_module/` | its name, icon and C library |
 | `PPSA93100/dod3.default.ini`, `shaders/override/` | the starting settings and the port's shader |
+| `PPSA93100/photomode_logo.default.png` | the photo mode's placeholder logo |
 | `PPSA93100/README.txt` | how to put it on the console and update it |
 | `PPSA93100.elf` | the linked program before conversion, for a crash's addresses |
 

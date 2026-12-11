@@ -168,7 +168,8 @@ What you need besides:
    Security ("Open Anyway"). On macOS 13 and 14: Control-click the app,
    choose Open, then Open again.
 3. The setup opens as on Windows. The game's files go into
-   `~/Library/Application Support/Drakengard 3 Recompiled`.
+   `~/Library/Application Support/Drakengard 3 Recompiled`. From 0.8.1 the
+   launcher offers a newer release too, and replaces the app in place.
 
 ### Linux and Steam Deck (experimental)
 
@@ -179,13 +180,14 @@ What you need besides:
    `./dod3 --install <files...>` in a terminal does the same.
 3. On a Steam Deck: install from Desktop Mode, then add `dod3` to Steam as a
    non-Steam game to play it in Game Mode. `dod3.log` beside it says what
-   happened if it does not start.
+   happened if it does not start. From 0.8.1 the launcher offers a newer
+   release too.
 
 ### Android (experimental)
 
-So far the Android version has run in the Android Emulator only, never on a
-real phone or tablet. The game needs a controller: it has no touch controls
-yet.
+So far the Android version has been tested in the Android Emulator, and its
+on-screen controls on one phone. A controller plays it, or the on-screen
+controls ([docs/ANDROID.md](docs/ANDROID.md#on-screen-controls)).
 
 1. Install the `.apk` on the device (Android asks once to allow apps from
    your browser or Files app).
@@ -339,17 +341,19 @@ console builds (the PlayStation 5 title), which are work in progress.
 | Windows, Vulkan | Experimental (`RSX_BACKEND = vulkan`) |
 | Linux, Vulkan | Experimental. Tested on a Steam Deck (SteamOS, Desktop Mode): the chapter 1 battle at about 114 fps uncapped (about 72 without the native bodies); Gaming Mode not yet tried |
 | macOS 13+, Apple silicon, Metal | Playable. 60 fps at 1080p in battle on an M1 Pro |
-| Android, arm64, Vulkan | Experimental. Run in the Android Emulator only (on an M1 Pro: about 24 fps in the prologue's battle), never on a real phone or tablet. A controller is needed |
+| Android, arm64, Vulkan | Experimental. Run in the Android Emulator (on an M1 Pro: about 24 fps in the prologue's battle); the on-screen controls also on one phone. A controller or the on-screen controls |
 | PlayStation 5 (homebrew), Vulkan | Experimental. Run on a console with firmware 13.60: about 60 fps at 1080p, fewer at 4K, where the console's graphics chip is the limit |
 | Game version | The 1.01 update (required) |
 | DLC | All 20 packs, including the Japanese voice pack |
 
 What the port adds over the original: any internal resolution (supersampling
 included), windowed, borderless or full-screen display, wider screens (16:10,
-21:9, 32:9), a frame-rate cap of your choice (60 and 120 tested) or one that
-follows the scene, with the frames shown at even intervals, FXAA or MSAA,
-upscaling (DLSS, FSR, XeSS, the renderer's own, FSR 1.0) and FSR frame
-generation (Windows, Direct3D 12), ReShade with the scene's depth for its
+21:9, 32:9), a frame-rate cap anywhere from 30 to 360 (60 and 120 tested
+most) or one that follows the scene, with the frames shown at even
+intervals, a Quality Preset and settings below the original for weaker
+machines, FXAA or MSAA, upscaling (DLSS, FSR, XeSS, the renderer's own, FSR
+1.0) and frame generation by FSR, or by DLSS with NVIDIA Reflex on a GeForce
+RTX 40 or 50 (Windows, Direct3D 12), ReShade with the scene's depth for its
 effects (Windows; on Direct3D 12 the game gives ReShade the depth by itself),
 anisotropic filtering, a wider field of view, sharper shadows, a longer draw
 distance for scenery and for trees, HDR (Windows and macOS: the light the
@@ -359,17 +363,16 @@ the screen each on or off, skipping the intro logos and movie, pausing or
 muting when the window is in the background, keyboard and mouse,
 third-party pads through the community's mapping list,
 quitting to the desktop from the title menu and in play, trophies (their list in the
-launcher and, on Windows and macOS, a pop-up as you earn one), cheats, the
-button prompts of the pad you hold, and a frame-rate read-out (Windows and
-macOS) --
+launcher and a pop-up as you earn one), cheats, the button prompts of the
+pad you hold, and a frame-rate read-out --
 set in the launcher, or in a Graphics
 and a System Settings page added to the game's own Settings menu (HDR and
 the blood on the screen join its Visual Settings). F5 is a free camera, in play and
-in cutscenes, and F6 a photo mode (Select, then Triangle, on a controller). The
-launcher also installs your
+in cutscenes, and F6 a photo mode, on every platform (on a controller, Photo
+Mode on the Select menu). The launcher also installs your
 DLC and mods (the Spanish translation, with the added pages in Spanish,
 the DLC Undub, and any other mod package for the US release), and on
-Windows and macOS updates the port from its releases. The setup checks that a copy
+Windows, macOS and Linux updates the port from its releases. The setup checks that a copy
 of the game is whole before it installs it, and it also has pages that work
 with a controller or a touch screen alone, which find your files in an
 `install` folder (on Android and the PlayStation 5 they are the setup). The
@@ -377,7 +380,9 @@ launcher and the setup are in English, Russian, Spanish and French. Started
 by RecompLauncher, the game's trophies count as its Recomp Achievements.
 
 Known issues: the game has been tested on few machines; the Android version
-has only run in the Android Emulator; at 16:10, 21:9 and 32:9 some of the
+has run in the Android Emulator (and its touch controls on one phone); the
+PlayStation 5's in-game layer and photo mode have not been tried on a
+console yet; at 16:10, 21:9 and 32:9 some of the
 HUD is still out of place; nothing has been tested above 120 fps; the
 vendors' upscalers and frame generation need Direct3D 12 (macOS has
 MetalFX's). Each release's notes list the rest.

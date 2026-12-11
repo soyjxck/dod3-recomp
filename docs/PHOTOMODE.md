@@ -86,11 +86,18 @@ On Linux the window hides the system's pointer, so the panel draws its own.
   the area's own grade to keep, exposure, contrast, shadows, saturation,
   temperature, tint), and motion blur.
 - **Logo**: a picture over the image, placed by nine presets or by hand
-  (position, size, angle, opacity). The game comes with a placeholder,
-  `photomode_logo.png` beside dod3.ini, that says "YOUR LOGO HERE": replace
-  that file with your own PNG (keep the name; an update leaves it alone), or
-  name another file in dod3.ini: `DOD3_PHOTOMODE_LOGO = mylogo.png` (or a
-  full path).
+  (position, size, angle, opacity). The game comes with a placeholder that
+  says "YOUR LOGO HERE". Put your own PNG beside dod3.ini as
+  `photomode_logo.png` (on Windows and Linux the placeholder is already
+  there under that name: replace it; an update leaves it alone), or name
+  another file in dod3.ini: `DOD3_PHOTOMODE_LOGO = mylogo.png` (or a full
+  path). With no `photomode_logo.png` beside dod3.ini the placeholder comes
+  from the release itself: the app's Resources on a Mac, the release's
+  folder on Linux when your data is in `~/.local/share`, and
+  `photomode_logo.default.png` in the title's folder on a console (so that
+  a new version copied over the folder never replaces your own logo). On
+  Android the placeholder is copied beside dod3.ini, in the app's storage,
+  at the first start.
 
 Nothing is saved: each time the photo mode starts, it starts from the
 game's own look.

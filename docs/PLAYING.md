@@ -147,16 +147,18 @@ these pages are the setup (below).
 
 ## Android (experimental)
 
-The Android version has only run in the Android Emulator so far, never on a
-real phone or tablet. Reports are welcome (with dod3.log, below).
+The Android version has been tested in the Android Emulator, and its
+on-screen controls on one phone. Reports are welcome (with dod3.log, below).
 
 What you need:
 
 - Android 12 or newer on a 64-bit Arm (arm64) device with Vulkan 1.3. On a
   device whose Vulkan the game cannot use, it says so in a message and
   closes.
-- A controller. The game has no touch controls yet; the setup and the
-  launcher work by touch too.
+- A controller, or none: the game draws on-screen controls of its own, with
+  a drawer for pausing and a Controls page in the launcher
+  ([ANDROID.md](ANDROID.md#on-screen-controls)). The setup and the launcher
+  work by touch too.
 - Your files, as for a computer (What you need, above).
 - Room for both your copy of the files and the installed game at once: the
   game is installed into the app's own storage, about 16 GB besides the
@@ -960,13 +962,19 @@ folder.
 
 - Tested on few machines so far (Windows: i9-13900K with an RTX 4090;
   macOS: M1 Pro; Linux: a Steam Deck, in Desktop Mode; Android: the Android
-  Emulator only, never a real phone or tablet; PlayStation 5: one console,
+  Emulator, its on-screen controls on one phone; PlayStation 5: one console,
   firmware 13.60). Reports from other hardware are welcome.
 - The vendors' upscalers (DLSS, FSR, XeSS) and frame generation are
   Direct3D 12's; macOS has Apple's MetalFX upscaling. The photo mode,
   trophy pop-ups, the performance overlay and the game's own messages (a
   disc read error, say) work on every platform.
-- Android has no touch controls in the game yet: a controller is needed.
+- Android, on-screen controls only: the game's button prompts show keyboard
+  keys ("Space", "E") instead of PlayStation buttons, the drawer and its
+  Controls page are in English only, and in the photo mode its panel
+  covers the right-hand buttons (they still work; Triangle hides the panel).
+- PlayStation 5: the in-game layer (trophy pop-ups, the frame-rate
+  read-out) and the photo mode have not been tried on a console yet;
+  `DOD3_VULKAN_LAYER = 0` in dod3.ini leaves the layer out.
 - DLSS at Native quality: shadows flickering was reported (issue #51) and
   has not been seen here yet. If you see it, say on the issue where, with
   your settings and dod3.log.

@@ -186,7 +186,10 @@ emulator's guest then has Vulkan 1.3 with BC textures. Its data partition
   picked, update 1.01 installed from a picked folder, the picked file deleted
   on Done, the game started. Not on a phone, not from an SD card, not a whole
   game from an `.iso`.
-- Touch controls: the on-screen pad has run on one phone only (Snapdragon 8
-  Elite, Adreno 830, Android 16); the emulator and other GPUs are untested.
+- Touch controls: the on-screen pad has run on one phone (Snapdragon 8
+  Elite, Adreno 830, Android 16) and in the emulator (0.8.1: L2 and R2, the
+  drawer, Edit Layout, and the photo mode worked by the pad alone); other
+  GPUs are untested. In the photo mode its panel covers the right-hand
+  buttons, which still work where they are (Triangle hides the panel).
 - The release APK (0.7.3) has not been run on a real phone or tablet
   either.
