@@ -1,11 +1,18 @@
 /* The photo mode's panel, its framing guides and the player's logo, drawn by
- * the in-game layer on Windows (Direct3D 12 or Vulkan) and macOS (ui/photomode_ui.h, ui/overlay.cpp). */
+ * the in-game layer on every platform (ui/photomode_ui.h, ui/overlay.cpp).
+ *
+ * The pad works the panel while it shows, as ImGui's gamepad navigation: the
+ * D-pad moves, Cross chooses (on a slider: Cross, then left and right, then
+ * Cross or Circle), Circle goes back, L1 and R1 change the tab. The sticks,
+ * L2, R2 and Square stay the camera's, Triangle hides the panel
+ * (src/input/freecam.cpp keeps the panel's buttons from the camera and the
+ * game). */
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
 #include "ui/photomode_ui.h"
 
-#if defined(_WIN32) || defined(__APPLE__)
+#ifdef DOD3_PHOTOMODE_PANEL
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -20,10 +27,16 @@
 
 #ifdef _WIN32
 #include <windows.h>
-#else
+#elif defined(__APPLE__)
 #include "rsx_metal_backend.h"   /* rsx_metal_backend_cursor */
 #include <strings.h>                /* strcasecmp */
+#else
+#include <strings.h>                /* strcasecmp */
+/* ps3recomp/libs/video/rsx_vulkan_engine.h: the SDL window's free cursor
+ * (Linux, Android); none on a console */
+extern "C" int rsx_vulkan_engine_cursor(float* x, float* y, unsigned* buttons);
 #endif
+#include <cstring>
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -52,6 +65,17 @@ bool g_prev_interactive = false;
 bool g_rmb_dragging = false;
 bool g_prev_rmb = false;
 float g_rmb_last_x = 0.0f, g_rmb_last_y = 0.0f;
+
+/* The pad on the panel (begin_frame, then the panel's draw; the layer's thread) */
+constexpr uint16_t kPadUp = 0x0010, kPadRight = 0x0020, kPadDown = 0x0040, kPadLeft = 0x0080, kPadL1 = 0x0400,
+                   kPadR1 = 0x0800, kPadCircle = 0x2000, kPadCross = 0x4000;   /* freecam.cpp's masks */
+uint16_t g_pad_prev = 0;
+bool g_pad_focus = false;      /* a pad press: the panel takes the focus, for ImGui's navigation */
+bool g_panel_focused = false;  /* the panel (or a pop-up of it) had the focus at the last draw */
+std::vector<const char*> g_tabs;   /* the tabs, in order, as the last draw had them */
+const char* g_tab_now = nullptr;   /* the one shown */
+const char* g_tab_want = nullptr;  /* L1 or R1: the one to show at the next draw */
+bool g_draw_cursor = false;        /* ImGui draws the cursor: the window hides its own (Linux) */
 
 /* Photomode Logo texture (lazy-loaded on first use) */
 ImTextureData* g_logo_tex = nullptr;
@@ -172,6 +196,17 @@ ImGuiTabItemFlags tab_flags(const char* name)
 #endif
 }
 
+/* BeginTabItem, with the tab L1 or R1 asked for, and the tabs counted for them. */
+bool tab_item(const char* name)
+{
+    g_tabs.push_back(name);
+    ImGuiTabItemFlags f = tab_flags(name);
+    if (g_tab_want && !strcmp(g_tab_want, name)) f |= ImGuiTabItemFlags_SetSelected;
+    if (!ImGui::BeginTabItem(name, nullptr, f)) return false;
+    g_tab_now = name;
+    return true;
+}
+
 void draw_photomode_controls(const Fonts& fonts, float s)
 {
     auto px = [s](float v) { return v * s; };
@@ -185,9 +220,20 @@ void draw_photomode_controls(const Fonts& fonts, float s)
 
     ImGui::PushFont(fonts.regular, px(11.5f));
     ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.68f, 0.66f, 0.72f, 1.0f));
-    ImGui::TextWrapped("Move: WASD, E/Q   Look: Mouse (RMB drag)");
-    ImGui::TextWrapped("Speed: Shift/Ctrl/Wheel   Roll: Z/X   FOV: -/=");
-    ImGui::TextWrapped("F6 Exit  \xC2\xB7  Tab Panel  \xC2\xB7  F8 Freeze  \xC2\xB7  F5 Free Cam  \xC2\xB7  R Reset");
+#if defined(PS3RECOMP_HOST_CONSOLE) || defined(__ANDROID__)
+    const bool pad_first = true;   /* no keyboard here */
+#else
+    const bool pad_first = false;
+#endif
+    if (pad_first) {
+        ImGui::TextWrapped("Panel: D-Pad, Cross, Circle   Tabs: L1/R1");
+        ImGui::TextWrapped("Move: Left Stick   Look: Right Stick   Up/Down: R2/L2");
+        ImGui::TextWrapped("Select+Triangle Exit  \xC2\xB7  Triangle Panel  \xC2\xB7  Square Freeze");
+    } else {
+        ImGui::TextWrapped("Move: WASD, E/Q   Look: Mouse (RMB drag)");
+        ImGui::TextWrapped("Speed: Shift/Ctrl/Wheel   Roll: Z/X   FOV: -/=");
+        ImGui::TextWrapped("F6 Exit  \xC2\xB7  Tab Panel  \xC2\xB7  F8 Freeze  \xC2\xB7  F5 Free Cam  \xC2\xB7  R Reset");
+    }
     ImGui::PopStyleColor();
 
     if (ImGui::CollapsingHeader("All Controls (KB/M & Pad)")) {
@@ -213,11 +259,14 @@ void draw_photomode_controls(const Fonts& fonts, float s)
             { "Toggle Photomode", "Select, then Triangle *" },
             { "Toggle Free Cam", "Select, then Start *" },
             { "Toggle Panel", "Triangle" },
+            { "Panel: Move / Choose / Back", "D-Pad / Cross / Circle" },
+            { "Panel: Previous / Next Tab", "L1 / R1" },
             { "Freeze World", "Square" },
-            { "Reset Camera", "Circle" },
             { "Move", "Left Stick" },
             { "Look Around", "Right Stick" },
             { "Up / Down", "R2 / L2" },
+            { "Panel hidden:", "" },
+            { "Reset Camera", "Circle" },
             { "Faster / Slower", "R1 / L1" },
             { "Roll Left / Right", "D-Pad Left / Right" },
             { "Zoom FOV", "D-Pad Up / Down" },
@@ -247,7 +296,11 @@ void draw_photomode_controls(const Fonts& fonts, float s)
         draw_table("Keyboard & Mouse", "##PhotoControlsKBM", kKbmRows, (int)(sizeof(kKbmRows) / sizeof(kKbmRows[0])));
         ImGui::Spacing();
         draw_table("Controller", "##PhotoControlsPad", kPadRows, (int)(sizeof(kPadRows) / sizeof(kPadRows[0])));
+#if defined(PS3RECOMP_HOST_CONSOLE) || defined(__ANDROID__)
+        ImGui::TextWrapped("* DOD3_FREECAM_PAD = 0 in dod3.ini turns these off");
+#else
         ImGui::TextWrapped("* with DOD3_FREECAM_PAD = 1 in dod3.ini");
+#endif
         ImGui::PopStyleVar();
     }
     ImGui::PopFont();
@@ -296,7 +349,14 @@ void draw_photomode_panel(const Fonts& fonts, float W, float H, const Dod3Photom
     const ImGuiWindowFlags wf = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
                                 ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize;
 
-    if (ImGui::Begin("##PhotomodePanel", nullptr, wf)) {
+    if (g_pad_focus) {
+        if (!g_panel_focused) ImGui::SetNextWindowFocus();   /* ImGui navigates the focused window */
+        g_pad_focus = false;
+    }
+    const bool shown = ImGui::Begin("##PhotomodePanel", nullptr, wf);
+    g_panel_focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) ||
+                      ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
+    if (shown) {
         Dod3PoseState pose{};
         dod3_photomode_get_pose_state(&pose);
         if (pose.catalog_generation != g_pose_catalog.generation) {
@@ -400,9 +460,10 @@ void draw_photomode_panel(const Fonts& fonts, float W, float H, const Dod3Photom
         ImGui::Spacing();
         bool pfx_dirty = false;
 
+        g_tabs.clear();
         if (ImGui::BeginTabBar("##PhotoTabs")) {
             /* ---- Camera & Framing --------------------------------------- */
-            if (ImGui::BeginTabItem("Camera", nullptr, tab_flags("Camera"))) {
+            if (tab_item("Camera")) {
                 float fov = fc.fov;
                 float roll = fc.roll;
                 float spd = fc.speed;
@@ -450,7 +511,7 @@ void draw_photomode_panel(const Fonts& fonts, float W, float H, const Dod3Photom
             }
 
             /* ---- Pose (Character Animation) ----------------------------- */
-            if (ImGui::BeginTabItem("Pose", nullptr, tab_flags("Pose"))) {
+            if (tab_item("Pose")) {
                 if (!pose.supported) {
                     ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.93f, 0.69f, 0.31f, 1.0f));
                     ImGui::TextWrapped("Pose controls require EBOOT 1.01.");
@@ -595,7 +656,7 @@ void draw_photomode_panel(const Fonts& fonts, float W, float H, const Dod3Photom
             }
 
             /* ---- Face (Facial Expressions) ------------------------------ */
-            if (ImGui::BeginTabItem("Face", nullptr, tab_flags("Face"))) {
+            if (tab_item("Face")) {
                 if (!face.supported) {
                     ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.93f, 0.69f, 0.31f, 1.0f));
                     ImGui::TextWrapped("Face controls require EBOOT 1.01.");
@@ -744,7 +805,7 @@ void draw_photomode_panel(const Fonts& fonts, float W, float H, const Dod3Photom
             }
 
             /* ---- Depth of Field ----------------------------------------- */
-            if (ImGui::BeginTabItem("DOF", nullptr, tab_flags("DOF"))) {
+            if (tab_item("DOF")) {
                 ImGui::BeginDisabled(!pm.postfx_supported);
                 const int old_mode = pfx.dof_mode;
                 ImGui::SetNextItemWidth(-px(95));
@@ -826,7 +887,7 @@ void draw_photomode_panel(const Fonts& fonts, float W, float H, const Dod3Photom
             }
 
             /* ---- Bloom -------------------------------------------------- */
-            if (ImGui::BeginTabItem("Bloom", nullptr, tab_flags("Bloom"))) {
+            if (tab_item("Bloom")) {
                 ImGui::BeginDisabled(!pm.postfx_supported);
                 const int old_mode = pfx.bloom_mode;
                 ImGui::SetNextItemWidth(-px(95));
@@ -870,7 +931,7 @@ void draw_photomode_panel(const Fonts& fonts, float W, float H, const Dod3Photom
             }
 
             /* ---- Color & Tone ------------------------------------------- */
-            if (ImGui::BeginTabItem("Color", nullptr, tab_flags("Color"))) {
+            if (tab_item("Color")) {
                 ImGui::BeginDisabled(!pm.postfx_supported);
                 if (ImGui::Checkbox("Override Color Grading", &pfx.color_override)) {
                     pfx.active_preset = -1;
@@ -950,7 +1011,7 @@ void draw_photomode_panel(const Fonts& fonts, float W, float H, const Dod3Photom
             }
 
             /* ---- Logo --------------------------------------------------- */
-            if (ImGui::BeginTabItem("Logo", nullptr, tab_flags("Logo"))) {
+            if (tab_item("Logo")) {
                 ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.68f, 0.68f, 0.72f, 1.0f));
                 if (!logo_ready()) {
                     ImGui::TextWrapped("No logo found. Put a PNG named photomode_logo.png beside dod3.ini, "
@@ -1054,6 +1115,7 @@ void draw_photomode_panel(const Fonts& fonts, float W, float H, const Dod3Photom
             }
 
             ImGui::EndTabBar();
+            g_tab_want = nullptr;
         }
 
         draw_photomode_controls(fonts, s);
@@ -1089,7 +1151,9 @@ void dod3_photomode_ui_idle(ImGuiContext* ctx)
     if (ctx && g_prev_interactive) {
         ImGui::SetCurrentContext(ctx);
         ImGuiIO& io = ImGui::GetIO();
-        io.ConfigFlags |= ImGuiConfigFlags_NoMouse;
+        io.ConfigFlags |= ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoKeyboard;   /* the pad's keys go too */
+        io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
+        io.MouseDrawCursor = false;
         io.AddMouseButtonEvent(0, false);
         io.AddMouseButtonEvent(1, false);
         io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
@@ -1097,12 +1161,15 @@ void dod3_photomode_ui_idle(ImGuiContext* ctx)
     g_prev_interactive = false;
     g_rmb_dragging = false;
     g_prev_rmb = false;
+    g_pad_prev = 0;
+    g_draw_cursor = false;
 }
 
 namespace {
 /* The cursor over the frame, in its pixels, and the left and right buttons;
- * false while the game's window is not the one in front (on the Mac, also
- * while the cursor is not over it: rsx_metal_backend_cursor). */
+ * false while the game's window is not the one in front (on the Mac and
+ * Linux, also while the cursor is not over it: rsx_metal_backend_cursor,
+ * rsx_vulkan_engine_cursor; always on a console, which has no mouse). */
 bool panel_mouse(const rsx_overlay_frame* f, float* mx, float* my, bool* lmb, bool* rmb)
 {
 #ifdef _WIN32
@@ -1126,7 +1193,12 @@ bool panel_mouse(const rsx_overlay_frame* f, float* mx, float* my, bool* lmb, bo
 #else
     float x = 0.0f, y = 0.0f;
     unsigned b = 0;
+#ifdef __APPLE__
     if (!rsx_metal_backend_cursor(&x, &y, &b)) return false;
+#else
+    if (!rsx_vulkan_engine_cursor(&x, &y, &b)) return false;
+    g_draw_cursor = true;   /* the window hides its own while it has the focus */
+#endif
     *mx = x * (float)f->width;
     *my = y * (float)f->height;
     *lmb = (b & 1u) != 0;
@@ -1134,12 +1206,44 @@ bool panel_mouse(const rsx_overlay_frame* f, float* mx, float* my, bool* lmb, bo
     return true;
 #endif
 }
+
+/* The pad to ImGui's navigation while the panel shows (on: false lets every
+ * button go), and L1 or R1 to the tab before or after. */
+void panel_pad(ImGuiIO& io, bool on)
+{
+    static const struct {
+        uint16_t bit;
+        ImGuiKey key;
+    } kMap[] = {
+        { kPadUp, ImGuiKey_GamepadDpadUp },       { kPadDown, ImGuiKey_GamepadDpadDown },
+        { kPadLeft, ImGuiKey_GamepadDpadLeft },   { kPadRight, ImGuiKey_GamepadDpadRight },
+        { kPadCross, ImGuiKey_GamepadFaceDown },  { kPadCircle, ImGuiKey_GamepadFaceRight },
+    };
+    const uint16_t b = on ? dod3_freecam_pad_buttons() : 0;
+    const uint16_t changed = b ^ g_pad_prev, pressed = b & ~g_pad_prev;
+    g_pad_prev = b;
+    for (const auto& m : kMap)
+        if (changed & m.bit) io.AddKeyEvent(m.key, (b & m.bit) != 0);
+    if (pressed & (kPadUp | kPadDown | kPadLeft | kPadRight | kPadCross | kPadCircle | kPadL1 | kPadR1))
+        g_pad_focus = true;
+    if ((pressed & (kPadL1 | kPadR1)) && !g_tabs.empty()) {
+        const int n = (int)g_tabs.size();
+        int i = 0;
+        while (i < n && !(g_tab_now && !strcmp(g_tabs[i], g_tab_now))) i++;
+        if (i == n) i = 0;
+        g_tab_want = g_tabs[(i + ((pressed & kPadR1) ? 1 : n - 1)) % n];
+    }
+}
 }  // namespace
 
 void dod3_photomode_ui_begin_frame(const rsx_overlay_frame* f, ImGuiIO& io)
 {
+    g_draw_cursor = false;
     if (g_show_panel) {
-        io.ConfigFlags &= ~ImGuiConfigFlags_NoMouse;
+        io.ConfigFlags &= ~(ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoKeyboard);   /* the pad's keys too */
+        io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
+        io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
+        panel_pad(io, true);
         float mx = 0.0f, my = 0.0f;
         bool lmb = false, rmb = false;
         if (panel_mouse(f, &mx, &my, &lmb, &rmb)) {
@@ -1169,15 +1273,19 @@ void dod3_photomode_ui_begin_frame(const rsx_overlay_frame* f, ImGuiIO& io)
             g_prev_rmb = false;
         }
     } else {
-        io.ConfigFlags |= ImGuiConfigFlags_NoMouse;
         if (g_prev_interactive) {
+            panel_pad(io, false);
             io.AddMouseButtonEvent(0, false);
             io.AddMouseButtonEvent(1, false);
             io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
         }
+        io.ConfigFlags |= ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoKeyboard;
+        io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
         g_rmb_dragging = false;
         g_prev_rmb = false;
+        g_pad_prev = 0;
     }
+    io.MouseDrawCursor = g_draw_cursor;
     g_prev_interactive = g_show_panel;
 }
 

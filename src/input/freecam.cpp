@@ -49,7 +49,8 @@
  * freezes, Circle goes back to the start. With DOD3_FREECAM_PAD=1 the pad
  * also switches the free camera on and off: hold Select, then press Start.
  * Every button is the game's in play, so the shortcut is off unless asked
- * for, and Select is held back from the game for a moment (200 ms) to see
+ * for (on by default on the consoles and Android, which have no F5), and
+ * Select is held back from the game for a moment (200 ms) to see
  * whether Start follows; a Select let go sooner is handed to the game after
  * all, a held one as soon as the moment is over.
  *
@@ -110,7 +111,18 @@ constexpr int kPadLastNeutral = 19;   /* the sensors after it are left as they a
 /* The two digital words as one: DIGITAL1 low, DIGITAL2 high (the PAD_FILE masks). */
 constexpr uint16_t kSelect = 0x0001, kStart = 0x0008, kUp = 0x0010, kRight = 0x0020, kDown = 0x0040, kLeft = 0x0080,
                    kL2 = 0x0100, kR2 = 0x0200, kL1 = 0x0400, kR1 = 0x0800, kTriangle = 0x1000, kCircle = 0x2000,
-                   kSquare = 0x8000;
+                   kCross = 0x4000, kSquare = 0x8000;
+/* The photo mode's panel, while it shows: the D-pad moves, Cross chooses,
+ * Circle goes back, L1 and R1 change the tab (src/ui/photomode_ui.cpp). The
+ * camera and the game do without them. */
+constexpr uint16_t kPanelPad = kUp | kDown | kLeft | kRight | kCross | kCircle | kL1 | kR1;
+/* Where there is no keyboard to press F5 or F6 the pad's shortcut is on
+ * unless DOD3_FREECAM_PAD=0 says otherwise. */
+#if defined(PS3RECOMP_HOST_CONSOLE) || defined(__ANDROID__)
+constexpr bool kPadShortcutDefault = true;
+#else
+constexpr bool kPadShortcutDefault = false;
+#endif
 constexpr int kStickCentre = 128;
 
 /* GWorld -> PersistentLevel (+0x50) -> Actors.Data (+0x3C) -> Actors[0], the
@@ -842,10 +854,13 @@ void tick(uint64_t now, uint64_t last_view, int gameplay, const Dod3FreeCamPov* 
     apply_ui(&drag_dx, &drag_dy);
     apply_cursor();
     if (!s_player_control.load()) {   /* with Player Control the keys and the pad are the game's */
-        if (edge(kFreeze, focused) || (pressed & kSquare)) freeze(!s_frozen.load());
-        if (edge(kReset, focused) || (pressed & kCircle)) reset_view();
-        look(dt, focused, buttons, drag_dx, drag_dy);
-        move(dt, focused, buttons);
+        /* the panel's buttons are the panel's while it shows */
+        const uint16_t keep = s_photo.load() && dod3_photomode_panel_shown() ? (uint16_t)~kPanelPad : 0xFFFF;
+        const uint16_t cam = buttons & keep, cam_pressed = pressed & keep;
+        if (edge(kFreeze, focused) || (cam_pressed & kSquare)) freeze(!s_frozen.load());
+        if (edge(kReset, focused) || (cam_pressed & kCircle)) reset_view();
+        look(dt, focused, cam, drag_dx, drag_dy);
+        move(dt, focused, cam);
     } else {   /* only the panel's drag turns the camera */
         int dx = 0, dy = 0;
         dod3_camera_take_mouse(&dx, &dy);   /* the mouse's own motion is nobody's: dropped */
@@ -925,7 +940,7 @@ void dod3_freecam_install()
     s_enabled = flag("DOD3_FREECAM", true);
     s_core = s_enabled || dod3_photomode_enabled();   /* the photo mode flies this camera too */
     if (!s_core) return;
-    s_pad_shortcut = flag("DOD3_FREECAM_PAD", false);
+    s_pad_shortcut = flag("DOD3_FREECAM_PAD", kPadShortcutDefault);
     s_mouse_look = flag("DOD3_FREECAM_MOUSE", true);
     s_cutscenes = flag("DOD3_FREECAM_CUTSCENES", true);
     s_world_up = flag("DOD3_FREECAM_WORLD_UP", false);
@@ -980,7 +995,10 @@ void dod3_freecam_pad_hle(ppu_context* ctx)
         if (hit == 1) s_pad_toggle.store(now);
         if (hit == 2) s_pad_photo_toggle.store(now);
     }
-    if (s_photo.load()) hide |= kTriangle;   /* the photo mode's panel button, never the game's */
+    if (s_photo.load()) {
+        hide |= kTriangle;   /* the photo mode's panel button, never the game's */
+        if (dod3_photomode_panel_shown()) hide |= kPanelPad;   /* the panel's, with Player Control too */
+    }
     if (flying && dod3_freecam_has_input()) {
         /* nothing held and both sticks centred: no walk, no attack, no camera
          * turn, from a pad or from the keys */
@@ -993,8 +1011,13 @@ void dod3_freecam_pad_hle(ppu_context* ctx)
         const uint16_t out = (uint16_t)((buttons & ~hide) | show);
         vm_write16(data + kPadDigital1, (uint16_t)(out & 0xFF));
         vm_write16(data + kPadDigital2, (uint16_t)(out >> 8));
-        if ((hide & kTriangle) && len > 8 + 4)   /* and its pressure, with the pressure-sensitive pad */
-            vm_write16(data + kPadEntry + 12u * 2, 0);
+        /* and their pressures, with the pressure-sensitive pad: entries 8 to
+         * 19 are right, left, up, down, Triangle, Circle, Cross, Square, L1,
+         * R1, L2, R2 */
+        static constexpr uint16_t kPressure[12] = { kRight, kLeft, kUp, kDown, kTriangle, kCircle,
+                                                    kCross, kSquare, kL1, kR1, kL2, kR2 };
+        for (int i = 0; i < 12; i++)
+            if ((hide & kPressure[i]) && len - 1 >= 8 + i) vm_write16(data + kPadEntry + (uint32_t)(8 + i) * 2, 0);
     }
 }
 
@@ -1111,6 +1134,8 @@ bool dod3_freecam_keys_down(const int* keys, int n)
     }
     return false;
 }
+
+uint16_t dod3_freecam_pad_buttons() { return s_pad_buttons.load(std::memory_order_relaxed); }
 
 bool dod3_freecam_take_pad_photo_toggle()
 {

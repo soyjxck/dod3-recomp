@@ -10,12 +10,13 @@
  * runs on the game thread, from the free camera's tick; the panel (the
  * in-game layer's thread) only reads copies and leaves requests.
  *
- * The panel is drawn by the in-game layer (src/ui/overlay.cpp) on Windows
- * (Direct3D 12 or Vulkan) and macOS, which give it the mouse. Where there is
- * none -- Linux, the pad-only machines -- F6
- * says so in the log and does nothing: a photo mode that froze the world and
- * freed the mouse with no panel to show would leave the player stuck. F5's
- * free camera works on every renderer.
+ * The panel is drawn by the in-game layer (src/ui/overlay.cpp) on every
+ * platform, and works with the mouse (Windows, macOS, Linux) and with the
+ * pad (everywhere: src/ui/photomode_ui.cpp). Where the layer is not running
+ * (it failed, or DOD3_VULKAN_LAYER=0 keeps only the shader bar) F6 says so
+ * in the log and does nothing: a photo mode that froze the world with no
+ * panel to show would leave the player stuck. F5's free camera works on
+ * every renderer.
  *
  *   DOD3_PHOTOMODE=0              no photo mode
  *   DOD3_PHOTOMODE_KEY=F6         on and off
@@ -226,6 +227,10 @@ void dod3_photomode_install()
 
 bool dod3_photomode_enabled() { return s_enabled; }
 bool dod3_photomode_active() { return s_enabled && s_active.load(std::memory_order_relaxed); }
+bool dod3_photomode_panel_shown()
+{
+    return s_enabled && s_active.load(std::memory_order_relaxed) && s_panel_open.load(std::memory_order_relaxed);
+}
 const std::string& dod3_photomode_logo_path() { return s_logo_path; }
 
 bool dod3_photomode_status(Dod3PhotomodeStatus* out)
@@ -309,8 +314,8 @@ void dod3_photomode_tick(bool focused, uint16_t pad_pressed)
             dod3_freecam_request_photomode(false);
         } else if (!dod3_overlay_live()) {
             if (!s_said_no_layer)
-                fprintf(stderr, "[photomode] no in-game layer to draw its panel on (Windows and macOS have "
-                                "one): no photo mode; F5 flies\n");
+                fprintf(stderr, "[photomode] no in-game layer to draw its panel on (it failed, or "
+                                "DOD3_VULKAN_LAYER=0): no photo mode; F5 flies\n");
             s_said_no_layer = true;
         } else {
             dod3_freecam_request_photomode(true);

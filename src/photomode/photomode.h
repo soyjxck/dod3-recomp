@@ -27,6 +27,9 @@ struct Dod3PhotomodeStatus {
 };
 bool dod3_photomode_status(Dod3PhotomodeStatus* out);
 void dod3_photomode_set_panel_open(bool open);
+/* The photo mode is on and its panel shows: the pad's D-pad, Cross, Circle,
+ * L1 and R1 are the panel's (src/input/freecam.cpp). Any thread. */
+bool dod3_photomode_panel_shown();
 
 /* The post-processing and framing settings (the panel's; applied as the
  * engine makes each frame's post-process proxies, src/patches/sysset.cpp). */

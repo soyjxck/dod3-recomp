@@ -82,3 +82,6 @@ bool dod3_freecam_keys_down(const int* keys, int n);
 bool dod3_freecam_take_pad_photo_toggle();
 /* The panel has the mouse: its clicks are not the game's (src/input/kbm.cpp). */
 bool dod3_freecam_cursor_free();
+/* The pad's buttons at its last fresh read, as the player holds them (the
+ * PAD_FILE masks: DIGITAL1 low, DIGITAL2 high), for the panel. Any thread. */
+uint16_t dod3_freecam_pad_buttons();

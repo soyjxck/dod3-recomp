@@ -641,9 +641,10 @@ pop-ups (`DOD3_TROPHY_POPUPS=0` leaves them out), the game's message
 dialogs, and the performance read-out (`DOD3_PERF_OVERLAY`), as on a
 computer. `DOD3_VULKAN_LAYER=0` in `dod3.ini` keeps the bar alone, and the
 layer is then taken off once the bar is over; the dialogs are then in
-`dod3.log` alone. It has no photo mode panel (the photo mode is opened and
-worked with a keyboard and mouse) and takes no input: the pad is the
-game's. What it costs is
+`dod3.log` alone (and there is no photo mode: F6's panel needs the whole
+layer). The photo mode is opened with Select, then Triangle, and its panel
+is worked with the pad (docs/PHOTOMODE.md); otherwise the layer takes no
+input and the pad is the game's. What it costs is
 ImGui's font atlas, RGBA8, which grows with the text drawn from 512 x 128
 (256 KiB), each trophy icon shown (120 x 120, 56 KiB; 48 at most), each with
 a copy in the process's memory, and a few small buffers. Its `[overlay]`

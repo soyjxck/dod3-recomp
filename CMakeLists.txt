@@ -711,7 +711,7 @@ set(PORT_UI_SOURCES                  # the in-game settings pages
     src/ui/settings_menu.cpp
     src/ui/overlay.cpp               # the in-game layer (ImGui over the frames, every renderer): the trophy pop-ups
     src/ui/overlay_vulkan.cpp        # ... over the Vulkan engine (Windows' RSX_BACKEND=vulkan, Linux, Android, the consoles)
-    src/ui/photomode_ui.cpp          # ... and the photo mode's panel (Windows, macOS)
+    src/ui/photomode_ui.cpp          # ... and the photo mode's panel (mouse or pad)
     src/ui/ini.cpp)                  # dod3.ini, edited in place (the pages' and the launcher's)
 set_property(SOURCE src/ui/overlay.cpp src/ui/overlay_vulkan.cpp src/ui/photomode_ui.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
              "${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui")

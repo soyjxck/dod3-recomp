@@ -48,12 +48,17 @@ While the free camera flies:
 | Square | Hold the world still, and let it go again |
 | Circle | Back to where the camera started |
 
-To switch the free camera on and off from the controller, set
-`DOD3_FREECAM_PAD = 1` in dod3.ini, then **hold Select and press Start**.
-It is off unless you ask for it, because every button already does
-something in play. With it on, the game gets Select a moment later than
-usual (up to a fifth of a second), while the port waits to see whether
-Start follows. Press Start first and the game pauses as usual.
+To switch the free camera on and off from the controller, **hold Select
+and press Start**. On a computer set `DOD3_FREECAM_PAD = 1` in dod3.ini
+first: it is off there unless you ask for it, because every button
+already does something in play and F5 is at hand. On the Switch, the
+PlayStation 5 and Android it is on (`DOD3_FREECAM_PAD = 0` turns it off).
+With it on, the game gets Select a moment later than usual (up to a fifth
+of a second), while the port waits to see whether Start follows. Press
+Start first and the game pauses as usual.
+
+In the photo mode, while its panel shows, the D-pad, Cross, Circle, L1 and
+R1 work the panel instead ([PHOTOMODE.md](PHOTOMODE.md)).
 
 ## What it does by itself
 
@@ -74,7 +79,7 @@ cutscene's voices go on while its picture is frozen.
 
 ```ini
 DOD3_FREECAM = 0            # leave the free camera out
-DOD3_FREECAM_PAD = 1        # Select, then Start, switches it on and off
+DOD3_FREECAM_PAD = 1        # Select, then Start, switches it on and off (on by default on the consoles and Android)
 DOD3_FREECAM_CUTSCENES = 0  # F5 works in play only, not in cutscenes
 DOD3_FREECAM_SPEED = 600    # starting speed, units a second (5 to 40000)
 DOD3_FREECAM_SENS = 1       # look sensitivity, mouse and stick (0.05 to 20)

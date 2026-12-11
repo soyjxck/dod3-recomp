@@ -6,10 +6,13 @@ opens on the right with everything for a picture: the look of the image,
 Zero's pose and face, guides for framing, your own logo. F6 again puts it
 all back the way the game had it.
 
-The panel is drawn by the in-game layer, so the photo mode works on Windows
-with Direct3D 12 (the default) and on macOS (Metal). With Vulkan and on
-Linux, F6 does nothing and dod3.log says why; the free camera (F5) works
-there.
+The panel is drawn by the in-game layer, so the photo mode works on every
+platform and renderer. It is worked with the mouse (Windows, macOS, Linux)
+or with a controller (everywhere, and the only way on the Switch, the
+PlayStation 5 and Android). With `DOD3_VULKAN_LAYER = 0` (the consoles'
+setting that keeps only the "Preparing shaders" bar) there is no panel:
+F6 then does nothing and dod3.log says why; the free camera (F5) still
+works.
 
 ## Keys
 
@@ -24,9 +27,31 @@ there.
 While the panel is open, the mouse is yours to click on it. Hide the panel
 (Tab) to look around with the mouse again.
 
-On a controller: Triangle shows or hides the panel, and the free camera's
-buttons move and look. With `DOD3_FREECAM_PAD = 1` in dod3.ini, hold Select
-and press Triangle to switch the photo mode on and off.
+## Controller
+
+| Button | What it does |
+|---|---|
+| Select, then Triangle | Photo mode on and off (see below) |
+| Triangle | Show or hide the panel |
+| D-pad | Move around the panel |
+| Cross | Press a button, tick a box, open a list. On a slider: Cross, then left and right to change it, then Cross or Circle |
+| Circle | Back: leave a slider or close a list |
+| L1 / R1 | The tab before / after |
+| Left stick, right stick, R2 / L2 | Move, look around, up / down |
+| Square | Hold the world still, and let it go again |
+
+While the panel shows, the D-pad, Cross, Circle, L1 and R1 are the panel's.
+Hide it (Triangle) and they are the free camera's again: the D-pad rolls
+and zooms, Circle puts the camera back where it started, R1 and L1 change
+the speed ([FREECAM.md](FREECAM.md)). The game gets none of the panel's
+buttons, even with Player Control on.
+
+Select, then Triangle, works on the Switch, the PlayStation 5 and Android
+as it is. On a computer it needs `DOD3_FREECAM_PAD = 1` in dod3.ini (every
+button already does something in play there, and F6 is at hand);
+`DOD3_FREECAM_PAD = 0` turns it off on the others.
+
+On Linux the window hides the system's pointer, so the panel draws its own.
 
 ## The panel
 
@@ -37,7 +62,8 @@ and press Triangle to switch the photo mode on and off.
   1.85:1, 1:1, 4:5) and Hide Screen Blood. **Player Control** lets the world
   run and gives Zero back to you, keys and pad, while the camera stays where
   it is. The photo mode's own controls (F6, Tab, clicks on the panel,
-  Triangle) still don't reach the game.
+  Triangle, and the panel's buttons while it shows) still don't reach the
+  game.
 - **Pose**: Zero's animations, from the ones the game has loaded for him.
   Pick one, play or pause it, step a frame, loop it, move through it,
   change its speed. Restore Game Pose (or leaving the photo mode) gives

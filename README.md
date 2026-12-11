@@ -365,7 +365,7 @@ macOS) --
 set in the launcher, or in a PC Graphics
 and a System Settings page added to the game's own Settings menu (HDR and
 the blood on the screen join its Visual Settings). F5 is a free camera, in play and
-in cutscenes, and F6 a photo mode (Windows with Direct3D 12, and macOS). The
+in cutscenes, and F6 a photo mode (Select, then Triangle, on a controller). The
 launcher also installs your
 DLC and mods (the Spanish translation, with the added pages in Spanish,
 the DLC Undub, and any other mod package for the US release), and on
@@ -380,13 +380,7 @@ Known issues: the game has been tested on few machines; the Android version
 has only run in the Android Emulator; at 16:10, 21:9 and 32:9 some of the
 HUD is still out of place; nothing has been tested above 120 fps; the
 vendors' upscalers and frame generation need Direct3D 12 (macOS has
-MetalFX's), and the photo mode, the trophy pop-ups and the frame-rate
-read-out are Windows' and macOS's, so Vulkan, Linux, Android and the
-PlayStation 5 do without them; and the game's own
-messages (a disc read error, say) are drawn on screen with Direct3D 12 and
-on macOS, and shown in a message box
-with Vulkan on Windows, Linux and Android, but on the PlayStation 5 only
-written to `dod3.log`. Each release's notes list the rest.
+MetalFX's). Each release's notes list the rest.
 
 ## How it fits together
 

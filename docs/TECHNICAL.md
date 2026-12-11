@@ -749,7 +749,7 @@ upscaler.
   consoles): the
   trophy pop-ups, the performance read-out
   (`DOD3_PERF_OVERLAY`), the "Preparing shaders" bar, the photo mode's
-  panel (Windows and macOS, which have its mouse), and the game's message
+  panel (the mouse or the pad's ImGui navigation), and the game's message
   dialogs, which the console's system software draws and the HLE only
   answers (`msgdialog_host.h`; the game's disc read error is one, a dialog
   without buttons that stays). Off Windows, `DOD3_VULKAN_LAYER=0` makes the
@@ -1204,8 +1204,16 @@ look is set on the engine's post-process scene proxies, which the engine
 makes anew every frame on the game thread: `src/patches/sysset.cpp` hands
 each new proxy to the photo mode before the render thread gets it, so
 nothing has to be put back when the photo mode ends. The panel
-(`src/ui/photomode_ui.cpp`) is drawn in the host overlay, which only the
-Direct3D 12 presenter has; elsewhere F6 says so in the log and does nothing.
+(`src/ui/photomode_ui.cpp`) is drawn in the in-game layer on every renderer.
+The mouse reaches it from Win32, the Metal window
+(`rsx_metal_backend_cursor`) or the Linux SDL window
+(`rsx_vulkan_engine_cursor`, with ImGui drawing the cursor, since that
+window hides its own); the pad reaches it as ImGui's gamepad navigation,
+from the pad's read (`dod3_freecam_pad_buttons`): the D-pad, Cross and
+Circle as ImGui's, L1 and R1 as the tab before and after. While the panel
+shows, `src/input/freecam.cpp` keeps those buttons from the camera and from
+the game. Where the layer is not running (it failed, or
+`DOD3_VULKAN_LAYER=0`) F6 says so in the log and does nothing.
 [FREECAM.md](FREECAM.md) and [PHOTOMODE.md](PHOTOMODE.md) have the keys and
 the settings.
 

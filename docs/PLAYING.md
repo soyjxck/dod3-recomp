@@ -741,15 +741,19 @@ picture or a look around; F5 again gives the view back to the game. While
 it flies, W A S D move it, E and Q take it up and down, the mouse turns it
 and the wheel sets its speed; F8 holds the world still. Nothing you press
 reaches the game meanwhile. The pad flies it too (sticks, R2 and L2 for up
-and down). To switch it on and off from the pad, set DOD3_FREECAM_PAD = 1
-in dod3.ini, then hold Select and press Start. All its keys and settings
-are in dod3.ini and in docs/FREECAM.md (in the project's repository).
+and down). To switch it on and off from the pad, hold Select and press
+Start; on a computer set DOD3_FREECAM_PAD = 1 in dod3.ini first (the
+Switch, the PlayStation 5 and Android have it on). All its keys and
+settings are in dod3.ini and in docs/FREECAM.md (in the project's
+repository).
 
 F6 is the photo mode: the same camera with a panel for the look of the
 picture (depth of field, bloom, colour, presets), Zero's pose and face,
 framing guides and a logo of your own. Tab shows and hides the panel; F6
-again puts everything back. It is drawn by the in-game layer: Direct3D 12 on
-Windows (the default) and Metal on macOS.
+again puts everything back. On a controller, Select then Triangle starts
+and ends it (as for the free camera's Select then Start), Triangle shows
+and hides the panel, and while it shows the D-pad, Cross and Circle work
+it and L1 and R1 change its tab. It works on every platform.
 More in docs/PHOTOMODE.md (in the project's repository).
 
 
@@ -938,10 +942,9 @@ folder.
   Emulator only, never a real phone or tablet; PlayStation 5: one console,
   firmware 13.60). Reports from other hardware are welcome.
 - The vendors' upscalers (DLSS, FSR, XeSS) and frame generation are
-  Direct3D 12's; macOS has Apple's MetalFX upscaling. The photo mode is
-  Windows' and macOS's: it is opened and worked with a keyboard and mouse.
-  Trophy pop-ups, the performance overlay and the game's own messages (a
-  disc read error, say) show on every platform.
+  Direct3D 12's; macOS has Apple's MetalFX upscaling. The photo mode,
+  trophy pop-ups, the performance overlay and the game's own messages (a
+  disc read error, say) work on every platform.
 - Android has no touch controls in the game yet: a controller is needed.
 - DLSS at Native quality: shadows flickering was reported (issue #51) and
   has not been seen here yet. If you see it, say on the issue where, with

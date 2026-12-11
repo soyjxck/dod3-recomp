@@ -47,9 +47,9 @@ namespace dod3setup {
 bool png_rgba(const std::vector<uint8_t>& file, std::vector<uint8_t>* rgba, int* w, int* h);   /* ui/png.cpp */
 }
 #endif
-#if defined(_WIN32) || defined(__APPLE__)
-#define DOD3_OVERLAY_PHOTOMODE 1   /* the photo mode's panel: Windows (either renderer) and macOS, which have its mouse */
 #include "ui/photomode_ui.h"
+#ifdef DOD3_PHOTOMODE_PANEL
+#define DOD3_OVERLAY_PHOTOMODE 1   /* the photo mode's panel: every layer, worked by the mouse or the pad */
 #endif
 #ifdef _WIN32
 #include "backends/imgui_impl_dx12.h"
@@ -655,8 +655,9 @@ struct Wants {
 bool overlay_wants(Wants* w)
 {
 #ifdef DOD3_OVERLAY_PHOTOMODE
-    if (!g_failed) g_live_at.store(dod3_now_us(), std::memory_order_relaxed);
-    w->photo = dod3_photomode_ui_prepare();
+    /* with the bar alone (DOD3_VULKAN_LAYER=0) there is no panel: F6 says so */
+    if (!g_failed && !g_bar_only) g_live_at.store(dod3_now_us(), std::memory_order_relaxed);
+    w->photo = !g_bar_only && dod3_photomode_ui_prepare();
 #endif
     w->toast = g_showing;
     if (!w->toast) {
