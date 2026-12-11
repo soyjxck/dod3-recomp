@@ -450,7 +450,9 @@ buffer of its own for a reused vertex-cache entry under 64 KB),
 (every texture unit that is on bound, sampled or not), `GCM_FIFO_PACKETS=0`
 (every command packet through the walker's loop, none handed to the draw
 engine whole), `RSX_VK_ENCODER=0` (Vulkan: no encoder thread, everything
-encoded at the submit), `RSX_VK_REBIND=1` (Vulkan: every draw sets
+encoded at the submit), `RSX_ENCODE_THREAD=0` (Direct3D 12: the same; the
+encoder thread is not used while an upscaler, frame generation or ReShade
+is on anyway), `RSX_VK_REBIND=1` (Vulkan: every draw sets
 everything), `RSX_VP_FLOW=loop` (a vertex program that only branches forward
 as a loop over its blocks again, not straight-line code, as before 0.7.2:
 the translucent materials' programs, which in that form drew fire, smoke,
@@ -466,9 +468,7 @@ so the title sees them in FIFO order. Metal only for now: a backend with
 frames over 25 ms 9.7 per 1000 against 22.2; the chapter 1 battle at 60 fps:
 3.0 against 10.1. `DOD3_AB=queryasync` switches it in a run).
 
-Off unless asked for: `RSX_ENCODE_THREAD=1` (Direct3D 12: the command lists
-encoded and submitted on a thread of their own while the walker goes on; not
-used while an upscaler, frame generation or ReShade is on). To look: `RSX_SUBMIT_TRACE=<ms>`
+To look: `RSX_SUBMIT_TRACE=<ms>`
 (Direct3D 12: every frame longer than that, submit by submit, with each wait
 of the walker's; 0 for every frame) and `RSX_VK_STATS=<n>` (Vulkan: every n
 presents, the driver calls a frame came to and the time spent encoding,

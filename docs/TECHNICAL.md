@@ -197,9 +197,9 @@ flowchart LR
   engine does with a frame ([Rendering](#rendering)).
 - **The encoder** (`rsx encoder`): turns the walker's records into a
   command buffer while the walker goes on. On by default in the Vulkan
-  engine (not with MSAA or HDR; `RSX_VK_ENCODER=0`: never); in the Direct3D
-  12 engine only with `RSX_ENCODE_THREAD=1`, and not with an upscaler,
-  frame generation or ReShade.
+  engine (not with MSAA or HDR; `RSX_VK_ENCODER=0`: never) and in the
+  Direct3D 12 engine (not with an upscaler, frame generation or ReShade;
+  `RSX_ENCODE_THREAD=0`: never).
 - **Pipeline builds**: the pipeline states draws need, built in the
   background on every platform (`RSX_ASYNC_THREADS`; by default the cores
   less two, from two to eight, and a third of a console's).
