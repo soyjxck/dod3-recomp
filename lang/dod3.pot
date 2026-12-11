@@ -1749,6 +1749,18 @@ msgid "Ultra Performance"
 msgstr ""
 
 #: src/ui/launcher.cpp
+msgid "Upscaling Sharpness"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "How much an upscaled picture is sharpened."
+msgstr ""
+
+#: src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "Default"
+msgstr ""
+
+#: src/ui/launcher.cpp
 msgid "Frame Generation"
 msgstr ""
 
@@ -2619,10 +2631,6 @@ msgstr ""
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid "Widens the gameplay camera. Cutscenes keep their framing."
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgid "Default"
 msgstr ""
 
 #: src/ui/settings_menu.cpp

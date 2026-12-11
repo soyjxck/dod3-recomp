@@ -181,6 +181,20 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                                   { "ultra", TR_NOOP("Ultra Performance") } } });
 #endif
 #ifdef _WIN32
+    /* the sharpening after any upscaler (the Direct3D 12 engine's: FSR's own,
+     * the others' by the engine's pass, the built-in one's too) */
+    rows.push_back({ .key = "RSX_UPSCALE_SHARPNESS",
+                     .label = TR_NOOP("Upscaling Sharpness"),
+                     .desc = TR_NOOP("How much an upscaled picture is sharpened."),
+                     .choices = { { nullptr, TR_NOOP("Default") },
+                                  { "0", TR_NOOP("Off") },
+                                  { "0.2", "20%" },
+                                  { "0.4", "40%" },
+                                  { "0.6", "60%" },
+                                  { "0.8", "80%" },
+                                  { "1", "100%" } } });
+#endif
+#ifdef _WIN32
     /* Frame generation: AMD's (any GPU) where its library is there; NVIDIA's
      * DLSS Frame Generation through Streamline (an RTX 40 or 50; the renderer
      * finds out which, and falls back to FSR's where it does not run) in a
@@ -298,7 +312,8 @@ const struct {
 } kPlaces[] = {
     { "RSX_DISPLAY", kDisplay },    { "RSX_WINDOW", kDisplay },      { "RSX_SCALE", kDisplay },
     { "DOD3_ASPECT", kDisplay },    { "DOD3_FPS", kDisplay },        { "RSX_VSYNC", kDisplay },
-    { "RSX_UPSCALE", kDisplay },    { "RSX_UPSCALE_QUALITY", kDisplay }, { "RSX_DLSS_PRESET", kDisplay },
+    { "RSX_UPSCALE", kDisplay },    { "RSX_UPSCALE_QUALITY", kDisplay }, { "RSX_UPSCALE_SHARPNESS", kDisplay },
+    { "RSX_DLSS_PRESET", kDisplay },
     { "RSX_FRAMEGEN", kDisplay },   { "RSX_FRAMEGEN_MULT", kDisplay }, { "RSX_REFLEX", kDisplay },
     { "DOD3_PERF_OVERLAY", kDisplay },
     { "DOD3_PROMPTS", kControls },  { "DOD3_MOUSE", kControls },     { "DOD3_MOUSE_SENS", kControls },

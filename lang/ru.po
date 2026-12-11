@@ -1763,6 +1763,18 @@ msgid "Ultra Performance"
 msgstr "Ультрапроизводительность"
 
 #: src/ui/launcher.cpp
+msgid "Upscaling Sharpness"
+msgstr "Резкость апскейлинга"
+
+#: src/ui/launcher.cpp
+msgid "How much an upscaled picture is sharpened."
+msgstr "Насколько повышается резкость после апскейлинга."
+
+#: src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "Default"
+msgstr "По умолчанию"
+
+#: src/ui/launcher.cpp
 msgid "Frame Generation"
 msgstr "Генерация кадров"
 
@@ -2636,10 +2648,6 @@ msgstr "Расширяет обзор игровой камеры. В кат-с�
 msgctxt "in-game"
 msgid "Widens the gameplay camera. Cutscenes keep their framing."
 msgstr "Расширяет обзор игровой камеры. В кат-сценах композиция кадра не меняется."
-
-#: src/ui/settings_menu.cpp
-msgid "Default"
-msgstr "По умолчанию"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"

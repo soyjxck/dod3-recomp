@@ -1749,6 +1749,18 @@ msgid "Ultra Performance"
 msgstr "Ultrarrendimiento"
 
 #: src/ui/launcher.cpp
+msgid "Upscaling Sharpness"
+msgstr "Nitidez del escalado"
+
+#: src/ui/launcher.cpp
+msgid "How much an upscaled picture is sharpened."
+msgstr "Cuánto se enfoca la imagen escalada."
+
+#: src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "Default"
+msgstr "Predeterminado"
+
+#: src/ui/launcher.cpp
 msgid "Frame Generation"
 msgstr "Generación de fotogramas"
 
@@ -2620,10 +2632,6 @@ msgstr "Amplía la cámara de juego. Las cinemáticas no cambian."
 msgctxt "in-game"
 msgid "Widens the gameplay camera. Cutscenes keep their framing."
 msgstr "Amplía la cámara de juego. Las cinemáticas no cambian."
-
-#: src/ui/settings_menu.cpp
-msgid "Default"
-msgstr "Predeterminado"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
