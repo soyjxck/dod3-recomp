@@ -136,6 +136,27 @@ mouse and keyboard rows, and Launcher at Start, so `dod3.ini`'s
 `DOD3_LAUNCHER` is not read here; `DOD3_LAUNCHER=0` in `dod3.env` goes
 straight to the game (hands-off test runs).
 
+## On-screen controls
+
+A finger plays the game: the port draws a pad of its own over the picture
+(`src/os/android/touchpad/`), after Winlator's Ludashi layout — L2, L1 and L3
+down the left edge, R2, R1 and R3 down the right, the d-pad and the left
+stick under the left thumb, the PlayStation face buttons (triangle, circle,
+cross, square) and the right stick under the right, Select and Start at the
+bottom centre. A touch that starts on a button presses it and keeps it held
+until the finger lifts; a drag that starts on a stick steers, and one that
+starts on the right half of the picture turns the camera when Touch Camera
+is on. The rest of the picture does nothing.
+
+Settings -> Controls in the launcher has the pad's own page: On-Screen
+Controls, Touch Camera and Right Analog Stick, Button Scale and Button
+Opacity, Reset Touch Layout, and Edit Layout, which takes one button and
+moves it with the finger (and grows, shrinks or hides it from the bar on the
+left). The button at the top centre opens the port's drawer over the paused
+game — Resume, Controls, Edit Layout, Scale, Opacity, Right Stick, Res, FPS,
+V-Sync — and the last frame stays on the screen behind it instead of black.
+The layout lives in `touchpad.cfg` beside `dod3.ini` in the data folder.
+
 ## RecompLauncher
 
 RecompLauncher for Android opens the app with `RL_SESSION` as a string extra
@@ -165,6 +186,7 @@ emulator's guest then has Vulkan 1.3 with BC textures. Its data partition
   picked, update 1.01 installed from a picked folder, the picked file deleted
   on Done, the game started. Not on a phone, not from an SD card, not a whole
   game from an `.iso`.
-- Touch controls: a controller is needed.
+- Touch controls: the on-screen pad has run on one phone only (Snapdragon 8
+  Elite, Adreno 830, Android 16); the emulator and other GPUs are untested.
 - The release APK (0.7.3) has not been run on a real phone or tablet
   either.

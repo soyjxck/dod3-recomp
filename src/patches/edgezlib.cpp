@@ -35,7 +35,7 @@
 #include <string.h>
 #include <atomic>
 #include <chrono>
-#include <vector>
+#include <new>
 #include <zlib.h>
 #include "cpu/eboot.h"   /* the EBOOT version's addresses */
 #include "util.h"
@@ -68,23 +68,77 @@ void report()
             s_to_task.load(), s_bad.load());
 }
 
+struct ThreadZStream {
+    z_stream z{};
+    bool ready = false;
+
+    bool prepare()
+    {
+        if (ready) {
+            if (inflateReset2(&z, -15) == Z_OK) return true;
+            inflateEnd(&z);
+            ready = false;
+        }
+        memset(&z, 0, sizeof z);
+        if (inflateInit2(&z, -15) != Z_OK) return false;
+        ready = true;
+        return true;
+    }
+
+    void reset_after_error()
+    {
+        if (!ready) return;
+        if (inflateReset2(&z, -15) != Z_OK) {
+            inflateEnd(&z);
+            ready = false;
+        }
+    }
+
+    ~ThreadZStream()
+    {
+        if (ready) inflateEnd(&z);
+    }
+};
+
+/* A thread's scratch output for a chunk that drops bytes at either end: the
+ * storage is kept between calls, and it is not zeroed — the inflate writes
+ * every byte it is asked for. */
+static uint8_t* scratch_out(uint32_t n)
+{
+    thread_local uint8_t* buf;
+    thread_local uint32_t cap;
+    if (cap < n) {
+        uint8_t* p = new (std::nothrow) uint8_t[n];
+        if (!p) return nullptr;
+        delete[] buf;
+        buf = p;
+        cap = n;
+    }
+    return buf;
+}
+
 /* Inflate the raw deflate stream at `in` into `out` (exactly `total` bytes);
  * true when it ends there and any Adler-32 trailer after it agrees. */
 bool inflate_exact(const uint8_t* in, uint32_t in_size, uint8_t* out, uint32_t total)
 {
-    z_stream z;
-    memset(&z, 0, sizeof z);
-    if (inflateInit2(&z, -15) != Z_OK) return false;
-    z.next_in = const_cast<Bytef*>(in);
-    z.avail_in = in_size;
-    z.next_out = out;
-    z.avail_out = total;
-    const int rc = inflate(&z, Z_FINISH);
-    const bool ended = rc == Z_STREAM_END && z.total_out == total;
-    const uint32_t left = z.avail_in;
-    const uint8_t* tail = z.next_in;
-    inflateEnd(&z);
-    if (!ended) return false;
+    thread_local ThreadZStream zs;
+    if (!zs.prepare()) return false;
+    zs.z.next_in = const_cast<Bytef*>(in);
+    zs.z.avail_in = in_size;
+    zs.z.next_out = out;
+    zs.z.avail_out = total;
+    const int rc = inflate(&zs.z, Z_FINISH);
+    const bool ended = rc == Z_STREAM_END && zs.z.total_out == total;
+    const uint32_t left = zs.z.avail_in;
+    const uint8_t* tail = zs.z.next_in;
+    zs.z.next_in = nullptr;
+    zs.z.avail_in = 0;
+    zs.z.next_out = nullptr;
+    zs.z.avail_out = 0;
+    if (!ended) {
+        zs.reset_after_error();
+        return false;
+    }
     if (left >= 4 && dod3_be32(tail) != (uint32_t)adler32(adler32(0, nullptr, 0), out, total)) return false;
     return true;
 }
@@ -113,9 +167,9 @@ extern "C" int dod3_edgezlib_push(uint32_t lr, uint32_t req[8])
     if (!skip_begin && !skip_end) {
         ok = inflate_exact(vm_base + in_ea, in_size, vm_base + out_ea, out_size);
     } else {
-        std::vector<uint8_t> tmp(total);
-        ok = inflate_exact(vm_base + in_ea, in_size, tmp.data(), total);
-        if (ok) memcpy(vm_base + out_ea, tmp.data() + skip_begin, out_size);
+        uint8_t* tmp = scratch_out(total);
+        ok = tmp && inflate_exact(vm_base + in_ea, in_size, tmp, total);
+        if (ok) memcpy(vm_base + out_ea, tmp + skip_begin, out_size);
     }
     if (!ok) {
         /* The task inflates it again and writes every output byte. */

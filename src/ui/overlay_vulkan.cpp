@@ -233,6 +233,12 @@ void dod3_overlay_vulkan_frame(const rsx_overlay_frame* f, void*)
 
 void dod3_overlay_vulkan_install() { rsx_overlay_set(dod3_overlay_vulkan_frame, nullptr); }
 
+#elif defined(__ANDROID__)
+
+#include "os/android/touchpad/touchpad_bridge.h"
+
+void dod3_overlay_vulkan_install() { tp_init_android(); }
+
 #else
 
 void dod3_overlay_vulkan_install() {}

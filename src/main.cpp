@@ -308,6 +308,10 @@ extern "C" int rsx_metal_backend_pump_messages(void);
 #include "rsx_vulkan_engine.h"
 extern "C" void rsx_draw_engine_present_buffer(uint32_t buffer_id);
 extern "C" uint32_t cellGcmGetCurrentDisplayBufferId(void);
+#ifdef __ANDROID__
+#include "os/android/touchpad/touchpad_bridge.h"
+extern "C" void rsx_draw_engine_present_last(void);
+#endif
 static void rsx_vulkan_present(void) { rsx_draw_engine_present_buffer(cellGcmGetCurrentDisplayBufferId()); }
 #define rsx_backend_init    rsx_vulkan_engine_init
 #define rsx_backend_present rsx_vulkan_present
@@ -903,9 +907,20 @@ static int unfocused_hold(uint64_t now_us)
 {
     static uint64_t last;
     static int hold;
+#ifdef __ANDROID__
+    static int last_tp;
+    const int tp_paused = tp_is_paused();
+    if (tp_paused == last_tp && now_us - last < 50000) return hold;
+    last_tp = tp_paused;
+#else
     if (now_us - last < 50000) return hold;
+#endif
     last = now_us;
+#ifdef __ANDROID__
+    const int want = tp_paused ? 2 : (window_focused() ? 0 : s_unfocused.load());
+#else
     const int want = window_focused() ? 0 : s_unfocused.load();
+#endif
     if (want != hold) {
         static uint64_t paused_at, guest_at;
         if (want == 2) {
@@ -1797,9 +1812,17 @@ static DWORD WINAPI frame_clock(LPVOID)
     uint64_t last_pump = 0, last_boot_present = 0;
 
     for (;;) {
-        /* DOD3_UNFOCUSED=pause, out of focus: only the window is served. */
+        /* DOD3_UNFOCUSED=pause, out of focus (or Android touch menu open): only the window is served. */
         if (unfocused_hold(dod3_now_us()) == 2) {
             if (rsx_ok && rsx_backend_pump() != 0) window_closed_exit();
+#ifdef __ANDROID__
+            if (rsx_ok && tp_is_paused()) {
+                rsx_draw_engine_present_last();
+                Sleep(16);
+                next_tick = dod3_now_us();   /* no burst of vblanks on the way back */
+                continue;
+            }
+#endif
             Sleep(10);
             next_tick = dod3_now_us();   /* no burst of vblanks on the way back */
             continue;
