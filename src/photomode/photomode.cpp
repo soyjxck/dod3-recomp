@@ -43,6 +43,7 @@
 #include "util.h"
 
 const char* dod3_settings_path();   /* main.cpp: the dod3.ini read at boot (UTF-8) */
+std::string dod3_release_file(const char* rel);   /* main.cpp: a file the release brings, only read */
 
 namespace {
 
@@ -58,6 +59,15 @@ std::string s_logo_path;
 /* The logo when dod3.ini names none: a placeholder that says how to replace it,
  * beside dod3.ini. An update never writes over it (src/install/update.cpp). */
 constexpr const char* kLogoDefault = "photomode_logo.png";
+/* With none there, the one the release brings (main.cpp dod3_release_file):
+ * where dod3.ini is elsewhere (macOS, Linux's ~/.local/share), or where a new
+ * version is copied over the old folder (a console's, named so that a
+ * player's own photomode_logo.png there is not written over). */
+#ifdef PS3RECOMP_HOST_CONSOLE
+constexpr const char* kLogoRelease = "photomode_logo.default.png";
+#else
+constexpr const char* kLogoRelease = "photomode_logo.png";
+#endif
 const char* s_test_file;
 
 std::atomic<bool> s_active{ false };
@@ -208,10 +218,16 @@ void dod3_photomode_install()
     }
     {   /* the player's own file, or the placeholder that comes with the game (src/res/photomode_logo.png) */
         std::filesystem::path p = dod3::env_path("DOD3_PHOTOMODE_LOGO");
-        if (p.empty()) p = std::filesystem::u8path(kLogoDefault);
+        const bool named = !p.empty();
+        if (!named) p = std::filesystem::u8path(kLogoDefault);
         if (p.is_relative()) {
             const char* ini = dod3_settings_path();
             if (ini && *ini) p = std::filesystem::u8path(ini).parent_path() / p;
+        }
+        std::error_code ec;
+        if (!named && !std::filesystem::exists(p, ec)) {   /* none beside dod3.ini: the release's own */
+            const std::filesystem::path r = std::filesystem::u8path(dod3_release_file(kLogoRelease));
+            if (std::filesystem::exists(r, ec)) p = r;
         }
         s_logo_path = dod3::utf8(p);
     }

@@ -83,6 +83,7 @@ const std::string& android_data_dir()
     dir = p;
     copy_asset("dod3.ini", dir + "/dod3.ini");
     copy_asset("gamecontrollerdb.txt", dir + "/gamecontrollerdb.txt");
+    copy_asset("photomode_logo.png", dir + "/photomode_logo.png");   /* the photo mode's placeholder, the player's to replace */
     __android_log_print(ANDROID_LOG_INFO, "dod3", "data folder: %s", dir.c_str());
     return dir;
 }

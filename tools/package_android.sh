@@ -112,6 +112,7 @@ cat > "$work/AndroidManifest.xml" <<EOF
 EOF
 git show HEAD:dod3.ini > "$work/assets/dod3.ini"   # as committed (a local one may hold your own)
 cp third_party/gamecontrollerdb/gamecontrollerdb.txt "$work/assets/"
+cp src/res/photomode_logo.png "$work/assets/"   # the photo mode's placeholder, copied beside dod3.ini once
 cp shaders/override/*.hlsl "$work/assets/shaders/override/"
 # The licences, as the desktop packages carry them, and those of the
 # libraries built into the APK (tools/build_android_deps.sh)

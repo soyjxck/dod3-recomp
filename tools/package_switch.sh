@@ -13,6 +13,7 @@
 #                                            /atmosphere/contents/<that game's program id>/exefs.nsp
 #   dod3-switch/switch/dod3/dod3.default.ini the starting settings (src/os/console/dod3.ini)
 #   dod3-switch/switch/dod3/shaders/override/ the port's own post-processing shader
+#   dod3-switch/switch/dod3/photomode_logo.default.png the photo mode's placeholder logo
 #   dod3-switch/switch/dod3/LICENSE*.txt, THIRD_PARTY_NOTICES.md, NOTICE-nvk-switch.md
 #   dod3-switch/README.txt                   how to put it on the console and update it
 #   dod3-switch.elf                          the linked program, for a crash's addresses (not for the zip)
@@ -71,6 +72,8 @@ cp "$elf" "$out/dod3-switch.elf"
 # the Switch's GPU starts at 2x texture filtering, not the other consoles' 16x)
 sed 's/^RSX_ANISO = 16$/RSX_ANISO = 2/' src/os/console/dod3.ini > "$app/dod3.default.ini"
 grep -q '^RSX_ANISO = 2$' "$app/dod3.default.ini" || { echo "package_switch: dod3.default.ini has no RSX_ANISO = 16 to lower"; exit 1; }
+# the photo mode's placeholder logo; a photomode_logo.png of the player's own beside dod3.ini wins
+cp src/res/photomode_logo.png "$app/photomode_logo.default.png"
 cp shaders/override/*.hlsl "$app/shaders/override/"
 cp LICENSE "$app/LICENSE.txt"
 cp THIRD_PARTY_NOTICES.md "$app/THIRD_PARTY_NOTICES.md"

@@ -1085,9 +1085,10 @@ if(NOT APPLE AND NOT DOD3_HOST_CONSOLE)
 endif()
 
 # The photo mode's placeholder logo (src/res/photomode_logo.png), beside the
-# executable where dod3.ini is: the player replaces it with their own. The
-# photo mode is Windows-only (its panel is the Direct3D 12 presenter's).
-if(WIN32)
+# executable where dod3.ini is: the player replaces it with their own. (A
+# macOS bundle carries its copy in Resources, an Android app in its assets, a
+# console's folder as photomode_logo.default.png: the packages put them there.)
+if(NOT APPLE AND NOT DOD3_HOST_CONSOLE)
     add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 "${CMAKE_CURRENT_SOURCE_DIR}/src/res/photomode_logo.png"

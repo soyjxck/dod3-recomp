@@ -14,6 +14,7 @@
 #   PPSA93100/eboot.bin, sce_module/, sce_sys/   the title (link-title.sh)
 #   PPSA93100/dod3.default.ini                   the starting settings (src/os/console/dod3.ini)
 #   PPSA93100/shaders/override/                  the port's own post-processing shader
+#   PPSA93100/photomode_logo.default.png         the photo mode's placeholder logo
 #   PPSA93100/LICENSE*.txt, THIRD_PARTY_NOTICES.md
 #   PPSA93100/README.txt                         how to put it on the console and update it
 #   PPSA93100.elf                                the linked program, for a crash's addresses
@@ -100,6 +101,8 @@ grep -qF "\"titleName\": \"$name\"" "$app/sce_sys/param.json" ||
 # (dod3.ini is the player's: the title makes it from this one at its first start)
 rm -f "$app/dod3.ini"
 cp src/os/console/dod3.ini "$app/dod3.default.ini"
+# the photo mode's placeholder logo; a photomode_logo.png of the player's own beside dod3.ini wins
+cp src/res/photomode_logo.png "$app/photomode_logo.default.png"
 mkdir -p "$app/shaders/override"
 cp shaders/override/*.hlsl "$app/shaders/override/"
 cp LICENSE "$app/LICENSE.txt"

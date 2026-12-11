@@ -2278,6 +2278,26 @@ static std::string s_settings_path = "dod3.ini";
 const char* dod3_settings_path() { return s_settings_path.c_str(); }
 static std::string s_exe_path;   /* the executable (Windows: its own path; else argv[0]), set in main */
 
+/* A file the release brings, only read (the photo mode's placeholder logo,
+ * src/photomode/photomode.cpp): in the app's Resources on a Mac, the release's
+ * folder on Linux (which is not the data folder when that is ~/.local/share),
+ * a console's content folder, else beside the executable. An Android app's
+ * are assets, copied beside dod3.ini instead (src/os/linux/setup_linux.cpp). */
+std::string dod3_release_file(const char* rel)
+{
+#if defined(__APPLE__)
+    if (const char* res = dod3_mac_resources_dir()) return std::string(res) + "/" + rel;
+#elif defined(DOD3_LINUX_DESKTOP) && !defined(__ANDROID__)
+    if (const char* exe = dod3_linux_exe_dir(); exe && *exe) return std::string(exe) + "/" + rel;
+#endif
+#ifdef PS3RECOMP_HOST_CONSOLE
+    return content_path(rel);
+#else
+    const size_t slash = s_exe_path.find_last_of("/\\");
+    return slash == std::string::npos ? std::string(rel) : s_exe_path.substr(0, slash + 1) + rel;
+#endif
+}
+
 /* Which file that is, found now: beside the executable, else in the current
  * directory; with neither, the one beside the executable. */
 static void find_settings_file()

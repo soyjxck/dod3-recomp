@@ -100,6 +100,8 @@ cp shaders/override/*.hlsl "$app/Contents/Resources/shaders/override/"
 # The community's controller mappings: the pad code reads them from SDL's
 # base path, which in an app is Contents/Resources.
 cp third_party/gamecontrollerdb/gamecontrollerdb.txt "$app/Contents/Resources/"
+# The photo mode's placeholder logo, used while there is none beside dod3.ini.
+cp src/res/photomode_logo.png "$app/Contents/Resources/"
 
 # The icon: tools/make_icon.py's drawing (an original), at every size an
 # .icns holds.
