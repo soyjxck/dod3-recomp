@@ -41,8 +41,19 @@ mkdir -p "$out"
 # zlib's DLL is z.dll since zlib 1.3.2 (zlib1.dll before): the one dod3.exe is linked against.
 [ -f "$build/z.dll" ] || { echo "package_win: no z.dll in $build: a build folder from before vcpkg.json? (docs/BUILDING.md)"; exit 1; }
 cp "$build/dod3.exe" "$build/z.dll" "$build/SDL3.dll" "$out/"
-crt=$(ls -d /c/Program\ Files*/Microsoft\ Visual\ Studio/*/*/VC/Redist/MSVC/*/x64/Microsoft.VC143.CRT 2>/dev/null | sort | tail -1)
+# The Visual C++ runtime beside them: the newest installed, on any drive
+# (Visual Studio 2022's VC143 under <year>/<edition>, 2026's VC145 under
+# "Microsoft Visual Studio 2026"). vcpkg builds z.dll and SDL3.dll with the
+# newest Visual Studio it finds, and a DLL needs a runtime at least as new as
+# the toolset that linked it. DOD3_VC_CRT=<a Microsoft.VC14x.CRT folder>
+# picks one by hand.
+crt=${DOD3_VC_CRT:-$(for d in c d e f g h; do
+  [ -d "/$d/" ] || continue
+  ls -d /$d/Program\ Files*/Microsoft\ Visual\ Studio*/VC/Redist/MSVC/*/x64/Microsoft.VC14*.CRT \
+        /$d/Program\ Files*/Microsoft\ Visual\ Studio/*/*/VC/Redist/MSVC/*/x64/Microsoft.VC14*.CRT 2>/dev/null
+done | awk -F/ '{for (i = 1; i <= NF; i++) if ($i ~ /^14\.[0-9]+\.[0-9]+$/) print $i "\t" $0}' | sort -V | tail -1 | cut -f2-)}
 [ -n "$crt" ] || { echo "package_win: the Visual C++ redistributable folder was not found"; exit 1; }
+echo "package_win: the Visual C++ runtime from $crt"
 for dll in msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do cp "$crt/$dll" "$out/"; done
 # The default settings as committed (a local dod3.ini may hold your own), as
 # dod3.default.ini: dod3.exe copies them to dod3.ini when there is none, so a
