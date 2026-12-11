@@ -60,6 +60,8 @@ void lv2_syscall(ppu_context* ctx);
 void spu_taskset_signal_task(uint32_t taskset_ea, uint32_t taskId);
 int spurs_tasksets_on(uint32_t spurs_ea, uint32_t* out, int max);
 int dod3_edgezlib_push(uint32_t lr, uint32_t req[8]);
+int dod3_edgezlib_try_enqueue(uint32_t lr, uint32_t q_ea, const uint32_t req[8]);
+int dod3_lfq_push_32(ppu_context* ctx, uint32_t q_ea, const uint32_t words[8]);
 }
 
 enum : uint32_t {
@@ -421,6 +423,74 @@ static void lfq_initialize(ppu_context* ctx)
     ctx->gpr[3] = 0;
 }
 
+static uint32_t lfq_push_impl(ppu_context* ctx, uint32_t q, const uint32_t* words, uint32_t src, uint32_t size,
+                              uint32_t blocking, int32_t* out_pos)
+{
+    const bool any2any = vm_read32(q + LFQ_M_DIRECTION) == LFQ_DIR_ANY2ANY;
+    const bool use_fw = ctx->gpr[1] != 0;
+
+    uint32_t rc;
+    int32_t pos = 0;
+    for (unsigned spins = 0;; spins++) {
+        if (use_fw)
+            rc = any2any ? SRE_CALL(lfq_get_push_pointer2, ctx, q, &pos)
+                         : SRE_CALL(lfq_get_push_pointer, ctx, q, &pos);
+        else
+            rc = any2any ? sre::lfq_get_push_pointer2(ctx, q, &pos)
+                         : sre::lfq_get_push_pointer(ctx, q, &pos);
+        if (rc != CELL_SYNC_ERROR_AGAIN || !blocking) break;
+        if (spins < 64)
+            std::this_thread::yield();
+        else
+            std::this_thread::sleep_for(std::chrono::microseconds(100));
+    }
+    if (rc) {
+        fprintf(stderr, "[lfq] push q=0x%08X GetPushPointer failed 0x%08X (blocking=%u)\n", q, rc, blocking);
+        if (out_pos) *out_pos = pos;
+        return spurs_err(rc);
+    }
+
+    const uint32_t depth = vm_read32(q + LFQ_M_DEPTH);
+    /* The pointer runs over [0, 2*depth): the slot is pointer mod depth, but
+     * CompletePushPointer takes the pointer itself, exactly as libsre passes it.
+     * Handing it the slot instead works for the first `depth` pushes and then
+     * never advances the completion pointer past the wrap. */
+    const int32_t slot = pos >= (int32_t)depth ? pos - (int32_t)depth : pos;
+    const uint32_t dst = ((uint32_t)vm_read64(q + LFQ_M_BUFFER) & ~1u) + size * (uint32_t)slot;
+    if (words)
+        for (int i = 0; i < 8; i++) vm_write32(dst + 4u * i, words[i]);
+    else
+        for (uint32_t o = 0; o < size; o += 4) vm_write32(dst + o, vm_read32(src + o));
+
+    /* What libsre calls fpSendSignal for is sre::lfq_send_signal: the queue's
+     * eaSignal and (workload id << 8) | task id, as libsre's own LFQueue
+     * signal routine decodes them. */
+    if (use_fw)
+        rc = any2any ? SRE_CALL(lfq_complete_push_pointer2, ctx, q, pos)
+                     : SRE_CALL(lfq_complete_push_pointer, ctx, q, pos);
+    else
+        rc = any2any ? sre::lfq_complete_push_pointer2(ctx, q, pos)
+                     : sre::lfq_complete_push_pointer(ctx, q, pos);
+
+    if (rc == CELL_SPURS_TASK_ERROR_INVAL || rc == CELL_SPURS_TASK_ERROR_STAT)
+        rc = CELL_SPURS_TASK_ERROR_SRCH;
+    else if ((int32_t)rc < 0)
+        rc = spurs_err(rc);
+
+    if (out_pos) *out_pos = pos;
+    return rc;
+}
+
+/* Blocking 32-byte LFQueue push usable from a dedicated host worker thread
+ * (which owns its own registered ppu_context with g_active_ctx set). */
+extern "C" int dod3_lfq_push_32(ppu_context* ctx, uint32_t q_ea, const uint32_t words[8])
+{
+    if (!ctx || !q_ea || !words) return (int)CELL_SPURS_TASK_ERROR_NULL_POINTER;
+    if (q_ea & 0x7F) return (int)CELL_SPURS_TASK_ERROR_ALIGN;
+    if (vm_read32(q_ea + LFQ_M_SIZE) != 32) return (int)CELL_SPURS_TASK_ERROR_INVAL;
+    return (int)lfq_push_impl(ctx, q_ea, words, 0, 32, 1, nullptr);
+}
+
 /* _cellSpursLFQueuePushBody(CellSpursLFQueue* q, const void* buffer, u32 isBlocking) */
 static void lfq_push_body(ppu_context* ctx)
 {
@@ -437,55 +507,23 @@ static void lfq_push_body(ppu_context* ctx)
         return;
     }
 
-    /* An Edge zlib request may be inflated here and queued as a token copy
-     * instead (src/patches/edgezlib.cpp). */
+    /* An Edge zlib request may be inflated asynchronously on the edgezlib
+     * worker pool (which pushes the token copy once inflated) or synchronously
+     * here (src/patches/edgezlib.cpp). */
+    const uint32_t size = vm_read32(q + LFQ_M_SIZE);
     uint32_t zreq[8];
     bool zlib_native = false;
-    if (vm_read32(q + LFQ_M_SIZE) == sizeof zreq) {
+    if (size == sizeof zreq) {
         for (int i = 0; i < 8; i++) zreq[i] = vm_read32(src + 4u * i);
+        if (blocking != 0 && dod3_edgezlib_try_enqueue((uint32_t)ctx->lr, q, zreq)) {
+            ctx->gpr[3] = 0;   /* CELL_OK */
+            return;
+        }
         zlib_native = dod3_edgezlib_push((uint32_t)ctx->lr, zreq) != 0;
     }
 
-    const bool any2any = vm_read32(q + LFQ_M_DIRECTION) == LFQ_DIR_ANY2ANY;
-
-    uint32_t rc;
     int32_t pos = 0;
-    for (unsigned spins = 0;; spins++) {
-        rc = any2any ? SRE_CALL(lfq_get_push_pointer2, ctx, q, &pos) : SRE_CALL(lfq_get_push_pointer, ctx, q, &pos);
-        if (rc != CELL_SYNC_ERROR_AGAIN || !blocking) break;
-        if (spins < 64)
-            std::this_thread::yield();
-        else
-            std::this_thread::sleep_for(std::chrono::microseconds(100));
-    }
-    if (rc) {
-        ctx->gpr[3] = (int64_t)(int32_t)spurs_err(rc);
-        fprintf(stderr, "[lfq] push q=0x%08X GetPushPointer failed 0x%08X (blocking=%u)\n", q, rc, blocking);
-        return;
-    }
-
-    const uint32_t depth = vm_read32(q + LFQ_M_DEPTH);
-    const uint32_t size = vm_read32(q + LFQ_M_SIZE);
-    /* The pointer runs over [0, 2*depth): the slot is pointer mod depth, but
-     * CompletePushPointer takes the pointer itself, exactly as libsre passes it.
-     * Handing it the slot instead works for the first `depth` pushes and then
-     * never advances the completion pointer past the wrap. */
-    const int32_t slot = pos >= (int32_t)depth ? pos - (int32_t)depth : pos;
-    const uint32_t dst = ((uint32_t)vm_read64(q + LFQ_M_BUFFER) & ~1u) + size * (uint32_t)slot;
-    if (zlib_native)
-        for (int i = 0; i < 8; i++) vm_write32(dst + 4u * i, zreq[i]);
-    else
-        for (uint32_t o = 0; o < size; o += 4) vm_write32(dst + o, vm_read32(src + o));
-
-    /* What libsre calls fpSendSignal for is sre::lfq_send_signal: the queue's
-     * eaSignal and (workload id << 8) | task id, as libsre's own LFQueue
-     * signal routine decodes them. */
-    rc = any2any ? SRE_CALL(lfq_complete_push_pointer2, ctx, q, pos) : SRE_CALL(lfq_complete_push_pointer, ctx, q, pos);
-
-    if (rc == CELL_SPURS_TASK_ERROR_INVAL || rc == CELL_SPURS_TASK_ERROR_STAT)
-        rc = CELL_SPURS_TASK_ERROR_SRCH;
-    else if ((int32_t)rc < 0)
-        rc = spurs_err(rc);
+    const uint32_t rc = lfq_push_impl(ctx, q, zlib_native ? zreq : nullptr, src, size, blocking, &pos);
     ctx->gpr[3] = (int64_t)(int32_t)rc;
 
     static int s_n = 0;
