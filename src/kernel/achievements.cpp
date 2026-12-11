@@ -7,6 +7,13 @@
  *
  *   - hello, once at start, as "dod3-recomp" (the game's id at RecompLauncher)
  *     and this build's version;
+ *   - native_list, right after: each trophy's name, description and grade,
+ *     read from the player's own TROPHY.TRP before connecting (so it goes as
+ *     one message). The launcher fills a hosted list's missing names from it
+ *     (and with no hosted list, it is the list): without it, a trophy shows
+ *     as "Achievement <id>". The grade goes as a gamerscore the launcher
+ *     brings onto its scale: bronze 10 -> 5 points, silver 25 -> 10, gold 50
+ *     -> 25 (a hosted list's own points come first);
  *   - native <id> for each trophy as the game earns it (the platinum is not in
  *     the list and is not sent);
  *   - native <id> earlier for the trophies already earned before this start,
@@ -53,6 +60,8 @@ extern uint8_t* vm_base;
  * addresses, passed through as the toolkit's own HLE adapter passes them. */
 int32_t cellSaveDataAutoLoad2(uint32_t version, const char* dirName, uint32_t errDialog, void* setBuf,
                               void* funcStat, void* funcFile, uint32_t container, void* userdata);
+extern const char* ppu_vfs_root;       /* runtime/ppu/ppu_fs.cpp: the folder holding PS3_GAME */
+int32_t ps3_sysutil_language(void);    /* libs/system/cellSysutil.h: the language the trophies are read in */
 }
 bool dod3_cheats_any();   /* patches/cheats.cpp */
 
@@ -98,6 +107,41 @@ void save_auto_load2(ppu_context* ctx)
         fprintf(stderr, "[achievements] save loaded (%s)\n", name);
         rl_ach_save_loaded();
     }
+}
+
+/* The trophies' names for the launcher (native_list), from the pack the game
+ * will register: found the way sceNpTrophy finds it ($PS3_VFS_ROOT, the
+ * folder holding PS3_GAME, the working folder) and read in the same
+ * language. Before rl_ach_init, so the library sends them as one message once
+ * it connects (each define after that sends the whole list again). */
+void define_names()
+{
+    const char* dirs[3];
+    int n = 0;
+    if (const char* e = getenv("PS3_VFS_ROOT"); e && *e) dirs[n++] = e;
+    if (ppu_vfs_root && *ppu_vfs_root) dirs[n++] = ppu_vfs_root;
+    dirs[n++] = ".";
+    for (int i = 0; i < n; i++) {
+        char path[1024];
+        if (trophy_pack_find(dirs[i], "NPWR04682_00", path, sizeof path) != 0 &&
+            trophy_pack_find(dirs[i], nullptr, path, sizeof path) != 0)
+            continue;
+        TrophyPack* pk = trophy_pack_load(path, (int)ps3_sysutil_language());
+        if (!pk) continue;
+        int k = 0;
+        for (int id = 1; id < TROPHY_PACK_MAX; id++) {   /* the platinum (0) is not in the list */
+            const TrophyPackTrophy* t = trophy_pack_trophy(pk, id);
+            if (!t || t->grade == 'P') continue;
+            const uint32_t gamerscore = t->grade == 'G' ? 50 : t->grade == 'S' ? 25 : 10;
+            rl_ach_native_define((uint32_t)id, t->name, t->detail, gamerscore);
+            k++;
+        }
+        fprintf(stderr, "[achievements] %d trophy names (%s) for the launcher's list, from %s\n", k,
+                pk->language_file, path);
+        trophy_pack_free(pk);
+        return;
+    }
+    fprintf(stderr, "[achievements] no trophy pack found: the launcher has the trophies' numbers only\n");
 }
 
 /* The trophies earned before this start, once the game has registered them. */
@@ -147,6 +191,7 @@ void dod3_achievements_start()
     char ver[32];
     snprintf(ver, sizeof ver, "%d.%d.%d", DOD3_VER_MAJOR, DOD3_VER_MINOR, DOD3_VER_PATCH);
     rl_ach_set_info("dod3-recomp", ver);
+    define_names();   /* before the connection: one native_list, right after hello */
     if (!rl_ach_init("ps3", nullptr, nullptr)) {
 #ifdef __ANDROID__
         if (from_env)
@@ -161,7 +206,8 @@ void dod3_achievements_start()
     if (dod3_cheats_any()) {
         fprintf(stderr, "[achievements] a cheat is on: this run's trophies count as Casual\n");
         rl_ach_casual("cheats");
-    }    std::thread(reader).detach();
+    }
+    std::thread(reader).detach();
 }
 
 void dod3_achievements_hle()
