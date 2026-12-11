@@ -84,6 +84,7 @@ struct Stat {
     std::atomic<uint64_t> calls{0}, checked{0}, differ{0}, unsettled{0}, moved{0}, given_up{0}, shown{0};
     std::atomic<uint32_t> moved_at{0};
     std::atomic<uint32_t> ret_regs{0};   /* the return registers that differed (kRegR3...), whatever ret= says */
+    std::atomic<uint64_t> ret_only{0};   /* calls the same in memory and ret= but not in those registers (counted, not shown) */
     /* the first differing call, the first unsettled one, the first given up (s_first_lock) */
     char first[200] = "", first_unsettled[200] = "", first_up[80] = "";
     std::atomic<uint64_t> cyc[2]{}, n[2]{};
@@ -100,6 +101,12 @@ int s_every = 1, s_rec_max = 1500, s_show = 12;
  * whatever its ret= says: a body that leaves out a register its original hands back differs there (00532328,
  * GetGravityZ, ret=none: its f1 was the world's gravity, issue #60). DOD3_DECOMP_RETALL=0: only ret='s. */
 bool s_ret_all = true;
+/* DOD3_DECOMP_RETALL_LIVE=<file>: lines "<address> <reg>[+<reg>...]" (r3 r4 f1-f4 v2), the registers a caller is known
+ * to read after the body (local-tools ret_live.py's READ). A difference there is a difference like any other: shown,
+ * retried, counted in differing. Elsewhere a register-only difference is counted in ret_only and the table's
+ * ret_regs_differ, and nothing more: most are scratch left in volatile registers, and treating them as differences
+ * retried every call whose memory moved, which slowed a run until it never reached play. */
+std::unordered_map<uint32_t, uint32_t> s_ret_live;
 enum : uint32_t { kRegR3 = 1, kRegR4 = 2, kRegF1 = 4, kRegF2 = 8, kRegF3 = 16, kRegF4 = 32, kRegV2 = 64 };
 uint32_t ret_regs_differ(const ppu_context& a, const ppu_context& b)
 {
@@ -260,16 +267,28 @@ void check(int index, ppu_context* ctx)
             what = "the stubbed imports and system calls";
         }
         char regs_txt[40];
+        uint32_t extra = 0;
         if (same && s_ret_all) {
             if (const uint32_t m = ret_regs_differ(k.a, k.b)) {
-                same = false;
-                s.ret_regs |= m;
-                what = ret_regs_text(m, regs_txt, sizeof regs_txt);
+                const auto live = s_ret_live.find(f.addr);
+                const uint32_t real = live == s_ret_live.end() ? 0 : m & live->second;
+                if (real) {
+                    same = false;
+                    s.ret_regs |= m;
+                    what = ret_regs_text(real, regs_txt, sizeof regs_txt);
+                } else
+                    extra = m;
             }
         }
         if (!same && moved_at && tries < kTries) continue;
         s.checked++;
-        if (same) break;
+        if (same) {
+            if (extra) {
+                s.ret_regs |= extra;
+                s.ret_only++;
+            }
+            break;
+        }
         char* const first = moved_at ? s.first_unsettled : s.first;
         (moved_at ? s.unsettled : s.differ)++;
         const bool show = s.shown++ < (uint64_t)s_show;
@@ -477,7 +496,7 @@ void write_table()
     summary(line, sizeof line);
     fprintf(f, "# %s\n", line);
     fprintf(f, "address\tname\tmode\tcalls\tcompared\tdiffering\tunsettled\tgiven_up\tmoved\tfirst_difference\tfirst_unsettled\t"
-               "first_given_up\tfirst_moved_at\tret_regs_differ\n");
+               "first_given_up\tfirst_moved_at\tret_regs_differ\tret_only\n");
     for (int i = 0; i < g_decomp_count && i < kMaxFns; i++) {
         const DecompFn& fn = g_decomp_fns[i];
         if (!fn.native) continue;
@@ -492,10 +511,10 @@ void write_table()
         if (s.moved_at) snprintf(at, sizeof at, "%08X", s.moved_at.load());
         char rr[32];
         ret_regs_text(s.ret_regs, rr, sizeof rr);
-        fprintf(f, "%08X\t%s\t%s\t%llu\t%llu\t%llu\t%llu\t%llu\t%llu\t%s\t%s\t%s\t%s\t%s\n", fn.addr, fn.name, mode_name(g_decomp_mode[i]),
+        fprintf(f, "%08X\t%s\t%s\t%llu\t%llu\t%llu\t%llu\t%llu\t%llu\t%s\t%s\t%s\t%s\t%s\t%llu\n", fn.addr, fn.name, mode_name(g_decomp_mode[i]),
                 (unsigned long long)s.calls.load(), (unsigned long long)s.checked.load(), (unsigned long long)s.differ.load(),
                 (unsigned long long)s.unsettled.load(), (unsigned long long)s.given_up.load(), (unsigned long long)s.moved.load(), first,
-                uns, up, at, rr);
+                uns, up, at, rr, (unsigned long long)s.ret_only.load());
     }
     /* the memory other threads change most while a call is checked: the 40 blocks that moved most often */
     std::vector<std::pair<uint64_t, uint32_t>> top;
@@ -587,6 +606,23 @@ void dod3_decomp_init()
     if (const char* e = getenv("DOD3_DECOMP_EVERY")) s_every = atoi(e) > 0 ? atoi(e) : 1;
     if (const char* e = getenv("DOD3_DECOMP_SHOW")) s_show = atoi(e) >= 0 ? atoi(e) : 12;
     if (const char* e = getenv("DOD3_DECOMP_RETALL")) s_ret_all = *e != '0';
+    if (const char* e = getenv("DOD3_DECOMP_RETALL_LIVE")) {
+        if (FILE* lf = fopen(e, "r")) {
+            char l[256], regs[128];
+            unsigned a;
+            while (fgets(l, sizeof l, lf))
+                if (sscanf(l, "%x %127s", &a, regs) == 2) {
+                    static const char* const names[] = { "r3", "r4", "f1", "f2", "f3", "f4", "v2" };
+                    uint32_t m = 0;
+                    for (char* t = strtok(regs, "+"); t; t = strtok(nullptr, "+"))
+                        for (int i = 0; i < 7; i++)
+                            if (!strcmp(t, names[i])) m |= 1u << i;
+                    if (m) s_ret_live[a] |= m;
+                }
+            fclose(lf);
+            fprintf(stderr, "[decomp] return registers callers read: %zu bodies (%s)\n", s_ret_live.size(), e);
+        }
+    }
     if (const char* e = getenv("DOD3_DECOMP_STUBS")) g_ovl_stubs = *e == '1';
     if (const char* e = getenv("DOD3_DECOMP_FROM")) s_from_us = (uint64_t)atoi(e) * 1000000ull;
     if (const char* e = getenv("DOD3_DECOMP_REC_MAX")) s_rec_max = atoi(e);

@@ -64,6 +64,7 @@ struct OvlState {
     uint32_t steps = 0;          /* reads and labels: a body that waits for another thread never sees it here */
     uint64_t ev = 0;             /* the imports and system calls stubbed in this run, hashed (DOD3_DECOMP_STUBS) */
     uint32_t nev = 0;
+    uint32_t sp0 = 0;            /* the stack pointer the run began with: stack addresses differ between the bodies */
 };
 enum : uint32_t { kOvlMaxSteps = 300000 };
 thread_local OvlState* t_ovl;
@@ -148,17 +149,37 @@ void dod3_ovl_give_up(uint32_t target, const char* what)
  * stubs, so what is compared is the body's own work -- and the two runs must make the same calls with the same
  * arguments, in the same order. */
 bool g_ovl_stubs = false;
-static void ovl_event(uint32_t kind, uint32_t id, const ppu_context* ctx)
+static void ovl_event(uint32_t kind, uint32_t id, const ppu_context* ctx, int nargs = 8)
 {
     uint64_t h = (t_ovl->ev ^ ((uint64_t)kind << 32 | id)) * 0x100000001B3ull;
-    for (int r = 3; r <= 10; r++) h = (h ^ (uint32_t)ctx->gpr[r]) * 0x100000001B3ull;
+    for (int r = 3; r < 3 + nargs; r++) {
+        uint32_t v = (uint32_t)ctx->gpr[r];
+        /* an address in the stack (a local's): the two bodies' frames need not match */
+        if (v - (t_ovl->sp0 - 0x100000u) < 0x200000u) v = 0x5747AC00u;
+        h = (h ^ v) * 0x100000001B3ull;
+    }
     t_ovl->ev = h;
     t_ovl->nev++;
 }
 void dod3_ovl_import(uint32_t nid, ppu_context* ctx)
 {
     if (!g_ovl_stubs) dod3_ovl_give_up(nid, "the import");
-    ovl_event(1, nid, ctx);
+    switch (nid) {
+    case 0x21AC3697u: {          /* cellGcmAddressToOffset(address, &offset): an answer both runs share */
+        ovl_event(1, nid, ctx, 1);
+        uint32_t v = __builtin_bswap32((uint32_t)ctx->gpr[3] ^ 0x0F000000u);
+        dod3_ovl_write((uint32_t)ctx->gpr[4], &v, 4);
+        break;
+    }
+    case 0x350D454Eu: {          /* sys_ppu_thread_get_id(&id) */
+        ovl_event(1, nid, ctx, 0);
+        uint64_t v = __builtin_bswap64(0x0100000000000101ull);
+        dod3_ovl_write((uint32_t)ctx->gpr[3], &v, 8);
+        break;
+    }
+    default:
+        ovl_event(1, nid, ctx);
+    }
     ctx->gpr[3] = 0;
 }
 void dod3_ovl_syscall(ppu_context* ctx)
@@ -226,6 +247,7 @@ static __attribute__((noinline)) bool ovl_run(OvlState& s, OvlBlocks& w, OvlBloc
     s.steps = 0;
     s.ev = 0;
     s.nev = 0;
+    s.sp0 = (uint32_t)ctx->gpr[1];
     t_ovl = &s;
     bool ok = true;
     try {
