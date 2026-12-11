@@ -642,6 +642,24 @@ const char* trgc(const char* context, const char* en)
 
 const char* trg(const char* en) { return trgc("in-game", en); }
 
+std::vector<std::pair<std::string, std::string>> game_lines(const char* context)
+{
+    std::vector<std::pair<std::string, std::string>> out;
+    const Catalog* chain[2] = { s_game_file.load(std::memory_order_acquire), s_game.load(std::memory_order_acquire) };
+    for (const Catalog* c : chain) {
+        if (!c) continue;
+        for (const auto& [en, entries] : c->map)
+            for (const Catalog::Entry& e : entries) {
+                if (e.context != context) continue;
+                bool have = false;   /* (the mod's catalogue's line wins) */
+                for (const auto& o : out) have = have || o.first == en;
+                if (!have) out.emplace_back(en, e.forms[0]);
+            }
+    }
+    std::sort(out.begin(), out.end());   /* the same order every time */
+    return out;
+}
+
 bool game_lines_only(bool (*ok)(uint32_t))
 {
     const Catalog* chain[2] = { s_game_file.load(std::memory_order_acquire), s_game.load(std::memory_order_acquire) };

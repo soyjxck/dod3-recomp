@@ -167,6 +167,30 @@ strings.
 The value rows' numbers and names (1280x720, MSAA 4x, Direct3D 12, Xbox)
 are not translated.
 
+**Speakers' names.** The game tells its speakers apart by the name in its
+message data (`m_Name` in ALLMESSAGE and MISSIONMESSAGE): it compares that
+name with the ones it knows, in Japanese, English and Chinese (Zero,
+Mikhail, One, Cent, Female Soldier ...), to pick the portrait, the
+speaker's talk animation and where they look. A translation that renames a
+speaker there loses all of these, unless its catalogue says which English
+name each of its names stands for, with the context `speaker`:
+
+```
+msgctxt "speaker"
+msgid "Zero"
+msgstr "Зеро"
+```
+
+The msgid is the name exactly as the English game's message data has it,
+the msgstr exactly as your `m_Name` has it. What the game shows stays
+yours; only its comparisons get the English name. The lines are read from
+the menus' catalogue (case 2 or 1 above), so a mod ships them in its
+`<code>.po`; the script package itself needs no editing. dod3.log says how
+many were found (`[menu] 24 speakers' names from the catalogue`). A mod
+whose script package has its own names in place of the English ones keeps
+working as it is: the port changes only functions that are as the game had
+them.
+
 ## Writing systems
 
 The typeface, Inter, has Latin, Cyrillic and Greek. A translation in another

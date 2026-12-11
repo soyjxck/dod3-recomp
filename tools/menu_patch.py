@@ -57,7 +57,10 @@ camera: the view's POV (and: is it the gameplay camera's? the view's pawn)
 location, rotation (an axis each) and FOV, 24 the selected row (scrolls the
 page to it) -> the place it is shown at, 25 the rows shown at once, 26 to 32
 the port's rows on the title's Visual Settings page (below): their count,
-begin, reset, apply, changed?, change(row, dir), is-default(row).
+begin, reset, apply, changed?, change(row, dir), is-default(row), 33 the
+Select menu's Photo Mode (0: is it there? 1: chosen), 34 a speaker's name (a
+string variable, which the port may write the English name into:
+speaker_names below).
 
 Also: the title's own Visual Settings page (Sqex03GameHUDOptionBrightness:
 Brightness, Gamma, Blood Splatter) gets the port's rows after its own three
@@ -104,6 +107,10 @@ the official voice pack has no lines for the DLC chapters) and back to
 Japanese on the way out. With the DLC chapters' Japanese voices installed
 the port says so (bridge 18, 1) and the mission is entered as any other, the
 Japanese voices kept -- as 1.00 did.
+
+Also: a speaker's name, before the script compares it with the names it
+knows its speakers by (speaker_names below), goes through the port, which
+gives back the English one when a translation names the speaker otherwise.
 """
 import sys, os, hashlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -122,7 +129,7 @@ CMD_BEGIN, CMD_CHANGE, CMD_ISDEF, CMD_RESET, CMD_APPLY, CMD_CHANGED, CMD_SKIPINT
     CMD_ASPECT, CMD_ASPECT_FOV, CMD_HUD, CMD_DLC_JPVOICE, CMD_QUIT, \
     CMD_FREECAM_POV, CMD_FREECAM_LOC, CMD_FREECAM_ROT, CMD_FREECAM_FOV, \
     CMD_SCROLL, CMD_SHOWN, CMD_V_ROWS, CMD_V_BEGIN, CMD_V_RESET, CMD_V_APPLY, CMD_V_CHANGED, CMD_V_CHANGE, \
-    CMD_V_ISDEF, CMD_PHOTOMODE = range(34)
+    CMD_V_ISDEF, CMD_PHOTOMODE, CMD_SPEAKER = range(35)
 
 # The functions that go into a mod's package (one that replaces the game's)
 # together: a key, what it is for the log, whether it goes in whole or not at
@@ -140,6 +147,7 @@ GROUPS = (
     ('title', "Quit to Desktop on the title menu", True, 'ask'),
     ('select', "Quit to Desktop and Photo Mode on the Select menu", True, 'ask'),
     ('outfits', "Purchase Content left out of Change Outfits/Music", False, None),
+    ('speaker', "the portraits and the talk of speakers a translation renames", False, None),
 )
 # Each function's group, by its name or its class's. The rest are 'full':
 # functions with a full-screen rectangle (FULL in main) and nothing else.
@@ -156,6 +164,8 @@ GROUP_OF = {
     'Sqex03GameHUDTitleMenu': 'title',
     'Sqex03GameHUDSelectMenu_Root': 'select',
     'Sqex03GameHUDDLCTop.SetIn': 'outfits',
+    'Sqex03GameHUDTalk.Open': 'speaker', 'Sqex03GameHUDTalk.NextMessage': 'speaker',
+    'Sqex03GameHUDGroupMessage.DrawFaceIcon': 'speaker',
 }
 
 GAME = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'game', 'disc')
@@ -533,6 +543,7 @@ def main():
     quit_entries(pk, new, bridge)
     visual_page(pk, new, bridge)
     no_purchase(pk, new)
+    speaker_names(pk, new, gi_bridge)
 
     if show:
         for f, st in new.items():
@@ -564,6 +575,44 @@ def main():
         past = [x[7:] for x in sys.argv[1:] if x.startswith('--past=')]
         write_header(header, pk, bodies, len(u2), sha, full, past)
     print('patched %d functions; %d bytes, sha1 %s' % (len(new), len(u2), sha))
+
+
+def speaker_names(pk, new, gi_bridge):
+    """A speaker's name through the port (bridge 34) before the script compares it.
+
+    The message data's speaker name (m_Name, by GetNameString) is both what
+    is shown and what the script tells its speakers by: it compares it with
+    the names it knows (Japanese, English, Chinese, a few French) to pick the
+    portrait (Sqex03GameHUDTalk.NextMessage, Sqex03GameHUDGroupMessage.
+    DrawFaceIcon, which then asks the native GetFaceIcon), the speaker's talk
+    animation and look (NextMessage), and the dragon's (Sqex03GameHUDTalk.
+    Open). A translation that renames a speaker lost all of them (#57). The
+    name each of these keeps for itself (a local variable, or DrawFaceIcon's
+    own copy of it) goes to the port first, which writes the English name into
+    it when the game's language's catalogue (a mod's) names the speaker so:
+    `msgctxt "speaker"`, the English as the msgid. What is shown is read
+    apart from these (Sqex03GameHUDTalk.DrawFaceIcon, GroupMessage.Draw), and
+    stays the translation's."""
+    sites = (('Sqex03GameHUDTalk', 'Open', 'strName = self.m_xMessage.self.m_xData.GetNameString('
+              'self.m_xMessage.self.m_xData.GetMessageData(I).m_iName)', 'strName'),
+             ('Sqex03GameHUDTalk', 'NextMessage', 'sName = self.m_xMessage.self.m_xData.GetNameString(xMesData.m_iName)',
+              'sName'))
+    for cls, fn, text, var in sites:
+        f = pk.func(cls, fn); st = pk.parse(f)
+        i = pk.find(st, text)
+        st.insert(i + 1, gi_bridge(CMD_SPEAKER, pk.local(f, var)))
+        new[f] = st
+    # DrawFaceIcon(sName, ...): after the optional parameters' entries (EX_Nothing
+    # each) that open the function, before the first comparison
+    f = pk.func('Sqex03GameHUDGroupMessage', 'DrawFaceIcon'); st = pk.parse(f)
+    i = 0
+    while st[i].op == 0x0B:
+        i += 1
+    assert pk.text(st[i]).startswith("if !(OrOr_BoolBool(OrOr_BoolBool(EqualEqual_StrStr(sName, u'"), pk.text(st[i])
+    s = gi_bridge(CMD_SPEAKER, pk.local(f, 'sName'))
+    s.mem = st[i].mem   # a jump to the first comparison lands on this, before it
+    st.insert(i, s)
+    new[f] = st
 
 
 def sha1(b):

@@ -48,6 +48,8 @@
  *     26 to 32: the Visual rows: their count, begin, reset, apply,
  *     changed?, change(row, dir), is-default(row)
  *     33 the Select menu's Photo Mode: (0) is it there? (1) it was chosen
+ *     34 a speaker's name, a string variable: the English one written into
+ *     it when a translation names the speaker otherwise (speaker_name)
  *   (tools/menu_patch.py has the same numbers, as CMD_*; Cmd below)
  *
  * A mod's script package that this version's functions could not be put
@@ -97,6 +99,7 @@
 #include <chrono>
 #include <iterator>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 extern "C" void ppu_register_function(uint64_t addr, void (*fn)(ppu_context*));
@@ -164,6 +167,7 @@ enum Cmd {
     CMD_V_CHANGE,
     CMD_V_ISDEF,
     CMD_PHOTOMODE,
+    CMD_SPEAKER,
 };
 
 /* The script passes floats as their bits in an int. */
@@ -301,6 +305,34 @@ void pc_wording(ppu_context* ctx, uint32_t fs)
     if (!with) return;
     t.replace(from, to - from, with);
     set_fstring(ctx, fs, t);
+}
+
+/* ---- the speakers' names (#57) ----------------------------------------------- */
+
+/* A speaker's name, the string at `fs` (bridge 34, before the script tells
+ * the speaker by it: tools/menu_patch.py speaker_names): when the pages'
+ * language's catalogue -- a translation mod's -- has it as the translation of
+ * a "speaker" line, the English of that line is written into it, the name the
+ * game knows the speaker by. 1 if it was. What is shown is read apart. */
+int speaker_name(ppu_context* ctx, uint32_t fs)
+{
+    static std::unordered_map<std::u16string, std::string>* names;   /* translation -> English, made once */
+    if (!names) {
+        pages_language();
+        names = new std::unordered_map<std::u16string, std::string>;
+        for (const auto& [en, t] : dod3::game_lines("speaker"))
+            if (t != en) names->emplace(utf16(t), en);
+        if (!names->empty()) fprintf(stderr, "[menu] %zu speakers' names from the catalogue\n", names->size());
+    }
+    if (!fs || names->empty()) return 0;
+    const uint32_t data = vm_read32(fs), num = vm_read32(fs + 4);
+    if (!data || num < 2 || num > 256) return 0;
+    std::u16string t(num - 1, u'\0');
+    for (uint32_t i = 0; i + 1 < num; i++) t[i] = (char16_t)vm_read16(data + 2 * i);
+    const auto it = names->find(t);
+    if (it == names->end()) return 0;
+    set_fstring(ctx, fs, it->second);
+    return 1;
 }
 
 /* ---- the settings ---------------------------------------------------------- */
@@ -1248,6 +1280,33 @@ void hook_getstring(ppu_context* ctx)
     ctx->lr = lr;
 }
 
+/* An argument that is a string variable (EX_LocalVariable, EX_InstanceVariable):
+ * where it is. Stepped with no result, the VM only says where the variable
+ * is (GPropAddr), copying nothing. Any other expression is evaluated into a
+ * string of our own, given back at once: 0. */
+uint32_t string_variable(ppu_context* ctx, uint32_t stack)
+{
+    const uint64_t sp = ctx->gpr[1];
+    const uint32_t nsp = ((uint32_t)sp - 0x90u) & ~0xFu;
+    vm_write64(nsp, sp);
+    ctx->gpr[1] = nsp;
+    uint32_t at = 0;
+#ifdef DOD3_A_GPROPADDR
+    const uint8_t op = vm_read8(vm_read32(stack + FRAME_CODE));
+    if (op == 0x00 || op == 0x01) {
+        uscript::step(ctx, stack, 0);
+        at = vm_read32(DOD3_A_GPROPADDR);
+    } else
+#endif
+    {
+        for (uint32_t i = 0; i < 12; i += 4) vm_write32(nsp + 0x80 + i, 0);
+        uscript::step(ctx, stack, nsp + 0x80);
+        if (const uint32_t data = vm_read32(nsp + 0x80)) app_realloc(ctx, data, 0);
+    }
+    ctx->gpr[1] = sp;
+    return at;
+}
+
 void hook_bridge(ppu_context* ctx)
 {
     const uint64_t lr = ctx->lr, r2 = ctx->gpr[2];
@@ -1261,6 +1320,7 @@ void hook_bridge(ppu_context* ctx)
         return;
     }
     int args[4] = { 0, 0, 0, 0 }, rot_yaw = 0;
+    uint32_t speaker_at = 0;
     Dod3FreeCamPov pov{};
     bool have_pov = false;
     for (int k = 0; k < 4 && !uscript::at_end(stack); k++) {
@@ -1273,6 +1333,10 @@ void hook_bridge(ppu_context* ctx)
             ctx->gpr[1] = sp;
             args[1] = (int)vm_read32(nsp + 0x80);
             rot_yaw = (int)vm_read32(nsp + 0x84);
+            continue;
+        }
+        if (k == 1 && args[0] == CMD_SPEAKER) {   /* a string variable: where it is */
+            speaker_at = string_variable(ctx, stack);
             continue;
         }
         if (k == 2 && args[0] == CMD_FREECAM_POV) {   /* a TPOV -- Location, Rotation, FOV: 28 bytes */
@@ -1300,6 +1364,8 @@ void hook_bridge(ppu_context* ctx)
         dod3_camera_view(args[1], rot_yaw, args[2]);   /* the view's rotation; is it the gameplay camera's */
     else if (args[0] == CMD_FREECAM_POV)               /* is it the play camera's view; its POV; its pawn */
         v = have_pov ? dod3_freecam_pov(args[1], (uint32_t)args[3], &pov) : 0;
+    else if (args[0] == CMD_SPEAKER)                   /* a speaker's name, the English written into it */
+        v = speaker_name(ctx, speaker_at);
     else
         v = bridge(args[0], args[1], args[2]);
     if (result) vm_write32(result, (uint32_t)v);

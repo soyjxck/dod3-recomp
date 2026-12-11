@@ -55,6 +55,7 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #define TR_NOOP(s) s
@@ -131,6 +132,11 @@ const char* trg(const char* en);
 /* The same for a line with a context of its own, one that starts "in-game:"
  * (the game's menus' wording of one use of it): else `en` itself. */
 const char* trgc(const char* context, const char* en);
+
+/* Every line of the game's language with the context `context`: its English
+ * and its translation, each English once (a mod's catalogue's line first),
+ * in the English's order. The speakers' names (context "speaker"). */
+std::vector<std::pair<std::string, std::string>> game_lines(const char* context);
 
 /* Is every "in-game" line of the game's language made of characters `ok`
  * accepts (code points)? True for English. */
