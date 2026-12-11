@@ -813,7 +813,9 @@ void dod3_overlay_vulkan_compose(const rsx_overlay_frame* f, void (*new_frame)(v
 void dod3_overlay_vulkan_failed()
 {
     g_failed = true;
+#ifndef __ANDROID__   /* there the frames stay for the on-screen pad (overlay_vulkan.cpp); begin says 0 from now on */
     rsx_overlay_set(nullptr, nullptr);   /* a dialog that stays goes to the message box (Linux) */
+#endif
 }
 /* The layer gone for good: its context, fonts and atlas freed, after the
  * backend's own objects (shutdown, with the context current), if it was made. */
@@ -827,7 +829,9 @@ void dod3_overlay_vulkan_end(void (*shutdown)())
         g_fonts = Fonts();
     }
     g_failed = true;
+#ifndef __ANDROID__   /* as above: the pad's */
     rsx_overlay_set(nullptr, nullptr);
+#endif
 }
 #endif
 
@@ -859,8 +863,11 @@ void dod3_overlay_install()
     rsx_overlay_set(dod3_overlay_metal_frame, nullptr);
 #else
     /* the Vulkan engine (Linux, Android, the consoles): with the bar alone and
-     * the bar left out (DOD3_SHADER_BAR=0) there is nothing to draw */
+     * the bar left out (DOD3_SHADER_BAR=0) there is nothing to draw -- but on
+     * Android the on-screen pad, which the layer's frames draw */
+#ifndef __ANDROID__
     if (g_bar_only && dod3_warmup_bar_finished()) return;
+#endif
     fprintf(stderr, "[overlay] the Vulkan layer: %s\n",
             g_bar_only ? "the \"Preparing shaders\" bar alone (DOD3_VULKAN_LAYER=0)"
                        : "the bar, the trophy pop-ups, the game's dialogs and the read-out");

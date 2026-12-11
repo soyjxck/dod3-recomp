@@ -32,6 +32,9 @@
 #include "imgui.h"
 #include "backends/imgui_impl_vulkan.h"
 #include "rsx_draw_engine.h"   /* rsx_overlay_set */
+#ifdef __ANDROID__
+#include "os/android/touchpad/touchpad_bridge.h"   /* the on-screen pad, drawn in the layer's frames */
+#endif
 #ifdef PS3RECOMP_HOST_CONSOLE
 #include "console_prof.h"   /* ps3_console_heap_budget */
 #endif
@@ -57,6 +60,7 @@ constexpr uint32_t kDescriptors = 64;
 
 struct Backend {
     bool tried = false, ok = false;
+    bool gone = false;      /* over for the run (leave) */
     VkFormat format = VK_FORMAT_UNDEFINED;
     PFN_vkCmdBeginRendering begin = nullptr;
     PFN_vkCmdEndRendering end = nullptr;
@@ -190,13 +194,13 @@ void leave()
         fprintf(stderr, "[overlay] the Vulkan layer is over for the run: its textures and context freed%s\n", mem);
     }
     g.ok = false;
+    g.gone = true;
 }
 
-}  // namespace
-
-void dod3_overlay_vulkan_frame(const rsx_overlay_frame* f, void*)
+/* The layer's part of a frame: ImGui's pass, when there is anything to show. */
+void layer_frame(const rsx_overlay_frame* f)
 {
-    if (f->api != RSX_OVERLAY_VULKAN || !f->width || !f->height || !f->target || !f->list) return;
+    if (g.gone) return;   /* over for the run (leave); Android keeps the frames for its pad */
     const int show = dod3_overlay_vulkan_begin();
     if (show < 0) {
         leave();
@@ -231,13 +235,29 @@ void dod3_overlay_vulkan_frame(const rsx_overlay_frame* f, void*)
     log_textures();
 }
 
-void dod3_overlay_vulkan_install() { rsx_overlay_set(dod3_overlay_vulkan_frame, nullptr); }
+}  // namespace
 
-#elif defined(__ANDROID__)
+/* Android: the on-screen pad in every frame, the layer's pass or none, under
+ * it or over it (tp_overlay_draw); the engine has one overlay function. */
+void dod3_overlay_vulkan_frame(const rsx_overlay_frame* f, void*)
+{
+    if (f->api != RSX_OVERLAY_VULKAN || !f->width || !f->height || !f->target || !f->list) return;
+#ifdef __ANDROID__
+    tp_overlay_draw(f, 0);
+#endif
+    layer_frame(f);
+#ifdef __ANDROID__
+    tp_overlay_draw(f, 1);
+#endif
+}
 
-#include "os/android/touchpad/touchpad_bridge.h"
-
-void dod3_overlay_vulkan_install() { tp_init_android(); }
+void dod3_overlay_vulkan_install()
+{
+#ifdef __ANDROID__
+    tp_init_android();
+#endif
+    rsx_overlay_set(dod3_overlay_vulkan_frame, nullptr);
+}
 
 #else
 

@@ -1166,14 +1166,23 @@ static void fmt_float_0_xx(char* out, float v)
     out[4] = '\0';
 }
 
-/* --- RSX Vulkan Overlay Callback --- */
-static void tp_overlay_cb(const rsx_overlay_frame* frame, void* userdata)
+/* --- Drawn by the in-game layer's frame (src/ui/overlay_vulkan.cpp) --- */
+void tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
 {
-    (void)userdata;
     if (!__atomic_load_n(&g_initialized, __ATOMIC_ACQUIRE)) return;
     if (!frame || frame->api != RSX_OVERLAY_VULKAN || !frame->list || !frame->target) return;
 
-    process_pending_actions();
+    if (!over_layer) process_pending_actions();   /* once a frame: the call under the layer comes first */
+    {
+        /* The pad goes under the layer (the game's dialogs, Settings and the
+         * pop-ups stay readable over it); with the drawer or Edit Layout up it
+         * goes over, as they are the pad's own menus. One of the two calls a
+         * frame draws. */
+        tp_lock(&g_touch_lock);
+        const int on_top = g_drawer_open || g_edit_mode;
+        tp_unlock(&g_touch_lock);
+        if (on_top != (over_layer != 0)) return;
+    }
 
     __atomic_store_n(&g_last_sw, frame->width, __ATOMIC_RELAXED);
     __atomic_store_n(&g_last_sh, frame->height, __ATOMIC_RELAXED);
@@ -1573,7 +1582,9 @@ void tp_draw_launcher_controls(void* kit_ptr)
     if (changed) save_config();
 }
 
-/* --- Entry Point called from dod3_overlay_vulkan_install() on Android --- */
+/* --- Entry Point called from dod3_overlay_vulkan_install() on Android: the
+ * layer's frame draws the pad (tp_overlay_draw); the engine has one overlay
+ * function, and it is the layer's. --- */
 void tp_init_android(void)
 {
     if (__atomic_load_n(&g_initialized, __ATOMIC_ACQUIRE)) return;
@@ -1581,7 +1592,6 @@ void tp_init_android(void)
     if (!g_cfg_loaded) load_config();
     sync_env_settings();
 
-    rsx_overlay_set(tp_overlay_cb, NULL);
     SDL_AddEventWatch(tp_event_watch, NULL);
 
     __atomic_store_n(&g_initialized, 1, __ATOMIC_RELEASE);
