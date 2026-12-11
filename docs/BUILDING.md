@@ -290,6 +290,11 @@ folder of its own with `-DDOD3_X86_LEVEL=x86-64-v2`:
 - the SPU code is built without `-mfma`. The SPU regions
   (`ps3recomp/tools/spu_regions.py`, AVX2 and FMA) are built as stubs, so the
   lifted SPU code runs in their place;
+- the toolkit's runtime and renderer stay at SSE4.1 (the Windows build for
+  AVX2 processors compiles them, and the SPU code, at the lifted code's
+  level: ps3recomp's `PS3RECOMP_X86_LEVEL`). Either way the port's own
+  sources are built at SSE4.1, so the check of the processor at start runs
+  on any;
 - the version says "NoAVX2" (launcher, log, file properties), and the
   in-place updater fetches the `-win64-NoAVX2.zip` download;
 - `tools/package_win.sh` and `tools/package_linux.sh` read the level from

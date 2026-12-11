@@ -255,7 +255,11 @@ compiled for x86-64-v2: there an `fmadd` is a call to the C runtime's
 `fma()`, which gives the same result with or without the instruction, and
 the AltiVec helpers work with SSE4.1 alone
 ([BUILDING.md](BUILDING.md#the-noavx2-build)). Either program checks the
-processor before anything else of it runs.
+processor before anything else of it runs. On Windows the SPU code and the
+toolkit's runtime and renderer are compiled at the same level as the lifted
+PPU code (the NoAVX2 build: SSE4.1), and none of it contracts a multiply and
+an add into one FMA where the source has two operations: clang-cl is told so
+as `/clang:-ffp-contract=off`, since it ignores the bare option.
 
 The lift is some 600 MB of C++ in 14 files of 35 to 50 MB, and the build
 compiles each as one translation unit, as every release has been built.

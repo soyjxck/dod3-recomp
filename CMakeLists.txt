@@ -269,6 +269,42 @@ endif()
 if(DOD3_HOST_CONSOLE)
     set(PS3RECOMP_MSL OFF CACHE BOOL "Build the HLSL -> MSL translator" FORCE)
 endif()
+# The NoAVX2 build: a desktop build on x86-64 whose DOD3_X86_LEVEL (below) is
+# given below x86-64-v3 -- x86-64-v2 for the release's NoAVX2 download. It
+# has no FMA and no AVX2 instruction anywhere but in code that asks the
+# processor first: the SPU code is built without -mfma (SSE4.1, the C
+# runtime's fmaf(), which uses FMA3 where the processor has it) and the SPU
+# regions as their stubs (spu_region.h: every hook says no and the lifted SPU
+# code runs, as on the PlayStation 4). Its version says "NoAVX2", and its
+# updater fetches the NoAVX2 download (gen/app_version.h).
+# With clang-cl the level's cache entry is made here, with the default the
+# lifted code's section gives it, so that the runtime can be told it below.
+if(MSVC AND CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
+    set(DOD3_X86_LEVEL "x86-64-v3" CACHE STRING
+        "-march for the lifted PPU code on x86-64 (empty: baseline x86-64)")
+endif()
+set(DOD3_NOAVX2 OFF)
+if(NOT DOD3_HOST_CONSOLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64"
+   AND (NOT MSVC OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+   AND DEFINED DOD3_X86_LEVEL AND NOT DOD3_X86_LEVEL MATCHES "v3|v4|haswell|skylake|znver")
+    set(DOD3_NOAVX2 ON)
+    message(STATUS "Build:           NoAVX2 (DOD3_X86_LEVEL=${DOD3_X86_LEVEL})")
+endif()
+# The toolkit's own code -- the runtime, the renderer, the SPU interpreter's
+# helpers (ps3recomp's PS3RECOMP_X86_LEVEL) -- at the lifted code's level in
+# the Windows build for AVX2 processors, which refuses any other at start
+# (main.cpp, DOD3_X86_V3); at its own SSE4.1 in the NoAVX2 build. The
+# port's own sources keep SSE4.1, and main.cpp's check of the processor
+# with them. The runtime keeps floating-point contraction off at any level.
+if(MSVC AND CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
+    if(DOD3_NOAVX2)
+        set(_dod3_runtime_level "")
+    else()
+        set(_dod3_runtime_level "${DOD3_X86_LEVEL}")
+    endif()
+    set(PS3RECOMP_X86_LEVEL "${_dod3_runtime_level}" CACHE STRING
+        "x86-64 level (-march) for the runtime's own code; empty: SSE4.1 alone" FORCE)
+endif()
 add_subdirectory("${PS3RECOMP_DIR}" "${CMAKE_BINARY_DIR}/ps3recomp_sdk"
                  EXCLUDE_FROM_ALL)
 # (the runtime's public PS3RECOMP_VULKAN_ENGINE_SDL says it built the engine:
@@ -417,7 +453,12 @@ if(DOD3_FW_LIBSRE)
                 "${PS3RECOMP_DIR}/tools/ppu_lifter.py"
                 "${PS3RECOMP_DIR}/tools/lift_prx.py"
         COMMENT "Lifting libsre's queue routines (DOD3_FW_LIBSRE)")
-    set_source_files_properties("${LIBSRE_LIFTED_CPP}" PROPERTIES COMPILE_OPTIONS "-w;-ffp-contract=off")
+    # no contraction; clang-cl takes it only as /clang: (a bare one is ignored)
+    if(MSVC)
+        set_source_files_properties("${LIBSRE_LIFTED_CPP}" PROPERTIES COMPILE_OPTIONS "-w;/clang:-ffp-contract=off")
+    else()
+        set_source_files_properties("${LIBSRE_LIFTED_CPP}" PROPERTIES COMPILE_OPTIONS "-w;-ffp-contract=off")
+    endif()
     set(LIBSRE_SOURCES "${LIBSRE_LIFTED_CPP}" "${CMAKE_CURRENT_SOURCE_DIR}/src/kernel/sre_check.cpp")
     set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/kernel/sre_check.cpp"
                         "${CMAKE_CURRENT_SOURCE_DIR}/src/kernel/spurs_queue.cpp"
@@ -804,21 +845,7 @@ endif()
 #   -O2                 -- the target-wide -O1 exists for the huge PPU TUs; the
 #                          SPU sources are small and decode-hot, so they get
 #                          full optimization. The last -O on the line wins.
-# The NoAVX2 build: a desktop build on x86-64 whose DOD3_X86_LEVEL (below) is
-# given below x86-64-v3 -- x86-64-v2 for the release's NoAVX2 download. It
-# has no FMA and no AVX2 instruction anywhere but in code that asks the
-# processor first: the SPU code is built without -mfma (SSE4.1, the C
-# runtime's fmaf(), which uses FMA3 where the processor has it) and the SPU
-# regions as their stubs (spu_region.h: every hook says no and the lifted SPU
-# code runs, as on the PlayStation 4). Its version says "NoAVX2", and its
-# updater fetches the NoAVX2 download (gen/app_version.h).
-set(DOD3_NOAVX2 OFF)
-if(NOT DOD3_HOST_CONSOLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64"
-   AND (NOT MSVC OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-   AND DEFINED DOD3_X86_LEVEL AND NOT DOD3_X86_LEVEL MATCHES "v3|v4|haswell|skylake|znver")
-    set(DOD3_NOAVX2 ON)
-    message(STATUS "Build:           NoAVX2 (DOD3_X86_LEVEL=${DOD3_X86_LEVEL})")
-endif()
+# (DOD3_NOAVX2, the NoAVX2 build, is decided above, before the runtime.)
 if(SPU_SOURCES)
     set_source_files_properties(${SPU_SOURCES} PROPERTIES
         INCLUDE_DIRECTORIES "${PS3RECOMP_DIR}/runtime/spu"
@@ -829,12 +856,24 @@ if(SPU_SOURCES)
         # Windows) and FMA so the lifted fmaf() is one instruction rather than
         # a libm call (another 10%). Every x86-64-v3 processor has both; the
         # NoAVX2 build (above) keeps SSE4.1 alone.
+        # With clang-cl, the build for AVX2 processors: the lifted code's whole
+        # level (DOD3_X86_LEVEL), which also brings spu_helpers.h's AVX2 forms
+        # (the float operations four lanes in one f64x4, the per-lane shifts),
+        # and no contraction, by name: clang-cl ignores a bare
+        # -ffp-contract=off and fuses a*b+c wherever it has FMA. No lifted SPU
+        # unit had a multiply-add to fuse (clang-cl 22's front end on the 0.8.1
+        # build: none in the 58 SPU sources but src/apu/mp3dec.c's seven and
+        # mp3_native.c's check mode's two, the port's own MP3 decoder, which
+        # now rounds as the NoAVX2 build's does).
         if(DOD3_NOAVX2)
             if(DOD3_X86_LEVEL)
                 set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2;-march=${DOD3_X86_LEVEL};-msse4.1")
             else()
                 set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2;-msse4.1")
             endif()
+        elseif(MSVC AND DOD3_X86_LEVEL AND CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
+            set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS
+                "-O2;-march=${DOD3_X86_LEVEL};/clang:-ffp-contract=off")
         elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
             set_source_files_properties(${SPU_SOURCES} PROPERTIES COMPILE_OPTIONS "-O2;-msse4.1;-mfma")
         elseif(ANDROID)
