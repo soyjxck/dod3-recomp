@@ -1753,7 +1753,55 @@ msgid "Frame Generation"
 msgstr ""
 
 #: src/ui/launcher.cpp
-msgid "Shows a generated frame between each two the game draws: twice the frame rate shown."
+msgid "Shows generated frames between those the game draws. DLSS: RTX 40 and 50."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Frame Generation Multiplier"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "DLSS: frames shown for each drawn. Auto follows the display's refresh rate."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "NVIDIA Reflex"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Lower input latency. Always on while DLSS generates frames."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "On + Boost"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "DLSS Model"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Transformer looks best; CNN is lighter on an RTX 20 or 30."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "NVIDIA Default"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Transformer (K)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Transformer 2 (M)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Transformer 2 (L)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "CNN (E)"
 msgstr ""
 
 #: src/ui/launcher.cpp

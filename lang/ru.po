@@ -1767,8 +1767,56 @@ msgid "Frame Generation"
 msgstr "Генерация кадров"
 
 #: src/ui/launcher.cpp
-msgid "Shows a generated frame between each two the game draws: twice the frame rate shown."
-msgstr "Между каждыми двумя кадрами игры показывается сгенерированный: частота кадров на экране удваивается."
+msgid "Shows generated frames between those the game draws. DLSS: RTX 40 and 50."
+msgstr "Показывает сгенерированные кадры между кадрами игры. DLSS: RTX 40 и 50."
+
+#: src/ui/launcher.cpp
+msgid "Frame Generation Multiplier"
+msgstr "Множитель генерации кадров"
+
+#: src/ui/launcher.cpp
+msgid "DLSS: frames shown for each drawn. Auto follows the display's refresh rate."
+msgstr "DLSS: кадров на каждый кадр игры. Авто — по частоте экрана."
+
+#: src/ui/launcher.cpp
+msgid "NVIDIA Reflex"
+msgstr "NVIDIA Reflex"
+
+#: src/ui/launcher.cpp
+msgid "Lower input latency. Always on while DLSS generates frames."
+msgstr "Меньше задержка ввода. Всегда включён, пока DLSS генерирует кадры."
+
+#: src/ui/launcher.cpp
+msgid "On + Boost"
+msgstr "Вкл. + Boost"
+
+#: src/ui/launcher.cpp
+msgid "DLSS Model"
+msgstr "Модель DLSS"
+
+#: src/ui/launcher.cpp
+msgid "Transformer looks best; CNN is lighter on an RTX 20 or 30."
+msgstr "Transformer выглядит лучше; CNN легче для RTX 20 и 30."
+
+#: src/ui/launcher.cpp
+msgid "NVIDIA Default"
+msgstr "По умолчанию (NVIDIA)"
+
+#: src/ui/launcher.cpp
+msgid "Transformer (K)"
+msgstr "Transformer (K)"
+
+#: src/ui/launcher.cpp
+msgid "Transformer 2 (M)"
+msgstr "Transformer 2 (M)"
+
+#: src/ui/launcher.cpp
+msgid "Transformer 2 (L)"
+msgstr "Transformer 2 (L)"
+
+#: src/ui/launcher.cpp
+msgid "CNN (E)"
+msgstr "CNN (E)"
 
 #: src/ui/launcher.cpp
 msgid "Performance Overlay"
@@ -3790,3 +3838,5 @@ msgstr "Порт и установленная игра одной папкой 
 #~ msgctxt "in-game"
 #~ msgid "PC Graphics"
 #~ msgstr "Графика ПК"
+#~ msgid "Shows a generated frame between each two the game draws: twice the frame rate shown."
+#~ msgstr "Между каждыми двумя кадрами игры показывается сгенерированный: частота кадров на экране удваивается."

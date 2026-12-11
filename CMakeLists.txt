@@ -960,6 +960,13 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE DOD3_EBOOT=${DOD3_EBOOT})
 if(PS3RECOMP_DLSS_SDK)
     target_compile_definitions(${PROJECT_NAME} PRIVATE DOD3_DLSS=1)
 endif()
+# And with NVIDIA's Streamline headers (ps3recomp's PS3RECOMP_STREAMLINE_SDK):
+# the launcher offers DLSS Frame Generation and Reflex. On its own source, so
+# that the switch recompiles nothing else.
+if(PS3RECOMP_STREAMLINE_SDK)
+    set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/launcher.cpp"
+                 APPEND PROPERTY COMPILE_DEFINITIONS DOD3_STREAMLINE=1)
+endif()
 message(STATUS "EBOOT:           BLUS31197 ${DOD3_EBOOT}")
 
 target_include_directories(${PROJECT_NAME} PRIVATE

@@ -1753,8 +1753,56 @@ msgid "Frame Generation"
 msgstr "Generación de fotogramas"
 
 #: src/ui/launcher.cpp
-msgid "Shows a generated frame between each two the game draws: twice the frame rate shown."
-msgstr "Muestra un fotograma generado entre cada dos que dibuja el juego: el doble de fotogramas en pantalla."
+msgid "Shows generated frames between those the game draws. DLSS: RTX 40 and 50."
+msgstr "Muestra fotogramas generados entre los del juego. DLSS: RTX 40 y 50."
+
+#: src/ui/launcher.cpp
+msgid "Frame Generation Multiplier"
+msgstr "Multiplicador de generación de fotogramas"
+
+#: src/ui/launcher.cpp
+msgid "DLSS: frames shown for each drawn. Auto follows the display's refresh rate."
+msgstr "DLSS: fotogramas mostrados por cada uno del juego. Auto sigue la frecuencia de la pantalla."
+
+#: src/ui/launcher.cpp
+msgid "NVIDIA Reflex"
+msgstr "NVIDIA Reflex"
+
+#: src/ui/launcher.cpp
+msgid "Lower input latency. Always on while DLSS generates frames."
+msgstr "Menos latencia. Siempre activo mientras DLSS genera fotogramas."
+
+#: src/ui/launcher.cpp
+msgid "On + Boost"
+msgstr "Sí + Boost"
+
+#: src/ui/launcher.cpp
+msgid "DLSS Model"
+msgstr "Modelo de DLSS"
+
+#: src/ui/launcher.cpp
+msgid "Transformer looks best; CNN is lighter on an RTX 20 or 30."
+msgstr "Transformer se ve mejor; CNN es más ligero en una RTX 20 o 30."
+
+#: src/ui/launcher.cpp
+msgid "NVIDIA Default"
+msgstr "Predeterminado (NVIDIA)"
+
+#: src/ui/launcher.cpp
+msgid "Transformer (K)"
+msgstr "Transformer (K)"
+
+#: src/ui/launcher.cpp
+msgid "Transformer 2 (M)"
+msgstr "Transformer 2 (M)"
+
+#: src/ui/launcher.cpp
+msgid "Transformer 2 (L)"
+msgstr "Transformer 2 (L)"
+
+#: src/ui/launcher.cpp
+msgid "CNN (E)"
+msgstr "CNN (E)"
 
 #: src/ui/launcher.cpp
 msgid "Performance Overlay"
@@ -3771,3 +3819,5 @@ msgstr "El port y tu juego instalado, en una sola carpeta para una PlayStation 5
 #~ msgctxt "in-game"
 #~ msgid "PC Graphics"
 #~ msgstr "Gráficos de PC"
+#~ msgid "Shows a generated frame between each two the game draws: twice the frame rate shown."
+#~ msgstr "Muestra un fotograma generado entre cada dos que dibuja el juego: el doble de fotogramas en pantalla."

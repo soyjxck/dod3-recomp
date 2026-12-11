@@ -1753,8 +1753,56 @@ msgid "Frame Generation"
 msgstr "Génération d'images"
 
 #: src/ui/launcher.cpp
-msgid "Shows a generated frame between each two the game draws: twice the frame rate shown."
-msgstr "Affiche une image générée entre chaque paire d'images du jeu : deux fois plus d'images à l'écran."
+msgid "Shows generated frames between those the game draws. DLSS: RTX 40 and 50."
+msgstr "Affiche des images générées entre celles du jeu. DLSS : RTX 40 et 50."
+
+#: src/ui/launcher.cpp
+msgid "Frame Generation Multiplier"
+msgstr "Multiplicateur de génération d'images"
+
+#: src/ui/launcher.cpp
+msgid "DLSS: frames shown for each drawn. Auto follows the display's refresh rate."
+msgstr "DLSS : images affichées pour chaque image du jeu. Auto suit la fréquence de l'écran."
+
+#: src/ui/launcher.cpp
+msgid "NVIDIA Reflex"
+msgstr "NVIDIA Reflex"
+
+#: src/ui/launcher.cpp
+msgid "Lower input latency. Always on while DLSS generates frames."
+msgstr "Latence réduite. Toujours actif quand DLSS génère des images."
+
+#: src/ui/launcher.cpp
+msgid "On + Boost"
+msgstr "Oui + Boost"
+
+#: src/ui/launcher.cpp
+msgid "DLSS Model"
+msgstr "Modèle DLSS"
+
+#: src/ui/launcher.cpp
+msgid "Transformer looks best; CNN is lighter on an RTX 20 or 30."
+msgstr "Transformer est le plus beau ; CNN est plus léger sur une RTX 20 ou 30."
+
+#: src/ui/launcher.cpp
+msgid "NVIDIA Default"
+msgstr "Par défaut (NVIDIA)"
+
+#: src/ui/launcher.cpp
+msgid "Transformer (K)"
+msgstr "Transformer (K)"
+
+#: src/ui/launcher.cpp
+msgid "Transformer 2 (M)"
+msgstr "Transformer 2 (M)"
+
+#: src/ui/launcher.cpp
+msgid "Transformer 2 (L)"
+msgstr "Transformer 2 (L)"
+
+#: src/ui/launcher.cpp
+msgid "CNN (E)"
+msgstr "CNN (E)"
 
 #: src/ui/launcher.cpp
 msgid "Performance Overlay"
@@ -3771,3 +3819,5 @@ msgstr "Le portage et votre jeu installé, en un seul dossier pour une PlayStati
 #~ msgctxt "in-game"
 #~ msgid "PC Graphics"
 #~ msgstr "Graphismes PC"
+#~ msgid "Shows a generated frame between each two the game draws: twice the frame rate shown."
+#~ msgstr "Affiche une image générée entre chaque paire d'images du jeu : deux fois plus d'images à l'écran."

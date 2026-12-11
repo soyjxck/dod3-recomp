@@ -115,6 +115,26 @@ if [ "${DOD3_SHIP_DLSS:-1}" != 0 ] && [ -n "$dlss_sdk" ]; then
 else
   echo "package_win: the build has no DLSS SDK (or DOD3_SHIP_DLSS=0): the package has no DLSS"
 fi
+# NVIDIA Streamline (DLSS Frame Generation and Reflex), when the build was
+# made with its headers: the release builds of its plugins and of
+# nvngx_dlssg.dll from that SDK's bin/x64 (PS3RECOMP_STREAMLINE_SDK in the
+# build folder's CMakeCache.txt, or DOD3_STREAMLINE_SDK=<the SDK>; not its
+# development/ folder, whose builds draw a watermark), all or none, with
+# Streamline's licence and those of the DLSS and Reflex binaries.
+# DOD3_SHIP_STREAMLINE=0 leaves them out (the launcher then offers neither).
+sl_sdk=${DOD3_STREAMLINE_SDK:-$(sed -n 's/^PS3RECOMP_STREAMLINE_SDK:[A-Z]*=//p' "$build/CMakeCache.txt" 2>/dev/null | tr -d '\r' | head -1)}
+if [ "${DOD3_SHIP_STREAMLINE:-1}" != 0 ] && [ -n "$sl_sdk" ]; then
+  for f in sl.interposer.dll sl.common.dll sl.dlss_g.dll sl.reflex.dll sl.pcl.dll nvngx_dlssg.dll nvngx_dlss.license.txt reflex.license.txt; do
+    [ -f "$sl_sdk/bin/x64/$f" ] || { echo "package_win: no bin/x64/$f in $sl_sdk"; exit 1; }
+  done
+  [ -f "$sl_sdk/license.txt" ] || { echo "package_win: no license.txt in $sl_sdk"; exit 1; }
+  for f in sl.interposer.dll sl.common.dll sl.dlss_g.dll sl.reflex.dll sl.pcl.dll nvngx_dlssg.dll; do cp "$sl_sdk/bin/x64/$f" "$out/"; done
+  sed 's/\r$//; s/$/\r/' "$sl_sdk/license.txt" > "$out/LICENSE-nvidia-streamline.txt"
+  sed 's/\r$//; s/$/\r/' "$sl_sdk/bin/x64/nvngx_dlss.license.txt" > "$out/LICENSE-nvidia-dlss-frame-generation.txt"
+  sed 's/\r$//; s/$/\r/' "$sl_sdk/bin/x64/reflex.license.txt" > "$out/LICENSE-nvidia-reflex.txt"
+else
+  echo "package_win: the build has no Streamline SDK (or DOD3_SHIP_STREAMLINE=0): the package has no DLSS Frame Generation or Reflex"
+fi
 
 # Nothing the player supplies, and no build leftovers.
 for bad in EBOOT.ELF EBOOT_101.ELF EBOOT.BIN flashMP3.pic PARAM.SFO keys.txt guest_programs.bin; do

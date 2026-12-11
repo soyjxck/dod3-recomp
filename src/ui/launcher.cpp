@@ -181,11 +181,54 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                                   { "ultra", TR_NOOP("Ultra Performance") } } });
 #endif
 #ifdef _WIN32
-    if (dod3::beside_exe("amd_fidelityfx_loader_dx12.dll") && dod3::beside_exe("amd_fidelityfx_framegeneration_dx12.dll"))
-        rows.push_back({ .key = "RSX_FRAMEGEN",
-                         .label = TR_NOOP("Frame Generation"),
-                         .desc = TR_NOOP("Shows a generated frame between each two the game draws: twice the frame rate shown."),
-                         .choices = { { nullptr, TR_NOOP("Off") }, { "fsr", "FSR" } } });
+    /* Frame generation: AMD's (any GPU) where its library is there; NVIDIA's
+     * DLSS Frame Generation through Streamline (an RTX 40 or 50; the renderer
+     * finds out which, and falls back to FSR's where it does not run) in a
+     * build made with Streamline's headers, its files beside the executable,
+     * on an NVIDIA card. Reflex with Streamline on any NVIDIA card. */
+    {
+        const bool fsr_fg = dod3::beside_exe("amd_fidelityfx_loader_dx12.dll") &&
+                            dod3::beside_exe("amd_fidelityfx_framegeneration_dx12.dll");
+        bool sl = false, dlss_fg = false, reflex = false;
+#ifdef DOD3_STREAMLINE
+        sl = dod3::beside_exe("sl.interposer.dll") && dod3::beside_exe("sl.common.dll") && dod3::nvidia_gpu();
+        dlss_fg = sl && dod3::beside_exe("sl.dlss_g.dll") && dod3::beside_exe("nvngx_dlssg.dll");
+        reflex = sl && dod3::beside_exe("sl.reflex.dll") && dod3::beside_exe("sl.pcl.dll");
+#endif
+        if (fsr_fg || dlss_fg) {
+            Dod3RowSpec r{ .key = "RSX_FRAMEGEN",
+                           .label = TR_NOOP("Frame Generation"),
+                           .desc = TR_NOOP("Shows generated frames between those the game draws. DLSS: RTX 40 and 50."),
+                           .choices = { { nullptr, TR_NOOP("Off") } } };
+            if (fsr_fg) r.choices.push_back({ "fsr", "FSR" });
+            if (dlss_fg) r.choices.push_back({ "dlss", "DLSS" });
+            rows.push_back(r);
+        }
+        if (dlss_fg)
+            rows.push_back({ .key = "RSX_FRAMEGEN_MULT",
+                             .label = TR_NOOP("Frame Generation Multiplier"),
+                             .desc = TR_NOOP("DLSS: frames shown for each drawn. Auto follows the display's refresh rate."),
+                             .choices = { { nullptr, "2x" }, { "3", "3x" }, { "4", "4x" }, { "6", "6x" },
+                                          { "auto", TR_NOOP("Auto") } } });
+        if (reflex)
+            rows.push_back({ .key = "RSX_REFLEX",
+                             .label = TR_NOOP("NVIDIA Reflex"),
+                             .desc = TR_NOOP("Lower input latency. Always on while DLSS generates frames."),
+                             .choices = { { nullptr, TR_NOOP("Off") }, { "on", TR_NOOP("On") },
+                                          { "boost", TR_NOOP("On + Boost") } } });
+    }
+#endif
+#if defined(_WIN32) && defined(DOD3_DLSS)
+    /* the DLSS upscaler's model (rsx_upscalers_d3d12.cpp: RSX_DLSS_PRESET) */
+    if (dod3::beside_exe("nvngx_dlss.dll") && dod3::nvidia_gpu())
+        rows.push_back({ .key = "RSX_DLSS_PRESET",
+                         .label = TR_NOOP("DLSS Model"),
+                         .desc = TR_NOOP("Transformer looks best; CNN is lighter on an RTX 20 or 30."),
+                         .choices = { { nullptr, TR_NOOP("NVIDIA Default") },
+                                      { "k", TR_NOOP("Transformer (K)") },
+                                      { "m", TR_NOOP("Transformer 2 (M)") },
+                                      { "l", TR_NOOP("Transformer 2 (L)") },
+                                      { "e", TR_NOOP("CNN (E)") } } });
 #endif
     /* the in-game layer's (src/ui/overlay.h): every renderer draws it */
     rows.push_back({ .key = "DOD3_PERF_OVERLAY",
@@ -255,7 +298,8 @@ const struct {
 } kPlaces[] = {
     { "RSX_DISPLAY", kDisplay },    { "RSX_WINDOW", kDisplay },      { "RSX_SCALE", kDisplay },
     { "DOD3_ASPECT", kDisplay },    { "DOD3_FPS", kDisplay },        { "RSX_VSYNC", kDisplay },
-    { "RSX_UPSCALE", kDisplay },    { "RSX_UPSCALE_QUALITY", kDisplay }, { "RSX_FRAMEGEN", kDisplay },
+    { "RSX_UPSCALE", kDisplay },    { "RSX_UPSCALE_QUALITY", kDisplay }, { "RSX_DLSS_PRESET", kDisplay },
+    { "RSX_FRAMEGEN", kDisplay },   { "RSX_FRAMEGEN_MULT", kDisplay }, { "RSX_REFLEX", kDisplay },
     { "DOD3_PERF_OVERLAY", kDisplay },
     { "DOD3_PROMPTS", kControls },  { "DOD3_MOUSE", kControls },     { "DOD3_MOUSE_SENS", kControls },
     { "DOD3_CAMERA_SPEED", kControls }, { "DOD3_LANGUAGE", kSystem }, { "DOD3_UI_LANGUAGE", kSystem },
