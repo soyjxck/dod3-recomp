@@ -62,6 +62,8 @@ struct OvlState {
     uint32_t gave_up_at = 0;
     const char* why = nullptr;
     uint32_t steps = 0;          /* reads and labels: a body that waits for another thread never sees it here */
+    uint64_t ev = 0;             /* the imports and system calls stubbed in this run, hashed (DOD3_DECOMP_STUBS) */
+    uint32_t nev = 0;
 };
 enum : uint32_t { kOvlMaxSteps = 300000 };
 thread_local OvlState* t_ovl;
@@ -140,6 +142,33 @@ void dod3_ovl_give_up(uint32_t target, const char* what)
     throw OvlGaveUp();
 }
 
+/* DOD3_DECOMP_STUBS=1: a body whose call tree reaches an import or a system call can still be checked. In the
+ * check's runs (and only there: the game then runs the lifted body for real) the call is not made: it returns 0
+ * (CELL_OK) and its id and argument registers (r3 to r10) go into the run's event hash. Both runs see the same
+ * stubs, so what is compared is the body's own work -- and the two runs must make the same calls with the same
+ * arguments, in the same order. */
+bool g_ovl_stubs = false;
+static void ovl_event(uint32_t kind, uint32_t id, const ppu_context* ctx)
+{
+    uint64_t h = (t_ovl->ev ^ ((uint64_t)kind << 32 | id)) * 0x100000001B3ull;
+    for (int r = 3; r <= 10; r++) h = (h ^ (uint32_t)ctx->gpr[r]) * 0x100000001B3ull;
+    t_ovl->ev = h;
+    t_ovl->nev++;
+}
+void dod3_ovl_import(uint32_t nid, ppu_context* ctx)
+{
+    if (!g_ovl_stubs) dod3_ovl_give_up(nid, "the import");
+    ovl_event(1, nid, ctx);
+    ctx->gpr[3] = 0;
+}
+void dod3_ovl_syscall(ppu_context* ctx)
+{
+    const uint32_t n = (uint32_t)ctx->gpr[11];
+    if (!g_ovl_stubs) dod3_ovl_give_up(n, "the system call");
+    ovl_event(2, n, ctx);
+    ctx->gpr[3] = 0;
+}
+
 struct OvlFn {
     uint32_t addr;
     void (*fn)(ppu_context*);
@@ -195,6 +224,8 @@ static __attribute__((noinline)) bool ovl_run(OvlState& s, OvlBlocks& w, OvlBloc
     s.r = reads;
     memset(s.path, 0, sizeof s.path);
     s.steps = 0;
+    s.ev = 0;
+    s.nev = 0;
     t_ovl = &s;
     bool ok = true;
     try {

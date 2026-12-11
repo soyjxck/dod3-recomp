@@ -220,7 +220,10 @@ void check(int index, ppu_context* ctx)
         k.a = k.saved;
         k.b = k.saved;
         k.seen.reset(18);
-        if (!ovl_run(k.s, k.o[0], &k.seen, f.lifted_check, &k.a, true) || !ovl_run(k.s, k.o[1], &k.seen, f.native_check, &k.b, true)) {
+        const bool ran0 = ovl_run(k.s, k.o[0], &k.seen, f.lifted_check, &k.a, true);
+        const uint64_t ev0 = k.s.ev;
+        const uint32_t nev0 = k.s.nev;
+        if (!ran0 || !ovl_run(k.s, k.o[1], &k.seen, f.native_check, &k.b, true)) {
             s.given_up++;
             s.last_give_up = k.s.gave_up_at;
             s.last_why = k.s.why;
@@ -252,6 +255,10 @@ void check(int index, ppu_context* ctx)
         const char* what = "memory";
         const bool mem = ovl_same_memory(k.s, k.o[0], k.o[1], sp, &at);
         bool same = mem && ovl_same_regs(f.ret, k.a, k.b, &what);
+        if (same && (k.s.ev != ev0 || k.s.nev != nev0)) {
+            same = false;
+            what = "the stubbed imports and system calls";
+        }
         char regs_txt[40];
         if (same && s_ret_all) {
             if (const uint32_t m = ret_regs_differ(k.a, k.b)) {
@@ -580,6 +587,7 @@ void dod3_decomp_init()
     if (const char* e = getenv("DOD3_DECOMP_EVERY")) s_every = atoi(e) > 0 ? atoi(e) : 1;
     if (const char* e = getenv("DOD3_DECOMP_SHOW")) s_show = atoi(e) >= 0 ? atoi(e) : 12;
     if (const char* e = getenv("DOD3_DECOMP_RETALL")) s_ret_all = *e != '0';
+    if (const char* e = getenv("DOD3_DECOMP_STUBS")) g_ovl_stubs = *e == '1';
     if (const char* e = getenv("DOD3_DECOMP_FROM")) s_from_us = (uint64_t)atoi(e) * 1000000ull;
     if (const char* e = getenv("DOD3_DECOMP_REC_MAX")) s_rec_max = atoi(e);
     if (const char* e = getenv("DOD3_DECOMP_REC")) s_rec = fopen(e, "wb");

@@ -55,6 +55,10 @@ void dod3_ovl_path(uint32_t id);
  * the copied functions): the check of this call is given up, and control
  * does not come back. */
 [[noreturn]] void dod3_ovl_give_up(uint32_t target, const char* what);
+/* An import or a system call in a check's run (the copies, tools/lift.py): gives the check up, or with
+ * DOD3_DECOMP_STUBS=1 returns 0 without running it and adds it to the run's events, which both runs must share. */
+void dod3_ovl_import(uint32_t nid, ppu_context* ctx);
+void dod3_ovl_syscall(ppu_context* ctx);
 /* A guest function by its code address, over the overlay. */
 void dod3_ovl_call(ppu_context* ctx, uint32_t code);
 
