@@ -1992,7 +1992,13 @@ bool launcher_wanted(bool key_held)
     if (const char* e = getenv("DOD3_LAUNCHER")) return strcmp(e, "0") != 0;
     const auto kv = dod3::ini_read(fs::u8path(dod3_settings_path_now()));
     const auto it = kv.find("DOD3_LAUNCHER");
+#if defined(__SWITCH__)
+    /* Off unless dod3.ini asks for it: on the Switch, the launcher's Vulkan
+     * device and then the game's on the same window froze the console. */
+    return it != kv.end() && it->second != "0";
+#else
     return it == kv.end() || it->second != "0";
+#endif
 }
 
 int run_launcher(const fs::path& base)
