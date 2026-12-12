@@ -1784,8 +1784,9 @@ static DWORD WINAPI frame_clock(LPVOID)
     /* Linux: not renamed. The frame clock runs on the main thread there, and
      * the main thread's name is the process's (ps, top, Steam's list): it
      * stays "dod3". */
-#elif defined(_WIN32)
-    SetThreadDescription(GetCurrentThread(), L"rsx walker");   /* names it for the profilers */
+#elif defined(_WIN32) || defined(PS3RECOMP_HOST_CONSOLE)
+    /* names it for the profilers, and on a console for its thread report */
+    SetThreadDescription(GetCurrentThread(), L"rsx walker");
 #endif
     const char* title = getenv("PS3_TITLE");
     if (!title || !*title) title = "ps3recomp";
