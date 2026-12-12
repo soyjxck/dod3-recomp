@@ -88,7 +88,9 @@
 #include "input/camera.h"
 #include "input/freecam.h"
 #include "input/menu_mouse.h"
+#include "cursor_data.h"   /* gen/: kCursorPng, from src/res/cursor.png (tools/make_cursor.py) */
 #include "patches/hud_aspect.h"
+#include "patches/prompts.h"   /* dod3_png_rgba */
 #include "rsx_draw_engine.h"   /* rsx_present_window_to_frame */
 #include "rsx_host_mouse.h"
 #include "util.h"
@@ -808,6 +810,45 @@ bool dod3_menu_mouse_menu_glyphs() { return s_menu_glyphs.load(std::memory_order
 bool dod3_menu_mouse_testing() { return s_on && !s_test.path.empty(); }
 bool dod3_menu_mouse_pointing() { return s_on && s_pointing.load(std::memory_order_relaxed); }
 
+namespace {
+
+/* The pointer over the menus: the port's own (tools/make_cursor.py's drawing,
+ * at sizes from 24 to 128 pixels) in place of the system's arrow, the window
+ * showing the size that suits its height. DOD3_MENU_CURSOR=0 keeps the
+ * system's. */
+void install_cursor()
+{
+    if (const char* e = getenv("DOD3_MENU_CURSOR"); e && strcmp(e, "0") == 0) return;
+    std::vector<uint8_t> px;
+    uint32_t w = 0, h = 0;
+    std::string text;
+    if (!dod3_png_rgba(kCursorPng, sizeof kCursorPng, px, w, h, &text)) {
+        fprintf(stderr, "[menu mouse] the pointer's image did not load: the system's arrow\n");
+        return;
+    }
+    std::vector<std::vector<uint8_t>> pixels;
+    std::vector<RsxCursorImage> images;
+    for (size_t p = 0; p < text.size();) {   /* a line a size: "size x y w h hot_x hot_y" */
+        size_t e = text.find('\n', p);
+        if (e == std::string::npos) e = text.size();
+        int s, x, y, tw, th, hx, hy;
+        if (sscanf(text.substr(p, e - p).c_str(), "%d %d %d %d %d %d %d", &s, &x, &y, &tw, &th, &hx, &hy) == 7 &&
+            x >= 0 && y >= 0 && tw > 0 && th > 0 && (uint32_t)(x + tw) <= w && (uint32_t)(y + th) <= h) {
+            std::vector<uint8_t> tile((size_t)tw * th * 4);
+            for (int r = 0; r < th; r++)
+                memcpy(&tile[(size_t)r * tw * 4], &px[((size_t)(y + r) * w + x) * 4], (size_t)tw * 4);
+            pixels.push_back(std::move(tile));
+            images.push_back(RsxCursorImage{ nullptr, tw, th, hx, hy });
+        }
+        p = e + 1;
+    }
+    for (size_t i = 0; i < images.size(); i++) images[i].rgba = pixels[i].data();
+    rsx_host_mouse_cursor(images.data(), (int)images.size());   /* (copied) */
+    if (s_log) fprintf(stderr, "[menu mouse] the pointer: the port's, %zu sizes\n", images.size());
+}
+
+}  // namespace
+
 void dod3_menu_mouse_install(bool mouse_look)
 {
     s_mouse_look = mouse_look;
@@ -818,6 +859,7 @@ void dod3_menu_mouse_install(bool mouse_look)
         s_log_more = atoi(e) >= 2;
     }
     if (const char* e = getenv("DOD3_MOUSE_FILE")) s_test.path = e;
+    if (s_on) install_cursor();
 }
 
 Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys)

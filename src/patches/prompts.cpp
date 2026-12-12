@@ -1102,6 +1102,10 @@ void dod3_prompts_poll(bool now)
     if (said) fprintf(stderr, "[prompts] button prompts: %s\n", kSet[set].name);
 }
 
+bool dod3_png_rgba(const uint8_t* png, size_t n, std::vector<uint8_t>& out, uint32_t& w, uint32_t& h,
+                   std::string* tiles)
+{ return png_rgba(png, n, out, w, h, tiles); }
+
 void dod3_prompts_install()
 {
     if (const char* e = getenv("DOD3_PROMPTS_LOG")) s_log = atoi(e);

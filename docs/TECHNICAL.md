@@ -1029,7 +1029,7 @@ nothing moves again until the mouse does. A left click on the cursor's entry
 is Cross, a right click Circle, the wheel up and down (the port's pages
 aside); where no menu draws
 the cursor a click is Cross. Whether the mouse is the camera's (captured)
-or the pointer's (free, the system's arrow) follows the script: the camera's
+or the pointer's (free, with the port's arrow: below) follows the script: the camera's
 stick handed over lately is play (`dod3_camera_frame_time`), a cursor drawn
 lately a menu, and so is the pause screen showing anything (bridge 38: the
 pause menu, a tutorial, an item's window), behind which the script goes on
@@ -1041,6 +1041,18 @@ under the pointer there -- the D-pad's Up or Down to the next page, Left or
 Right for a step of the item list or the weapons, Cross on the item in the
 middle -- and nothing elsewhere; the wheel goes through the list. Pointing
 alone chooses nothing there, as the item list slides under the pointer.
+
+The pointer over the menus is the port's, a hardware cursor (no frame of
+delay): `tools/make_cursor.py` draws it at eight sizes from 24 to 128
+pixels into `src/res/cursor.png` (with each size's rectangle and hot spot
+in its "tiles" text), the build embeds the sheet (`gen/cursor_data.h`), and
+at start the mouse code hands the sizes to the window
+(`rsx_host_mouse_cursor`), which shows the one nearest its height * 32 /
+1080 while the pointer is free and shown, and the system's arrow at other
+times (the launcher keeps its own). Windows makes it with
+`CreateIconIndirect` from a 32-bit DIB with straight alpha, again as the
+window is sized; Linux with `SDL_CreateColorCursor`; on macOS the system's
+arrow stays.
 
 ## The 1.01 update
 

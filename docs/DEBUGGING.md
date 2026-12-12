@@ -713,7 +713,9 @@ runtime's function from then on.
   `MOUSE_MENUS`), each move of the cursor towards the pointer step by step
   and why it ended, each entry set directly, each click, and the mode as it
   changes (play, a menu, no menu); `=2` adds each hit test (the entries'
-  places) and each sound held back. `DOD3_MOUSE_FILE=<path>` stands for the system's pointer, without
+  places) and each sound held back. The window says which size of the
+  port's pointer it made (`[host mouse] the port's cursor, 32 pixels`);
+  `DOD3_MENU_CURSOR=0` keeps the system's arrow. `DOD3_MOUSE_FILE=<path>` stands for the system's pointer, without
   the window's focus: a line `<x> <y> <buttons> [<wheel>]` (x and y fractions
   of the window; buttons 1 left, 2 right) or `hud <x> <y> <buttons> [<wheel>]`
   in the HUD's 1280x720; the wheel's notches count once each time the line

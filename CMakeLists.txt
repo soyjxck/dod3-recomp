@@ -1065,6 +1065,17 @@ foreach(_set IN LISTS _prompt_sets)
 endforeach()
 file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/gen/prompts_data.h" CONTENT "${_prompt_h}" @ONLY)
 
+# The menus' mouse pointer at its sizes (src/res/cursor.png, drawn by
+# tools/make_cursor.py) as an array in gen/cursor_data.h, for
+# src/input/menu_mouse.cpp.
+set(_cursor_png "${CMAKE_CURRENT_SOURCE_DIR}/src/res/cursor.png")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_cursor_png}")
+file(READ "${_cursor_png}" _hex HEX)
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," _bytes "${_hex}")
+file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/gen/cursor_data.h"
+     CONTENT "/* Generated from src/res/cursor.png by CMakeLists.txt. */\nstatic const unsigned char kCursorPng[] = {${_bytes}};\n"
+     @ONLY)
+
 # app.rc carries the icon and the version block, and needs a resource
 # compiler. Listing it as a source on a host that has none is not a link
 # error, it is a "no rule to make" for a file nothing can consume.

@@ -504,7 +504,7 @@ folder above). It explains each setting:
 | DOD3_CHEAT_ITEMS | 1: items are not used up, and upgrading a weapon at the shop keeps its materials (the gold is still paid). Settings > Cheats > Infinite Items |
 | DOD3_CHEAT_TIME | 1: a mission's time limit does not count down. Settings > Cheats > Frozen Time Limits |
 | DOD3_PROMPTS | The buttons the game shows: unset follows the controller you hold; or ps3, ps4, ps5, xbox, switch, keyboard |
-| DOD3_MOUSE_SENS | How far the mouse turns the camera; 1 is the default. DOD3_MOUSE = 0 turns the mouse off; DOD3_MENU_MOUSE = 0 keeps it on the camera but out of the menus |
+| DOD3_MOUSE_SENS | How far the mouse turns the camera; 1 is the default. DOD3_MOUSE = 0 turns the mouse off; DOD3_MENU_MOUSE = 0 keeps it on the camera but out of the menus; DOD3_MENU_CURSOR = 0 shows the system's arrow in the menus in place of the port's pointer |
 | DOD3_KEYBOARD | 0 turns the keys of the table below and the mouse camera off; 1 turns them on where they are off by themselves: a Steam Deck started outside Steam (see Installing) |
 | DOD3_FREECAM, DOD3_PHOTOMODE | 0 leaves out the free camera (F5) or the photo mode (F6); their keys and other settings are listed in the file (see Free camera) |
 | KEY_CROSS, KEY_MOVE_UP, ... | The keys for each pad button and stick direction, KEY_INTONER (L3 and R3 at once), and KEY_MENU_CONFIRM and KEY_MENU_BACK (Cross and Circle in a menu); the file lists them all |
@@ -774,9 +774,11 @@ Combo List the arrows either side of the weapon's name, or the wheel, change
 the weapon. A right click closes the pause menu, as Back does. On a screen
 without the game's cursor (a result screen, the title's Press Start, the
 story chart) a left click is Cross, a right click Circle and the wheel up
-and down. The pointer shows in a menu once the
-mouse moves and hides again at the first key or pad button; in play it is
-hidden and the mouse is the camera's. While a menu is on screen its
+and down. The pointer -- the port's own, an ivory blade with a crimson
+stone, as big as the window is tall (32 pixels at 1080p, 64 at 4K) --
+shows in a menu once the mouse moves and hides again at the first key or
+pad button; in play it is hidden and the mouse is the camera's (on a Mac
+the pointer is the system's). While a menu is on screen its
 prompts show Enter and Esc for Cross and Circle (the controller settings
 page keeps the keys of play, since it lists what the buttons do there).
 DOD3_MENU_MOUSE = 0 in dod3.ini leaves the menus to the keys.
