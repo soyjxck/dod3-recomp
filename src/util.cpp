@@ -182,7 +182,7 @@ bool dod3::nvidia_gpu()
  * start (src/main.cpp): the system and its version (Wine/Proton under Linux
  * too), the processor and its thread count, AVX2 where it is an x86, and the
  * memory. The renderers write the GPU and its driver. */
-#if defined(__x86_64__) || defined(_M_X64)
+#if (defined(__x86_64__) || defined(_M_X64)) && !defined(PS3RECOMP_HOST_CONSOLE)
 #ifdef _WIN32
 #include <intrin.h>
 #else
@@ -273,7 +273,9 @@ void dod3::log_system(const char* build)
 {
     std::string os, cpu, os_extra;
     bool x86 = false, avx2 = false;
-#if defined(__x86_64__) || defined(_M_X64)
+    /* cpuid on a desktop only: a console's processor is known, and its
+     * system's handling of the instruction has not been tried */
+#if (defined(__x86_64__) || defined(_M_X64)) && !defined(PS3RECOMP_HOST_CONSOLE)
     x86 = true;
     cpu = sys_cpu_name(&avx2);
 #endif
@@ -344,6 +346,7 @@ void dod3::log_system(const char* build)
     os = "Nintendo Switch";
 #elif defined(__PROSPERO__)
     os = "PlayStation 5";
+    cpu = "AMD Zen 2 (the console's)";
 #elif defined(__ORBIS__)
     os = "PlayStation 4";
 #elif defined(PS3RECOMP_HOST_CONSOLE)
