@@ -762,8 +762,11 @@ they ask):
 Pointing at an entry chooses it, straight away in most menus (in a few
 lists, the book's among them, the cursor hides for a moment while it gets
 there); a click on an entry that is not chosen yet takes it once it is,
-and a click beside the entries does nothing. On a Settings page a click on
-the arrow either side of the chosen row's value changes it. On a screen
+and a click beside the entries does nothing. The Graphics and System pages
+are lists as on a PC: any row on screen is chosen by pointing at it, the
+wheel scrolls the page a row a notch and the row under the pointer is then
+the chosen one, and a click on the arrow either side of the chosen row's
+value changes it. On a screen
 without the game's cursor (a result screen, the title's Press Start, the
 pause menu's pages, the story chart) a left click is Cross, a right click
 Circle and the wheel up and down. The pointer shows in a menu once the

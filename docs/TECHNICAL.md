@@ -1013,8 +1013,11 @@ script hands it the variable and the entries' count before it places the
 cursor, and sets the variable to the entry the pointer is nearest, with one
 sound (bridges 39, 40); the other entries' places come from the menu's layout,
 one asked a frame (41 to 43), or for the port's own rows from their spacing,
-and on the scrolling Graphics and System pages only rows that keep the page
-where it is count. So a quick move from the first entry to the fifth goes
+and on the scrolling Graphics and System pages any row on screen counts:
+while the mouse is used the keys' scrolling keeps no row beyond the
+selection, and the wheel scrolls the page itself (`dod3_settings_page_top`,
+as bridge 39 hands the index over), the row then under the pointer the
+selection. So a quick move from the first entry to the fifth goes
 straight there. In the rest (lists that scroll by logic of their own, a
 selection a manager keeps) moving the mouse presses the D-pad towards the
 entry, a press at a time, each followed by the cursor's new place; meanwhile
@@ -1023,7 +1026,8 @@ back (44), one sound at the end (45). A press that leaves the cursor where it
 was ends it (a list's end) and one that sends it to the other end (a list
 that wraps) is undone. A key pressed drops what the mouse asked for, and
 nothing moves again until the mouse does. A left click on the cursor's entry
-is Cross, a right click Circle, the wheel up and down; where no menu draws
+is Cross, a right click Circle, the wheel up and down (the port's pages
+aside); where no menu draws
 the cursor a click is Cross. Whether the mouse is the camera's (captured)
 or the pointer's (free, the system's arrow) follows the script: the camera's
 stick handed over lately is play (`dod3_camera_frame_time`), a cursor drawn

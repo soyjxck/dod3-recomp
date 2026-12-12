@@ -95,7 +95,7 @@
 #include "cpu/uscript.h"     /* the script VM, for the two thunks */
 #include "input/camera.h"    /* bridge 11 to 14: the camera's stick and the mouse */
 #include "input/freecam.h"   /* bridge 20 to 23: the free camera's view */
-#include "input/menu_mouse.h"   /* bridge 35, 36: the menus' cursor, for the mouse */
+#include "input/menu_mouse.h"   /* bridge 35, 36: the menus' cursor, for the mouse; the pages under it */
 #include "photomode/photomode.h" /* bridge 33: the Select menu's Photo Mode */
 #include "patches/prompts.h"     /* DOD3_PROMPTS: the button prompts' glyphs */
 #include "patches/sysset.h"      /* the Advanced Graphics page's rows */
@@ -488,25 +488,34 @@ int shown_rows()
     return n < kShown ? n : kShown;
 }
 
-/* The selected row is `sel`: the first row on screen moves so that it is
- * shown, with the row beyond it when there is one. Where it is shown. */
+/* The row kept beyond the selected one as the page scrolls with the keys,
+ * when there is one: none while the mouse points (any row on screen is
+ * pointed at as it is, and the wheel scrolls the page). */
+int scroll_margin(int shown) { return shown >= 3 && !dod3_menu_mouse_pointing() ? 1 : 0; }
+
 /* Would selecting `row` leave the open page's rows where they are (no
  * scroll)? For the mouse, which points only at such rows. */
 bool row_keeps_page(int row)
 {
     const int n = (int)open_rows().size(), shown = shown_rows();
     if (row < 0 || row >= n) return false;
-    const int margin = shown >= 3 ? 1 : 0;
+    const int margin = scroll_margin(shown);
     if (row - margin < s_top && s_top > 0) return false;
     if (row + margin > s_top + shown - 1 && s_top < n - shown) return false;
     return row >= s_top && row < s_top + shown;
 }
 
+/* The selected row is `sel`: the first row on screen moves so that it is
+ * shown, with the margin beyond it when the selection has just moved (a
+ * value changed on the last row shown leaves the page as it is). Where it
+ * is shown. */
+int s_scroll_sel = -1;   /* the selection the page last scrolled to */
 int scroll_to(int sel)
 {
     const int n = (int)open_rows().size(), shown = shown_rows();
     if (sel < 0 || sel >= n) return 0;
-    const int margin = shown >= 3 ? 1 : 0;
+    const int margin = sel != s_scroll_sel ? scroll_margin(shown) : 0;
+    s_scroll_sel = sel;
     if (sel - margin < s_top) s_top = sel - margin;
     if (sel + margin > s_top + shown - 1) s_top = sel + margin - (shown - 1);
     if (s_top > n - shown) s_top = n - shown;
@@ -1181,6 +1190,7 @@ int bridge(int cmd, int a, int b)
         else if (a == 3 + pages)
             s_page = -1;
         s_top = 0;
+        s_scroll_sel = -1;
         return 0;
     }
     case CMD_ROWS: /* the open page's rows */ return (int)open_rows().size();
@@ -1448,6 +1458,22 @@ void dod3_settings_menu_install()
 }
 
 bool dod3_settings_row_keeps_page(int row) { return row_keeps_page(row); }
+
+bool dod3_settings_page_view(int* top, int* shown, int* rows)
+{
+    *top = s_top;
+    *shown = shown_rows();
+    *rows = (int)open_rows().size();
+    return *shown > 0;
+}
+
+void dod3_settings_page_top(int top)
+{
+    const int n = (int)open_rows().size(), shown = shown_rows();
+    if (top > n - shown) top = n - shown;
+    if (top < 0) top = 0;
+    s_top = top;
+}
 
 void dod3_setting_rows(std::vector<Dod3RowSpec>& rows)
 {

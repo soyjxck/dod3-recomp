@@ -58,6 +58,18 @@ bool dod3_menu_mouse_menu_glyphs();
 /* DOD3_MOUSE_FILE is set: a test's pointer counts while the window is not in
  * front (the keys' poll goes on for it). */
 bool dod3_menu_mouse_testing();
+/* The mouse was used in the menus since the last key or pad button: lists
+ * keep no row beyond the selection as they scroll (the port's pages), so a
+ * row pointed at stays where it is. Any thread. */
+bool dod3_menu_mouse_pointing();
+
+/* src/ui/settings_menu.cpp, for the mouse on the port's Graphics and System
+ * pages: the first row shown, the rows shown at once and the page's rows;
+ * the first row shown set (the wheel scrolls the page); a row on screen and
+ * not one the keys' scrolling would move the page for. */
+bool dod3_settings_page_view(int* top, int* shown, int* rows);
+void dod3_settings_page_top(int top);
+bool dod3_settings_row_keeps_page(int row);
 /* Once, from dod3_kbm_install: the mouse is the camera's in play (DOD3_MOUSE
  * not 0). DOD3_MENU_MOUSE=0 leaves the menus to the keys. */
 void dod3_menu_mouse_install(bool mouse_look);

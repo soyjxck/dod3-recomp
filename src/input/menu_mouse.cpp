@@ -21,7 +21,11 @@
  * (bridges 39 and 40), with the cursor's sound once; the other entries'
  * places come from the menu's layout, one asked a frame (41-43), or for the
  * port's own rows past the layout's from their spacing. The entry the
- * pointer is nearest is the one (between two, the nearer). Where that is
+ * pointer is nearest is the one (between two, the nearer). The port's
+ * Graphics and System pages are a list as on a PC: any row on screen is
+ * pointed at (the keys' scrolling margin is off while the mouse is used),
+ * and the wheel scrolls the page a row a notch, the selection then the row
+ * under the pointer (or kept on screen). Where that is
  * not done -- lists that scroll by logic of their own, a selection a manager
  * keeps -- moving the mouse over another entry presses the D-pad towards it,
  * one press at a time, each followed by the cursor's new place, until the
@@ -78,7 +82,6 @@
 #include "input/menu_mouse.h"
 #include "patches/hud_aspect.h"
 #include "rsx_draw_engine.h"   /* rsx_present_window_to_frame */
-bool dod3_settings_row_keeps_page(int row);   /* src/ui/settings_menu.cpp */
 #include "rsx_host_mouse.h"
 #include "util.h"
 
@@ -110,6 +113,7 @@ struct Cursor {
     bool play_glyphs = false;   /* the menu shows the buttons' uses in play (the controller settings) */
     int hint = 0, flags = 0;    /* bridge 35's: the entries' spacing where the port works it out, kFlagRows */
     int sel = -1;               /* the menu's index variable, where the port sets it (bridge 39) */
+    int top = -1;               /* kFlagRows: the port's page's first row shown as the cursor was drawn */
     float x = 0, y = 0;
     int type = 0;
     bool arrow[2] = { false, false };   /* the selected row's value arrows, left and right: drawn, */
@@ -137,9 +141,17 @@ struct Direct {
     bool known[kEntries] = {};   /* the entries' places: from the layout, asked one a frame, or seen */
     float ex[kEntries] = {}, ey[kEntries] = {};
     int survey = 0, asked = -1;  /* the next entry to ask the place of, the one asked this frame */
+    bool slot_ok = false;        /* kFlagRows: where the first row shown is drawn */
+    float slot0 = 0, slot_x = 0;
 };
+/* The wheel over the port's pages: rows to scroll (+ up), and the pointer then */
+int s_rows_menu = -1, s_rows_wheel;
+bool s_rows_have;
+float s_rows_px, s_rows_py;
+std::atomic<bool> s_pointing{ false };   /* the mouse was used in a menu since the last key */
 Direct s_direct[kMenus];
 int s_survey_menu;                     /* the menu whose entry's place was asked this frame */
+int s_frame_hint;                      /* the port's pages' row spacing, as last seen */
 int s_want_menu = -1, s_want_k = -1;   /* the entry the pointer is on, for the script to set (the poll writes) */
 uint64_t s_want_at;
 bool s_sound_now, s_unmute_once;       /* steps done: the cursor's sound once, not held back */
@@ -465,6 +477,15 @@ void run_step(const Cursor& c, bool moved, uint64_t now)
  * neighbours, and beside it as far as the cursor's bar reaches. */
 int direct_entry(const Cursor& c, const Direct& d, float px, float py)
 {
+    if ((c.flags & kFlagRows) && c.hint > 0) {   /* the port's pages: the rows on screen, from the first shown */
+        int top = 0, shown = 0, rows = 0;
+        if (!d.slot_ok || !dod3_settings_page_view(&top, &shown, &rows)) return -2;
+        if (fabsf(px - d.slot_x) > kHalfLength[c.type >= 0 && c.type < 6 ? c.type : 0] + kSideSlack) return -1;
+        const int j = (int)lroundf((py - d.slot0) / (float)c.hint);
+        if (j < 0 || j >= shown || top + j >= rows) return -1;
+        if (s_log_more) fprintf(stderr, "[menu mouse] menu %d: row %d on screen (the page from %d)\n", c.id, j, top);
+        return dod3_settings_row_keeps_page(top + j) ? top + j : -1;
+    }
     const int n = d.count < kEntries ? d.count : kEntries;
     if (n <= 0 || c.sel < 0 || c.sel >= n) {
         if (s_log_more) fprintf(stderr, "[menu mouse] menu %d: %d entries, the cursor's %d: no entry\n", c.id, n, c.sel);
@@ -550,6 +571,30 @@ int dod3_menu_mouse_want(int menu, int sel, int count)
     d.t = dod3_now_us();
     d.sel = sel;
     d.count = count < 0 ? 0 : count > kEntries ? kEntries : count;
+    int top = 0, shown = 0, rows = 0;
+    if (menu == s_rows_menu && s_rows_wheel && d.slot_ok && dod3_settings_page_view(&top, &shown, &rows)) {
+        /* the wheel: the page a row a notch, then the row under the pointer, or the selection kept on screen */
+        const int hint = s_frame_hint > 0 ? s_frame_hint : 40;
+        int t = top - s_rows_wheel;
+        if (t > rows - shown) t = rows - shown;
+        if (t < 0) t = 0;
+        dod3_settings_page_top(t);
+        s_rows_wheel = 0;
+        int k = sel;
+        const int j = s_rows_have ? (int)lroundf((s_rows_py - d.slot0) / (float)hint) : -1;
+        if (s_rows_have && j >= 0 && j < shown && fabsf(s_rows_px - d.slot_x) < 300.0f) k = t + j;
+        if (k < t) k = t;
+        if (k > t + shown - 1) k = t + shown - 1;
+        if (s_log)
+            fprintf(stderr, "[menu mouse] menu %d: the wheel: the page from row %d to %d, row %d\n", menu, top, t, k);
+        if (k != sel) {
+            s_want_menu = menu;
+            s_want_k = k;
+            s_want_at = d.t;
+            return k;
+        }
+        return sel;
+    }
     if (s_want_menu != menu || s_want_k < 0) return sel;
     if (s_want_k == sel || s_want_k >= d.count) {   /* there already, or gone from the list */
         s_want_k = -1;
@@ -643,6 +688,12 @@ void commit(uint64_t now)
         d.known[f.sel] = true;
         d.ex[f.sel] = f.x;
         d.ey[f.sel] = f.y;
+        if ((f.flags & kFlagRows) && f.hint > 0 && f.top >= 0) {
+            d.slot0 = f.y - (float)((f.sel - f.top) * f.hint);   /* where the first row shown is drawn */
+            d.slot_x = f.x;
+            d.slot_ok = true;
+            s_frame_hint = f.hint;
+        }
     }
     const unsigned count = s_cur.count + 1;
     s_cur = f;
@@ -670,6 +721,8 @@ int dod3_menu_mouse_cursor(float x, float y, int type)
     f.x = x;
     f.y = y;
     f.type = type;
+    int top = 0, shown = 0, rows = 0;
+    f.top = (f.flags & kFlagRows) && dod3_settings_page_view(&top, &shown, &rows) ? top : -1;
     s_frame_has = true;
     s_next_id = 0;
     s_next_axis = kAxisNone;
@@ -699,6 +752,7 @@ void dod3_menu_mouse_hud_begin()
 bool dod3_menu_mouse_in_menu() { return s_in_menu.load(std::memory_order_relaxed); }
 bool dod3_menu_mouse_menu_glyphs() { return s_menu_glyphs.load(std::memory_order_relaxed); }
 bool dod3_menu_mouse_testing() { return s_on && !s_test.path.empty(); }
+bool dod3_menu_mouse_pointing() { return s_on && s_pointing.load(std::memory_order_relaxed); }
 
 void dod3_menu_mouse_install(bool mouse_look)
 {
@@ -751,9 +805,11 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys)
         s_moved_at = now;
         s_shown = true;
         out.used = true;
+        s_pointing.store(true, std::memory_order_relaxed);
     }
     if (keys && !s_keys_was) {   /* the keys (or a pad) take over: the pointer goes, a move gives way */
         s_shown = false;
+        s_pointing.store(false, std::memory_order_relaxed);
         end_run("a key was pressed");
         drop_want("a key was pressed");
         s_wheel_queue = 0;
@@ -830,10 +886,20 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys)
     s_test.wheel = 0;
     if (wheel) {
         out.used = true;
+        s_pointing.store(true, std::memory_order_relaxed);
         end_run("the wheel");
-        s_wheel_queue += wheel;
-        if (s_wheel_queue > 8) s_wheel_queue = 8;
-        if (s_wheel_queue < -8) s_wheel_queue = -8;
+        if (direct && (c.flags & kFlagRows)) {   /* the port's pages: the wheel scrolls the page (bridge 39) */
+            std::lock_guard<std::mutex> lk(s_mu);
+            s_rows_menu = c.id;
+            s_rows_wheel += wheel;
+            s_rows_have = have;
+            s_rows_px = s_px;
+            s_rows_py = s_py;
+        } else {
+            s_wheel_queue += wheel;
+            if (s_wheel_queue > 8) s_wheel_queue = 8;
+            if (s_wheel_queue < -8) s_wheel_queue = -8;
+        }
     }
 
     /* the buttons */
