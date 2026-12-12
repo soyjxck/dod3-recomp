@@ -25,6 +25,20 @@ are in the same code but have no download yet: the PlayStation 4 one is
 debugged on a computer (memory committed 64 KiB at a time on first touch,
 thread stacks cut to a console's size, no window, no pad, no current folder).
 
+**The Switch's clocks.** In handheld the title asks the system for its
+performance configuration 0x92220008 (GPU 460.8 MHz in place of the
+default 307.2, CPU 1020 MHz, memory 1331.2 MHz): a mode the console offers
+titles, not an overclock; docked keeps its 768 MHz GPU. The log's
+`[switch] performance:` line says which mode and configuration it got. The
+game is short of both CPU and GPU there (a battle: 2.1 of the 3 cores busy,
+the sound mixer's SPU task nearly one of them; up to 33 ms of GPU a frame at
+640x360), so an overclock helps: with sys-clk (retronx-team), a profile
+for the title the build replaces (Mario Kart 8 Deluxe's 0100152000022000
+when it is put in that title's `exefs.nsp`, which then applies to that game
+too) with the CPU at 1785 MHz, the clock the system itself uses while a
+title loads. Mind sys-clk's own warnings (heat, and the battery's power
+limit on a non-Lite console above about 12 W).
+
 ## What differs from a desktop build
 
 Selected in `CMakeLists.txt` by the runtime's `PS3RECOMP_CONSOLE` (a console's
