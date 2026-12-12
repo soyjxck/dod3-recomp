@@ -2954,6 +2954,15 @@ msgid "On a display with HDR on in Windows. Direct3D 12."
 msgstr "На экране с включённым в Windows HDR. Direct3D 12."
 
 #: src/ui/settings_menu.cpp
+msgid "On a display with HDR on, where the system gives the game HDR output."
+msgstr "На экране с включённым HDR, если система даёт игре вывод в HDR."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "On a display with HDR on, where the system gives the game HDR output."
+msgstr "На экране с включённым HDR, если система даёт игре вывод в HDR."
+
+#: src/ui/settings_menu.cpp
 msgid "HDR Brightness"
 msgstr "Яркость HDR"
 

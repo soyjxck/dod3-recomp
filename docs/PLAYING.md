@@ -522,7 +522,12 @@ Settings > HDR in the game, or `RSX_HDR = 1` in dod3.ini.
   > Use HDR). Direct3D 12 and Vulkan both do it.
 - macOS: a display with EDR headroom, such as a MacBook Pro's XDR display,
   a Pro Display XDR, or an external HDR display with HDR on.
-- Linux: not yet.
+- Linux, the Steam Deck and the PlayStation 5 (the Vulkan renderer): where
+  the system gives the game an HDR output (the driver offers an scRGB or
+  HDR10 swap chain: a Linux desktop or gamescope with HDR on, say); not yet
+  tried on a Steam Deck OLED or a PlayStation 5. Where it is not offered the
+  picture stays SDR and dod3.log says what the display offers instead
+  (`[rsx engine/vulkan] HDR:` lines).
 
 The game draws its scene with more light than an SDR screen shows and cuts
 it off at white. In HDR that light is kept: fire, lamps, embers and glints

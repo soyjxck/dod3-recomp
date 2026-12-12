@@ -775,14 +775,18 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
     /* the engine's own switches (src/patches/sysset.cpp): Graphics, and
      * Blood on Screen on Visual Settings */
     dod3_sysset_rows(rows);
-    /* HDR: on Visual Settings */
-#if defined(_WIN32) || defined(__APPLE__)
+    /* HDR: on Visual Settings. The Vulkan renderer (Linux, the consoles)
+     * gives an HDR picture where the display's swap chain offers scRGB or
+     * HDR10 (rsx_vulkan_engine.c); the log names what it offers when not. */
+#if defined(_WIN32) || defined(__APPLE__) || (defined(__linux__) && !defined(__ANDROID__)) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
     rows.push_back({ "RSX_HDR",
                      TRG_NOOP("HDR"),
 #ifdef __APPLE__
                      TRG_NOOP("On a display with HDR (EDR) headroom, such as a MacBook Pro's."),
-#else
+#elif defined(_WIN32)
                      TRG_NOOP("On a display with HDR on in Windows. Direct3D 12."),
+#else
+                     TRG_NOOP("On a display with HDR on, where the system gives the game HDR output."),
 #endif
                      { { NULL, TRG_NOOP("Off") }, { "1", TRG_NOOP("On") } },
                      0,
@@ -797,7 +801,9 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
 #else
                      TRG_NOOP("How bright white is in HDR. Default: 203 nits, as in HDR games."),
                      { { NULL, TRG_NOOP("Default") },
+#ifdef _WIN32
                        { "windows", TRG_NOOP("As Windows") },
+#endif
 #endif
                        { "100", TRG_NOOP("100 nits") },
                        { "150", TRG_NOOP("150 nits") },
@@ -810,7 +816,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      nullptr,
                      PAGE_VISUAL });
 #endif
-#if defined(_WIN32) || defined(__APPLE__)
+#if defined(_WIN32) || defined(__APPLE__) || (defined(__linux__) && !defined(__ANDROID__)) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
     /* The peak the highlights roll off toward (Direct3D 12, Vulkan and Metal:
      * rsx_metal_backend.m's RSX_HDR_PEAK, in nits, the EDR headroom's when
      * Auto); then how much of their own colour they keep. */
