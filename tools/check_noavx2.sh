@@ -76,6 +76,22 @@ evex='\{%k[0-7]\}|\{1to[0-9]+\}|%zmm|%[xy]mm(1[6-9]|2[0-9]|3[01])\b|%r(1[6-9]|2[
 awk '$2 == "?"' "$work/left.txt" | grep -E "$evex" > "$work/evexdata.txt" || true
 grep -vxFf "$work/evexdata.txt" "$work/left.txt" > "$work/left2.txt" || true
 mv "$work/left2.txt" "$work/left.txt"
+# NOAVX2_KNOWN=<hex address>[,<hex address>...]: nameless hits verified by
+# hand as data (an MSVC jump table in .text: 4-byte RVAs pointing back into
+# the function before it, read as an instruction), not counted. Each listed
+# address must still be nameless; any other hit fails as before.
+if [ -n "${NOAVX2_KNOWN:-}" ]; then
+  : > "$work/known.txt"
+  for a in ${NOAVX2_KNOWN//,/ }; do
+    a=${a#0x}
+    awk -v a="$a" '$1 == a && $2 == "?"' "$work/left.txt" >> "$work/known.txt"
+  done
+  if [ -s "$work/known.txt" ]; then
+    grep -vxFf "$work/known.txt" "$work/left.txt" > "$work/left2.txt" || true
+    mv "$work/left2.txt" "$work/left.txt"
+    echo "  known data (NOAVX2_KNOWN, not counted): $(cut -d' ' -f1,3- "$work/known.txt" | tr '\n' ';')"
+  fi
+fi
 echo "$prog: $(cat "$work/total") instructions, $(wc -l < "$work/hits.txt") VEX/BMI/LZCNT among them, $asks in code that asks the processor first"
 
 bad=0
