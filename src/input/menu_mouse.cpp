@@ -15,14 +15,23 @@
  * moves up and down or left and right (bridge 35).
  *
  * So the entry under the cursor is known, and the pointer is over it or not.
- * Moving the mouse over another entry presses the D-pad towards it, one
- * press at a time, each followed by the cursor's new place: the menu moves
- * its own cursor, with its sounds, its scrolling and whatever else it does,
- * until the bar is under the pointer. A press that does not move the cursor
- * (the end of a list) ends it; one that sends it the other way (a list that
- * wraps around) is undone. The pointer between two entries leaves the
- * cursor on the nearer. The mouse has to move for any of it: a pointer left
- * where it is never fights the keys.
+ * In most menus the port then sets the selection itself: the script hands
+ * over the menu's own index variable and the entries' count each frame
+ * before it places the cursor, and takes back the entry the pointer is on
+ * (bridges 39 and 40), with the cursor's sound once; the other entries'
+ * places come from the menu's layout, one asked a frame (41-43), or for the
+ * port's own rows past the layout's from their spacing. The entry the
+ * pointer is nearest is the one (between two, the nearer). Where that is
+ * not done -- lists that scroll by logic of their own, a selection a manager
+ * keeps -- moving the mouse over another entry presses the D-pad towards it,
+ * one press at a time, each followed by the cursor's new place, until the
+ * bar is under the pointer: meanwhile the cursor is not drawn and the
+ * cursor's sound is held back (bridge 36's answer, 44), and one sound is
+ * played at the end (45). A press that does not move the cursor (the end of
+ * a list) ends it; one that sends it the other way (a list that wraps
+ * around) is undone. The mouse has to move for any of it: a pointer left
+ * where it is never fights the keys, and a key pressed drops what the
+ * mouse asked for.
  *
  * A left click on the cursor's entry is Cross; on another entry it is
  * Cross once the cursor gets there; outside the menu's entries it is
@@ -69,6 +78,7 @@
 #include "input/menu_mouse.h"
 #include "patches/hud_aspect.h"
 #include "rsx_draw_engine.h"   /* rsx_present_window_to_frame */
+bool dod3_settings_row_keeps_page(int row);   /* src/ui/settings_menu.cpp */
 #include "rsx_host_mouse.h"
 #include "util.h"
 
@@ -91,13 +101,15 @@ const float kArrowReach = 22.0f;       /* how far from an arrow's place a click 
  * sprites 2, 4 .. 12: 432 texels times their scale, centred). */
 const float kHalfLength[6] = { 216.0f * 0.75f, 216.0f * 0.825f, 216.0f, 216.0f * 1.12f, 216.0f * 1.5f, 216.0f * 2.32f };
 
-bool s_on, s_mouse_look, s_log;
+bool s_on, s_mouse_look, s_log, s_log_more;   /* DOD3_MENU_MOUSE_LOG=1, 2 */
 
 /* ---- what the script said (its thread) ---- */
 
 struct Cursor {
     int id = 0, axis = kAxisNone;
     bool play_glyphs = false;   /* the menu shows the buttons' uses in play (the controller settings) */
+    int hint = 0, flags = 0;    /* bridge 35's: the entries' spacing where the port works it out, kFlagRows */
+    int sel = -1;               /* the menu's index variable, where the port sets it (bridge 39) */
     float x = 0, y = 0;
     int type = 0;
     bool arrow[2] = { false, false };   /* the selected row's value arrows, left and right: drawn, */
@@ -114,6 +126,24 @@ std::atomic<uint64_t> s_open_at{ 0 };   /* the pause screen last showed somethin
 int s_next_id, s_next_axis;   /* bridge 35's, for the next cursor */
 std::atomic<bool> s_in_menu{ false };
 std::atomic<bool> s_menu_glyphs{ false };   /* in a menu whose prompts may be the menu keys */
+
+/* The menus whose selection the port sets itself (bridges 39 to 43), by
+ * their numbers. */
+const int kMenus = 64, kEntries = 48;
+const int kFlagRows = 1;   /* the port's Graphics and System pages: only rows that keep the page where it is */
+struct Direct {
+    uint64_t t = 0;              /* the script last handed its index over */
+    int sel = -1, count = 0;     /* the index (the cursor's entry) and the entries */
+    bool known[kEntries] = {};   /* the entries' places: from the layout, asked one a frame, or seen */
+    float ex[kEntries] = {}, ey[kEntries] = {};
+    int survey = 0, asked = -1;  /* the next entry to ask the place of, the one asked this frame */
+};
+Direct s_direct[kMenus];
+int s_survey_menu;                     /* the menu whose entry's place was asked this frame */
+int s_want_menu = -1, s_want_k = -1;   /* the entry the pointer is on, for the script to set (the poll writes) */
+uint64_t s_want_at;
+bool s_sound_now, s_unmute_once;       /* steps done: the cursor's sound once, not held back */
+std::atomic<bool> s_hide{ false }, s_mute{ false };   /* the D-pad's steps under way */
 
 /* ---- the poll's own (the pad's thread, under kbm.cpp's lock) ---- */
 
@@ -132,6 +162,9 @@ bool s_had;                  /* it was over the window at the last poll */
 uint64_t s_moved_at;         /* when it last moved */
 bool s_shown;                /* in a menu: shown from a move of the mouse until a key is pressed */
 bool s_click;                /* a click waits for the cursor to reach the pointer */
+int s_click_k = -1;          /* a click on an entry the port is setting: Cross once it is the selection */
+uint64_t s_click_at;
+bool s_hover_pending;        /* the pointer moved in a menu whose entries' places are not all known yet */
 bool s_keys_was;
 unsigned s_buttons_was;
 bool s_cross_held, s_circle_held;   /* a click held down, for as long as it is */
@@ -323,6 +356,14 @@ void end_run(const char* why)
     s_click = false;
 }
 
+/* The steps' own sounds were held back: one for the move, if the cursor moved. */
+void moved_sound(int moves)
+{
+    if (moves <= 0) return;
+    std::lock_guard<std::mutex> lk(s_mu);
+    s_sound_now = true;
+}
+
 /* The move towards the pointer, once the last press has been taken in. */
 void run_step(const Cursor& c, bool moved, uint64_t now)
 {
@@ -333,6 +374,7 @@ void run_step(const Cursor& c, bool moved, uint64_t now)
             if (s_log) fprintf(stderr, "[menu mouse] at the pointer: the click's Cross\n");
             pulse(kCross, false, now);
         }
+        if (s_run.on) moved_sound(s_run.steps);
         end_run("on the pointer");
         return;
     }
@@ -347,6 +389,7 @@ void run_step(const Cursor& c, bool moved, uint64_t now)
                 s_blocked.x = c.x;
                 s_blocked.y = c.y;
             }
+            moved_sound(s_run.steps - 1);   /* (the last press and its undoing: no move) */
             end_run(s_run.wrap ? "a wrap undone" : "on the nearer entry");
             return;
         }
@@ -355,6 +398,7 @@ void run_step(const Cursor& c, bool moved, uint64_t now)
             s_blocked.dir = s_run.dir;
             s_blocked.x = c.x;
             s_blocked.y = c.y;
+            moved_sound(s_run.steps - 1);   /* (the last press moved nothing) */
             end_run("the cursor did not move");
             return;
         }
@@ -381,6 +425,7 @@ void run_step(const Cursor& c, bool moved, uint64_t now)
                 if (s_log) fprintf(stderr, "[menu mouse] past the pointer: back to the nearer entry\n");
                 return;
             }
+            moved_sound(s_run.steps);
             end_run("past the pointer");
             return;
         }
@@ -414,6 +459,74 @@ void run_step(const Cursor& c, bool moved, uint64_t now)
     pulse(dir, true, now);
 }
 
+/* The entry under the pointer in a menu the port sets the selection of: its
+ * index; -1 off the entries; -2 the entries' places are not all known yet.
+ * The nearest along the menu's axis, as far as half the way to its
+ * neighbours, and beside it as far as the cursor's bar reaches. */
+int direct_entry(const Cursor& c, const Direct& d, float px, float py)
+{
+    const int n = d.count < kEntries ? d.count : kEntries;
+    if (n <= 0 || c.sel < 0 || c.sel >= n) {
+        if (s_log_more) fprintf(stderr, "[menu mouse] menu %d: %d entries, the cursor's %d: no entry\n", c.id, n, c.sel);
+        return -1;
+    }
+    float ex[kEntries], ey[kEntries];
+    for (int k = 0; k < n; k++) {
+        if (k == c.sel) {
+            ex[k] = c.x;
+            ey[k] = c.y;
+        } else if (c.hint) {   /* the port's rows: evenly spaced from the cursor's */
+            ex[k] = c.x + (c.axis == kAxisHorizontal ? (float)((k - c.sel) * c.hint) : 0.0f);
+            ey[k] = c.y + (c.axis == kAxisHorizontal ? 0.0f : (float)((k - c.sel) * c.hint));
+        } else if (d.known[k]) {
+            ex[k] = d.ex[k];
+            ey[k] = d.ey[k];
+        } else {
+            if (s_log_more) fprintf(stderr, "[menu mouse] menu %d: entry %d's place not known yet\n", c.id, k);
+            return -2;
+        }
+    }
+    const bool across = c.axis == kAxisHorizontal;
+    const float* a = across ? ex : ey;   /* along the axis */
+    const float* b = across ? ey : ex;   /* beside it */
+    const float pa = across ? px : py, pb = across ? py : px;
+    int best = -1;
+    float bd = 1e9f;
+    for (int k = 0; k < n; k++)
+        if (fabsf(pa - a[k]) < bd) {
+            bd = fabsf(pa - a[k]);
+            best = k;
+        }
+    float half = kHalfHeight;
+    if (n > 1) {
+        half = 1e9f;
+        for (int k = best - 1; k <= best + 1; k += 2)
+            if (k >= 0 && k < n && fabsf(a[k] - a[best]) > 1.0f && fabsf(a[k] - a[best]) / 2 < half)
+                half = fabsf(a[k] - a[best]) / 2;
+        if (half > 1e8f) half = kHalfHeight;
+    }
+    const float reach = across ? 2 * kHalfHeight : kHalfLength[c.type >= 0 && c.type < 6 ? c.type : 0] + kSideSlack;
+    if (s_log_more) {
+        fprintf(stderr, "[menu mouse] menu %d, %d entries, the cursor's %d:", c.id, n, c.sel);
+        for (int k = 0; k < n; k++) fprintf(stderr, " %d@%.0f,%.0f", k, (double)ex[k], (double)ey[k]);
+        fprintf(stderr, "; the nearest %d (%.0f off, half the way %.0f)\n", best, (double)bd, (double)half);
+    }
+    if (bd > half || fabsf(pb - b[best]) > reach) return -1;
+    if ((c.flags & kFlagRows) && !dod3_settings_row_keeps_page(best)) return -1;
+    return best;
+}
+
+/* What the mouse asked of a menu the port sets is dropped (a key, another menu). */
+void drop_want(const char* why)
+{
+    std::lock_guard<std::mutex> lk(s_mu);
+    if (s_log && (s_want_k >= 0 || s_click_k >= 0))
+        fprintf(stderr, "[menu mouse] the pointer's entry dropped: %s\n", why);
+    s_want_k = -1;
+    s_click_k = -1;
+    s_hover_pending = false;
+}
+
 void set_mode(int m)
 {
     if (m == s_mode) return;
@@ -430,6 +543,88 @@ void dod3_menu_mouse_menu(int id, int axis)
     s_next_axis = axis;
 }
 
+int dod3_menu_mouse_want(int menu, int sel, int count)
+{
+    std::lock_guard<std::mutex> lk(s_mu);
+    Direct& d = s_direct[menu & (kMenus - 1)];
+    d.t = dod3_now_us();
+    d.sel = sel;
+    d.count = count < 0 ? 0 : count > kEntries ? kEntries : count;
+    if (s_want_menu != menu || s_want_k < 0) return sel;
+    if (s_want_k == sel || s_want_k >= d.count) {   /* there already, or gone from the list */
+        s_want_k = -1;
+        return sel;
+    }
+    return s_want_k;
+}
+
+int dod3_menu_mouse_wanted()
+{
+    std::lock_guard<std::mutex> lk(s_mu);
+    const int k = s_want_k;
+    if (k >= 0 && s_want_menu >= 0) {
+        if (s_log) fprintf(stderr, "[menu mouse] menu %d: entry %d set\n", s_want_menu, k);
+        s_direct[s_want_menu & (kMenus - 1)].sel = k;
+    }
+    s_want_k = -1;
+    return k < 0 ? 0 : k;
+}
+
+int dod3_menu_mouse_survey(int menu, int count)
+{
+    std::lock_guard<std::mutex> lk(s_mu);
+    Direct& d = s_direct[menu & (kMenus - 1)];
+    s_survey_menu = menu & (kMenus - 1);
+    if (count > kEntries) count = kEntries;
+    if (count <= 1) {
+        d.asked = -1;
+        return -1;
+    }
+    int k = d.survey % count;
+    if (k == d.sel) k = (k + 1) % count;   /* (the cursor's own place is seen anyway) */
+    d.survey = k + 1;
+    d.asked = k;
+    return k;
+}
+
+int dod3_menu_mouse_survey_k()
+{
+    std::lock_guard<std::mutex> lk(s_mu);
+    return s_direct[s_survey_menu].asked < 0 ? 0 : s_direct[s_survey_menu].asked;
+}
+
+void dod3_menu_mouse_survey_at(float x, float y)
+{
+    std::lock_guard<std::mutex> lk(s_mu);
+    Direct& d = s_direct[s_survey_menu];
+    if (d.asked < 0 || d.asked >= kEntries) return;
+    d.known[d.asked] = true;
+    d.ex[d.asked] = x;
+    d.ey[d.asked] = y;
+}
+
+int dod3_menu_mouse_sound_now()
+{
+    std::lock_guard<std::mutex> lk(s_mu);
+    if (!s_sound_now) return 0;
+    s_sound_now = false;
+    s_unmute_once = true;   /* the sound it asks for is not held back */
+    if (s_log) fprintf(stderr, "[menu mouse] the cursor's sound, once for the steps\n");
+    return 1;
+}
+
+int dod3_menu_mouse_sound_muted()
+{
+    std::lock_guard<std::mutex> lk(s_mu);
+    if (s_unmute_once) {
+        s_unmute_once = false;
+        return 0;
+    }
+    const bool mute = s_mute.load(std::memory_order_relaxed);
+    if (mute && s_log_more) fprintf(stderr, "[menu mouse] a HUD sound held back\n");
+    return mute ? 1 : 0;
+}
+
 namespace {
 /* The frame's last cursor becomes the menu's. Under s_mu. */
 void commit(uint64_t now)
@@ -443,6 +638,12 @@ void commit(uint64_t now)
                   (f.arrow[1] && (fabsf(f.ax[1] - s_cur.ax[1]) > 0.5f || fabsf(f.ay[1] - s_cur.ay[1]) > 0.5f))))
         fprintf(stderr, "[menu mouse] value arrows: left %d at %.1f,%.1f, right %d at %.1f,%.1f\n", f.arrow[0],
                 (double)f.ax[0], (double)f.ay[0], f.arrow[1], (double)f.ax[1], (double)f.ay[1]);
+    if (f.sel >= 0 && f.sel < kEntries) {   /* the cursor's entry's place, seen */
+        Direct& d = s_direct[f.id & (kMenus - 1)];
+        d.known[f.sel] = true;
+        d.ex[f.sel] = f.x;
+        d.ey[f.sel] = f.y;
+    }
     const unsigned count = s_cur.count + 1;
     s_cur = f;
     s_cur.t = now;
@@ -452,7 +653,7 @@ void commit(uint64_t now)
 }
 }  // namespace
 
-void dod3_menu_mouse_cursor(float x, float y, int type)
+int dod3_menu_mouse_cursor(float x, float y, int type)
 {
     std::lock_guard<std::mutex> lk(s_mu);
     const uint64_t now = dod3_now_us();
@@ -460,6 +661,12 @@ void dod3_menu_mouse_cursor(float x, float y, int type)
     f.id = s_next_id;
     f.axis = s_next_axis & 3;
     f.play_glyphs = (s_next_axis & kPlayGlyphs) != 0;
+    f.hint = (s_next_axis >> 4) & 0xFFF;
+    f.flags = (s_next_axis >> 16) & 0xF;
+    {   /* the index handed over this frame (bridge 39 comes before the cursor), set or not */
+        const Direct& d = s_direct[f.id & (kMenus - 1)];
+        f.sel = d.t && d.t >= s_hud_begin_at && now - d.t < 100000 ? d.sel : -1;
+    }
     f.x = x;
     f.y = y;
     f.type = type;
@@ -467,6 +674,7 @@ void dod3_menu_mouse_cursor(float x, float y, int type)
     s_next_id = 0;
     s_next_axis = kAxisNone;
     if (now - s_hud_begin_at > 100000) commit(now);   /* no frames of the HUD to wait for */
+    return s_hide.load(std::memory_order_relaxed) ? 1 : 0;
 }
 
 void dod3_menu_mouse_arrow(int side, float x, float y)
@@ -497,7 +705,10 @@ void dod3_menu_mouse_install(bool mouse_look)
     s_mouse_look = mouse_look;
     s_on = mouse_look;
     if (const char* e = getenv("DOD3_MENU_MOUSE")) s_on = s_on && strcmp(e, "0") != 0;
-    s_log = getenv("DOD3_MENU_MOUSE_LOG") != nullptr;
+    if (const char* e = getenv("DOD3_MENU_MOUSE_LOG")) {
+        s_log = true;
+        s_log_more = atoi(e) >= 2;
+    }
     if (const char* e = getenv("DOD3_MOUSE_FILE")) s_test.path = e;
 }
 
@@ -544,6 +755,7 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys)
     if (keys && !s_keys_was) {   /* the keys (or a pad) take over: the pointer goes, a move gives way */
         s_shown = false;
         end_run("a key was pressed");
+        drop_want("a key was pressed");
         s_wheel_queue = 0;
     }
     s_keys_was = keys;
@@ -559,6 +771,9 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys)
     if (play) {
         s_pulse = Pulse();
         end_run("play");
+        drop_want("play");
+        s_hide.store(false, std::memory_order_relaxed);
+        s_mute.store(false, std::memory_order_relaxed);
         s_cross_held = s_circle_held = false;
         s_wheel_queue = 0;
         s_buttons_was = 0;
@@ -570,7 +785,44 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys)
         if (s_log && menu) fprintf(stderr, "[menu mouse] menu %d (axis %d)\n", c.id, c.axis);
         s_id_was = c.id;
         end_run("another menu");
+        drop_want("another menu");
         s_blocked = {};
+    }
+    Direct d;   /* the menu's, if the port sets its selection */
+    {
+        std::lock_guard<std::mutex> lk(s_mu);
+        d = s_direct[c.id & (kMenus - 1)];
+    }
+    const bool direct = menu && c.sel >= 0 && c.axis != kAxisNone && d.t && now - d.t < kMenuRecent;
+    int entry = -1;   /* the entry under the pointer there */
+    if (direct && have && (moved || s_hover_pending || (buttons & ~s_buttons_was & 1u))) {
+        entry = direct_entry(c, d, s_px, s_py);
+        s_hover_pending = entry == -2;
+        if (entry >= 0 && entry != c.sel && (moved || s_hover_pending == false)) {
+            std::lock_guard<std::mutex> lk(s_mu);
+            if (s_log && (s_want_menu != c.id || s_want_k != entry))
+                fprintf(stderr, "[menu mouse] menu %d: the pointer at %.0f,%.0f is on entry %d (the cursor's %d)\n",
+                        c.id, (double)s_px, (double)s_py, entry, c.sel);
+            s_want_menu = c.id;
+            s_want_k = entry;
+            s_want_at = now;
+        } else if (entry == c.sel) {
+            std::lock_guard<std::mutex> lk(s_mu);
+            s_want_k = -1;
+        }
+    }
+    {   /* not taken up by the script for a while (the menu stopped asking): dropped */
+        std::lock_guard<std::mutex> lk(s_mu);
+        if (s_want_k >= 0 && now - s_want_at > 500000) s_want_k = -1;
+    }
+    if (s_click_k >= 0) {
+        if (direct && c.sel == s_click_k) {   /* the clicked entry is the selection now: its Cross */
+            if (s_log) fprintf(stderr, "[menu mouse] entry %d set: the click's Cross\n", s_click_k);
+            s_click_k = -1;
+            pulse(kCross, false, now);
+        } else if (!direct || now - s_click_at > 500000) {
+            s_click_k = -1;
+        }
     }
 
     /* the wheel: a press up or down a notch */
@@ -598,6 +850,17 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys)
         end_run("an arrow clicked");
         pulse(on_arrow ? kRight : kLeft, false, now);
         if (s_log) fprintf(stderr, "[menu mouse] click on the value's %s arrow\n", on_arrow ? "right" : "left");
+    } else if ((pressed & 1u) && direct) {
+        if (entry >= 0 && entry == c.sel) {
+            s_cross_held = true;
+            if (s_log) fprintf(stderr, "[menu mouse] click: Cross\n");
+        } else if (entry >= 0) {   /* the port sets it this frame: Cross once it is */
+            s_click_k = entry;
+            s_click_at = now;
+            if (s_log) fprintf(stderr, "[menu mouse] a click on entry %d: Cross once it is set\n", entry);
+        } else if (s_log) {
+            fprintf(stderr, "[menu mouse] a click outside the menu's entries: nothing\n");
+        }
     } else if (pressed & 1u) {
         float r[4];
         bar(c, r);
@@ -627,7 +890,7 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys)
             const uint16_t d = s_wheel_queue > 0 ? kUp : kDown;
             s_wheel_queue += s_wheel_queue > 0 ? -1 : 1;
             pulse(d, false, now);
-        } else if (menu && c.axis != kAxisNone && have && (s_run.on || moved || s_click)) {
+        } else if (menu && !direct && c.axis != kAxisNone && have && (s_run.on || moved || s_click)) {
             /* only from a cursor drawn just now: one left over from a menu that has
              * stopped drawing it (its next step, a window over it) is not to be moved */
             if (now - c.t < kFresh)
@@ -637,6 +900,13 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys)
         }
     }
     bits |= pulse_step(now, c);
+    /* while the D-pad steps towards the pointer: no cursor drawn, its sound held back */
+    const bool stepping = s_run.on && !direct;
+    if (s_log && stepping != s_hide.load(std::memory_order_relaxed))
+        fprintf(stderr, "[menu mouse] %s\n", stepping ? "the D-pad steps: the cursor hidden, its sound held back"
+                                                      : "the steps done: the cursor drawn again");
+    s_hide.store(stepping, std::memory_order_relaxed);
+    s_mute.store(stepping, std::memory_order_relaxed);
     out.buttons = bits;
     return out;
 }

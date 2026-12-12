@@ -119,7 +119,12 @@ of its callers saying first which menu it is and how its cursor moves (bridge
 value, their places (bridge 37), and the pause screen what it shows -- the
 pause menu, a tutorial, an item's window, the Select menu -- every frame
 (bridge 38: in play, those take the mouse from the camera): the mouse in the
-menus (menu_cursor below).
+menus (menu_cursor below). In most menus the port sets the selected entry
+itself: the menu's own index variable is handed over before the cursor is
+placed and replaced by the entry the pointer is on (bridges 39, 40), with the
+places of the other entries asked of the menu's layout one a frame (41-43);
+elsewhere the port presses the D-pad, and meanwhile the cursor is not drawn
+(bridge 36's answer) and the cursor's sound is held back (44, 45).
 """
 import sys, os, hashlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -138,7 +143,9 @@ CMD_BEGIN, CMD_CHANGE, CMD_ISDEF, CMD_RESET, CMD_APPLY, CMD_CHANGED, CMD_SKIPINT
     CMD_ASPECT, CMD_ASPECT_FOV, CMD_HUD, CMD_DLC_JPVOICE, CMD_QUIT, \
     CMD_FREECAM_POV, CMD_FREECAM_LOC, CMD_FREECAM_ROT, CMD_FREECAM_FOV, \
     CMD_SCROLL, CMD_SHOWN, CMD_V_ROWS, CMD_V_BEGIN, CMD_V_RESET, CMD_V_APPLY, CMD_V_CHANGED, CMD_V_CHANGE, \
-    CMD_V_ISDEF, CMD_PHOTOMODE, CMD_SPEAKER, CMD_MENU_ID, CMD_MENU_CURSOR, CMD_MENU_ARROW, CMD_MENU_OPEN = range(39)
+    CMD_V_ISDEF, CMD_PHOTOMODE, CMD_SPEAKER, CMD_MENU_ID, CMD_MENU_CURSOR, CMD_MENU_ARROW, CMD_MENU_OPEN, \
+    CMD_MENU_WANT, CMD_MENU_WANTED, CMD_MENU_SURVEY, CMD_MENU_SURVEY_K, CMD_MENU_SURVEY_AT, \
+    CMD_SOUND_MUTED, CMD_SOUND_NOW = range(46)
 
 # The functions that go into a mod's package (one that replaces the game's)
 # together: a key, what it is for the log, whether it goes in whole or not at
@@ -177,6 +184,7 @@ GROUP_OF = {
     'Sqex03GameHUDTalk.Open': 'speaker', 'Sqex03GameHUDTalk.NextMessage': 'speaker',
     'Sqex03GameHUDGroupMessage.DrawFaceIcon': 'speaker',
     'Sqex03GameHUDCommon.DrawCursor': 'mouse',
+    'Sqex03GameHUDBase.PlayHUDSound': 'mouse',
 }
 
 GAME = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'game', 'disc')
@@ -643,6 +651,35 @@ MOUSE_MENUS = (
     ('Sqex03GameHUDTitleDataBaseWeaponStory', 'DrawSelect', 1),
     ('Sqex03GameHUDTitleDataBaseWeaponStory', 'DrawList', 1),
 )
+# The menus whose selection the port sets itself, by the function that moves its index
+# variable (each move there only the D-pad's AddValueLimit or LoopValue and the cursor's
+# sound: nothing else depends on it) and, where the cursor is placed by more than the
+# layout's entry for the index (the port's own rows past the layout's), the spacing of the
+# entries; + 1 << 12: the port's Graphics and System pages, which scroll (only rows that
+# keep the page where it is are pointed at). The rest -- lists that scroll by logic of
+# their own, a selection kept by a manager -- get the D-pad's steps.
+MOUSE_DIRECT = {
+    ('Sqex03GameHUDCommonSelect', 'DrawYesNo'): ('Update', 0),
+    ('Sqex03GameHUDTitleMenu', 'DrawSelectMenu'): ('CheckInput', 0),
+    ('Sqex03GameHUDTitleLoad', 'DrawMain'): ('UpdateMain', 0),
+    ('Sqex03GameHUDOptionRoot', 'Draw'): ('UpdateSelect', 36),
+    ('Sqex03GameHUDOptionBrightness', 'Draw'): ('UpdateSelect', 36),
+    ('Sqex03GameHUDOptionCamera', 'Draw'): ('UpdateSelect', 0),
+    ('Sqex03GameHUDOptionConfig', 'Draw'): ('UpdateSelect', 0),
+    ('Sqex03GameHUDOptionDisplay', 'Draw'): ('UpdateSelect', 40 + (1 << 12)),
+    ('Sqex03GameHUDOptionSound', 'Draw'): ('UpdateSelect', 0),
+    ('Sqex03GameHUDSelectMenu_Root', 'Draw'): ('UpdateSelect', 36),
+    ('Sqex03GameHUDSelectMenu_Bgm', 'Draw'): ('UpdateSelect', 0),
+    ('Sqex03GameHUDBookTop', 'Draw'): ('SelectMenu', 0),
+    ('Sqex03GameHUDDLCTop', 'DrawCursor'): ('UpdateDraw', 0),
+    ('Sqex03GameHUDPreparation_Story', 'DrawSelect'): ('UpdateSelect', 0),
+    ('Sqex03GameHUDPreparation_Shop_Root', 'Draw'): ('UpdateSelect', 0),
+    ('Sqex03GameHUDPreparation_Shop_Kind', 'Draw'): ('UpdateSelect', 0),
+    ('Sqex03GameHUDPreparation_Shop_Buy_Weapon', 'DrawDecision'): ('UpdateDecision', 0),
+    ('Sqex03GameHUDPreparation_Shop_Enhance', 'DrawDecision'): ('UpdateDecision', 0),
+    ('Sqex03GameHUDTitleDataBaseWeaponStory', 'DrawSelect'): ('UpdateSelect', 0),
+}
+
 # The Settings pages' value arrows (the selected row's: a click on one steps the value).
 MOUSE_ARROWS = (
     ('Sqex03GameHUDOptionBrightness', 'DrawArrow'), ('Sqex03GameHUDOptionBrightness', 'DrawGauge'),
@@ -667,24 +704,48 @@ def menu_cursor(pk, new, bridge):
     number and how its cursor moves (bridge 35, MOUSE_MENUS)."""
     def stmts(f):
         return new[f] if f in new else pk.parse(f)
+    snd = pk.parse(pk.func('Sqex03GameHUDOptionRoot', 'UpdateSelect'))
+    cursol = snd[pk.find(snd, 'PlayHUDSound(obj(Cursol01))', 2)[0]]   # the cursor's sound, to clone
+    def ne0(e):
+        return pk.native('NotEqual_IntInt', e, pk.int_(0))
+    # DrawCursor: the sound the port asks for (a move made by the D-pad's steps, now
+    # done: one sound for all of them), then the cursor to the port, which may say
+    # not to draw it (while those steps are under way)
     f = pk.func('Sqex03GameHUDCommon', 'DrawCursor'); st = stmts(f)
     i = 0
     while st[i].op == 0x0B or pk.text(st[i]).startswith('defparm('):   # the optional parameter's default first
         i += 1
-    call = st[pk.find(st, 'Sqex03GameHUDCommonCursor1(self.m_xChild[4]).DrawCursor(fPosX, fPosY, cast58(eType))')]
-    etype = findnode(call, 'cast58(eType)', pk)
+    call_i = pk.find(st, 'Sqex03GameHUDCommonCursor1(self.m_xChild[4]).DrawCursor(fPosX, fPosY, cast58(eType))')
+    etype = findnode(st[call_i], 'cast58(eType)', pk)
+    ret_i = pk.find(st, 'return nothing')
     c = bridge(CMD_MENU_CURSOR, pk.local(f, 'fPosX'), pk.local(f, 'fPosY'), clone(etype))
-    c.mem = st[i].mem
-    st.insert(i, c)
+    first = st[i]
+    first.label = (first.label or []) + ['mm_dc_cursor']
+    block = [Node(0x07, [('jmp', 'mm_dc_cursor'), ('e', ne0(bridge(CMD_SOUND_NOW)))], first.mem),
+             clone(cursol)]
+    hide = Node(0x07, [('jmp', st[ret_i].mem), ('e', pk.native('EqualEqual_IntInt', c, pk.int_(0)))])
+    hide.label = ['mm_dc_cursor']
+    first.label.remove('mm_dc_cursor')
+    st[call_i:call_i] = [hide]
+    st[i:i] = block
+    new[f] = st
+    # PlayHUDSound: held back while the port says so (the D-pad's steps of a move)
+    f = pk.func('Sqex03GameHUDBase', 'PlayHUDSound'); st = stmts(f)
+    ret_none = clone(st[pk.find(st, 'return none')])
+    st[0].label = (st[0].label or []) + ['mm_snd_go']
+    st[0:0] = [Node(0x07, [('jmp', 'mm_snd_go'), ('e', ne0(bridge(CMD_SOUND_MUTED)))]), ret_none]
     new[f] = st
     for n, (cls, fn, axis) in enumerate(MOUSE_MENUS):
         f = pk.func(cls, fn); st = stmts(f)
         hits = [k for k, x in enumerate(st) if pk.text(x).startswith('self.m_xHUD.self.m_Common.DrawCursor(')]
         assert hits, (cls, fn)
+        hint = MOUSE_DIRECT.get((cls, fn), (None, 0))[1]
         for k in reversed(hits):
-            b = bridge(CMD_MENU_ID, pk.int_(n + 1), pk.int_(axis))
+            b = bridge(CMD_MENU_ID, pk.int_(n + 1), pk.int_(axis + 16 * hint))
             b.mem = st[k].mem   # a jump to the cursor's call lands on this, before it
             st.insert(k, b)
+        if (cls, fn) in MOUSE_DIRECT:
+            direct(pk, f, st, n + 1, cls, MOUSE_DIRECT[(cls, fn)], bridge, cursol, stmts)
         new[f] = st
     # the pause screen's kind (0 none; the pause menu, a tutorial, an item's window,
     # the Select menu...), every frame of play: while it is not 0 the mouse is the menus'
@@ -713,6 +774,79 @@ def menu_cursor(pk, new, bridge):
             b.mem = st[k].mem   # a jump to the arrow's draw lands on this, before it
             st.insert(k, b)
         new[f] = st
+
+
+def direct(pk, f, st, menu, cls, how, bridge, cursol, stmts):
+    """The port sets this menu's selection: before the cursor's place is worked out, the
+    menu's index variable goes to the port with the entries' count, and if the port wants
+    another entry (the pointer is on it) the variable is set to it and the cursor's sound
+    played (bridges 39, 40). Where the cursor is placed by the layout's entry for the index
+    alone, the port also asks for one other entry's place a frame (41-43)."""
+    import re
+    upd_fn, hint = how
+    k_draw = [k for k, x in enumerate(st) if pk.text(x).startswith('self.m_xHUD.self.m_Common.DrawCursor(')][0]
+    a = k_draw - 1
+    while not pk.text(st[a]).startswith('xParam = '):
+        a -= 1
+    # the index variable and the count, from the function that moves it
+    upd = stmts(pk.func(cls, upd_fn))
+    var = count = None
+    for x in upd:
+        t = pk.text(x)
+        m = re.match(r'(self\.m_i\w+) = (AddValueLimit|LoopValue)\(\1, 1, ', t)
+        if m and re.search(re.escape(m.group(1)) + r'(?!\w)', pk.text(st[a])):
+            var = x.parts[0][1]
+            call = x.parts[1][1]
+            args = [v for kk, v in call.parts if kk == 'e']
+            if m.group(2) == 'AddValueLimit':
+                count = clone(args[2])
+            else:   # LoopValue(v, 1, 0, max): max + 1 of them
+                assert pk.text(args[2]) == '0', t
+                count = pk.native('Add_IntInt', clone(args[3]), pk.int_(1))
+            break
+    if var is None and cls == 'Sqex03GameHUDCommonSelect':   # Yes and No: the toggle, two of them
+        var = pk.inst(cls, 'm_iSelect')
+        count = pk.int_(2)
+    assert var is not None, (cls, upd_fn)
+    vt = pk.text(var)
+    # where the block goes: before the statements that lead to the cursor and read the variable
+    reads = re.compile(re.escape(vt) + r'(?!\w)')   # the variable itself, not m_iSelectState
+    start = a
+    while start > 0 and reads.search(pk.text(st[start - 1])):
+        start -= 1
+    first = st[start]
+    lbl = 'mm_direct_%d' % menu
+    first.label = (first.label or []) + [lbl]
+    want = Node(0x07, [('jmp', lbl), ('e', pk.native('NotEqual_IntInt', bridge(CMD_MENU_WANT, pk.int_(menu), clone(var),
+                                                                                  clone(count)), clone(var)))],
+                first.mem)
+    block = [want, pk.let(clone(var), bridge(CMD_MENU_WANTED)), clone(cursol)]
+    # the survey: only where the cursor is the layout's entry for the index (the place's
+    # statement right before the cursor's call, but for a local it reads that the statement
+    # before it sets: OptionConfig's iAdjust), and the call's arguments read that place alone
+    between = [pk.text(x) for x in st[a + 1:k_draw] if 'UpdateDisplayParam(35,' not in pk.text(x)]
+    args = [v for kk, v in inner_call(st[k_draw]).parts if kk == 'e']
+    simple = not hint and not between and all(not reads.search(pk.text(x)) for x in args[:2])
+    if simple:
+        idx_stmt = clone(st[a])
+        survey_k = bridge(CMD_MENU_SURVEY_K)
+        locals_ = {}
+        for x in st[start:a]:   # a local set on the way (iAdjust = ...): its expression, the index in it
+            t = pk.text(x)
+            if x.op == 0x0F and x.parts[0][1].op == 0x00:
+                locals_[pk.text(x.parts[0][1])] = clone(x.parts[1][1])
+        for name, e in locals_.items():
+            subst(idx_stmt, lambda nd, name=name: pk.text(nd) == name, lambda nd, e=e: clone(e))
+        subst(idx_stmt, lambda nd: pk.text(nd) == vt, lambda nd: clone(survey_k))
+        # first, so that the jump past the setting (no entry wanted) does not skip it
+        lbl2 = 'mm_want_%d' % menu
+        want.label = [lbl2]
+        survey = Node(0x07, [('jmp', lbl2), ('e', pk.native('GreaterEqual_IntInt',
+                                                            bridge(CMD_MENU_SURVEY, pk.int_(menu), clone(count)),
+                                                            pk.int_(0)))], want.mem)
+        want.mem = None
+        block = [survey, idx_stmt, bridge(CMD_MENU_SURVEY_AT, clone(args[0]), clone(args[1]))] + block
+    st[start:start] = block
 
 
 def speaker_names(pk, new, gi_bridge):

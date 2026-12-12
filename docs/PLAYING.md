@@ -759,19 +759,19 @@ they ask):
 | Arrow keys, W A S D | Move through the entries |
 | Z, T | Square, Triangle (the book's Story Flow, for one) |
 
-Pointing at an entry moves the menu's own cursor there, a step at a time,
-with its sounds; a click on an entry that is not chosen yet takes it once
-the cursor gets there, and a click beside the entries does nothing. On a
-Settings page a click on the arrow either side of the chosen row's value
-changes it. On a screen without the game's cursor (a result screen, the
-title's Press Start, the pause menu's pages, the story chart) a left click
-is Cross, a right click Circle and the wheel up and down. The pointer
-shows in a menu once the mouse moves and hides again at the first key or
-pad button; in play it is hidden and the mouse is the camera's. While a
-menu is on screen its prompts show Enter and Esc for Cross and Circle (the
-controller settings page keeps the keys of play, since it lists what the
-buttons do there). DOD3_MENU_MOUSE = 0 in dod3.ini leaves the menus to the
-keys.
+Pointing at an entry chooses it, straight away in most menus (in a few
+lists, the book's among them, the cursor hides for a moment while it gets
+there); a click on an entry that is not chosen yet takes it once it is,
+and a click beside the entries does nothing. On a Settings page a click on
+the arrow either side of the chosen row's value changes it. On a screen
+without the game's cursor (a result screen, the title's Press Start, the
+pause menu's pages, the story chart) a left click is Cross, a right click
+Circle and the wheel up and down. The pointer shows in a menu once the
+mouse moves and hides again at the first key or pad button; in play it is
+hidden and the mouse is the camera's. While a menu is on screen its
+prompts show Enter and Esc for Cross and Circle (the controller settings
+page keeps the keys of play, since it lists what the buttons do there).
+DOD3_MENU_MOUSE = 0 in dod3.ini leaves the menus to the keys.
 
 Every key can be changed in the launcher (Settings > Controls) or in
 dod3.ini, which lists them, and the prompts show the keys you chose: a tip

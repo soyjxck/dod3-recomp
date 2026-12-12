@@ -55,8 +55,11 @@
  *     (Sqex03GameHUDCommon.DrawCursor: x, y, its length type), 37 a value
  *     arrow beside the selected row of a Settings page (0 left, 1 right; x,
  *     y), 38 the pause screen's kind (0 none: the pause menu, a tutorial,
- *     an item's window, the Select menu), every frame in play, for the mouse
- *     in the menus (src/input/menu_mouse.cpp)
+ *     an item's window, the Select menu), every frame in play; 39 and 40 a
+ *     menu's index variable (menu, index, count) -> the entry to set it to;
+ *     41 to 43 an entry's place, asked one a frame; 44 is the cursor's sound
+ *     held back, 45 play it now: for the mouse in the menus
+ *     (src/input/menu_mouse.cpp)
  *   (tools/menu_patch.py has the same numbers, as CMD_*; Cmd below)
  *
  * A mod's script package that this version's functions could not be put
@@ -180,6 +183,13 @@ enum Cmd {
     CMD_MENU_CURSOR,
     CMD_MENU_ARROW,
     CMD_MENU_OPEN,
+    CMD_MENU_WANT,
+    CMD_MENU_WANTED,
+    CMD_MENU_SURVEY,
+    CMD_MENU_SURVEY_K,
+    CMD_MENU_SURVEY_AT,
+    CMD_SOUND_MUTED,
+    CMD_SOUND_NOW,
 };
 
 /* The script passes floats as their bits in an int. */
@@ -480,6 +490,18 @@ int shown_rows()
 
 /* The selected row is `sel`: the first row on screen moves so that it is
  * shown, with the row beyond it when there is one. Where it is shown. */
+/* Would selecting `row` leave the open page's rows where they are (no
+ * scroll)? For the mouse, which points only at such rows. */
+bool row_keeps_page(int row)
+{
+    const int n = (int)open_rows().size(), shown = shown_rows();
+    if (row < 0 || row >= n) return false;
+    const int margin = shown >= 3 ? 1 : 0;
+    if (row - margin < s_top && s_top > 0) return false;
+    if (row + margin > s_top + shown - 1 && s_top < n - shown) return false;
+    return row >= s_top && row < s_top + shown;
+}
+
 int scroll_to(int sel)
 {
     const int n = (int)open_rows().size(), shown = shown_rows();
@@ -1129,7 +1151,7 @@ float camera_pitch_gain()
 int bridge(int cmd, int a, int b)
 {
     if ((cmd < CMD_CAM_DT || cmd > CMD_CAM_VIEW) && (cmd < CMD_FREECAM_POV || cmd > CMD_FREECAM_FOV) &&
-        cmd != CMD_MENU_ID && cmd != CMD_MENU_CURSOR && cmd != CMD_MENU_ARROW && cmd != CMD_MENU_OPEN)
+        cmd < CMD_MENU_ID)
         init_rows();   /* the cameras' and the menus' cursor's come every frame and need no rows */
     switch (cmd) {
     case CMD_BEGIN: /* edit the saved values */
@@ -1266,6 +1288,15 @@ int bridge(int cmd, int a, int b)
     case CMD_MENU_OPEN: /* the pause screen's kind, a byte (in the top of the int): 0 none */
         if (a) dod3_menu_mouse_open();
         return 0;
+    case CMD_MENU_WANTED: return dod3_menu_mouse_wanted();
+    case CMD_MENU_SURVEY: /* menu a with b entries: the entry whose place is asked this frame, -1 none */
+        return dod3_menu_mouse_survey(a, b);
+    case CMD_MENU_SURVEY_K: return dod3_menu_mouse_survey_k();
+    case CMD_MENU_SURVEY_AT: /* that entry's place (float bits) */
+        dod3_menu_mouse_survey_at(as_float(a), as_float(b));
+        return 0;
+    case CMD_SOUND_MUTED: return dod3_menu_mouse_sound_muted();
+    case CMD_SOUND_NOW: return dod3_menu_mouse_sound_now();
     /* (CMD_MENU_CURSOR has three arguments: hook_bridge) */
     }
     return 0;
@@ -1394,7 +1425,9 @@ void hook_bridge(ppu_context* ctx)
     else if (args[0] == CMD_SPEAKER)                   /* a speaker's name, the English written into it */
         v = speaker_name(ctx, speaker_at);
     else if (args[0] == CMD_MENU_CURSOR)               /* the menus' cursor: x, y (float bits), length type */
-        dod3_menu_mouse_cursor(as_float(args[1]), as_float(args[2]), args[3]);
+        v = dod3_menu_mouse_cursor(as_float(args[1]), as_float(args[2]), args[3]);
+    else if (args[0] == CMD_MENU_WANT)                 /* a menu's index variable: menu, index, count */
+        v = dod3_menu_mouse_want(args[1], args[2], args[3]);
     else if (args[0] == CMD_MENU_ARROW)                /* a value arrow: its side, x, y (float bits) */
         dod3_menu_mouse_arrow(args[1], as_float(args[2]), as_float(args[3]));
     else
@@ -1413,6 +1446,8 @@ void dod3_settings_menu_install()
     ppu_register_function(THUNK_BRIDGE, hook_bridge);
     set_aspect(getenv("DOD3_ASPECT"));   /* the present's screen shape, before the first movie */
 }
+
+bool dod3_settings_row_keeps_page(int row) { return row_keeps_page(row); }
 
 void dod3_setting_rows(std::vector<Dod3RowSpec>& rows)
 {

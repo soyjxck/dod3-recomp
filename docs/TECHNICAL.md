@@ -792,7 +792,7 @@ The replay tool (`rsx_replay`) replays captured command streams
 
 The game's own Settings menu gains Graphics and System Settings, and its
 Visual Settings page the port's HDR and blood rows after its own. The menu is
-UnrealScript in `SQEX03GAME.XXX`; `tools/menu_patch.py` rewrites 122 script
+UnrealScript in `SQEX03GAME.XXX`; `tools/menu_patch.py` rewrites 123 script
 functions of the 1.01 update's package (the root list, an unused page the
 title shipped with its layout, made to scroll through any number of rows --
 the layout places seven, rows past them are drawn with its last row's
@@ -835,7 +835,7 @@ so.
 
 ```mermaid
 flowchart TD
-    PY["tools/menu_patch.py: edits of 122 script functions,<br>kept in src/patches"] --> MP["menu_patch.cpp at boot:<br>the package's hash checked, edits applied"]
+    PY["tools/menu_patch.py: edits of 123 script functions,<br>kept in src/patches"] --> MP["menu_patch.cpp at boot:<br>the package's hash checked, edits applied"]
     PKG["the update's SQEX03GAME.XXX,<br>from the player's files"] --> MP
     MP --> OVL["the patched package in game/patch101,<br>its hash in the EBOOT's table"]
     OVL --> SCR["the game's script: its Settings menu:<br>Graphics, System Settings, Visual rows"]
@@ -1006,12 +1006,23 @@ and down or left and right (bridge 35, `MOUSE_MENUS` in
 `tools/menu_patch.py`). So `src/input/menu_mouse.cpp` knows the entry under
 the cursor; the pointer, mapped from the window into the frame
 (`rsx_present_window_to_frame`) and the HUD's 1280x720
-(`dod3_hud_from_frame`), is over it or not. Moving the mouse over another
-entry presses the D-pad towards it, a press at a time, each followed by the
-cursor's new place: the menu moves its own cursor, with its sounds and
-scrolling, until the bar is under the pointer; a press that leaves the
-cursor where it was ends it (a list's end) and one that sends it to the
-other end (a list that wraps) is undone. A left click on the cursor's entry
+(`dod3_hud_from_frame`), is over it or not. In 19 of the menus, those whose
+index variable moves only by the D-pad's `AddValueLimit` or `LoopValue` and
+the cursor's sound (`MOUSE_DIRECT`), the port sets the selection itself: the
+script hands it the variable and the entries' count before it places the
+cursor, and sets the variable to the entry the pointer is nearest, with one
+sound (bridges 39, 40); the other entries' places come from the menu's layout,
+one asked a frame (41 to 43), or for the port's own rows from their spacing,
+and on the scrolling Graphics and System pages only rows that keep the page
+where it is count. So a quick move from the first entry to the fifth goes
+straight there. In the rest (lists that scroll by logic of their own, a
+selection a manager keeps) moving the mouse presses the D-pad towards the
+entry, a press at a time, each followed by the cursor's new place; meanwhile
+the cursor is not drawn (bridge 36's answer) and the menu's sounds are held
+back (44), one sound at the end (45). A press that leaves the cursor where it
+was ends it (a list's end) and one that sends it to the other end (a list
+that wraps) is undone. A key pressed drops what the mouse asked for, and
+nothing moves again until the mouse does. A left click on the cursor's entry
 is Cross, a right click Circle, the wheel up and down; where no menu draws
 the cursor a click is Cross. Whether the mouse is the camera's (captured)
 or the pointer's (free, the system's arrow) follows the script: the camera's

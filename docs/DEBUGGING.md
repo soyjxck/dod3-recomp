@@ -711,8 +711,9 @@ runtime's function from then on.
 - `DOD3_MENU_MOUSE_LOG=1`: the mouse in the menus (`src/input/menu_mouse.cpp`):
   each menu that draws the common cursor (its number in `tools/menu_patch.py`'s
   `MOUSE_MENUS`), each move of the cursor towards the pointer step by step
-  and why it ended, each click, and the mode as it changes (play, a menu, no
-  menu). `DOD3_MOUSE_FILE=<path>` stands for the system's pointer, without
+  and why it ended, each entry set directly, each click, and the mode as it
+  changes (play, a menu, no menu); `=2` adds each hit test (the entries'
+  places) and each sound held back. `DOD3_MOUSE_FILE=<path>` stands for the system's pointer, without
   the window's focus: a line `<x> <y> <buttons> [<wheel>]` (x and y fractions
   of the window; buttons 1 left, 2 right) or `hud <x> <y> <buttons> [<wheel>]`
   in the HUD's 1280x720; the wheel's notches count once each time the line

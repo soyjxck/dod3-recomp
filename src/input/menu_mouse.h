@@ -8,8 +8,25 @@
  * buttons' uses in play (its prompts stay the play keys) */
 void dod3_menu_mouse_menu(int id, int axis);
 /* 36: Sqex03GameHUDCommon.DrawCursor: the cursor's place in the HUD's
- * 1280x720 (the middle of the selected entry) and its length type (0-5) */
-void dod3_menu_mouse_cursor(float x, float y, int type);
+ * 1280x720 (the middle of the selected entry) and its length type (0-5);
+ * nonzero: not to be drawn (the D-pad's steps towards the pointer are under
+ * way) */
+int dod3_menu_mouse_cursor(float x, float y, int type);
+/* 39: a menu whose selection the port sets: its number, its index variable
+ * and the entries' count, before it places the cursor -> the entry to set
+ * the variable to (the same: none); 40: that entry, which the script then
+ * sets (with the cursor's sound) */
+int dod3_menu_mouse_want(int menu, int sel, int count);
+int dod3_menu_mouse_wanted();
+/* 41: the entry whose place the menu works out this frame (-1: none), 42: it
+ * again, 43: its place (the cursor's arguments for it) */
+int dod3_menu_mouse_survey(int menu, int count);
+int dod3_menu_mouse_survey_k();
+void dod3_menu_mouse_survey_at(float x, float y);
+/* 44: is the cursor's sound held back now (PlayHUDSound); 45: play it once
+ * now (the steps of a move are done) */
+int dod3_menu_mouse_sound_muted();
+int dod3_menu_mouse_sound_now();
 /* 37: a Settings page's value arrow beside its selected row's value -- 0 the
  * left one, 1 the right one -- at x, y: a click on it steps the value */
 void dod3_menu_mouse_arrow(int side, float x, float y);
