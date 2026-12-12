@@ -50,7 +50,7 @@ cp "$build/dod3.exe" "$build/z.dll" "$build/SDL3.dll" "$out/"
 crt=${DOD3_VC_CRT:-$(for d in c d e f g h; do
   [ -d "/$d/" ] || continue
   ls -d /$d/Program\ Files*/Microsoft\ Visual\ Studio*/VC/Redist/MSVC/*/x64/Microsoft.VC14*.CRT \
-        /$d/Program\ Files*/Microsoft\ Visual\ Studio/*/*/VC/Redist/MSVC/*/x64/Microsoft.VC14*.CRT 2>/dev/null
+        /$d/Program\ Files*/Microsoft\ Visual\ Studio/*/*/VC/Redist/MSVC/*/x64/Microsoft.VC14*.CRT 2>/dev/null || true
 done | awk -F/ '{for (i = 1; i <= NF; i++) if ($i ~ /^14\.[0-9]+\.[0-9]+$/) print $i "\t" $0}' | sort -V | tail -1 | cut -f2-)}
 [ -n "$crt" ] || { echo "package_win: the Visual C++ redistributable folder was not found"; exit 1; }
 echo "package_win: the Visual C++ runtime from $crt"
