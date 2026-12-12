@@ -78,5 +78,10 @@ std::string error_text(const std::error_code& ec);
 bool beside_exe(const char* name);
 bool nvidia_gpu();
 
+/* The machine in a few "[system]" lines of the log (stderr): the system and
+ * its version, the processor, the memory. `build` names the download (its
+ * processor level), or is empty. */
+void log_system(const char* build);
+
 }  // namespace dod3
 #endif

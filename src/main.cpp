@@ -36,6 +36,7 @@
 #include <iterator>
 #include <map>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -822,6 +823,24 @@ static void apply_fps_unlock(void)
  * DOD3_RENDER_TICK_HZ=<hz> fixes it at one value; 40 is the title's own. */
 extern "C" volatile unsigned g_rsx_video_plane_uploads;   /* rsx_draw_engine.c */
 extern "C" void rsx_draw_engine_known_pipelines(const unsigned long long* keys, unsigned n);
+extern "C" void rsx_draw_engine_session_report(void);
+extern "C" double rsx_draw_engine_run_seconds(void);
+extern "C" void (*ps3_fs_open_hook)(const char* guest_path);   /* ps3recomp runtime/ppu/ppu_fs.cpp */
+/* "[level] <map> at <n> s": a map package (<name>_MAP.XXX) opened. A level
+ * streams in a few of them (its parts and its event map); each is named once
+ * a run, so the log says where a slowdown or a crash happened. */
+static void level_open_hook(const char* gpath)
+{
+    const char* name = strrchr(gpath, '/');
+    name = name ? name + 1 : gpath;
+    const size_t n = strlen(name);
+    if (n <= 8 || strcmp(name + n - 8, "_MAP.XXX") != 0) return;
+    static std::mutex mu;
+    static std::set<std::string> seen;
+    std::lock_guard<std::mutex> lock(mu);
+    if (!seen.insert(std::string(name, n - 4)).second) return;
+    fprintf(stderr, "[level] %.*s at %.0f s\n", (int)(n - 4), name, rsx_draw_engine_run_seconds());
+}
 static void render_tick_poll(uint64_t now)
 {
     static uint64_t next, last_video;
@@ -997,6 +1016,7 @@ void dod3_quit()
 [[noreturn]] static void window_closed_exit(void)
 {
     fprintf(stderr, "[rsx] window closed -- exiting\n");
+    rsx_draw_engine_session_report();
     fflush(stdout);
     fflush(stderr);
     pgo_write();
@@ -1774,7 +1794,12 @@ static DWORD WINAPI frame_clock(LPVOID)
     int rsx_ok = (rsx_backend_init(WINDOW_WIDTH, WINDOW_HEIGHT, title) == 0);
     dod3_boot_mark("the renderer up");
     s_window_up = rsx_ok != 0;
-    fprintf(stderr, "[rsx] %s backend init %s\n", RSX_BACKEND_NAME, rsx_ok ? "OK -- window open" : "FAILED");
+    const char* backend_name = RSX_BACKEND_NAME;
+#ifdef _WIN32
+    if (const char* b = getenv("RSX_BACKEND"))
+        if (!_strnicmp(b, "vulkan", 6)) backend_name = "Vulkan";
+#endif
+    fprintf(stderr, "[rsx] %s renderer %s\n", backend_name, rsx_ok ? "up -- window open" : "FAILED to start");
 #ifdef __ANDROID__
     /* A device whose Vulkan the engine cannot use: the game would go on with
      * no window, a black screen that says nothing. */
@@ -2367,12 +2392,19 @@ static void load_settings_file()
 {
     find_settings_file();
     int applied = 0;
-    for (const auto& [key, value] : dod3::ini_read(std::filesystem::u8path(s_settings_path)))
-        if (!getenv(key.c_str())) {   /* the environment wins */
-            dod3_setenv(key.c_str(), value.c_str(), 1);
-            applied++;
+    std::string listed;
+    for (const auto& [key, value] : dod3::ini_read(std::filesystem::u8path(s_settings_path))) {
+        if (const char* env = getenv(key.c_str())) {   /* the environment wins */
+            listed += "[settings]   " + key + " = " + env + " (from the environment; the file says " + value + ")\n";
+            continue;
         }
+        dod3_setenv(key.c_str(), value.c_str(), 1);
+        listed += "[settings]   " + key + " = " + value + "\n";
+        applied++;
+    }
     if (applied) fprintf(stderr, "[settings] %d from %s\n", applied, s_settings_path.c_str());
+    /* each of them: a player's log then says what a report's settings are */
+    fputs(listed.c_str(), stderr);
 }
 
 #ifdef _WIN32
@@ -2458,6 +2490,35 @@ static void win_stdio_init(void)
         CreateFileW(log, FILE_APPEND_DATA | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
                     CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (f != INVALID_HANDLE_VALUE) win_stdio_to(f);
+    /* How the run before ended, from the end of its log: a run of this
+     * release or later ends with a [session] line (Quit Game, the window's
+     * close) or [crash] lines; neither means it was killed or hung, which a
+     * report should say. */
+    const HANDLE p = CreateFileW(prev, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (p == INVALID_HANDLE_VALUE) return;
+    LARGE_INTEGER size = {};
+    GetFileSizeEx(p, &size);
+    static char tail[1 << 16];
+    DWORD got = 0;
+    LARGE_INTEGER at;
+    at.QuadPart = size.QuadPart > (LONGLONG)sizeof tail - 1 ? size.QuadPart - (LONGLONG)(sizeof tail - 1) : 0;
+    SetFilePointerEx(p, at, NULL, FILE_BEGIN);
+    ReadFile(p, tail, sizeof tail - 1, &got, NULL);
+    tail[got] = 0;
+    static char head[1 << 14];
+    head[0] = 0;
+    DWORD hgot = 0;
+    at.QuadPart = 0;
+    SetFilePointerEx(p, at, NULL, FILE_BEGIN);
+    ReadFile(p, head, sizeof head - 1, &hgot, NULL);
+    head[hgot] = 0;
+    CloseHandle(p);
+    if (!strstr(head, "[system]")) return;   /* a release before these lines */
+    if (strstr(tail, "[crash]"))
+        fprintf(stderr, "[system] the run before crashed (its log is dod3.prev.log)\n");
+    else if (!strstr(tail, "[session]") && !strstr(tail, "window closed"))
+        fprintf(stderr, "[system] the run before ended without quitting: killed, hung or crashed without a report "
+                        "(its log is dod3.prev.log)\n");
 }
 #endif
 
@@ -2788,6 +2849,20 @@ int main(int argc, char** argv)
 #endif
 
     printf("=== Drakengard 3 Recompiled %s (BLUS31197 %s) ===\n", DOD3_VERSION_SHOWN, DOD3_EBOOT_NAME);
+    fflush(stdout);
+    /* The machine and which download this is (docs/DEBUGGING.md, "a player's log"). */
+    dod3::log_system(
+#if defined(DOD3_X86_V3)
+        "the AVX2 download (x86-64-v3)"
+#elif defined(DOD3_X86_V2)
+        "the NoAVX2 download (x86-64-v2)"
+#else
+        ""
+#endif
+    );
+    /* Where the player is: each map package the game opens, at the same
+     * clock as the [frametime] lines (seconds since the first frame). */
+    ps3_fs_open_hook = level_open_hook;
 
     /* Drakengard 3's RHI appends commands behind a JUMP-to-self park and patches
      * the park shortly after. The toolkit's FIFO resyncs skip past such a park
