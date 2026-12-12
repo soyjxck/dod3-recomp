@@ -8,6 +8,34 @@ on the shared storage, and the switches go into `dod3.env`
 ([ANDROID.md](ANDROID.md)); on a console in the title's data folder, the
 run before as `dod3.before.log` ([CONSOLES.md](CONSOLES.md)).
 
+## A player's log
+
+What a report's `dod3.log` says without any switch, in the order it comes
+(`python tools/log_summary.py dod3.log` prints all of it on one screen):
+
+| Lines | What they say |
+|---|---|
+| `=== Drakengard 3 Recompiled <version> ...` | the release |
+| `[system]` | the system and its version (Wine or Proton when the Windows download runs under them), the processor, its threads and AVX2, which download (AVX2 or NoAVX2), the memory and how much was free |
+| `[settings] n from <file>`, then `[settings]   KEY = value` | every setting the file gave, and any the environment overrode |
+| `[rsx engine/d3d12] adapter`, `[rsx engine/vulkan] device` and `driver` | the GPU, its driver version and memory |
+| `[RSX vulkan]`, `[RSX d3d12]`, `[rsx] <renderer> renderer up` | the renderer, the window and the internal resolution |
+| `[shaders] n pipelines known` | the size of the release's table of shipped pipelines |
+| `[level] <map> at <n> s` | each map package the game opens, at the `[frametime]` clock |
+| `[frametime] t=<n>s ...` | every 5 s: frames per second, the mean and worst frame, frames over 34 ms, and the window's pipelines (first drawn, how many the release lacked, the time spent making them and opaque draws' waits) |
+| `[pipe-slow]`, `[pipe-wait]` | a pipeline that took 20 ms or more to make, an opaque draw that waited as long for one |
+| `[shaders] new pipeline <n>: P ...` | a pipeline the release's caches lack, its guest-list line ([TECHNICAL.md](TECHNICAL.md), the shipped cache) |
+| `[session]` | at Quit Game or the window's close: the run's length, average fps, the slowest 1 %, the worst frame, frames over 34 and 25 ms, pipelines first drawn and made |
+| `[crash]` | an exception's code, address, the host and guest functions and the stack (Windows) |
+
+A stutter that the `[frametime]` line shows with pipelines first drawn and
+waits is shaders being made: the release's list lacks them when the
+`[shaders] new pipeline` lines name them, and `tools/shader_cache.py new`
+adds those lines to the guest list (a line whose program the list does not
+hold needs the player's `cache/dxbc/guest_programs.bin`). A stutter with no
+pipelines in its window is something else: `DOD3_SLOW_FRAME_MS`,
+`RSX_HITCH_LOG` and the profiler below.
+
 ## Hands-off runs
 
 - `tools/live_bench.sh <tag> <seconds> [VAR=val ...]`: a run of the chapter 1
