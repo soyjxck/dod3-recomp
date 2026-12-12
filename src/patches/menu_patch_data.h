@@ -2625,8 +2625,8 @@ static const struct {
     { "the view left clear behind the Graphics page", false, -1 },
     { "the DLC chapters' Japanese voices", false, -1 },
     { "the question before quitting", false, -1 },
-    { "Quit to Desktop on the title menu", true, 8 },
-    { "Quit to Desktop and Photo Mode on the Select menu", true, 8 },
+    { "Quit Game on the title menu", true, 8 },
+    { "Quit Game and Photo Mode on the Select menu", true, 8 },
     { "Purchase Content left out of Change Outfits/Music", false, -1 },
     { "the portraits and the talk of speakers a translation renames", false, -1 },
     { "the mouse in the menus", false, -1 },
@@ -2953,4 +2953,4 @@ static const struct {
     { /* Sqex03GameHUDTitleLoad.DrawMain */ 108, "f182bb5eda77931d39376e0d8b4c13511f591d44" },
     { /* Sqex03GameHUDTitleMenu.DrawSelectMenu */ 114, "d825040c91ff3a398d174710b8af5eabbcbe560a" },
 };
-static const char k_menu_patch_mods[] = "7b3a4bfef9521391";   /* the version of the above */
+static const char k_menu_patch_mods[] = "9bd4921cd99d053a";   /* the version of the above */

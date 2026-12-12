@@ -94,8 +94,8 @@ VersionCheck, Rogo -- the company, middleware and UE3 logos -- Moive -- the
 opening movie -- then Top, "Press START") goes from VersionCheck straight to
 Top when the bridge says to skip (DOD3_SKIP_INTRO, on unless 0).
 
-Also: a last entry on the title menu and on the Select menu's root, Quit to
-Desktop (quit_entries below). Each asks first, in the title's Yes/No
+Also: a last entry on the title menu and on the Select menu's root, Quit
+Game (quit_entries below). Each asks first, in the title's Yes/No
 window, and Yes ends the game through the port (bridge 19).
 
 Also: Change Outfits/Music (Sqex03GameHUDDLCTop) leaves out Purchase Content,
@@ -160,8 +160,8 @@ GROUPS = (
     ('behind', "the view left clear behind the Graphics page", False, None),
     ('dlc', "the DLC chapters' Japanese voices", False, None),
     ('ask', "the question before quitting", False, None),
-    ('title', "Quit to Desktop on the title menu", True, 'ask'),
-    ('select', "Quit to Desktop and Photo Mode on the Select menu", True, 'ask'),
+    ('title', "Quit Game on the title menu", True, 'ask'),
+    ('select', "Quit Game and Photo Mode on the Select menu", True, 'ask'),
     ('outfits', "Purchase Content left out of Change Outfits/Music", False, None),
     ('speaker', "the portraits and the talk of speakers a translation renames", False, None),
     ('mouse', "the mouse in the menus", False, None),
@@ -1058,7 +1058,7 @@ def write_header(path, pk, bodies, size, sha, full, past):
 
 
 def quit_entries(pk, new, bridge):
-    """Quit Game on the title menu, Quit to Desktop and Photo Mode on the Select menu.
+    """Quit Game on the title menu, Quit Game and Photo Mode on the Select menu.
 
     The Quit entries ask first, in the title's own Yes/No window with No under
     the cursor, and Yes tells the port (bridge CMD_QUIT), which ends the game
@@ -1066,7 +1066,7 @@ def quit_entries(pk, new, bridge):
     MAGIC+29 its description (the menu looks nine entries on), MAGIC+21 and
     +22 the Select menu's, MAGIC+23 and +24 the questions.
 
-    Photo Mode (entry 4, between Abandon Mission and Quit to Desktop) is there
+    Photo Mode (entry 4, between Abandon Mission and Quit Game) is there
     when the port says the photo mode can start (bridge CMD_PHOTOMODE, 0, as
     the menu opens); chosen, it tells the port (CMD_PHOTOMODE, 1) and the menu
     closes as Back closes it. The photo mode starts with the next frame of
