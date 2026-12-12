@@ -569,6 +569,20 @@ flowchart TD
   the build to be released). The post-processing composite has a form per
   setting (its translation, the override, the override with `POSTFX_HIGH`),
   so the list is rebuilt once for each.
+- **Pipelines a release lacks, named in the log**: the rebuild also writes
+  each listed pipeline's key as that build makes it (`guest_keys.txt`), and
+  `tools/shader_cache.py keys` turns those into
+  `shaders/known_pipelines.inc`, which the game is built with. A pipeline
+  the game meets that is not in that table is logged once a run as
+  `[shaders] new pipeline <n>: P ...`, its whole guest-list line (the
+  programs by hash, every input, the render state; no program bytes), on
+  every platform. `tools/shader_cache.py new <dod3.log>... --guest <list>`
+  adds a player's lines to the guest list. Where a line names a program the
+  list does not hold, the player's own `cache/dxbc/guest_programs.bin` has
+  it (`--programs`), since the game keeps every program it meets there. The
+  table is made again with the caches, as its keys change when the
+  pipeline key does (a decompiler's structural key, the render state's
+  fields).
 
 The life of the shipped cache:
 

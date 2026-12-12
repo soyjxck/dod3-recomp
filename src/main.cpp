@@ -821,6 +821,7 @@ static void apply_fps_unlock(void)
  * uncapped, the title's 40 with its own 30 fps scheme).
  * DOD3_RENDER_TICK_HZ=<hz> fixes it at one value; 40 is the title's own. */
 extern "C" volatile unsigned g_rsx_video_plane_uploads;   /* rsx_draw_engine.c */
+extern "C" void rsx_draw_engine_known_pipelines(const unsigned long long* keys, unsigned n);
 static void render_tick_poll(uint64_t now)
 {
     static uint64_t next, last_video;
@@ -2968,6 +2969,22 @@ int main(int argc, char** argv)
     mkdir(data_path("cache/spirv").c_str(), 0755);
     dod3_setenv("PS3RECOMP_SPIRV_CACHE", data_path("cache/spirv").c_str(), 0);
 #endif
+    /* The draw engine lists every pipeline the game meets, its guest programs
+     * and inputs, in cache/dxbc (guest_pipelines.txt, guest_programs.bin; the
+     * list the shipped caches are made from, tools/shader_cache.py). The
+     * folder exists on Windows; on the other platforms it is made here. */
+    mkdir(data_path("cache/dxbc").c_str(), 0755);
+    /* The pipelines the shipped caches were made from, by key
+     * (shaders/known_pipelines.inc, tools/shader_cache.py keys): a pipeline
+     * the game meets that is not among them is logged as a "[shaders] new
+     * pipeline" line, its line of that list, to be added for the next
+     * release. The leading 0 keeps the table from being empty. */
+    {
+        static const unsigned long long known[] = { 0ull,
+#include "../shaders/known_pipelines.inc"
+        };
+        rsx_draw_engine_known_pipelines(known + 1, (unsigned)(sizeof known / sizeof known[0]) - 1u);
+    }
     /* The sound driver (CDevSd's MultiStream threads and the MultiStream SPU
      * task, image 1 = spu_0000) at user-interactive QoS: at default QoS a
      * busy moment wrote its blocks late, 88 gaps (3.9 s of sound) in a
