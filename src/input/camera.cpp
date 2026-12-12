@@ -163,6 +163,7 @@ float s_view_pitch;             /* the gameplay view's pitch, degrees */
 unsigned s_views;               /* gameplay views reported so far */
 uint64_t s_frame_time;
 std::atomic<uint64_t> s_mouse_time{ 0 };
+std::atomic<uint64_t> s_frame_seen{ 0 };   /* s_frame_time, for other threads */
 
 /* The pitch kept on the course the stick and the mouse ask for, above 30
  * frames a second (see the top). Degrees, the pitch's own sign (up is +). */
@@ -295,6 +296,7 @@ void dod3_camera_frame(float delta, int dragon, float pitch_gain)
     const uint64_t t = dod3_now_us();
     const bool stale = t - s_frame_time > 250000;   /* the camera was not ours for a while: a menu, a cutscene */
     s_frame_time = t;
+    s_frame_seen.store(t, std::memory_order_relaxed);
     float dt = delta / 60.0f;   /* SendOrder's fDelta is in sixtieths of a second */
     if (!(dt > 0.0005f)) dt = 0.0005f;
     if (dt > 0.1f) dt = 0.1f;
@@ -409,6 +411,8 @@ void dod3_camera_view(int pitch, int yaw, int gameplay)
 }
 
 unsigned long long dod3_camera_mouse_time() { return s_mouse_time.load(std::memory_order_relaxed); }
+
+unsigned long long dod3_camera_frame_time() { return s_frame_seen.load(std::memory_order_relaxed); }
 
 void dod3_camera_take_mouse(int* dx, int* dy)
 {

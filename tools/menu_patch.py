@@ -111,6 +111,15 @@ Japanese voices kept -- as 1.00 did.
 Also: a speaker's name, before the script compares it with the names it
 knows its speakers by (speaker_names below), goes through the port, which
 gives back the English one when a translation names the speaker otherwise.
+
+Also: the menus' common cursor (Sqex03GameHUDCommon.DrawCursor: the selected
+entry's place and the cursor bar's length) goes to the port (bridge 36), each
+of its callers saying first which menu it is and how its cursor moves (bridge
+35), the Settings pages' value arrows, drawn beside the selected row's
+value, their places (bridge 37), and the pause screen what it shows -- the
+pause menu, a tutorial, an item's window, the Select menu -- every frame
+(bridge 38: in play, those take the mouse from the camera): the mouse in the
+menus (menu_cursor below).
 """
 import sys, os, hashlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -129,7 +138,7 @@ CMD_BEGIN, CMD_CHANGE, CMD_ISDEF, CMD_RESET, CMD_APPLY, CMD_CHANGED, CMD_SKIPINT
     CMD_ASPECT, CMD_ASPECT_FOV, CMD_HUD, CMD_DLC_JPVOICE, CMD_QUIT, \
     CMD_FREECAM_POV, CMD_FREECAM_LOC, CMD_FREECAM_ROT, CMD_FREECAM_FOV, \
     CMD_SCROLL, CMD_SHOWN, CMD_V_ROWS, CMD_V_BEGIN, CMD_V_RESET, CMD_V_APPLY, CMD_V_CHANGED, CMD_V_CHANGE, \
-    CMD_V_ISDEF, CMD_PHOTOMODE, CMD_SPEAKER = range(35)
+    CMD_V_ISDEF, CMD_PHOTOMODE, CMD_SPEAKER, CMD_MENU_ID, CMD_MENU_CURSOR, CMD_MENU_ARROW, CMD_MENU_OPEN = range(39)
 
 # The functions that go into a mod's package (one that replaces the game's)
 # together: a key, what it is for the log, whether it goes in whole or not at
@@ -148,6 +157,7 @@ GROUPS = (
     ('select', "Quit to Desktop and Photo Mode on the Select menu", True, 'ask'),
     ('outfits', "Purchase Content left out of Change Outfits/Music", False, None),
     ('speaker', "the portraits and the talk of speakers a translation renames", False, None),
+    ('mouse', "the mouse in the menus", False, None),
 )
 # Each function's group, by its name or its class's. The rest are 'full':
 # functions with a full-screen rectangle (FULL in main) and nothing else.
@@ -166,6 +176,7 @@ GROUP_OF = {
     'Sqex03GameHUDDLCTop.SetIn': 'outfits',
     'Sqex03GameHUDTalk.Open': 'speaker', 'Sqex03GameHUDTalk.NextMessage': 'speaker',
     'Sqex03GameHUDGroupMessage.DrawFaceIcon': 'speaker',
+    'Sqex03GameHUDCommon.DrawCursor': 'mouse',
 }
 
 GAME = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'game', 'disc')
@@ -544,6 +555,7 @@ def main():
     visual_page(pk, new, bridge)
     no_purchase(pk, new)
     speaker_names(pk, new, gi_bridge)
+    menu_cursor(pk, new, bridge)
 
     if show:
         for f, st in new.items():
@@ -575,6 +587,132 @@ def main():
         past = [x[7:] for x in sys.argv[1:] if x.startswith('--past=')]
         write_header(header, pk, bodies, len(u2), sha, full, past)
     print('patched %d functions; %d bytes, sha1 %s' % (len(new), len(u2), sha))
+
+
+# Every call of the menus' common cursor (Sqex03GameHUDCommon.DrawCursor): the
+# function it is in, and how the menu's cursor moves -- 1 up and down, 2 left
+# and right, 0 it does not (a lone button); + 4 the menu shows the buttons'
+# uses in play (the controller settings: its prompts stay the play keys). A
+# menu's number for the port is its place here, from 1. A function already in
+# a group stays in it; the rest join 'mouse'.
+MOUSE_MENUS = (
+    ('Sqex03GameHUDCommonSelect', 'DrawYesNo', 2),
+    ('Sqex03GameHUDCommonSelect', 'DrawOK', 0),
+    ('Sqex03GameHUDTitleMenu', 'DrawSelectMenu', 1),
+    ('Sqex03GameHUDTitleLoad', 'DrawMain', 1),
+    ('Sqex03GameHUDOptionRoot', 'Draw', 1),
+    ('Sqex03GameHUDOptionBrightness', 'Draw', 1),
+    ('Sqex03GameHUDOptionCamera', 'Draw', 1),
+    ('Sqex03GameHUDOptionConfig', 'Draw', 1 + 4),
+    ('Sqex03GameHUDOptionDisplay', 'Draw', 1),
+    ('Sqex03GameHUDOptionSound', 'Draw', 1),
+    ('Sqex03GameHUDOptionSystem', 'Draw', 1),
+    ('Sqex03GameHUDSelectMenu_Root', 'Draw', 1),
+    ('Sqex03GameHUDSelectMenu_Bgm', 'Draw', 1),
+    ('Sqex03GameHUDBookTop', 'Draw', 1),
+    ('Sqex03GameHUDBookSelectQuest', 'DrawBookCursor', 1),
+    ('Sqex03GameHUDQuestFailed', 'DrawSelectMenu', 1),
+    ('Sqex03GameHUDQuestFailed', 'DrawConfirmationChickPoint', 1),
+    ('Sqex03GameHUDContinue', 'DrawSelectMenu', 1),
+    ('Sqex03GameHUDContinue', 'DrawConfirmationChickPoint', 1),
+    ('Sqex03GameHUDDLCTop', 'DrawCursor', 1),
+    ('Sqex03GameHUDDLCZero', 'DrawCursor', 1),
+    ('Sqex03GameHUDDLCVoice', 'Draw', 1),
+    ('Sqex03GameHUDPauseMenu_CompAbility', 'Draw', 1),
+    ('Sqex03GameHUDPauseMenu_CompItem', 'Draw', 1),
+    ('Sqex03GameHUDPreparation_Root', 'DrawList', 1),
+    ('Sqex03GameHUDPreparation_Companion', 'DrawSelect', 1),
+    ('Sqex03GameHUDPreparation_Companion', 'DrawList', 1),
+    ('Sqex03GameHUDPreparation_Story', 'DrawSelect', 1),
+    ('Sqex03GameHUDPreparation_Story', 'DrawList', 1),
+    ('Sqex03GameHUDPreparation_Weapon', 'DrawSelect', 1),
+    ('Sqex03GameHUDPreparation_Weapon', 'DrawList', 1),
+    ('Sqex03GameHUDPreparation_Shop_Root', 'Draw', 1),
+    ('Sqex03GameHUDPreparation_Shop_Kind', 'Draw', 1),
+    ('Sqex03GameHUDPreparation_Shop_Buy_Item', 'Draw', 1),
+    ('Sqex03GameHUDPreparation_Shop_Buy_Weapon', 'Draw', 1),
+    ('Sqex03GameHUDPreparation_Shop_Buy_Weapon', 'DrawDecision', 2),
+    ('Sqex03GameHUDPreparation_Shop_Enhance', 'Draw', 1),
+    ('Sqex03GameHUDPreparation_Shop_Enhance', 'DrawDecision', 2),
+    ('Sqex03GameHUDPreparation_Shop_Enhance', 'DrawGold', 0),
+    ('Sqex03GameHUDResultExpSum', 'DrawCursor', 0),
+    ('Sqex03GameHUDResultBonusGoldSum', 'DrawCursor', 0),
+    ('Sqex03GameHUDTitleDataBaseRoot', 'Draw', 1),
+    ('Sqex03GameHUDTitleDataBaseCharacter', 'Draw', 1),
+    ('Sqex03GameHUDTitleDataBaseDemo', 'Draw', 1),
+    ('Sqex03GameHUDTitleDataBaseWeaponStory', 'DrawSelect', 1),
+    ('Sqex03GameHUDTitleDataBaseWeaponStory', 'DrawList', 1),
+)
+# The Settings pages' value arrows (the selected row's: a click on one steps the value).
+MOUSE_ARROWS = (
+    ('Sqex03GameHUDOptionBrightness', 'DrawArrow'), ('Sqex03GameHUDOptionBrightness', 'DrawGauge'),
+    ('Sqex03GameHUDOptionCamera', 'DrawArrow'), ('Sqex03GameHUDOptionCamera', 'DrawGauge'),
+    ('Sqex03GameHUDOptionConfig', 'DrawArrow'), ('Sqex03GameHUDOptionConfig', 'DrawGauge'),
+    ('Sqex03GameHUDOptionDisplay', 'DrawArrow'),
+    ('Sqex03GameHUDOptionSound', 'DrawGauge'),
+    ('Sqex03GameHUDDLCVoice', 'DrawArrow'),
+)
+for _c, _f, *_a in MOUSE_MENUS + MOUSE_ARROWS:
+    if _c not in GROUP_OF and '%s.%s' % (_c, _f) not in GROUP_OF:
+        GROUP_OF['%s.%s' % (_c, _f)] = 'mouse'
+
+
+def menu_cursor(pk, new, bridge):
+    """The menus' common cursor through the port, for the mouse (src/input/menu_mouse.cpp).
+
+    Nearly every menu draws its selection with Sqex03GameHUDCommon.DrawCursor:
+    the selected entry's place (its middle, from the menu's layout) and the
+    length of the cursor's bar. That function hands both to the port first
+    (bridge 36), and each call of it in a menu is preceded by the menu's
+    number and how its cursor moves (bridge 35, MOUSE_MENUS)."""
+    def stmts(f):
+        return new[f] if f in new else pk.parse(f)
+    f = pk.func('Sqex03GameHUDCommon', 'DrawCursor'); st = stmts(f)
+    i = 0
+    while st[i].op == 0x0B or pk.text(st[i]).startswith('defparm('):   # the optional parameter's default first
+        i += 1
+    call = st[pk.find(st, 'Sqex03GameHUDCommonCursor1(self.m_xChild[4]).DrawCursor(fPosX, fPosY, cast58(eType))')]
+    etype = findnode(call, 'cast58(eType)', pk)
+    c = bridge(CMD_MENU_CURSOR, pk.local(f, 'fPosX'), pk.local(f, 'fPosY'), clone(etype))
+    c.mem = st[i].mem
+    st.insert(i, c)
+    new[f] = st
+    for n, (cls, fn, axis) in enumerate(MOUSE_MENUS):
+        f = pk.func(cls, fn); st = stmts(f)
+        hits = [k for k, x in enumerate(st) if pk.text(x).startswith('self.m_xHUD.self.m_Common.DrawCursor(')]
+        assert hits, (cls, fn)
+        for k in reversed(hits):
+            b = bridge(CMD_MENU_ID, pk.int_(n + 1), pk.int_(axis))
+            b.mem = st[k].mem   # a jump to the cursor's call lands on this, before it
+            st.insert(k, b)
+        new[f] = st
+    # the pause screen's kind (0 none; the pause menu, a tutorial, an item's window,
+    # the Select menu...), every frame of play: while it is not 0 the mouse is the menus'
+    f = pk.func('Sqex03GameHUDCommon', 'DrawPause_Battle'); st = stmts(f)
+    kind = findnode(st[0], 'self.m_xHUD.self.m_ePauseDrawType', pk)
+    b = bridge(CMD_MENU_OPEN, clone(kind))
+    b.mem = st[0].mem
+    st.insert(0, b)
+    new[f] = st
+    # the value arrows: the left one is the gauge menu's sprite 0, the right one 1,
+    # each placed in xParam just before it is drawn (the selected row's alone)
+    for cls, fn in MOUSE_ARROWS:
+        f = pk.func(cls, fn); st = stmts(f)
+        def member(name):
+            for x in st:
+                try:
+                    return clone(findnode(x, 'xParam.' + name, pk))
+                except KeyError:
+                    pass
+            raise KeyError((cls, fn, name))
+        for side in (0, 1):
+            k = [i for i, x in enumerate(st) if pk.text(x).startswith('self.m_xMenuGauge.DrawLast(%d, xParam,' % side)]
+            assert len(k) == 1, (cls, fn, side, k)
+            k = k[0]
+            b = bridge(CMD_MENU_ARROW, pk.int_(side), member('m_fPosX'), member('m_fPosY'))
+            b.mem = st[k].mem   # a jump to the arrow's draw lands on this, before it
+            st.insert(k, b)
+        new[f] = st
 
 
 def speaker_names(pk, new, gi_bridge):

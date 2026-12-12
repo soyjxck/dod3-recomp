@@ -2,7 +2,8 @@
 #pragma once
 
 /* What a key can be bound to: the pad's buttons, then the two sticks' four
- * directions each. */
+ * directions each, then the actions of the keyboard's own: Cross and Circle
+ * in a menu with the game's cursor. */
 enum Dod3Bind {
     kBindCross,
     kBindCircle,
@@ -28,6 +29,8 @@ enum Dod3Bind {
     kBindLookDown,
     kBindLookLeft,
     kBindLookRight,
+    kBindMenuConfirm,
+    kBindMenuBack,
     kBinds
 };
 
@@ -43,6 +46,13 @@ const char* dod3_kbm_key(Dod3Bind b);
 bool dod3_kbm_bound(Dod3Bind b, const char* key);
 /* Is the mouse the camera (so the right stick's prompt is the mouse)? */
 bool dod3_kbm_mouse_look();
+/* A menu with the game's cursor is on screen and the keyboard's menu keys
+ * (KEY_MENU_CONFIRM, KEY_MENU_BACK) are Cross and Circle there: the prompts
+ * show those. */
+bool dod3_kbm_menu_keys();
+/* The first key bound to b that is not the mouse's (in a menu the mouse's
+ * buttons and wheel are the menus' own), else the first; NULL when none is. */
+const char* dod3_kbm_key_not_mouse(Dod3Bind b);
 
 /* For the free camera's own keys (src/input/freecam.cpp), whether or not the
  * port's keyboard is on: a list of key names as dod3.ini writes them -> this

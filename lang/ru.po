@@ -2118,6 +2118,14 @@ msgid "Camera Right"
 msgstr "Камера вправо"
 
 #: src/ui/launcher.cpp
+msgid "Menus: Choose"
+msgstr "Меню: выбрать"
+
+#: src/ui/launcher.cpp
+msgid "Menus: Back"
+msgstr "Меню: назад"
+
+#: src/ui/launcher.cpp
 msgid "Switched off: the game starts without it. Its files are kept, to switch it on again."
 msgstr "Отключено: игра запускается без этого мода. Его файлы сохранены, чтобы его можно было включить снова."
 

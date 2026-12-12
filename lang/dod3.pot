@@ -2104,6 +2104,14 @@ msgid "Camera Right"
 msgstr ""
 
 #: src/ui/launcher.cpp
+msgid "Menus: Choose"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Menus: Back"
+msgstr ""
+
+#: src/ui/launcher.cpp
 msgid "Switched off: the game starts without it. Its files are kept, to switch it on again."
 msgstr ""
 

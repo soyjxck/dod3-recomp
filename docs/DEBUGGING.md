@@ -54,7 +54,10 @@ pipelines in its window is something else: `DOD3_SLOW_FRAME_MS`,
   of the host's reaches the game. Controllers are read whether or not the
   game's window is in front, so one lying on the desk, or in use for
   something else, steers a run that was meant to be hands-off: a menu
-  cursor a step off its place is a different run.
+  cursor a step off its place is a different run. `PAD_NO_HOST=pads`
+  leaves out the controllers alone: the port's keyboard and mouse still
+  come in, for a run that drives them through `DOD3_KBM_FILE` and
+  `DOD3_MOUSE_FILE`.
 - `DOD3_AB=<switch>[,<seconds>]`: an A/B test inside one run. It flips one
   run-time switch every few seconds, counts the frames in each window and
   reports the paired difference with its standard error, and (Windows) each
@@ -242,7 +245,8 @@ pipelines in its window is something else: `DOD3_SLOW_FRAME_MS`,
   `DOD3_KBM_FILE=<path>` presses keys through a
   file without the window's focus, for tests (`src/input/kbm.cpp`): a line
   such as `Esc #10` holds Esc for ten pad polls; the file is emptied when
-  read. The pad's host input has to be on for it (no `PAD_NO_HOST`).
+  read. The pad's host input has to be on for it (no `PAD_NO_HOST`, or
+  `PAD_NO_HOST=pads`).
 - `RSX_FP_OVERRIDE_DIR=<dir>`: fragment programs drawn from `<dir>/<fp-struct>.hlsl`
   where such a file exists (the game sets it to `shaders/override` when
   Post-Processing Quality is High or HDR is on at start);
@@ -704,6 +708,15 @@ runtime's function from then on.
   a second: how the camera's response was measured
   (`src/input/camera.cpp`). `DOD3_KBM_LOG=1`: a line whenever what the keys
   and mouse buttons hold as a pad changes.
+- `DOD3_MENU_MOUSE_LOG=1`: the mouse in the menus (`src/input/menu_mouse.cpp`):
+  each menu that draws the common cursor (its number in `tools/menu_patch.py`'s
+  `MOUSE_MENUS`), each move of the cursor towards the pointer step by step
+  and why it ended, each click, and the mode as it changes (play, a menu, no
+  menu). `DOD3_MOUSE_FILE=<path>` stands for the system's pointer, without
+  the window's focus: a line `<x> <y> <buttons> [<wheel>]` (x and y fractions
+  of the window; buttons 1 left, 2 right) or `hud <x> <y> <buttons> [<wheel>]`
+  in the HUD's 1280x720; the wheel's notches count once each time the line
+  changes (end it with a comment such as `#3` to change it).
 - `PS3RECOMP_METAL_EVENT_FILE=<path>` (macOS): keys, modifiers, mouse
   motion, buttons and the wheel from a file, for a run with no one at the
   keyboard. When the file appears its lines (`key <keycode> <1|0>`,

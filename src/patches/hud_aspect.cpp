@@ -38,6 +38,7 @@
  * among the frame's draws and shows that frame whole.)
  */
 #include <math.h>
+#include <atomic>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -50,6 +51,10 @@ extern "C" void rsx_present_set_content_aspect(float aspect);   /* rsx_draw_engi
 extern "C" void rsx_canvas_remap_set(uint32_t mark, float k, float x, float y);
 
 namespace {
+
+/* The fit the last HUD drawn had (its 1280x720 at ox, oy of the frame,
+ * scaled by k), for dod3_hud_from_frame: k 1 and no move for a 16:9 view. */
+std::atomic<float> s_fit_k{ 1.0f }, s_fit_ox{ 0.0f }, s_fit_oy{ 0.0f };
 
 /* UCanvas (Engine.Canvas) */
 constexpr uint32_t kCanvasClipX = 0x48, kCanvasClipY = 0x4C, kCanvasSizeX = 0x68, kCanvasSizeY = 0x6C,
@@ -276,6 +281,9 @@ void begin(uint32_t canvas)
     vm_write32(canvas + kCanvasSizeY, 720);
     set_fit();
     s.on = true;
+    s_fit_k.store(s.k, std::memory_order_relaxed);
+    s_fit_ox.store(s.ox, std::memory_order_relaxed);
+    s_fit_oy.store(s.oy, std::memory_order_relaxed);
     static float told_k;
     if (told_k != s.k)
         fprintf(stderr, "[hud] a %dx%d view at %g,%g: the HUD at %g,%g, x%.4f\n", w, h, bx, by, s.ox, s.oy, s.k);
@@ -346,6 +354,11 @@ void dod3_hud_aspect(int phase, uint32_t canvas, bool on)
         if (log && ar != told) fprintf(stderr, "[hud] the view: %.4f (%dx%d canvas)\n", ar, w, h);
         told = ar;
         begin(ar != 0.0f ? canvas : 0);
+        if (!s.on) {   /* the HUD as the title draws it */
+            s_fit_k.store(1.0f, std::memory_order_relaxed);
+            s_fit_ox.store(0.0f, std::memory_order_relaxed);
+            s_fit_oy.store(0.0f, std::memory_order_relaxed);
+        }
         break;
     }
     case 0: end(); break;
@@ -398,3 +411,10 @@ void dod3_hud_aspect(int phase, uint32_t canvas, bool on)
 }
 void dod3_hud_aspect_install() {}
 #endif
+
+void dod3_hud_from_frame(float fx, float fy, float* hx, float* hy)
+{
+    const float k = s_fit_k.load(std::memory_order_relaxed);
+    *hx = (fx - s_fit_ox.load(std::memory_order_relaxed)) / k;
+    *hy = (fy - s_fit_oy.load(std::memory_order_relaxed)) / k;
+}

@@ -11,7 +11,9 @@
  * The bindings, each a list of keys (dod3.ini; "none" for no key):
  *
  *   KEY_CROSS      Space              KEY_CIRCLE    E, Backspace
- *   KEY_SQUARE     Mouse1             KEY_TRIANGLE  Mouse2
+ *   KEY_SQUARE     Mouse1, Z          KEY_TRIANGLE  Mouse2, T
+ *                  (Z and T for the menus, where the mouse's buttons are
+ *                  the menus' own: the book's Story Flow is Triangle)
  *   KEY_L1         Q, Mouse3          KEY_R1        Shift
  *   KEY_L2         R                  KEY_R2        F
  *   KEY_L3         V, C               KEY_R3        V, X
@@ -20,6 +22,10 @@
  *   KEY_MOVE_UP _DOWN _LEFT _RIGHT                  W S A D (the left stick)
  *   KEY_LOOK_UP _DOWN _LEFT _RIGHT                  none none WheelUp WheelDown
  *                                                   (the right stick)
+ *   KEY_MENU_CONFIRM Enter            KEY_MENU_BACK Esc
+ *                  Cross and Circle while a menu with the game's cursor is
+ *                  on screen (input/menu_mouse.cpp); there these keys are
+ *                  nothing else (Enter and Esc are Start in play)
  *
  * Keys: A-Z, 0-9, F1-F12, Space, Enter, Tab, Esc, Backspace, Shift, Ctrl,
  * Alt, LShift RShift LCtrl RCtrl LAlt RAlt, Up Down Left Right, Insert
@@ -28,9 +34,13 @@
  * (left) Mouse2 (right) Mouse3 (middle) Mouse4 Mouse5, WheelUp WheelDown.
  *
  * V presses both sticks in (Intoner Mode); Escape is Start, so the window no
- * longer closes on it (Alt+F4 does; Cmd+Q on macOS). With a pad plugged in
- * as well, either can be used at any moment: the prompts follow the one
- * touched last.
+ * longer closes on it (Alt+F4 does; Cmd+Q on macOS) -- in a menu it goes
+ * back, and Enter chooses. With a pad plugged in as well, either can be used
+ * at any moment: the prompts follow the one touched last.
+ *
+ * The mouse in the menus (input/menu_mouse.cpp): there its buttons and wheel
+ * are the menus' -- pointing, a click, back, scrolling -- and not the
+ * bindings', which they are in play.
  *
  * Where the keys' state comes from is the one part that differs by platform
  * (a table of names and key_held, below). Windows asks the system for a
@@ -71,6 +81,7 @@
 #include "input/camera.h"
 #include "input/freecam.h"
 #include "input/kbm.h"
+#include "input/menu_mouse.h"
 #include "photomode/photomode.h"
 #include "rsx_host_mouse.h"
 #include "ui/warmup_bar.h"
@@ -92,6 +103,7 @@
 #endif
 
 extern "C" {
+int cellPad_host_kind(uint32_t port);   /* ps3recomp/libs/input/cellPad.h: 0 while the keyboard was touched last */
 /* ps3recomp/libs/input/cellPad.h */
 typedef struct CellPadHostInput {
     uint16_t buttons;
@@ -258,8 +270,8 @@ const struct {
 } kBind[kBinds] = {
     { "KEY_CROSS", "Space", 1 << 14 },
     { "KEY_CIRCLE", "E Backspace", 1 << 13 },
-    { "KEY_SQUARE", "Mouse1", 1 << 15 },
-    { "KEY_TRIANGLE", "Mouse2", 1 << 12 },
+    { "KEY_SQUARE", "Mouse1 Z", 1 << 15 },
+    { "KEY_TRIANGLE", "Mouse2 T", 1 << 12 },
     { "KEY_L1", "Q Mouse3", 1 << 10 },
     { "KEY_R1", "Shift", 1 << 11 },
     { "KEY_L2", "R", 1 << 8 },
@@ -280,6 +292,8 @@ const struct {
     { "KEY_LOOK_DOWN", "none", 0 },
     { "KEY_LOOK_LEFT", "WheelUp", 0 },
     { "KEY_LOOK_RIGHT", "WheelDown", 0 },
+    { "KEY_MENU_CONFIRM", "Enter", 0 },   /* Cross, in a menu (host_input) */
+    { "KEY_MENU_BACK", "Esc", 0 },        /* Circle, in a menu */
 };
 
 struct Key {
@@ -288,6 +302,7 @@ struct Key {
 };
 std::vector<Key> s_keys[kBinds];
 bool s_installed, s_mouse_look = true, s_log;
+bool s_keys_held;   /* a binding was down at the last poll */
 uint64_t s_wheel_until[2];   /* a notch's press, up and down, lasts until then */
 
 bool lookup(const std::string& word, Key& out)
@@ -456,6 +471,33 @@ void note_stale()
         }
 }
 
+bool mouse_button(int vk);
+
+/* The mode changed under keys that are down (a menu came up, or play
+ * began): those that mean something else now -- the menu keys, the mouse's
+ * buttons -- are not read until they are let go, or the Enter that passed
+ * the title's Press Start would choose in the menu after it, and the click
+ * that started a mission would attack. A test's key from DOD3_KBM_FILE is
+ * let go then, as a player's would have to be. */
+void hold_over(bool menu_keys, bool mouse)
+{
+    for (int b = 0; b < kBinds; b++)
+        for (const Key& k : s_keys[b]) {
+            const bool menu = b == kBindMenuConfirm || b == kBindMenuBack;
+            if (!(menu_keys && menu) && !(mouse && mouse_button(k.vk))) continue;
+            if (k.vk == kWheelUp || k.vk == kWheelDown) continue;
+            const auto f = std::find(s_file_keys.begin(), s_file_keys.end(), k.vk);
+            if (f != s_file_keys.end()) {
+                s_file_keys.erase(f);
+                if (s_file_keys.empty()) s_file_polls = 0;   /* the file's next line may come */
+                if (s_log) fprintf(stderr, "[keyboard] %s held over a change of mode: let go\n", k.name.c_str());
+            }
+            if (!s_focused || !key_held(k.vk)) continue;
+            if (std::find(s_stale.begin(), s_stale.end(), k.vk) != s_stale.end()) continue;
+            s_stale.push_back(k.vk);
+        }
+}
+
 bool mouse_button(int vk)
 {
 #ifdef _WIN32
@@ -465,19 +507,36 @@ bool mouse_button(int vk)
 #endif
 }
 
+/* This poll: the mouse's buttons and wheel are the menus' (not in play), and
+ * the menu keys are Cross and Circle (a menu with the game's cursor is up). */
+bool s_menu_mouse, s_menu_keys;
+
+bool menu_key(int vk)
+{
+    for (int b = kBindMenuConfirm; b <= kBindMenuBack; b++)
+        for (const Key& k : s_keys[b])
+            if (k.vk == vk) return true;
+    return false;
+}
+
 /* The photo mode's own keys, and the mouse's buttons while its panel has the
  * mouse: not the game's, also with Player Control on. Nor is Escape while
- * the shaders' bar has it. */
+ * the shaders' bar has it, nor the mouse's buttons and wheel while they are
+ * the menus'. */
 bool taken(int vk)
 {
     return dod3_photomode_owns_key(vk) || (mouse_button(vk) && dod3_freecam_cursor_free()) ||
-           (s_esc_bar && vk == s_esc);
+           (s_esc_bar && vk == s_esc) ||
+           (s_menu_mouse && (mouse_button(vk) || vk == kWheelUp || vk == kWheelDown));
 }
 
 bool down(int b, uint64_t now)
 {
+    const bool menu_bind = b == kBindMenuConfirm || b == kBindMenuBack;
+    if (menu_bind && !s_menu_keys) return false;
     for (const Key& k : s_keys[b]) {
         if (taken(k.vk)) continue;
+        if (!menu_bind && s_menu_keys && menu_key(k.vk)) continue;   /* Enter is not Start in a menu */
         if (k.vk == kWheelUp) {
             if (now < s_wheel_until[0]) return true;
         } else if (k.vk == kWheelDown) {
@@ -506,7 +565,7 @@ int host_input(void*, int focused, CellPadHostInput* out)
     if (!focused) {   /* keys held while another window is in front are not ours */
         s_front = false;
         rsx_host_mouse_take_wheel();   /* and neither are its notches */
-        if (s_file_keys.empty()) return 0;   /* a test's keys from the file still count */
+        if (s_file_keys.empty() && !dod3_menu_mouse_testing()) return 0;   /* a test's keys and mouse from files still count */
     } else if (!s_front) {
         s_front = true;
         note_stale();
@@ -522,8 +581,16 @@ int host_input(void*, int focused, CellPadHostInput* out)
         return 0;
 #endif
     }
-    /* the wheel: the photo panel's while it has the cursor, nobody's out of focus (taken above) */
-    const int wheel = !focused || dod3_freecam_cursor_free() ? 0 : rsx_host_mouse_take_wheel();
+    /* the menus' mouse: its presses, and whether the mouse is the camera's and
+     * its buttons the bindings' (play) */
+    const Dod3MenuMouse mm = dod3_menu_mouse_poll(s_focused, s_keys_held || cellPad_host_kind(0) != 0);
+    if (s_menu_keys != mm.menu || s_menu_mouse != !mm.play)
+        hold_over(s_menu_keys != mm.menu, s_menu_mouse != !mm.play);
+    s_menu_mouse = !mm.play;
+    s_menu_keys = mm.menu;
+    /* the wheel: the photo panel's while it has the cursor, the menus' out of
+     * play, nobody's out of focus (taken above) */
+    const int wheel = !focused || dod3_freecam_cursor_free() || !mm.play ? 0 : rsx_host_mouse_take_wheel();
     if (wheel > 0) s_wheel_until[0] = now + 70000;
     if (wheel < 0) s_wheel_until[1] = now + 70000;
     escape_poll(s_focused);
@@ -535,6 +602,11 @@ int host_input(void*, int focused, CellPadHostInput* out)
         any = any || on[b];
         if (on[b]) out->buttons |= kBind[b].button;
     }
+    if (on[kBindMenuConfirm]) out->buttons |= 1 << 14;   /* Cross */
+    if (on[kBindMenuBack]) out->buttons |= 1 << 13;      /* Circle */
+    s_keys_held = any;
+    out->buttons |= mm.buttons;
+    any = any || mm.used;
     stick(on[kBindMoveUp], on[kBindMoveDown], on[kBindMoveLeft], on[kBindMoveRight], out->lx, out->ly);
     stick(on[kBindLookUp], on[kBindLookDown], on[kBindLookLeft], on[kBindLookRight], out->rx, out->ry);
     if (on[kBindL2]) out->l2 = 255;
@@ -616,6 +688,7 @@ void dod3_kbm_install()
     if (lookup("Esc", esc)) s_esc = esc.vk;
     if (const char* e = getenv("DOD3_KBM_FILE")) s_file = e;
     s_installed = true;
+    dod3_menu_mouse_install(s_mouse_look);
     cellPad_set_host_input(host_input, nullptr);
     rsx_host_window_escape_closes(0);
     rsx_host_mouse_capture(s_mouse_look ? 1 : 0);
@@ -630,6 +703,16 @@ bool dod3_kbm_bound(Dod3Bind b, const char* key)
     for (const Key& k : s_keys[b])
         if (k.name == key) return true;
     return false;
+}
+
+bool dod3_kbm_menu_keys() { return s_installed && dod3_menu_mouse_menu_glyphs(); }
+
+const char* dod3_kbm_key_not_mouse(Dod3Bind b)
+{
+    if (!s_installed) return nullptr;
+    for (const Key& k : s_keys[b])
+        if (!mouse_button(k.vk) && k.vk != kWheelUp && k.vk != kWheelDown) return k.name.c_str();
+    return dod3_kbm_key(b);
 }
 
 int dod3_kbm_keys(const char* list, int* keys, int max)
@@ -674,6 +757,8 @@ bool dod3_kbm_present() { return false; }
 bool dod3_kbm_mouse_look() { return false; }
 const char* dod3_kbm_key(Dod3Bind) { return nullptr; }
 bool dod3_kbm_bound(Dod3Bind, const char*) { return false; }
+bool dod3_kbm_menu_keys() { return false; }
+const char* dod3_kbm_key_not_mouse(Dod3Bind) { return nullptr; }
 int dod3_kbm_keys(const char*, int*, int) { return 0; }
 bool dod3_kbm_key_held(int) { return false; }
 void dod3_kbm_bar_poll() {}

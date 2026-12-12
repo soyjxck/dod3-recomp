@@ -368,8 +368,8 @@ const Bind kBinds[] = {
     { "KEY_MOVE_RIGHT", TR_NOOP("Move Right"), "D" },
     { "KEY_CROSS", TR_NOOP("Cross"), "Space" },
     { "KEY_CIRCLE", TR_NOOP("Circle"), "E Backspace" },
-    { "KEY_SQUARE", TR_NOOP("Square"), "Mouse1" },
-    { "KEY_TRIANGLE", TR_NOOP("Triangle"), "Mouse2" },
+    { "KEY_SQUARE", TR_NOOP("Square"), "Mouse1 Z" },
+    { "KEY_TRIANGLE", TR_NOOP("Triangle"), "Mouse2 T" },
     { "KEY_L1", "L1", "Q Mouse3" },
     { "KEY_R1", "R1", "Shift" },
     { "KEY_L2", "L2", "R" },
@@ -386,6 +386,9 @@ const Bind kBinds[] = {
     { "KEY_LOOK_DOWN", TR_NOOP("Camera Down"), "none" },
     { "KEY_LOOK_LEFT", TR_NOOP("Camera Left"), "WheelUp" },
     { "KEY_LOOK_RIGHT", TR_NOOP("Camera Right"), "WheelDown" },
+    /* TRANSLATORS: keys that choose and go back in the game's menus (Cross and Circle there) */
+    { "KEY_MENU_CONFIRM", TR_NOOP("Menus: Choose"), "Enter" },
+    { "KEY_MENU_BACK", TR_NOOP("Menus: Back"), "Esc" },
 };
 
 /* An ImGui key as kbm.cpp names it; nullptr if it has no name there. */

@@ -14,3 +14,8 @@ void dod3_hud_aspect(int phase, uint32_t canvas, bool on);
 /* Once at boot, after the lifted function table is registered: the hooks
  * that keep the HUD's markers on the view. */
 void dod3_hud_aspect_install();
+
+/* A point of the frame (in its 1280x720) as a point of the HUD's own
+ * 1280x720, under the fit the last HUD drawn had (the same point while the
+ * view is 16:9): where the pointer is over the menus. Any thread. */
+void dod3_hud_from_frame(float fx, float fy, float* hx, float* hy);

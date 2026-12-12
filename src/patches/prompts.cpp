@@ -23,8 +23,13 @@
  * button is laid into its rectangles from a sheet of key caps
  * (src/res/prompts/keys.png, each tile named in the PNG's "tiles" text) --
  * the four keys of a stick or of the D-pad in a plus, the mouse for the
- * camera. With the port's keyboard off (DOD3_KEYBOARD=0) there are no
- * bindings to draw, and the game's own art stays.
+ * camera. A second keyboard atlas has the menu keys
+ * (Enter, Esc) for Cross and Circle, and keys rather than mouse buttons for
+ * Square and Triangle (Z, T): it is shown while a menu with the
+ * game's cursor is up (input/menu_mouse.cpp), but not on a page that shows
+ * the buttons' uses in play (the controller settings). With the port's
+ * keyboard off (DOD3_KEYBOARD=0) there are no bindings to draw, and the
+ * game's own art stays.
  *
  * A few prompts are not sprites of that atlas, and each has its own answer
  * (kTarget lists them, by the hash of the game's texture):
@@ -107,7 +112,7 @@ namespace {
 const uint32_t kAtlasW = 256, kAtlasH = 128;
 const uint32_t kMasterScale = 4;   /* the PNGs: four times the game's textures */
 
-enum Set { kOriginal, kPs4, kPs5, kXbox, kSwitch, kKeyboard, kSets };
+enum Set { kOriginal, kPs4, kPs5, kXbox, kSwitch, kKeyboard, kKeyboardMenu, kSets };
 const struct {
     const char* value;   /* DOD3_PROMPTS */
     const char* name;
@@ -128,7 +133,11 @@ const struct {
       sizeof kPromptPng_words_switch, u"+" },
     /* the atlas made from the bindings (compose_keyboard), the words with the bound key's cap */
     { "keyboard", "keyboard", nullptr, 0, kPromptPng_words_keys, sizeof kPromptPng_words_keys, nullptr },
+    /* the same in a menu: Cross and Circle are the menu keys */
+    { "keyboard-menu", "keyboard (menu)", nullptr, 0, kPromptPng_words_keys, sizeof kPromptPng_words_keys, nullptr },
 };
+
+bool keyboard_set(int set) { return set == kKeyboard || set == kKeyboardMenu; }
 
 /* ---- what stands in for which of the game's textures ---- */
 
@@ -404,8 +413,9 @@ void put_tile(std::vector<uint8_t>& m, uint32_t mw, uint32_t mh, const Sheet& sh
 }
 
 /* The keyboard and mouse's atlas: the first key bound to each button in the
- * button's rectangles. Under s_mu. */
-bool compose_keyboard(std::vector<uint8_t>& m)
+ * button's rectangles; `menu`: Cross and Circle are the menu keys, where
+ * they are bound. Under s_mu. */
+bool compose_keyboard(std::vector<uint8_t>& m, bool menu)
 {
     Sheet sheet;
     if (!sheet.load(kPromptPng_keys, sizeof kPromptPng_keys)) return false;
@@ -450,7 +460,10 @@ bool compose_keyboard(std::vector<uint8_t>& m)
         { kBindCircle, 0, 16, 24 }, { kBindCross, 1, 17, 25 }, { kBindTriangle, 2, 18, 26 }, { kBindSquare, 3, 19, 27 }
     };
     for (const auto& f : face) {
-        const char* k = dod3_kbm_key(f.bind);
+        /* in a menu the mouse's buttons are the menus' own: the keys */
+        const char* k = menu ? dod3_kbm_key_not_mouse(f.bind) : dod3_kbm_key(f.bind);
+        if (menu && f.bind == kBindCross && dod3_kbm_key(kBindMenuConfirm)) k = dod3_kbm_key(kBindMenuConfirm);
+        if (menu && f.bind == kBindCircle && dod3_kbm_key(kBindMenuBack)) k = dod3_kbm_key(kBindMenuBack);
         key(f.small, k, 2.5f, 0, kPlain);      /* a wide key may use the cell's width */
         key(f.pressed, k, 1, 0, kPressed);
         key(f.large, k, 1, 0, kPlain);
@@ -485,8 +498,8 @@ const std::vector<uint8_t>* atlas_master(int set)
     if (!m.empty()) return &m;
     if (s_master_bad[set]) return nullptr;
     uint32_t w = kAtlasW * kMasterScale, h = kAtlasH * kMasterScale;
-    const bool ok = set == kKeyboard && dod3_kbm_present()
-                        ? compose_keyboard(m)
+    const bool ok = keyboard_set(set) && dod3_kbm_present()
+                        ? compose_keyboard(m, set == kKeyboardMenu)
                         : kSet[set].png && png_rgba(kSet[set].png, kSet[set].png_bytes, m, w, h);
     if (!ok || w != kAtlasW * kMasterScale || h != kAtlasH * kMasterScale) {
         fprintf(stderr, "[prompts] the %s atlas does not decode\n", kSet[set].name);
@@ -514,7 +527,7 @@ const char* start_key()
  * its line. Under s_mu. */
 bool make_words(const Target& t, int set, std::vector<uint8_t>& m)
 {
-    if (set == kKeyboard && !dod3_kbm_present()) return false;   /* no bindings to show: the game's own stays */
+    if (keyboard_set(set) && !dod3_kbm_present()) return false;   /* no bindings to show: the game's own stays */
     if (s_words_set != set) {
         s_words_set = -1;
         if (!s_words.load(kSet[set].words, kSet[set].words_bytes)) return false;
@@ -698,7 +711,8 @@ void lay(std::vector<uint8_t>& m, uint32_t mw, uint32_t mh, float s, const Lay& 
  * buttons laid over the ones drawn into it: s times its size. Under s_mu. */
 bool make_picture(const Target& t, int set, const uint8_t* dxt, uint32_t s, std::vector<uint8_t>& m)
 {
-    const std::vector<uint8_t>* atlas = atlas_master(set);
+    /* the pictures show the buttons' uses in play: the play keys */
+    const std::vector<uint8_t>* atlas = atlas_master(set == kKeyboardMenu ? kKeyboard : set);
     if (!atlas) return false;
     std::vector<uint8_t> own;
     dxt5_rgba(dxt, t.w, t.h, own);
@@ -820,7 +834,7 @@ int wanted_set()
 {
     if (const char* e = getenv("DOD3_PROMPTS"))
         for (int i = 0; i < kSets; i++)
-            if (!strcmp(e, kSet[i].value)) return i;
+            if (!strcmp(e, kSet[i].value)) return i == kKeyboard && dod3_kbm_menu_keys() ? kKeyboardMenu : i;
     switch (cellPad_host_kind(0)) {
     case PAD_PS3: return kOriginal;
     case PAD_PS4: return kPs4;
@@ -829,7 +843,7 @@ int wanted_set()
     case PAD_XBOX:
     case PAD_OTHER: return kXbox;   /* what a pad of no known family is laid out as */
     default:   /* nothing plugged in, or the keyboard touched last: the keys */
-        return dod3_kbm_present() ? kKeyboard : kOriginal;
+        return !dod3_kbm_present() ? kOriginal : dod3_kbm_menu_keys() ? kKeyboardMenu : kKeyboard;
     }
 }
 
@@ -915,7 +929,7 @@ bool reword(std::u16string& t, int set)
     bool changed = false;
     std::u16string with;
     for (const Rule& r : kRule) {
-        if (!(r.when & kAnySet) && !(r.when & (set == kKeyboard ? kKeys : kPads))) continue;
+        if (!(r.when & kAnySet) && !(r.when & (keyboard_set(set) ? kKeys : kPads))) continue;
         const std::u16string_view from(r.from);
         if (r.when & kWhole) {
             if (len != from.size() || t.compare(0, len, from) || !rule_words(r, set, with)) continue;

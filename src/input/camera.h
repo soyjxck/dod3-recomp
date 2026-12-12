@@ -12,6 +12,10 @@ void dod3_camera_view(int pitch, int yaw, int gameplay); /* 14: the view's rotat
 /* When the mouse last turned the camera (dod3_now_us), for whoever asks
  * whether the player is on the keyboard and mouse. */
 unsigned long long dod3_camera_mouse_time();
+/* When the script last handed over the camera's stick (dod3_now_us): the
+ * player has the pawn's control, in play -- not in a menu, a cutscene or a
+ * loading screen. */
+unsigned long long dod3_camera_frame_time();
 /* DOD3_MOUSE_SENS may have changed (the settings page). */
 void dod3_camera_reload();
 /* The mouse's counts since the last call, DOD3_MOUSE_TEST_FILE's added: the

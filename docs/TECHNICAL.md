@@ -792,7 +792,7 @@ The replay tool (`rsx_replay`) replays captured command streams
 
 The game's own Settings menu gains Graphics and System Settings, and its
 Visual Settings page the port's HDR and blood rows after its own. The menu is
-UnrealScript in `SQEX03GAME.XXX`; `tools/menu_patch.py` rewrites 71 script
+UnrealScript in `SQEX03GAME.XXX`; `tools/menu_patch.py` rewrites 122 script
 functions of the 1.01 update's package (the root list, an unused page the
 title shipped with its layout, made to scroll through any number of rows --
 the layout places seven, rows past them are drawn with its last row's
@@ -803,7 +803,8 @@ menu's and the Select menu's Quit to Desktop entries, the Select menu's
 Photo Mode (bridge 33: shown when the photo mode can start, and chosen, it
 closes the menu as Back does and the photo mode starts with the next frame
 of play), Change Outfits/Music
-without Purchase Content) and records them as edits of the
+without Purchase Content, the menus' common cursor and its callers, for the
+mouse) and records them as edits of the
 original functions in `src/patches/menu_patch_data*.h`: ranges copied from the
 original body plus the new bytes. Nothing of the game's bytecode is in the
 repository.
@@ -834,7 +835,7 @@ so.
 
 ```mermaid
 flowchart TD
-    PY["tools/menu_patch.py: edits of 71 script functions,<br>kept in src/patches"] --> MP["menu_patch.cpp at boot:<br>the package's hash checked, edits applied"]
+    PY["tools/menu_patch.py: edits of 122 script functions,<br>kept in src/patches"] --> MP["menu_patch.cpp at boot:<br>the package's hash checked, edits applied"]
     PKG["the update's SQEX03GAME.XXX,<br>from the player's files"] --> MP
     MP --> OVL["the patched package in game/patch101,<br>its hash in the EBOOT's table"]
     OVL --> SCR["the game's script: its Settings menu:<br>Graphics, System Settings, Visual rows"]
@@ -926,6 +927,10 @@ without a re-lift, and the port hands the line on with those words changed
 (`kRule`, English and French): the START button becomes the button's glyph,
 by the control code the other lines use, and on the keyboard the sticks
 become the glyphs of the keys and the mouse that stand for them.
+While a menu with the game's cursor is on screen a second keyboard
+atlas is shown, with the menu keys (Enter, Esc) for Cross and Circle; not on
+the controller settings page, nor in the pictures, which show what the
+buttons do in play.
 `DOD3_PROMPTS_TEXT=0` leaves the text alone; `DOD3_PROMPTS_LOG=1` prints
 each texture answered and each line changed.
 
@@ -985,6 +990,32 @@ flowchart LR
     CAM -->|"the stick's values"| NAT["the pawn's native code<br>turns the view"]
     NAT -.->|"the view's pitch, by the script"| CAM
 ```
+
+The game's menus read only the pad (Sqex03GameInput's natives: the D-pad,
+Cross, Circle), and none of them a mouse, though the engine's mouse axes are
+there. But nearly every menu draws its selection with one function,
+`Sqex03GameHUDCommon.DrawCursor`: the selected entry's place, from the
+menu's layout, and one of six lengths of the cursor's bar
+(`HUD_COMMON.menu.cursor`: a 432x53 bar centred there, 0.75 to 2.32 times as
+long). The settings patch has it hand both to the port (bridge 36), and each
+of its 46 callers say first which menu it is and whether its cursor moves up
+and down or left and right (bridge 35, `MOUSE_MENUS` in
+`tools/menu_patch.py`). So `src/input/menu_mouse.cpp` knows the entry under
+the cursor; the pointer, mapped from the window into the frame
+(`rsx_present_window_to_frame`) and the HUD's 1280x720
+(`dod3_hud_from_frame`), is over it or not. Moving the mouse over another
+entry presses the D-pad towards it, a press at a time, each followed by the
+cursor's new place: the menu moves its own cursor, with its sounds and
+scrolling, until the bar is under the pointer; a press that leaves the
+cursor where it was ends it (a list's end) and one that sends it to the
+other end (a list that wraps) is undone. A left click on the cursor's entry
+is Cross, a right click Circle, the wheel up and down; where no menu draws
+the cursor a click is Cross. Whether the mouse is the camera's (captured)
+or the pointer's (free, the system's arrow) follows the script: the camera's
+stick handed over lately is play (`dod3_camera_frame_time`), a cursor drawn
+lately a menu, and so is the pause screen showing anything (bridge 38: the
+pause menu, a tutorial, an item's window), behind which the script goes on
+handing the stick over.
 
 ## The 1.01 update
 

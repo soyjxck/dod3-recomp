@@ -2104,6 +2104,14 @@ msgid "Camera Right"
 msgstr "Caméra vers la droite"
 
 #: src/ui/launcher.cpp
+msgid "Menus: Choose"
+msgstr "Menus : choisir"
+
+#: src/ui/launcher.cpp
+msgid "Menus: Back"
+msgstr "Menus : retour"
+
+#: src/ui/launcher.cpp
 msgid "Switched off: the game starts without it. Its files are kept, to switch it on again."
 msgstr "Désactivé : le jeu démarre sans lui. Ses fichiers sont conservés pour pouvoir le réactiver."
 

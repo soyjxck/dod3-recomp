@@ -50,6 +50,13 @@
  *     33 the Select menu's Photo Mode: (0) is it there? (1) it was chosen
  *     34 a speaker's name, a string variable: the English one written into
  *     it when a translation names the speaker otherwise (speaker_name)
+ *     35 the menu whose cursor is drawn next (a: its number, b: 1 its
+ *     cursor moves up and down, 2 left and right), 36 the cursor itself
+ *     (Sqex03GameHUDCommon.DrawCursor: x, y, its length type), 37 a value
+ *     arrow beside the selected row of a Settings page (0 left, 1 right; x,
+ *     y), 38 the pause screen's kind (0 none: the pause menu, a tutorial,
+ *     an item's window, the Select menu), every frame in play, for the mouse
+ *     in the menus (src/input/menu_mouse.cpp)
  *   (tools/menu_patch.py has the same numbers, as CMD_*; Cmd below)
  *
  * A mod's script package that this version's functions could not be put
@@ -85,6 +92,7 @@
 #include "cpu/uscript.h"     /* the script VM, for the two thunks */
 #include "input/camera.h"    /* bridge 11 to 14: the camera's stick and the mouse */
 #include "input/freecam.h"   /* bridge 20 to 23: the free camera's view */
+#include "input/menu_mouse.h"   /* bridge 35, 36: the menus' cursor, for the mouse */
 #include "photomode/photomode.h" /* bridge 33: the Select menu's Photo Mode */
 #include "patches/prompts.h"     /* DOD3_PROMPTS: the button prompts' glyphs */
 #include "patches/sysset.h"      /* the Advanced Graphics page's rows */
@@ -168,6 +176,10 @@ enum Cmd {
     CMD_V_ISDEF,
     CMD_PHOTOMODE,
     CMD_SPEAKER,
+    CMD_MENU_ID,
+    CMD_MENU_CURSOR,
+    CMD_MENU_ARROW,
+    CMD_MENU_OPEN,
 };
 
 /* The script passes floats as their bits in an int. */
@@ -1116,8 +1128,9 @@ float camera_pitch_gain()
 
 int bridge(int cmd, int a, int b)
 {
-    if ((cmd < CMD_CAM_DT || cmd > CMD_CAM_VIEW) && (cmd < CMD_FREECAM_POV || cmd > CMD_FREECAM_FOV))
-        init_rows();   /* the cameras' come every frame and need no rows */
+    if ((cmd < CMD_CAM_DT || cmd > CMD_CAM_VIEW) && (cmd < CMD_FREECAM_POV || cmd > CMD_FREECAM_FOV) &&
+        cmd != CMD_MENU_ID && cmd != CMD_MENU_CURSOR && cmd != CMD_MENU_ARROW && cmd != CMD_MENU_OPEN)
+        init_rows();   /* the cameras' and the menus' cursor's come every frame and need no rows */
     switch (cmd) {
     case CMD_BEGIN: /* edit the saved values */
         each([](Row& r) { r.pending = r.saved; });
@@ -1232,6 +1245,7 @@ int bridge(int cmd, int a, int b)
     }
     case CMD_HUD: /* the HUD's drawing: a phase, and for the begin its UCanvas */
         dod3_hud_aspect(a, (uint32_t)b, s_aspect_now > 0.0f);
+        if (a == 1) dod3_menu_mouse_hud_begin();   /* a frame: the menus' cursor drawn last in the one before */
         return 0;
     case CMD_DLC_JPVOICE: /* entering a DLC mission (1.01): keep the Japanese voices? */
         return dod3_dlc_jpvoice() ? 1 : 0;
@@ -1246,6 +1260,13 @@ int bridge(int cmd, int a, int b)
     case CMD_FREECAM_LOC: return dod3_freecam_loc(a);
     case CMD_FREECAM_ROT: return dod3_freecam_rot(a);
     case CMD_FREECAM_FOV: return dod3_freecam_fov_bits();
+    case CMD_MENU_ID: /* the menu whose cursor comes next, and its axis (1 up/down, 2 left/right) */
+        dod3_menu_mouse_menu(a, b);
+        return 0;
+    case CMD_MENU_OPEN: /* the pause screen's kind, a byte (in the top of the int): 0 none */
+        if (a) dod3_menu_mouse_open();
+        return 0;
+    /* (CMD_MENU_CURSOR has three arguments: hook_bridge) */
     }
     return 0;
 }
@@ -1372,6 +1393,10 @@ void hook_bridge(ppu_context* ctx)
         v = have_pov ? dod3_freecam_pov(args[1], (uint32_t)args[3], &pov) : 0;
     else if (args[0] == CMD_SPEAKER)                   /* a speaker's name, the English written into it */
         v = speaker_name(ctx, speaker_at);
+    else if (args[0] == CMD_MENU_CURSOR)               /* the menus' cursor: x, y (float bits), length type */
+        dod3_menu_mouse_cursor(as_float(args[1]), as_float(args[2]), args[3]);
+    else if (args[0] == CMD_MENU_ARROW)                /* a value arrow: its side, x, y (float bits) */
+        dod3_menu_mouse_arrow(args[1], as_float(args[2]), as_float(args[3]));
     else
         v = bridge(args[0], args[1], args[2]);
     if (result) vm_write32(result, (uint32_t)v);

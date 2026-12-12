@@ -504,10 +504,10 @@ folder above). It explains each setting:
 | DOD3_CHEAT_ITEMS | 1: items are not used up, and upgrading a weapon at the shop keeps its materials (the gold is still paid). Settings > Cheats > Infinite Items |
 | DOD3_CHEAT_TIME | 1: a mission's time limit does not count down. Settings > Cheats > Frozen Time Limits |
 | DOD3_PROMPTS | The buttons the game shows: unset follows the controller you hold; or ps3, ps4, ps5, xbox, switch, keyboard |
-| DOD3_MOUSE_SENS | How far the mouse turns the camera; 1 is the default. DOD3_MOUSE = 0 turns the mouse off |
+| DOD3_MOUSE_SENS | How far the mouse turns the camera; 1 is the default. DOD3_MOUSE = 0 turns the mouse off; DOD3_MENU_MOUSE = 0 keeps it on the camera but out of the menus |
 | DOD3_KEYBOARD | 0 turns the keys of the table below and the mouse camera off; 1 turns them on where they are off by themselves: a Steam Deck started outside Steam (see Installing) |
 | DOD3_FREECAM, DOD3_PHOTOMODE | 0 leaves out the free camera (F5) or the photo mode (F6); their keys and other settings are listed in the file (see Free camera) |
-| KEY_CROSS, KEY_MOVE_UP, ... | Windows: the keys for each pad button and stick direction (the file lists them all) |
+| KEY_CROSS, KEY_MOVE_UP, ... | The keys for each pad button and stick direction, and KEY_MENU_CONFIRM and KEY_MENU_BACK (Cross and Circle in a menu); the file lists them all |
 | DOD3_CAMERA_SPEED | original gives the camera stick the game's own speed, which falls as the frame rate rises; unset keeps it at the console's |
 | PAD_DEADZONE | A controller stick's dead zone, in percent of its travel: unset is 8; 0 reads the stick as it is |
 | RSX_BACKEND | Windows: vulkan for the Vulkan renderer (experimental); unset is Direct3D 12 |
@@ -720,33 +720,63 @@ work as before.
 
 ### Keyboard and mouse
 
-The mouse turns the camera and the keys are the pad's buttons, with or
-without a controller plugged in: use either at any moment, and the prompts
-on screen follow the one you touched last.
+In play the mouse turns the camera and the keys are the pad's buttons; in
+the menus the mouse points. Both work with or without a controller plugged
+in: use either at any moment, and the prompts on screen follow the one you
+touched last.
 
 | Key | Button | In play |
 |---|---|---|
 | W A S D | Left stick | Move |
 | Mouse | Right stick | Camera |
-| Left mouse button | Square | Attack |
-| Right mouse button | Triangle | Strong attack |
-| Space | Cross | Jump; confirm in menus |
-| E, Backspace | Circle | Guard; back in menus |
+| Left mouse button, Z | Square | Attack |
+| Right mouse button, T | Triangle | Strong attack |
+| Space | Cross | Jump |
+| E, Backspace | Circle | Guard |
 | Shift | R1 | Evade |
 | Q, middle mouse button | L1 | Lock on |
 | Mouse wheel | Right stick left and right | Switch target |
 | R, F | L2, R2 | Weapon menus |
 | V | L3 and R3 together | Intoner Mode (C and X press one each) |
 | Arrow keys, 1 2 3 4 | D-pad | Menus; items |
-| Esc, Enter | Start | Pause |
+| Esc, Enter | Start | Pause; skip a cutscene |
 | Tab | Select | The select menu |
 
-Every key can be changed in dod3.ini, which lists them, and the prompts
-show the keys you chose. Settings > System Settings > Mouse Sensitivity
-sets how far the mouse turns the camera; the game's own camera settings
-apply to the mouse as they do to the stick. Escape pauses, so it no longer
-closes the game: Quit to Desktop on the title menu or on the Select menu
-does, or Alt+F4 (Cmd+Q on a Mac).
+In the game's menus (the title menu, the book, the Select menu, the
+preparations and shops, the Settings pages, the Library and the questions
+they ask):
+
+| Key or button | In a menu |
+|---|---|
+| Mouse | Point at an entry to choose it |
+| Left mouse button | Take the entry you point at |
+| Right mouse button | Back |
+| Mouse wheel | Up and down a list |
+| Enter, Space | Take the chosen entry |
+| Esc, E, Backspace | Back |
+| Arrow keys, W A S D | Move through the entries |
+| Z, T | Square, Triangle (the book's Story Flow, for one) |
+
+Pointing at an entry moves the menu's own cursor there, a step at a time,
+with its sounds; a click on an entry that is not chosen yet takes it once
+the cursor gets there, and a click beside the entries does nothing. On a
+Settings page a click on the arrow either side of the chosen row's value
+changes it. On a screen without the game's cursor (a result screen, the
+title's Press Start, the pause menu's pages, the story chart) a left click
+is Cross, a right click Circle and the wheel up and down. The pointer
+shows in a menu once the mouse moves and hides again at the first key or
+pad button; in play it is hidden and the mouse is the camera's. While a
+menu is on screen its prompts show Enter and Esc for Cross and Circle (the
+controller settings page keeps the keys of play, since it lists what the
+buttons do there). DOD3_MENU_MOUSE = 0 in dod3.ini leaves the menus to the
+keys.
+
+Every key can be changed in the launcher (Settings > Controls) or in
+dod3.ini, which lists them, and the prompts show the keys you chose.
+Settings > System Settings > Mouse Sensitivity sets how far the mouse turns
+the camera; the game's own camera settings apply to the mouse as they do to
+the stick. Escape pauses, so it no longer closes the game: Quit to Desktop
+on the title menu or on the Select menu does, or Alt+F4 (Cmd+Q on a Mac).
 
 On the dragon in the sky, the mouse moves the aiming cursor (the red ring
 of the lock-on) and the cursor stays where you leave it; moving the mouse
@@ -754,11 +784,12 @@ past the edge of the screen turns the view. Hold the left mouse button and
 sweep the cursor over enemies to lock on to them, then let go to fire at
 all of them. W A S D move the cursor too, as the stick does on a pad.
 
-While the game is in front the cursor is hidden and the mouse is the
-game's; switch to another application (Alt+Tab, Cmd+Tab on a Mac) and it
-is yours again. On a Mac the keys are places on the keyboard, the same on
-every layout; Alt is the Option key, and CapsLock cannot be used. On Linux
-too the keys are places on the keyboard, whatever the layout.
+While you play the cursor is hidden and the mouse is the game's; in a menu
+it is the pointer, and it can leave the window; switch to another
+application (Alt+Tab, Cmd+Tab on a Mac) and it is yours again. On a Mac
+the keys are places on the keyboard, the same on every layout; Alt is the
+Option key, and CapsLock cannot be used. On Linux too the keys are places
+on the keyboard, whatever the layout.
 
 ### Free camera
 
@@ -870,7 +901,7 @@ on the title and Select menus, Photo Mode on the Select menu, Change
 Outfits/Music without Purchase
 Content, and what works through them (the wider field of view, the free
 camera and the photo mode, the Aspect Ratio setting's wider view, the
-mouse on the camera, skipping the intro). The
+mouse on the camera and in the menus, skipping the intro). The
 mod's own changes stay. Where the mod has changed one of the parts an
 addition needs, that addition is left out, and dod3.log says which (the
 lines that start with "[menu]"). A package that is too different is played
