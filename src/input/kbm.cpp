@@ -16,12 +16,13 @@
  *                  the menus' own: the book's Story Flow is Triangle)
  *   KEY_L1         Q, Mouse3          KEY_R1        Shift
  *   KEY_L2         R                  KEY_R2        F
- *   KEY_L3         V, C               KEY_R3        V, X
+ *   KEY_L3         C (the map's zoom) KEY_R3        X (the way to go)
  *   KEY_START      Esc, Enter         KEY_SELECT    Tab
  *   KEY_UP KEY_DOWN KEY_LEFT KEY_RIGHT              the arrows, and 1 3 4 2
  *   KEY_MOVE_UP _DOWN _LEFT _RIGHT                  W S A D (the left stick)
  *   KEY_LOOK_UP _DOWN _LEFT _RIGHT                  none none WheelUp WheelDown
  *                                                   (the right stick)
+ *   KEY_INTONER    V                  L3 and R3 at once: Intoner Mode
  *   KEY_MENU_CONFIRM Enter            KEY_MENU_BACK Esc
  *                  Cross and Circle while a menu with the game's cursor is
  *                  on screen (input/menu_mouse.cpp); there these keys are
@@ -276,8 +277,8 @@ const struct {
     { "KEY_R1", "Shift", 1 << 11 },
     { "KEY_L2", "R", 1 << 8 },
     { "KEY_R2", "F", 1 << 9 },
-    { "KEY_L3", "V C", 1 << 1 },
-    { "KEY_R3", "V X", 1 << 2 },
+    { "KEY_L3", "C", 1 << 1 },
+    { "KEY_R3", "X", 1 << 2 },
     { "KEY_START", "Esc Enter", 1 << 3 },
     { "KEY_SELECT", "Tab", 1 << 0 },
     { "KEY_UP", "Up 1", 1 << 4 },
@@ -292,6 +293,7 @@ const struct {
     { "KEY_LOOK_DOWN", "none", 0 },
     { "KEY_LOOK_LEFT", "WheelUp", 0 },
     { "KEY_LOOK_RIGHT", "WheelDown", 0 },
+    { "KEY_INTONER", "V", (1 << 1) | (1 << 2) },
     { "KEY_MENU_CONFIRM", "Enter", 0 },   /* Cross, in a menu (host_input) */
     { "KEY_MENU_BACK", "Esc", 0 },        /* Circle, in a menu */
 };
@@ -705,6 +707,23 @@ bool dod3_kbm_bound(Dod3Bind b, const char* key)
     return false;
 }
 
+const char* dod3_kbm_solo_key(Dod3Bind b, Dod3Bind other)
+{
+    if (!s_installed || s_keys[b].empty()) return nullptr;
+    for (const Key& k : s_keys[b])
+        if (!dod3_kbm_bound(other, k.name.c_str())) return k.name.c_str();
+    return s_keys[b][0].name.c_str();
+}
+
+const char* dod3_kbm_intoner_key()
+{
+    if (!s_installed) return nullptr;
+    if (!s_keys[kBindIntoner].empty()) return s_keys[kBindIntoner][0].name.c_str();
+    for (const Key& k : s_keys[kBindL3])
+        if (dod3_kbm_bound(kBindR3, k.name.c_str())) return k.name.c_str();
+    return nullptr;
+}
+
 bool dod3_kbm_menu_keys() { return s_installed && dod3_menu_mouse_menu_glyphs(); }
 
 const char* dod3_kbm_key_not_mouse(Dod3Bind b)
@@ -757,6 +776,8 @@ bool dod3_kbm_present() { return false; }
 bool dod3_kbm_mouse_look() { return false; }
 const char* dod3_kbm_key(Dod3Bind) { return nullptr; }
 bool dod3_kbm_bound(Dod3Bind, const char*) { return false; }
+const char* dod3_kbm_solo_key(Dod3Bind, Dod3Bind) { return nullptr; }
+const char* dod3_kbm_intoner_key() { return nullptr; }
 bool dod3_kbm_menu_keys() { return false; }
 const char* dod3_kbm_key_not_mouse(Dod3Bind) { return nullptr; }
 int dod3_kbm_keys(const char*, int*, int) { return 0; }

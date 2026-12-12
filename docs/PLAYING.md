@@ -507,7 +507,7 @@ folder above). It explains each setting:
 | DOD3_MOUSE_SENS | How far the mouse turns the camera; 1 is the default. DOD3_MOUSE = 0 turns the mouse off; DOD3_MENU_MOUSE = 0 keeps it on the camera but out of the menus |
 | DOD3_KEYBOARD | 0 turns the keys of the table below and the mouse camera off; 1 turns them on where they are off by themselves: a Steam Deck started outside Steam (see Installing) |
 | DOD3_FREECAM, DOD3_PHOTOMODE | 0 leaves out the free camera (F5) or the photo mode (F6); their keys and other settings are listed in the file (see Free camera) |
-| KEY_CROSS, KEY_MOVE_UP, ... | The keys for each pad button and stick direction, and KEY_MENU_CONFIRM and KEY_MENU_BACK (Cross and Circle in a menu); the file lists them all |
+| KEY_CROSS, KEY_MOVE_UP, ... | The keys for each pad button and stick direction, KEY_INTONER (L3 and R3 at once), and KEY_MENU_CONFIRM and KEY_MENU_BACK (Cross and Circle in a menu); the file lists them all |
 | DOD3_CAMERA_SPEED | original gives the camera stick the game's own speed, which falls as the frame rate rises; unset keeps it at the console's |
 | PAD_DEADZONE | A controller stick's dead zone, in percent of its travel: unset is 8; 0 reads the stick as it is |
 | RSX_BACKEND | Windows: vulkan for the Vulkan renderer (experimental); unset is Direct3D 12 |
@@ -737,7 +737,9 @@ touched last.
 | Q, middle mouse button | L1 | Lock on |
 | Mouse wheel | Right stick left and right | Switch target |
 | R, F | L2, R2 | Weapon menus |
-| V | L3 and R3 together | Intoner Mode (C and X press one each) |
+| V | L3 and R3 together | Intoner Mode |
+| C | L3 | Zoom the mini-map |
+| X | R3 | The arrow to your next goal |
 | Arrow keys, 1 2 3 4 | D-pad | Menus; items |
 | Esc, Enter | Start | Pause; skip a cutscene |
 | Tab | Select | The select menu |
@@ -772,9 +774,11 @@ buttons do there). DOD3_MENU_MOUSE = 0 in dod3.ini leaves the menus to the
 keys.
 
 Every key can be changed in the launcher (Settings > Controls) or in
-dod3.ini, which lists them, and the prompts show the keys you chose.
-Settings > System Settings > Mouse Sensitivity sets how far the mouse turns
-the camera; the game's own camera settings apply to the mouse as they do to
+dod3.ini, which lists them, and the prompts show the keys you chose: a tip
+that says "press L3 and R3" names the one key for Intoner Mode (KEY_INTONER),
+and one for L3 or R3 alone the key that presses that one alone. Settings >
+System Settings > Mouse Sensitivity sets how far the mouse turns the
+camera; the game's own camera settings apply to the mouse as they do to
 the stick. Escape pauses, so it no longer closes the game: Quit to Desktop
 on the title menu or on the Select menu does, or Alt+F4 (Cmd+Q on a Mac).
 

@@ -23,7 +23,8 @@
  * button is laid into its rectangles from a sheet of key caps
  * (src/res/prompts/keys.png, each tile named in the PNG's "tiles" text) --
  * the four keys of a stick or of the D-pad in a plus, the mouse for the
- * camera. A second keyboard atlas has the menu keys
+ * camera; for L3 and R3 the first key that presses that one alone (a key
+ * bound to both is Intoner Mode). A second keyboard atlas has the menu keys
  * (Enter, Esc) for Cross and Circle, and keys rather than mouse buttons for
  * Square and Triangle (Z, T): it is shown while a menu with the
  * game's cursor is up (input/menu_mouse.cpp), but not on a page that shows
@@ -58,7 +59,8 @@
  * the line on with those words changed (kRule): "the START button" becomes
  * the button's own glyph, by the code the other lines draw buttons with, and
  * on the keyboard "the left stick" and "the right stick" become the glyphs
- * of the keys and the mouse that stand for them.
+ * of the keys and the mouse that stand for them, and "L3 and R3" (Intoner
+ * Mode, both pressed at once) the one key that presses both.
  *
  *   DOD3_PROMPTS   unset: by player 1's pad (the keyboard's keys with none,
  *                  or when the keyboard was touched last)
@@ -482,8 +484,8 @@ bool compose_keyboard(std::vector<uint8_t>& m, bool menu)
     plus(13, kBindUp, 2, 0);
     plus(14, kBindUp, 2, 1 | 2);
     plus(15, kBindUp, 2, 4 | 8);
-    key(20, dod3_kbm_key(kBindL3), 1, 1, kPlain);
-    key(21, dod3_kbm_key(kBindR3), 1, 1, kPlain);
+    key(20, dod3_kbm_solo_key(kBindL3, kBindR3), 1, 1, kPlain);
+    key(21, dod3_kbm_solo_key(kBindR3, kBindL3), 1, 1, kPlain);
     key(22, "Star", 0, 0, kPlain);
     key(23, "Registered", 0, 0, kPlain);
     key(28, "Copyright", 0, 0, kPlain);
@@ -853,10 +855,11 @@ int wanted_set()
 
 /* A line is the game's string: its letters, 5 for a new line, and 1 then a
  * number for a button's glyph (Sqex03GameHUDBase.DrawPictogram: 5 the D-pad,
- * 7 START, 14 the left stick, 15 the right one). In a rule's new words
- * U+E000 is the Start button's name on the set (the key bound to it on the
- * keyboard) and U+E001 and U+E002 the keys bound to the D-pad's up and down;
- * a rule that needs a key no button is bound to is left out. */
+ * 7 START, 10 L3, 13 R3, 14 the left stick, 15 the right one). In a rule's
+ * new words U+E000 is the Start button's name on the set (the key bound to
+ * it on the keyboard), U+E001 and U+E002 the keys bound to the D-pad's up
+ * and down, and U+E003 the key that presses L3 and R3 at once (Intoner
+ * Mode); a rule that needs a key no button is bound to is left out. */
 enum { kAnySet = 1, kPads = 2, kKeys = 4, kWhole = 8 };
 const struct Rule {
     const char16_t* from;
@@ -875,12 +878,28 @@ const struct Rule {
     { u"the attack\x05"
       u"button",
       u"the attack\x05key", kKeys },
+    /* Intoner Mode, L3 and R3 at once: Tutorial and mission_tips */
+    { u"\x01\x0A + \x01\x0D", u"\uE003", kKeys },
+    { u"\x01\x0A and \x01\x0D simultaneously to activate Intoner Mode.\x05"
+      u"Press them again",
+      u"\uE003 to activate Intoner Mode.\x05Press it again", kKeys },
     /* French: title_menu 5; mission_tips 7; Tutorial 19, 21, 23, 65 and 97 */
     { u"Appuyez sur START", u"Appuyez sur \uE000", kAnySet | kWhole },
     { u"de la\x05touche START", u"de\x05\x01\x07", kAnySet },
     { u"du joystick gauche", u"de \x01\x0E", kKeys },
     { u"le joystick gauche", u"\x01\x0E", kKeys },
     { u" le\x05joystick droit", u"\x05\x01\x0F", kKeys },
+    { u"\x01\x0A et \x01\x0D pour activer le\x05Mode Invoqueuse. Pour le quitter, appuyez de\x05"
+      u"nouveau sur ces touches.",
+      u"\uE003 pour activer le\x05Mode Invoqueuse. Pour le quitter, appuyez de\x05nouveau sur cette touche.", kKeys },
+    { u"en m\u00EAme temps sur \x01\x0A et \x01\x0D pour activer\x05"
+      u"ce mode. Utilisez ces m\u00EAmes touches",
+      u"sur \uE003 pour activer\x05"
+      u"ce mode. Utilisez cette m\u00EAme touche", kKeys },
+    { u"\x01\x0A et \x01\x0D en m\u00EAme temps pour activer\x05"
+      u"ce mode. Utilisez ces m\u00EAmes touches",
+      u"\uE003 pour activer\x05"
+      u"ce mode. Utilisez cette m\u00EAme touche", kKeys },
 };
 
 bool s_text = true;   /* DOD3_PROMPTS_TEXT=0: the text as the game has it */
@@ -888,9 +907,12 @@ bool s_text = true;   /* DOD3_PROMPTS_TEXT=0: the text as the game has it */
 const uint32_t kLongest = 1024;   /* letters: a longer line is not looked at */
 
 /* Whether a line may have a rule's words in it: each rule's have "START",
- * "utton" or "stick". Nearly every line the game fetches has none. */
+ * "utton", "stick" or L3's glyph. Nearly every line the game fetches has
+ * none. */
 bool may_match(const char16_t* p, uint32_t n)
 {
+    for (uint32_t i = 1; i < n; i++)
+        if (p[i - 1] == 1 && p[i] == 10) return true;
     for (uint32_t i = 4; i < n; i++) {
         const char16_t c = p[i];
         if (c != u'T' && c != u'n' && c != u'k') continue;
@@ -905,7 +927,7 @@ bool rule_words(const Rule& r, int set, std::u16string& out)
 {
     out.clear();
     for (const char16_t* p = r.to; *p; p++) {
-        if (*p < 0xE000 || *p > 0xE002) {
+        if (*p < 0xE000 || *p > 0xE003) {
             out += *p;
             continue;
         }
@@ -913,7 +935,9 @@ bool rule_words(const Rule& r, int set, std::u16string& out)
             out += kSet[set].start;
             continue;
         }
-        const char* key = *p == 0xE000 ? start_key() : dod3_kbm_key(*p == 0xE001 ? kBindUp : kBindDown);
+        const char* key = *p == 0xE000   ? start_key()
+                          : *p == 0xE003 ? dod3_kbm_intoner_key()
+                                         : dod3_kbm_key(*p == 0xE001 ? kBindUp : kBindDown);
         if (!key || !*key) return false;
         for (; *key; key++) out += (char16_t)(unsigned char)*key;
     }

@@ -2,8 +2,8 @@
 #pragma once
 
 /* What a key can be bound to: the pad's buttons, then the two sticks' four
- * directions each, then the actions of the keyboard's own: Cross and Circle
- * in a menu with the game's cursor. */
+ * directions each, then the actions of the keyboard's own: L3 and R3 at once
+ * (Intoner Mode), and Cross and Circle in a menu with the game's cursor. */
 enum Dod3Bind {
     kBindCross,
     kBindCircle,
@@ -29,6 +29,7 @@ enum Dod3Bind {
     kBindLookDown,
     kBindLookLeft,
     kBindLookRight,
+    kBindIntoner,
     kBindMenuConfirm,
     kBindMenuBack,
     kBinds
@@ -46,6 +47,13 @@ const char* dod3_kbm_key(Dod3Bind b);
 bool dod3_kbm_bound(Dod3Bind b, const char* key);
 /* Is the mouse the camera (so the right stick's prompt is the mouse)? */
 bool dod3_kbm_mouse_look();
+/* The first key bound to b that is not bound to `other` as well (L3's that is
+ * not R3's: a key on both is Intoner Mode, not the one button), else the
+ * first; NULL when nothing is. */
+const char* dod3_kbm_solo_key(Dod3Bind b, Dod3Bind other);
+/* The key that presses L3 and R3 at once: KEY_INTONER's first, else the
+ * first bound to both; NULL when none is. */
+const char* dod3_kbm_intoner_key();
 /* A menu with the game's cursor is on screen and the keyboard's menu keys
  * (KEY_MENU_CONFIRM, KEY_MENU_BACK) are Cross and Circle there: the prompts
  * show those. */

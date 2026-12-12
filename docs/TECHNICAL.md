@@ -927,7 +927,10 @@ without a re-lift, and the port hands the line on with those words changed
 (`kRule`, English and French): the START button becomes the button's glyph,
 by the control code the other lines use, and on the keyboard the sticks
 become the glyphs of the keys and the mouse that stand for them.
-While a menu with the game's cursor is on screen a second keyboard
+On the keyboard L3 and R3 show the key that presses that one alone (the
+default V presses both: Intoner Mode, its own binding `KEY_INTONER`), and a
+line that says to press L3 and R3 together names that one key instead, in
+words. While a menu with the game's cursor is on screen a second keyboard
 atlas is shown, with the menu keys (Enter, Esc) for Cross and Circle; not on
 the controller settings page, nor in the pictures, which show what the
 buttons do in play.

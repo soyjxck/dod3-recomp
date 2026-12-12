@@ -2064,6 +2064,10 @@ msgid "Triangle"
 msgstr "Triángulo"
 
 #: src/ui/launcher.cpp
+msgid "Intoner Mode (L3 + R3)"
+msgstr "Modo Entonadora (L3 + R3)"
+
+#: src/ui/launcher.cpp
 msgid "Start"
 msgstr "Start"
 

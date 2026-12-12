@@ -374,8 +374,10 @@ const Bind kBinds[] = {
     { "KEY_R1", "R1", "Shift" },
     { "KEY_L2", "L2", "R" },
     { "KEY_R2", "R2", "F" },
-    { "KEY_L3", "L3", "V C" },
-    { "KEY_R3", "R3", "V X" },
+    { "KEY_L3", "L3", "C" },
+    { "KEY_R3", "R3", "X" },
+    /* TRANSLATORS: the key that presses the pad's L3 and R3 at once (both sticks in), which starts Intoner Mode */
+    { "KEY_INTONER", TR_NOOP("Intoner Mode (L3 + R3)"), "V" },
     { "KEY_START", TR_NOOP("Start"), "Esc Enter" },
     { "KEY_SELECT", TR_NOOP("Select"), "Tab" },
     { "KEY_UP", TR_NOOP("D-Pad Up"), "Up 1" },
