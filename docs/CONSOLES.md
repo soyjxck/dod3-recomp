@@ -12,7 +12,15 @@ PlayStation 5 download, `dod3-recomp-<version>-ps5.zip`: the title's folder,
 is how a player installs it. The PlayStation 4 and Nintendo Switch builds
 are in the same code but have no download yet: the PlayStation 4 one is
 [below](#playstation-4), the Switch one is made with
-`ps3recomp/cmake/toolchains/switch.cmake` (`ps3recomp/docs/SWITCH.md`).
+`ps3recomp/cmake/toolchains/switch.cmake` (`ps3recomp/docs/SWITCH.md`). The
+Switch's Vulkan driver (Mesa's NVK for the console, a static library) is built
+apart from this tree and named at configure time
+(`PS3RECOMP_SWITCH_VULKAN_LIB`, with `PS3RECOMP_SWITCH_VULKAN_DEPS`): the
+nvk-switch build of Mesa 25.0.7 up to 0.8.4, mesa-switch 26.2 with nfsmw-nx's
+and UnleashedRecomp's driver changes from 0.8.5 (ZCULL, NAK scheduling,
+operand reuse and others; `ps3recomp/docs/SWITCH.md` lists them and the
+driver's settings). `tools/package_switch.sh` carries the notice found beside
+the driver's `libvulkan.a` as `NOTICE-vulkan-driver.md`.
 
 | Console | `PS3RECOMP_CONSOLE` | State |
 | --- | --- | --- |

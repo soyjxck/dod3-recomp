@@ -14,7 +14,7 @@
 #   dod3-switch/switch/dod3/dod3.default.ini the starting settings (src/os/console/dod3.ini)
 #   dod3-switch/switch/dod3/shaders/override/ the port's own post-processing shader
 #   dod3-switch/switch/dod3/photomode_logo.default.png the photo mode's placeholder logo
-#   dod3-switch/switch/dod3/LICENSE*.txt, THIRD_PARTY_NOTICES.md, NOTICE-nvk-switch.md
+#   dod3-switch/switch/dod3/LICENSE*.txt, THIRD_PARTY_NOTICES.md, NOTICE-vulkan-driver.md
 #   dod3-switch/README.txt                   how to put it on the console and update it
 #   dod3-switch.elf                          the linked program, for a crash's addresses (not for the zip)
 #
@@ -78,7 +78,7 @@ cp shaders/override/*.hlsl "$app/shaders/override/"
 cp LICENSE "$app/LICENSE.txt"
 cp THIRD_PARTY_NOTICES.md "$app/THIRD_PARTY_NOTICES.md"
 cp ps3recomp/LICENSE "$app/LICENSE-ps3recomp.txt"
-cp "$notice" "$app/NOTICE-nvk-switch.md"
+cp "$notice" "$app/NOTICE-vulkan-driver.md"
 # how to put it on the console and update it, in plain words (CRLF: it is
 # read on a Windows computer too)
 sed 's/$/\r/' > "$pkg/README.txt" << 'TXT'
@@ -153,8 +153,8 @@ If something goes wrong
 
 Licence and source
 - The port is MIT (LICENSE.txt); switch/dod3/THIRD_PARTY_NOTICES.md lists
-  what it is built from, and NOTICE-nvk-switch.md is the Vulkan driver's
-  notice. Its source: github.com/soyjxck/dod3-recomp at this release's
+  what it is built from, and NOTICE-vulkan-driver.md is the Vulkan
+  driver's notice. Its source: github.com/soyjxck/dod3-recomp at this release's
   tag, with its submodules soyjxck/ps3recomp and soyjxck/dod3-decomp at
   the commits the tag names.
 TXT
