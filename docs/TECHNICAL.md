@@ -539,11 +539,17 @@ flowchart TD
   (`RSX_SPIRV_TRANSLATOR_ID`), so a later build that leaves the translator
   alone still finds them, and one that changes it writes its own. What is left on the player's machine is the driver's
   build of each pipeline state, in the background, which the driver keeps
-  in its own cache (Mesa's, on a Steam Deck). **Metal** keeps a list of
+  in its own cache (Mesa's, on a Steam Deck). The same files serve every
+  build of the same glslang and translator: the Android APK carries the
+  Linux release's (`tools/package_android.sh`), the PlayStation 5 download
+  a set made by a PlayStation 5 build (glslang 15.1.0), and the Windows zip,
+  for its Vulkan renderer, a set made by the Windows build (its glslang is
+  the Vulkan SDK's), each through `DOD3_SPIRV_CACHE` in its packaging
+  script. **Metal** keeps a list of
   its own (`cache/pipelines.list`) and builds every listed pipeline on all
   cores from `cache/msl` while the title boots; `tools/package_mac.sh` puts
   a playthrough's cache in the app when the packaging folder has one. **A
-  console** builds the pipelines of a guest list from its first second, if
+  console** also builds the pipelines of a guest list from its first second, if
   its owner has put one in the content folder (`RSX_GUEST_PREWARM`,
   [CONSOLES.md](CONSOLES.md#shaders)).
 - **The cache made again without playing**: the lists above hold what the

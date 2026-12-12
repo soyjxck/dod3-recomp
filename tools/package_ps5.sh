@@ -15,6 +15,7 @@
 #   PPSA93100/dod3.default.ini                   the starting settings (src/os/console/dod3.ini)
 #   PPSA93100/shaders/override/                  the port's own post-processing shader
 #   PPSA93100/photomode_logo.default.png         the photo mode's placeholder logo
+#   PPSA93100/cache/spirv/                       the game's shaders translated (DOD3_SPIRV_CACHE)
 #   PPSA93100/LICENSE*.txt, THIRD_PARTY_NOTICES.md
 #   PPSA93100/README.txt                         how to put it on the console and update it
 #   PPSA93100.elf                                the linked program, for a crash's addresses
@@ -37,6 +38,7 @@
 #   PS5_DEPS                          where ps3recomp/tools/ps5/build-deps.sh installed
 #   DOD3_PS5_FLEXIBLE_MB              the title's flexible memory, 448 (the console's default) to 1024
 #   DOD3_PS5_DOWNLOAD_MB              the room for the title's data folder, in MiB (2048)
+#   DOD3_SPIRV_CACHE                  a folder of translated shaders to ship in cache/spirv (below)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 build=${1:-build-ps5}
@@ -105,6 +107,38 @@ cp src/os/console/dod3.ini "$app/dod3.default.ini"
 cp src/res/photomode_logo.png "$app/photomode_logo.default.png"
 mkdir -p "$app/shaders/override"
 cp shaders/override/*.hlsl "$app/shaders/override/"
+# The shader cache (cache/spirv, where the title keeps its own in its data
+# folder, which is this folder when the title is installed as a folder): the
+# whole game's shaders translated to SPIR-V, so the console does not translate
+# them while the game is played, and pipelines.list, the pipelines it builds
+# while it boots. The files must come from a PlayStation 5 build of this
+# translator: each carries glslang's version (the console's is 15.1.0) and the
+# translator key, and the title takes only its own. A console's cache/spirv
+# after a guest list's warm-up is one (local tools fetch it by FTP).
+# DOD3_SPIRV_CACHE=<folder>; none, the default, ships none. An update copied
+# over the folder replaces the player's pipelines.list with this one.
+spv=${DOD3_SPIRV_CACHE:-none}
+if [ "$spv" != none ]; then
+  id=$({ tr -d '\r' < ps3recomp/libs/video/rsx_shader_spirv.cpp; tr -d '\r' < ps3recomp/libs/video/rsx_shader_spirv.h; } |
+       sha256sum | cut -c1-23)
+  n=0; stale=0; vers=""
+  for f in "$spv"/*.spv; do
+    [ -f "$f" ] || continue
+    n=$((n + 1))
+    # bytes 20-42 of the header: the translator key; bytes 8-19: glslang's major, minor, patch (rsx_shader_spirv.cpp, cache_header)
+    [ "$(dd if="$f" bs=1 skip=20 count=23 2>/dev/null)" = "$id" ] || stale=$((stale + 1))
+    v=$(od -An -tu4 -j8 -N12 "$f" | tr -s ' ' '.' | sed 's/^\.//; s/\.$//')
+    case " $vers " in *" $v "*) ;; *) vers="$vers $v";; esac
+  done
+  [ "$n" -gt 0 ] || { echo "package_ps5: no .spv files in $spv"; exit 1; }
+  [ "$stale" -eq 0 ] || { echo "package_ps5: $stale of $n files in $spv are for another translator than $id"; exit 1; }
+  [ "$(echo $vers | wc -w)" -eq 1 ] || { echo "package_ps5: the files in $spv come from more than one glslang:$vers"; exit 1; }
+  [ -f "$spv/pipelines.list" ] || { echo "package_ps5: no pipelines.list in $spv"; exit 1; }
+  np=$(grep -vc '^#' "$spv/pipelines.list" || true)
+  mkdir -p "$app/cache/spirv"
+  cp "$spv"/*.spv "$spv/pipelines.list" "$app/cache/spirv/"
+  echo "package_ps5: shader cache, $n translations (translator $id, glslang$vers), $np pipelines listed"
+fi
 cp LICENSE "$app/LICENSE.txt"
 cp THIRD_PARTY_NOTICES.md "$app/THIRD_PARTY_NOTICES.md"
 cp ps3recomp/LICENSE "$app/LICENSE-ps3recomp.txt"

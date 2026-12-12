@@ -119,15 +119,21 @@ SPIR-V, the last step by glslang, which is linked in) the first time each is
 met, and compiled by the driver. Two caches keep that to the first time:
 
 - `cache/spirv/<hash>.spv`: the runtime's, one file a translated program,
-  keyed by the HLSL text. A file is valid for the build that wrote it (its
-  header carries glslang's version and the translator's build time), so the
-  cache starts again after an update of the title, and one made on a
-  computer is not taken by a console's build.
+  keyed by the HLSL text. A file's header carries glslang's version and the
+  translator's key (a hash of ps3recomp's `rsx_shader_spirv.cpp` and `.h`),
+  and a build takes only files of its own glslang and translator: an update
+  that leaves the translator alone keeps the cache. Beside them,
+  `pipelines.list`, the pipelines met, which the title builds while it boots.
 - the Vulkan driver's own cache of compiled pipelines (Mesa's; on a
   PlayStation 5, RADV's), which the title puts in `radv-shader-cache` in its
   data folder.
 
-Both are in the data folder. Neither is shipped.
+Both are in the data folder. The PlayStation 5 download ships the first
+(`tools/package_ps5.sh`, `DOD3_SPIRV_CACHE`): the whole game's shaders
+translated and its pipeline list, made by a PlayStation 5 build (glslang
+15.1.0, as the Switch build has it), so a title installed as a folder
+translates nothing while it is played and builds the game's pipelines at
+the start. The driver's cache is the console's own.
 
 A pipeline is built in the background (a third of the title's processors,
 `RSX_ASYNC_THREADS` sets another number) and the game does not wait for it

@@ -70,6 +70,33 @@ git show HEAD:recomplauncher.json > "$out/recomplauncher.json"
 # the executable.
 mkdir -p "$out/cache/dxbc"
 cp shaders/dxbc/*.dxbc shaders/dxbc/pipelines.bin "$out/cache/dxbc/"
+# For the Vulkan renderer (RSX_BACKEND=vulkan), the same game's shaders
+# translated to SPIR-V and its pipeline list, in cache/spirv where it keeps
+# its own: made by this build (glslang's version is in every file, and a
+# build takes only its own), e.g. RSX_GUEST_REBUILD with RSX_BACKEND=vulkan.
+# DOD3_SPIRV_CACHE=<folder>; none, the default, ships none.
+spv=${DOD3_SPIRV_CACHE:-none}
+if [ "$spv" != none ]; then
+  id=$({ tr -d '\r' < ps3recomp/libs/video/rsx_shader_spirv.cpp; tr -d '\r' < ps3recomp/libs/video/rsx_shader_spirv.h; } |
+       sha256sum | cut -c1-23)
+  n=0; stale=0; vers=""
+  for f in "$spv"/*.spv; do
+    [ -f "$f" ] || continue
+    n=$((n + 1))
+    # bytes 20-42 of the header: the translator key; bytes 8-19: glslang's major, minor, patch (rsx_shader_spirv.cpp, cache_header)
+    [ "$(dd if="$f" bs=1 skip=20 count=23 2>/dev/null)" = "$id" ] || stale=$((stale + 1))
+    v=$(od -An -tu4 -j8 -N12 "$f" | tr -s ' ' '.' | sed 's/^\.//; s/\.$//')
+    case " $vers " in *" $v "*) ;; *) vers="$vers $v";; esac
+  done
+  [ "$n" -gt 0 ] || { echo "package_win: no .spv files in $spv"; exit 1; }
+  [ "$stale" -eq 0 ] || { echo "package_win: $stale of $n files in $spv are for another translator than $id"; exit 1; }
+  [ "$(echo $vers | wc -w)" -eq 1 ] || { echo "package_win: the files in $spv come from more than one glslang:$vers"; exit 1; }
+  [ -f "$spv/pipelines.list" ] || { echo "package_win: no pipelines.list in $spv"; exit 1; }
+  np=$(grep -vc '^#' "$spv/pipelines.list" || true)
+  mkdir -p "$out/cache/spirv"
+  cp "$spv"/*.spv "$spv/pipelines.list" "$out/cache/spirv/"
+  echo "package_win: shader cache, $n translations (translator $id, glslang$vers), $np pipelines listed"
+fi
 # Our own versions of a few of the title's shaders (Post-Processing
 # Quality, High: src/main.cpp), beside the executable.
 mkdir -p "$out/shaders/override"
