@@ -435,8 +435,8 @@ and HDR (Windows and macOS) after them. Settings > System Settings sets
 whether the logos and opening movie are skipped, what the game does while
 its window is in the background (keep running, mute, or pause), which
 controller's buttons the game shows and the mouse's sensitivity. The title
-menu's last entry, Quit to Desktop, closes the game, and in play so does
-the Select menu's last entry, Quit to Desktop: each asks first, with No
+menu's last entry, Quit Game, closes the game, and in play so does
+the Select menu's last entry, Quit Game: each asks first, with No
 under the cursor (what you did since the last save is lost, as when the
 window is closed). The Select menu also has Photo Mode, above Quit to
 Desktop: it closes the menu and starts the photo mode.
@@ -779,7 +779,7 @@ that says "press L3 and R3" names the one key for Intoner Mode (KEY_INTONER),
 and one for L3 or R3 alone the key that presses that one alone. Settings >
 System Settings > Mouse Sensitivity sets how far the mouse turns the
 camera; the game's own camera settings apply to the mouse as they do to
-the stick. Escape pauses, so it no longer closes the game: Quit to Desktop
+the stick. Escape pauses, so it no longer closes the game: Quit Game
 on the title menu or on the Select menu does, or Alt+F4 (Cmd+Q on a Mac).
 
 On the dragon in the sky, the mouse moves the aiming cursor (the red ring
@@ -900,7 +900,7 @@ every mod that is on.
 A mod may bring a script package of its own (SQEX03GAME.XXX), as some
 translations do; the card says when one does. The port's additions are made
 to that package, so the port puts them into the mod's: the Graphics
-and System Settings pages and the rows on Visual Settings, Quit to Desktop
+and System Settings pages and the rows on Visual Settings, Quit Game
 on the title and Select menus, Photo Mode on the Select menu, Change
 Outfits/Music without Purchase
 Content, and what works through them (the wider field of view, the free
@@ -912,7 +912,7 @@ lines that start with "[menu]"). A package that is too different is played
 as it is. If the Settings pages of this version cannot go in but the mod's
 package has those of an earlier one, those show the settings as 0.7.3 did
 (Graphics Settings, System Settings, Advanced Graphics and Picture
-Settings), and System Settings there has a row Quit to Desktop.
+Settings), and System Settings there has a row Quit Game.
 
 To play without a mod for a while -- the game in English again, say --
 turn the switch on its card in the launcher's Mods page to Off: its files

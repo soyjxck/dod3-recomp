@@ -132,7 +132,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/install/install.cpp
-msgid "It has a script package of its own (SQEX03GAME.XXX). The port adds its menu pages and entries to it (the Settings pages, Quit to Desktop) and what works through them, but leaves out any that need a part the mod has changed itself; dod3.log says which."
+msgid "It has a script package of its own (SQEX03GAME.XXX). The port adds its menu pages and entries to it (the Settings pages, Quit Game) and what works through them, but leaves out any that need a part the mod has changed itself; dod3.log says which."
 msgstr ""
 
 #: src/install/install.cpp
@@ -3181,7 +3181,7 @@ msgstr ""
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Quit to Desktop"
+msgid "Quit Game"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
@@ -3266,17 +3266,17 @@ msgstr ""
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Close the game and return to the desktop."
+msgid "Close the game."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Quit the game and return to the desktop?"
+msgid "Quit the game?"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Quit to the desktop? Unsaved progress is lost."
+msgid "Quit the game? Unsaved progress is lost."
 msgstr ""
 
 #: src/ui/settings_menu.cpp

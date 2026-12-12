@@ -132,8 +132,8 @@ msgstr[0] "{1} archivo que contiene no sirve aquí y se omite (archivos del sist
 msgstr[1] "{1} archivos que contiene no sirven aquí y se omiten (archivos del sistema o una carpeta que el juego no lee)."
 
 #: src/install/install.cpp
-msgid "It has a script package of its own (SQEX03GAME.XXX). The port adds its menu pages and entries to it (the Settings pages, Quit to Desktop) and what works through them, but leaves out any that need a part the mod has changed itself; dod3.log says which."
-msgstr "Tiene su propio paquete de scripts (SQEX03GAME.XXX). El port le añade sus páginas y entradas de menú (las páginas de ajustes, Salir al escritorio) y lo que funciona a través de ellas, salvo las que necesiten una parte que el propio mod haya cambiado; dod3.log dice cuáles."
+msgid "It has a script package of its own (SQEX03GAME.XXX). The port adds its menu pages and entries to it (the Settings pages, Quit Game) and what works through them, but leaves out any that need a part the mod has changed itself; dod3.log says which."
+msgstr "Tiene su propio paquete de scripts (SQEX03GAME.XXX). El port le añade sus páginas y entradas de menú (las páginas de ajustes, Salir del juego) y lo que funciona a través de ellas, salvo las que necesiten una parte que el propio mod haya cambiado; dod3.log dice cuáles."
 
 #: src/install/install.cpp
 msgid "this mod was installed without a list of its files; install it again to switch it on and off"
@@ -3181,8 +3181,8 @@ msgstr "Alta: profundidad de campo y resplandor suaves por encima de 720p."
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Quit to Desktop"
-msgstr "Salir al escritorio"
+msgid "Quit Game"
+msgstr "Salir del juego"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
@@ -3266,18 +3266,18 @@ msgstr "Ajustes de la calidad del posprocesado y del HDR."
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Close the game and return to the desktop."
-msgstr "Cierra el juego y vuelve al escritorio."
+msgid "Close the game."
+msgstr "Cierra el juego."
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Quit the game and return to the desktop?"
-msgstr "¿Salir del juego y volver al escritorio?"
+msgid "Quit the game?"
+msgstr "¿Salir del juego?"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Quit to the desktop? Unsaved progress is lost."
-msgstr "¿Salir al escritorio? Se pierde lo no guardado."
+msgid "Quit the game? Unsaved progress is lost."
+msgstr "¿Salir del juego? Se pierde lo no guardado."
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
@@ -3968,3 +3968,17 @@ msgstr "El port y tu juego instalado, en una sola carpeta para una PlayStation 5
 #~ msgstr "Gráficos de PC"
 #~ msgid "Shows a generated frame between each two the game draws: twice the frame rate shown."
 #~ msgstr "Muestra un fotograma generado entre cada dos que dibuja el juego: el doble de fotogramas en pantalla."
+#~ msgid "It has a script package of its own (SQEX03GAME.XXX). The port adds its menu pages and entries to it (the Settings pages, Quit to Desktop) and what works through them, but leaves out any that need a part the mod has changed itself; dod3.log says which."
+#~ msgstr "Tiene su propio paquete de scripts (SQEX03GAME.XXX). El port le añade sus páginas y entradas de menú (las páginas de ajustes, Salir al escritorio) y lo que funciona a través de ellas, salvo las que necesiten una parte que el propio mod haya cambiado; dod3.log dice cuáles."
+#~ msgctxt "in-game"
+#~ msgid "Quit to Desktop"
+#~ msgstr "Salir al escritorio"
+#~ msgctxt "in-game"
+#~ msgid "Close the game and return to the desktop."
+#~ msgstr "Cierra el juego y vuelve al escritorio."
+#~ msgctxt "in-game"
+#~ msgid "Quit the game and return to the desktop?"
+#~ msgstr "¿Salir del juego y volver al escritorio?"
+#~ msgctxt "in-game"
+#~ msgid "Quit to the desktop? Unsaved progress is lost."
+#~ msgstr "¿Salir al escritorio? Se pierde lo no guardado."

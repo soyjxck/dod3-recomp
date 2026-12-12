@@ -93,7 +93,7 @@ toolchain file sets it) and in the sources by `PS3RECOMP_HOST_CONSOLE`:
   small files the game writes there, in the data folder.
 
 - **The end.** The process ends by asking the console to close the title
-  (`ps3_console_exit`), from Quit to Desktop on the title menu or the
+  (`ps3_console_exit`), from Quit Game on the title menu or the
   Select menu as from anywhere else.
 
 ## Settings
@@ -646,7 +646,7 @@ frame rate uncapped, an empty save folder, started from an empty folder):
   given; the frame clock used 108 KiB of its 16 MiB, the game's first thread
   104 KiB. Nothing came near the cap.
 - The Settings menu's pages open and write `dod3.ini` in the title's folder;
-  its Quit Game page (Quit to Desktop on the title and Select menus now)
+  its quit page (the title and Select menus' Quit Game entries now)
   ended the process through the console's exit.
 - Everything written was under the title's folder (17 MB after a new game:
   the translated shaders, the script package, the save).

@@ -799,7 +799,7 @@ the layout places seven, rows past them are drawn with its last row's
 sprites -- the Visual Settings page, the title's page chain for skip intro,
 the camera for the field of view, the aspect ratio and the free camera, the
 camera stick, the HUD's full-screen layers for a wider view, the title
-menu's and the Select menu's Quit to Desktop entries, the Select menu's
+menu's and the Select menu's Quit Game entries, the Select menu's
 Photo Mode (bridge 33: shown when the photo mode can start, and chosen, it
 closes the menu as Back does and the photo mode starts with the next frame
 of play), Change Outfits/Music

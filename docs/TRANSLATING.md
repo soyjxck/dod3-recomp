@@ -110,7 +110,7 @@ the same way.
 ## Translating the port's in-game menus
 
 The port adds pages and rows to the game's own menus: Graphics and System
-Settings, the rows after the game's own on Visual Settings, Quit to Desktop
+Settings, the rows after the game's own on Visual Settings, Quit Game
 and its question, Photo Mode on the Select menu, a few words in the game's
 notices. The game draws them,
 in its own font, among its own text, so they follow the language of the
@@ -156,7 +156,7 @@ those.
 folder beside `dod3.exe` (as for the launcher), install the mod with its
 font, and write `DOD3_MENU_LANGUAGE = uk` (your code) in `dod3.ini`. Open
 Settings on the title menu: Graphics, System Settings and Visual Settings
-show your text; the Select menu in play has Photo Mode and Quit to Desktop. dod3.log says
+show your text; the Select menu in play has Photo Mode and Quit Game. dod3.log says
 which language the pages use and why (`[menu] the Settings pages in ...`);
 with `DOD3_UI_LANGUAGE_LOG=1` it also lists each `in-game` string your file
 has no line for. To ship it with the mod instead, put the same file in the

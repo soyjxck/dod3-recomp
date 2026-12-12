@@ -17,8 +17,8 @@
  *   Sqex03DataMessage.GetString(i)   i in [MAGIC, MAGIC + 1000): text from here
  *     MAGIC+0 / +1         Graphics: the root entry's label / description
  *     MAGIC+2 / +3         System Settings: the same
- *     MAGIC+20 / +29       the title menu's Quit to Desktop entry / its description
- *     MAGIC+21 / +22       the Select menu's Quit to Desktop entry / description
+ *     MAGIC+20 / +29       the title menu's Quit Game entry / its description
+ *     MAGIC+21 / +22       the Select menu's Quit Game entry / description
  *     MAGIC+23 / +24       their questions, in the title's Yes/No window
  *     MAGIC+25 / +26       the Select menu's Photo Mode entry / description
  *     MAGIC+100+k          the label of the row shown k-th (of the open page)
@@ -913,7 +913,7 @@ void init_rows()
     if (s_old) {
         /* Quit Game's row, not a setting: Yes, confirmed, ends the game (apply) */
         specs.push_back({ kQuitKey,
-                          TRC_NOOP("in-game", "Quit to Desktop"),
+                          TRC_NOOP("in-game", "Quit Game"),
                           TRC_NOOP("in-game", "Unsaved progress is lost. Choose Yes, then confirm."),
                           { { NULL, TRC_NOOP("in-game", "No") }, { "1", TRC_NOOP("in-game", "Yes") } },
                           0,
@@ -983,15 +983,15 @@ bool menu_text(int i, std::string& out)
         TRC_NOOP("in-game", "Adjust the engine's shadows, motion blur and post-processing."),
         TRC_NOOP("in-game", "Picture Settings"),
         TRC_NOOP("in-game", "Adjust the post-processing quality and HDR."),
-        TRC_NOOP("in-game", "Quit to Desktop"),
-        TRC_NOOP("in-game", "Close the game and return to the desktop."),
+        TRC_NOOP("in-game", "Quit Game"),
+        TRC_NOOP("in-game", "Close the game."),
     };
     static const char* const kQuit[] = {   /* the title menu's and the Select menu's entries, and their questions */
-        TRC_NOOP("in-game", "Quit to Desktop"),
-        TRC_NOOP("in-game", "Quit to Desktop"),
-        TRC_NOOP("in-game", "Close the game and return to the desktop."),
-        TRC_NOOP("in-game", "Quit the game and return to the desktop?"),
-        TRC_NOOP("in-game", "Quit to the desktop? Unsaved progress is lost."),
+        TRC_NOOP("in-game", "Quit Game"),
+        TRC_NOOP("in-game", "Quit Game"),
+        TRC_NOOP("in-game", "Close the game."),
+        TRC_NOOP("in-game", "Quit the game?"),
+        TRC_NOOP("in-game", "Quit the game? Unsaved progress is lost."),
     };
     static const char* const kPhoto[] = {   /* the Select menu's Photo Mode entry */
         TRC_NOOP("in-game", "Photo Mode"),

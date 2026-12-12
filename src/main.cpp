@@ -1002,7 +1002,7 @@ static void pgo_writer_start(void) {}
 static void pgo_write(void) {}
 #endif
 
-/* Quit to Desktop on the title and Select menus (src/ui/settings_menu.cpp): the exit the
+/* Quit Game on the title and Select menus (src/ui/settings_menu.cpp): the exit the
  * window's close button takes, from the frame loop, once no save is being
  * written. */
 extern "C" int ps3_savedata_busy(void);   /* libs/system/cellSaveData.c */
