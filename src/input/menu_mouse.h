@@ -31,8 +31,12 @@ int dod3_menu_mouse_sound_now();
  * left one, 1 the right one -- at x, y: a click on it steps the value */
 void dod3_menu_mouse_arrow(int side, float x, float y);
 /* 38: the pause screen shows something (the pause menu, a tutorial, an item's
- * window): a menu, with or without the game's cursor, so not play */
-void dod3_menu_mouse_open();
+ * window): a menu, with or without the game's cursor, so not play; `kind`,
+ * what (1 the pause menu, 5 the rhythm game's) */
+void dod3_menu_mouse_open(int kind);
+/* 46: a page of the pause menu is drawn this frame -- 0 the first, 3 Zero's
+ * combos, 12 the items -- slid by x, y from its place (0, 0: at rest) */
+void dod3_menu_mouse_page(int page, float x, float y);
 /* 17, phase 1: the HUD begins a frame. The cursor drawn last in the frame
  * before is the menu's: a window over a menu (a question) draws after it. */
 void dod3_menu_mouse_hud_begin();

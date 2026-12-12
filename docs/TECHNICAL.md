@@ -1033,7 +1033,14 @@ or the pointer's (free, the system's arrow) follows the script: the camera's
 stick handed over lately is play (`dod3_camera_frame_time`), a cursor drawn
 lately a menu, and so is the pause screen showing anything (bridge 38: the
 pause menu, a tutorial, an item's window), behind which the script goes on
-handing the stick over.
+handing the stick over. The pause menu draws no cursor of the game's: its
+three pages (the first, Zero's combos, the items; the game makes no others)
+each say as they are drawn which they are and how far they have slid
+(bridge 46, `m_vPauseOffset`), and a click on the one at rest does what is
+under the pointer there -- the D-pad's Up or Down to the next page, Left or
+Right for a step of the item list or the weapons, Cross on the item in the
+middle -- and nothing elsewhere; the wheel goes through the list. Pointing
+alone chooses nothing there, as the item list slides under the pointer.
 
 ## The 1.01 update
 

@@ -766,10 +766,15 @@ and a click beside the entries does nothing. The Graphics and System pages
 are lists as on a PC: any row on screen is chosen by pointing at it, the
 wheel scrolls the page a row a notch and the row under the pointer is then
 the chosen one, and a click on the arrow either side of the chosen row's
-value changes it. On a screen
+value changes it. In the pause menu (Esc in a mission) click Zero or Items
+to open that page and the arrow at the top or bottom to come back; on the
+Items page click the item either side to bring it to the middle and the one
+in the middle to use it, or turn the wheel to go through them; on Zero's
+Combo List the arrows either side of the weapon's name, or the wheel, change
+the weapon. A right click closes the pause menu, as Back does. On a screen
 without the game's cursor (a result screen, the title's Press Start, the
-pause menu's pages, the story chart) a left click is Cross, a right click
-Circle and the wheel up and down. The pointer shows in a menu once the
+story chart) a left click is Cross, a right click Circle and the wheel up
+and down. The pointer shows in a menu once the
 mouse moves and hides again at the first key or pad button; in play it is
 hidden and the mouse is the camera's. While a menu is on screen its
 prompts show Enter and Esc for Cross and Circle (the controller settings

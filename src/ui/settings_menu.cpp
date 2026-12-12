@@ -190,6 +190,7 @@ enum Cmd {
     CMD_MENU_SURVEY_AT,
     CMD_SOUND_MUTED,
     CMD_SOUND_NOW,
+    CMD_PAUSE_PAGE,
 };
 
 /* The script passes floats as their bits in an int. */
@@ -1296,7 +1297,7 @@ int bridge(int cmd, int a, int b)
         dod3_menu_mouse_menu(a, b);
         return 0;
     case CMD_MENU_OPEN: /* the pause screen's kind, a byte (in the top of the int): 0 none */
-        if (a) dod3_menu_mouse_open();
+        if (a) dod3_menu_mouse_open((int)((uint32_t)a >> 24));
         return 0;
     case CMD_MENU_WANTED: return dod3_menu_mouse_wanted();
     case CMD_MENU_SURVEY: /* menu a with b entries: the entry whose place is asked this frame, -1 none */
@@ -1440,6 +1441,8 @@ void hook_bridge(ppu_context* ctx)
         v = dod3_menu_mouse_want(args[1], args[2], args[3]);
     else if (args[0] == CMD_MENU_ARROW)                /* a value arrow: its side, x, y (float bits) */
         dod3_menu_mouse_arrow(args[1], as_float(args[2]), as_float(args[3]));
+    else if (args[0] == CMD_PAUSE_PAGE)                /* a pause menu's page drawn: which, slid by x, y */
+        dod3_menu_mouse_page(args[1], as_float(args[2]), as_float(args[3]));
     else
         v = bridge(args[0], args[1], args[2]);
     if (result) vm_write32(result, (uint32_t)v);

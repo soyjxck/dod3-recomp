@@ -44,7 +44,15 @@
  * is the D-pad's left or right, a step of the value. A right click is
  * Circle (back), and the wheel presses up and down (lists, pages). Where no
  * menu draws the cursor -- a result screen, the Press Start of the title,
- * the pause menu's pages, a cutscene -- a left click is Cross. In play (the
+ * a cutscene -- a left click is Cross. The pause menu's pages
+ * (bridge 46 says which is at rest) take clicks on what they show: the
+ * first page's two ways (Zero's combos above, the items below), the arrows
+ * back to it, the weapons' arrows on the combos' page, and on the items'
+ * page the item either side (a step of the list, which slides) and the one
+ * in the middle (used); a click elsewhere on them does nothing. There the
+ * wheel goes through the list (items, weapons), and on the first page from
+ * page to page. Pointing alone chooses nothing on them: the item list
+ * slides under the pointer, so an item pointed at would keep it going. In play (the
  * script hands the camera's stick over: src/input/camera.cpp) the mouse is
  * the camera's again, captured and hidden, and its buttons the bindings';
  * but the pause screen says each frame what it shows (bridge 38), and while
@@ -127,6 +135,38 @@ Cursor s_frame_cur;           /* the last drawn so far in this frame */
 bool s_frame_has;             /* this frame has drawn one */
 uint64_t s_hud_begin_at;      /* the HUD's last begin (a frame of the HUD: dod3_menu_mouse_hud_begin) */
 std::atomic<uint64_t> s_open_at{ 0 };   /* the pause screen last showed something */
+std::atomic<int> s_open_kind{ 0 };       /* what (bridge 38): 1 the pause menu, 5 the rhythm game's */
+/* The pause menu's pages, as drawn (bridge 46): when, and how far slid */
+struct PausePage {
+    uint64_t t = 0;
+    float x = 0, y = 0;
+};
+enum { kPageFirst = 0, kPageCombos = 3, kPageItems = 12 };
+PausePage s_page[3];   /* the first, the combos, the items */
+int page_slot(int page) { return page == kPageFirst ? 0 : page == kPageCombos ? 1 : page == kPageItems ? 2 : -1; }
+const int kPageOf[3] = { kPageFirst, kPageCombos, kPageItems };
+/* What a click on a page does, where (the HUD's 1280x720, the page at rest) */
+struct PauseSpot {
+    int page;
+    float x0, y0, x1, y1;
+    uint16_t bit;
+    const char* what;
+};
+const PauseSpot kPauseSpots[] = {
+    { kPageFirst, 495, 95, 785, 320, kUp, "Zero's combos" },
+    { kPageFirst, 495, 395, 785, 625, kDown, "the items" },
+    { kPageCombos, 595, 555, 685, 625, kDown, "back to the first page" },
+    { kPageCombos, 388, 226, 440, 274, kLeft, "the weapon before" },
+    { kPageCombos, 840, 226, 892, 274, kRight, "the next weapon" },
+    { kPageItems, 595, 95, 685, 160, kUp, "back to the first page" },
+    { kPageItems, 580, 170, 700, 310, kCross, "the item in the middle: used" },
+    { kPageItems, 435, 180, 535, 300, kLeft, "the item before" },
+    { kPageItems, 742, 180, 842, 300, kRight, "the next item" },
+    { kPageItems, 450, 328, 500, 372, kLeft, "the item before (its arrow)" },
+    { kPageItems, 778, 328, 828, 372, kRight, "the next item (its arrow)" },
+};
+int s_side_queue;          /* the wheel's notches on a page's list, not pressed yet: + the one before */
+uint64_t s_side_next;      /* not before then (the list slides after each) */
 int s_next_id, s_next_axis;   /* bridge 35's, for the next cursor */
 std::atomic<bool> s_in_menu{ false };
 std::atomic<bool> s_menu_glyphs{ false };   /* in a menu whose prompts may be the menu keys */
@@ -739,7 +779,21 @@ void dod3_menu_mouse_arrow(int side, float x, float y)
     s_frame_cur.ay[side] = y;
 }
 
-void dod3_menu_mouse_open() { s_open_at.store(dod3_now_us(), std::memory_order_relaxed); }
+void dod3_menu_mouse_open(int kind)
+{
+    s_open_kind.store(kind, std::memory_order_relaxed);
+    s_open_at.store(dod3_now_us(), std::memory_order_relaxed);
+}
+
+void dod3_menu_mouse_page(int page, float x, float y)
+{
+    const int k = page_slot(page);
+    if (k < 0) return;
+    std::lock_guard<std::mutex> lk(s_mu);
+    s_page[k].t = dod3_now_us();
+    s_page[k].x = x;
+    s_page[k].y = y;
+}
 
 void dod3_menu_mouse_hud_begin()
 {
@@ -783,6 +837,17 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys)
     const uint64_t cam = dod3_camera_frame_time(), open_at = s_open_at.load(std::memory_order_relaxed);
     const bool open = open_at && now - open_at < kMenuRecent;   /* the pause screen shows something */
     const bool play = cam && now - cam < kPlayRecent && !menu && !open;
+    /* the pause menu (or the rhythm game's) with no cursor of the game's: the page at rest, -1 none (sliding) */
+    const int kind = s_open_kind.load(std::memory_order_relaxed);
+    const bool pages = open && !menu && (kind == 1 || kind == 5);
+    int page = -1;
+    if (pages) {
+        std::lock_guard<std::mutex> lk(s_mu);
+        for (int k = 0; k < 3; k++) {
+            const PausePage& p = s_page[k];
+            if (p.t && now - p.t < kMenuRecent && fabsf(p.x) < 1.0f && fabsf(p.y) < 1.0f) page = kPageOf[k];
+        }
+    }
     s_in_menu.store(menu, std::memory_order_relaxed);
     s_menu_glyphs.store(menu && !c.play_glyphs, std::memory_order_relaxed);
     s_mode_was = s_mode;
@@ -888,7 +953,11 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys)
         out.used = true;
         s_pointing.store(true, std::memory_order_relaxed);
         end_run("the wheel");
-        if (direct && (c.flags & kFlagRows)) {   /* the port's pages: the wheel scrolls the page (bridge 39) */
+        if (page == kPageItems || page == kPageCombos) {   /* the pause menu's list: the items, the weapons */
+            s_side_queue += wheel;
+            if (s_side_queue > 4) s_side_queue = 4;
+            if (s_side_queue < -4) s_side_queue = -4;
+        } else if (direct && (c.flags & kFlagRows)) {   /* the port's pages: the wheel scrolls the page (bridge 39) */
             std::lock_guard<std::mutex> lk(s_mu);
             s_rows_menu = c.id;
             s_rows_wheel += wheel;
@@ -927,6 +996,22 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys)
         } else if (s_log) {
             fprintf(stderr, "[menu mouse] a click outside the menu's entries: nothing\n");
         }
+    } else if ((pressed & 1u) && pages) {   /* the pause menu's pages: what is clicked on, else nothing */
+        const PauseSpot* hit = nullptr;
+        for (const PauseSpot& p : kPauseSpots)
+            if (p.page == page && s_px >= p.x0 && s_px <= p.x1 && s_py >= p.y0 && s_py <= p.y1) {
+                hit = &p;
+                break;
+            }
+        if (hit && hit->bit == kCross) {
+            s_cross_held = true;
+        } else if (hit) {
+            pulse(hit->bit, false, now);
+        }
+        const char* what = hit ? hit->what : page < 0 ? "nothing (the pages slide)" : "nothing";
+        if (s_log)
+            fprintf(stderr, "[menu mouse] a click on the pause menu's page %d at %.0f,%.0f: %s\n", page, (double)s_px,
+                    (double)s_py, what);
     } else if (pressed & 1u) {
         float r[4];
         bar(c, r);
@@ -951,8 +1036,14 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys)
     if (!(buttons & 2u)) s_circle_held = false;
 
     uint16_t bits = (s_cross_held ? kCross : 0) | (s_circle_held ? kCircle : 0);
+    if (!(page == kPageItems || page == kPageCombos)) s_side_queue = 0;
     if (s_pulse.phase == kIdle) {
-        if (s_wheel_queue) {
+        if (s_side_queue && now >= s_side_next) {   /* a step of the page's list, once it has stopped sliding */
+            const uint16_t d = s_side_queue > 0 ? kLeft : kRight;
+            s_side_queue += s_side_queue > 0 ? -1 : 1;
+            s_side_next = now + 250000;
+            pulse(d, false, now);
+        } else if (s_wheel_queue) {
             const uint16_t d = s_wheel_queue > 0 ? kUp : kDown;
             s_wheel_queue += s_wheel_queue > 0 ? -1 : 1;
             pulse(d, false, now);

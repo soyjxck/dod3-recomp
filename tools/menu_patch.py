@@ -145,7 +145,7 @@ CMD_BEGIN, CMD_CHANGE, CMD_ISDEF, CMD_RESET, CMD_APPLY, CMD_CHANGED, CMD_SKIPINT
     CMD_SCROLL, CMD_SHOWN, CMD_V_ROWS, CMD_V_BEGIN, CMD_V_RESET, CMD_V_APPLY, CMD_V_CHANGED, CMD_V_CHANGE, \
     CMD_V_ISDEF, CMD_PHOTOMODE, CMD_SPEAKER, CMD_MENU_ID, CMD_MENU_CURSOR, CMD_MENU_ARROW, CMD_MENU_OPEN, \
     CMD_MENU_WANT, CMD_MENU_WANTED, CMD_MENU_SURVEY, CMD_MENU_SURVEY_K, CMD_MENU_SURVEY_AT, \
-    CMD_SOUND_MUTED, CMD_SOUND_NOW = range(46)
+    CMD_SOUND_MUTED, CMD_SOUND_NOW, CMD_PAUSE_PAGE = range(47)
 
 # The functions that go into a mod's package (one that replaces the game's)
 # together: a key, what it is for the log, whether it goes in whole or not at
@@ -655,9 +655,9 @@ MOUSE_MENUS = (
 # variable (each move there only the D-pad's AddValueLimit or LoopValue and the cursor's
 # sound: nothing else depends on it) and, where the cursor is placed by more than the
 # layout's entry for the index (the port's own rows past the layout's), the spacing of the
-# entries; + 1 << 12: the port's Graphics and System pages, which scroll (only rows that
-# keep the page where it is are pointed at). The rest -- lists that scroll by logic of
-# their own, a selection kept by a manager -- get the D-pad's steps.
+# entries; + 1 << 12: the port's Graphics and System pages, which scroll (any row on
+# screen is pointed at, and the wheel scrolls the page). The rest -- lists that scroll by
+# logic of their own, a selection kept by a manager -- get the D-pad's steps.
 MOUSE_DIRECT = {
     ('Sqex03GameHUDCommonSelect', 'DrawYesNo'): ('Update', 0),
     ('Sqex03GameHUDTitleMenu', 'DrawSelectMenu'): ('CheckInput', 0),
@@ -689,7 +689,15 @@ MOUSE_ARROWS = (
     ('Sqex03GameHUDOptionSound', 'DrawGauge'),
     ('Sqex03GameHUDDLCVoice', 'DrawArrow'),
 )
-for _c, _f, *_a in MOUSE_MENUS + MOUSE_ARROWS:
+# The pause menu's pages, with their numbers there (m_xChild): each says, as it is drawn,
+# which it is and how far it has slid (m_vPauseOffset), so that the mouse clicks on what
+# the one at rest shows. The game makes no others (Sqex03GameHUDPauseMenu.Initialize).
+MOUSE_PAGES = (
+    ('Sqex03GameHUDPauseMenu_Root', 'Draw', 0),
+    ('Sqex03GameHUDPauseMenu_Combo', 'Draw', 3),
+    ('Sqex03GameHUDPauseMenu_Item', 'Draw', 12),
+)
+for _c, _f, *_a in MOUSE_MENUS + MOUSE_ARROWS + MOUSE_PAGES:
     if _c not in GROUP_OF and '%s.%s' % (_c, _f) not in GROUP_OF:
         GROUP_OF['%s.%s' % (_c, _f)] = 'mouse'
 
@@ -755,6 +763,22 @@ def menu_cursor(pk, new, bridge):
     b.mem = st[0].mem
     st.insert(0, b)
     new[f] = st
+    # the pause menu's pages: which is drawn, slid how far (0, 0 at rest)
+    for cls, fn, page in MOUSE_PAGES:
+        f = pk.func(cls, fn); st = stmts(f)
+        off = {}
+        for x in st:
+            for axis in ('X', 'Y'):
+                if axis not in off:
+                    try:
+                        off[axis] = clone(findnode(x, 'self.m_vPauseOffset.' + axis, pk))
+                    except KeyError:
+                        pass
+        assert len(off) == 2, (cls, fn)
+        b = bridge(CMD_PAUSE_PAGE, pk.int_(page), off['X'], off['Y'])
+        b.mem = st[0].mem
+        st.insert(0, b)
+        new[f] = st
     # the value arrows: the left one is the gauge menu's sprite 0, the right one 1,
     # each placed in xParam just before it is drawn (the selected row's alone)
     for cls, fn in MOUSE_ARROWS:
