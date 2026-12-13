@@ -482,7 +482,7 @@ keeps what it made:
 | Backend | HLSL becomes | Kept on disk | Built ahead |
 |---|---|---|---|
 | Direct3D 12 | DXBC (`D3DCompile`) | `cache/dxbc`, by the HLSL's hash | the states listed in `cache/dxbc/pipelines.bin`, at start-up |
-| Vulkan | SPIR-V (glslang: `rsx_shader_spirv.cpp`) | `cache/spirv`, by the HLSL and the translator's source; the driver's own cache besides (`cache/spirv/vk_pipeline_cache.bin`) | the pipelines listed in `cache/spirv/pipelines.list`, while the title boots (Linux, consoles, and Windows with `RSX_BACKEND=vulkan`); on a console also a guest list in its content (`RSX_GUEST_PREWARM`) |
+| Vulkan | SPIR-V (glslang: `rsx_shader_spirv.cpp`; on Android then SPIRV-Tools' performance passes, `RSX_SPV_OPT=0` off, `=2` a subset) | `cache/spirv`, by the HLSL and the translator's source; the driver's own cache besides (`cache/spirv/vk_pipeline_cache.bin`) | the pipelines listed in `cache/spirv/pipelines.list`, while the title boots (Linux, consoles, and Windows with `RSX_BACKEND=vulkan`); on a console also a guest list in its content (`RSX_GUEST_PREWARM`) |
 | Metal | MSL, through SPIR-V (glslang, SPIRV-Cross: `rsx_shader_msl.cpp`) | `cache/msl` | the pipelines listed in `cache/pipelines.list`, while the title boots |
 
 ```mermaid
@@ -728,7 +728,10 @@ upscaler.
   on the last's. The engine has an accumulation of its own (`taa`); FSR, XeSS
   and DLSS are the vendors' libraries, loaded from beside the executable
   when they are there (`rsx_upscalers.h`; DLSS only in a build configured
-  with NVIDIA's SDK). With HDR on they are given the HDR picture.
+  with NVIDIA's SDK). With HDR on they are given the HDR picture. On
+  Android's Vulkan backend the choices are FSR 1.0 and SGSR2, Qualcomm's
+  temporal one ([SGSR2.md](SGSR2.md)); dynamic resolution is the port's own
+  controller and is not combined with either.
 - **Frame generation** (`RSX_FRAMEGEN=fsr`, D3D12): the window's swap chain
   is the FidelityFX library's, which shows a frame of its own making between
   each two the engine presents. It is given the frame's depth, motion and

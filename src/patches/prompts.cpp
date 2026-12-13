@@ -95,6 +95,9 @@
 
 extern "C" int cellPad_host_kind(uint32_t port);   /* ps3recomp/libs/input/cellPad.h, and its values: */
 enum { PAD_NONE, PAD_XBOX, PAD_PS3, PAD_PS4, PAD_PS5, PAD_SWITCH, PAD_OTHER };
+#ifdef __ANDROID__
+extern "C" int tp_controls_shown(void);   /* os/android/touchpad/touchpad.c: the on-screen pad */
+#endif
 extern "C" void ppu_register_function(uint64_t addr, void (*fn)(ppu_context*));
 
 /* USqex03DataMessage's GetString and GetMessageData, slots 0x128 and 0x130
@@ -837,7 +840,16 @@ int wanted_set()
     if (const char* e = getenv("DOD3_PROMPTS"))
         for (int i = 0; i < kSets; i++)
             if (!strcmp(e, kSet[i].value)) return i == kKeyboard && dod3_kbm_menu_keys() ? kKeyboardMenu : i;
-    switch (cellPad_host_kind(0)) {
+    const int kind = cellPad_host_kind(0);
+#ifdef __ANDROID__
+    /* The on-screen pad is a DualShock 3 to the player: its buttons are the
+     * PlayStation ones, so the game keeps its own art. Its input reaches the
+     * game through the host's keyboard fallback, which leaves the kind NONE
+     * whenever the pad was touched last. A real pad still names itself while
+     * it is the one in use. */
+    if (kind == PAD_NONE && tp_controls_shown()) return kOriginal;
+#endif
+    switch (kind) {
     case PAD_PS3: return kOriginal;
     case PAD_PS4: return kPs4;
     case PAD_PS5: return kPs5;

@@ -911,6 +911,102 @@ msgid "Uninstalling the app deletes the installed game, unless you choose to kee
 msgstr "Удаление приложения удаляет установленную игру, если только вы не решите сохранить данные приложения, когда Android спросит."
 
 #: src/os/android/touchpad/touchpad.c
+msgid "PORT MENU"
+msgstr "МЕНЮ ПОРТА"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RESUME"
+msgstr "ПРОДОЛЖИТЬ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "CONTROLS: ON"
+msgstr "УПРАВЛЕНИЕ: ВКЛ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "CONTROLS: OFF"
+msgstr "УПРАВЛЕНИЕ: ВЫКЛ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "EDIT LAYOUT"
+msgstr "РАСКЛАДКА"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "SCALE"
+msgstr "МАСШТАБ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "OPACITY"
+msgstr "ПРОЗРАЧНОСТЬ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "UPSCALE"
+msgstr "АПСКЕЙЛ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "SHARPNESS"
+msgstr "РЕЗКОСТЬ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RIGHT STICK: ON"
+msgstr "ПРАВЫЙ СТИК: ВКЛ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RIGHT STICK: OFF"
+msgstr "ПРАВЫЙ СТИК: ВЫКЛ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "VSYNC: ON"
+msgstr "V-SYNC: ВКЛ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "VSYNC: OFF"
+msgstr "V-SYNC: ВЫКЛ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "DYN RES: ON"
+msgstr "ДИН. РАЗР.: ВКЛ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "DYN RES: OFF"
+msgstr "ДИН. РАЗР.: ВЫКЛ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "CONFIRM EXIT"
+msgstr "ТОЧНО ВЫЙТИ?"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "EXIT TO MENU"
+msgstr "ВЫЙТИ В МЕНЮ"
+
+#: src/os/android/touchpad/touchpad.c src/os/android/touchpad/touchpad_bridge.cpp
+msgid "HIDE/SHOW"
+msgstr "ВИДИМОСТЬ"
+
+#: src/os/android/touchpad/touchpad.c src/os/android/touchpad/touchpad_bridge.cpp
+msgid "HIDE"
+msgstr "СКРЫТЬ"
+
+#: src/os/android/touchpad/touchpad.c src/os/android/touchpad/touchpad_bridge.cpp
+msgid "SHOW"
+msgstr "ПОКАЗАТЬ"
+
+#: src/os/android/touchpad/touchpad.c src/os/android/touchpad/touchpad_bridge.cpp
+msgid "SIZE -"
+msgstr "РАЗМЕР -"
+
+#: src/os/android/touchpad/touchpad.c src/os/android/touchpad/touchpad_bridge.cpp
+msgid "SIZE +"
+msgstr "РАЗМЕР +"
+
+#: src/os/android/touchpad/touchpad.c src/os/android/touchpad/touchpad_bridge.cpp
+msgid "RESET"
+msgstr "СБРОС"
+
+#: src/os/android/touchpad/touchpad.c src/os/android/touchpad/touchpad_bridge.cpp
+msgid "DONE"
+msgstr "ГОТОВО"
+
+#: src/os/android/touchpad/touchpad.c
 msgid "TOUCH CONTROLS"
 msgstr "СЕНСОРНОЕ УПРАВЛЕНИЕ"
 
@@ -955,8 +1051,88 @@ msgid "Transparency of the virtual gamepad."
 msgstr "Прозрачность экранного геймпада."
 
 #: src/os/android/touchpad/touchpad.c
+msgid "Edit Layout"
+msgstr "Изменить раскладку"
+
+#: src/os/android/touchpad/touchpad.c
 msgid "Reset Touch Layout"
 msgstr "Сбросить раскладку"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RES: 640X360"
+msgstr "РАЗР.: 640X360"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RES: 800X450"
+msgstr "РАЗР.: 800X450"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RES: 960X540"
+msgstr "РАЗР.: 960X540"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RES: 1280X720"
+msgstr "РАЗР.: 1280X720"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RES: 1920X1080"
+msgstr "РАЗР.: 1920X1080"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RES: 2560X1440"
+msgstr "РАЗР.: 2560X1440"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RES: 3840X2160"
+msgstr "РАЗР.: 3840X2160"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RES: 5120X2880"
+msgstr "РАЗР.: 5120X2880"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "FPS: 30"
+msgstr "FPS: 30"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "FPS: 60"
+msgstr "FPS: 60"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "FPS: AUTO"
+msgstr "FPS: АВТО"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "FPS: MAX"
+msgstr "FPS: МАКС"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "UPSCALE: OFF"
+msgstr "АПСКЕЙЛ: ВЫКЛ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "UPSCALE: FSR1"
+msgstr "АПСКЕЙЛ: FSR1"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "UPSCALE: SGSR2"
+msgstr "АПСКЕЙЛ: SGSR2"
+
+#: src/os/android/touchpad/touchpad_bridge.cpp
+msgid "On-Screen Layout"
+msgstr "Раскладка экранного геймпада"
+
+#: src/os/android/touchpad/touchpad_bridge.cpp
+msgid "Drag a control to move it. Tap one to select it."
+msgstr "Перетащите элемент, чтобы переместить его. Коснитесь, чтобы выбрать."
+
+#: src/os/android/touchpad/touchpad_bridge.cpp
+msgid "Selected"
+msgstr "Выбрано"
+
+#: src/os/android/touchpad/touchpad_bridge.cpp
+msgid "No control selected"
+msgstr "Элемент не выбран"
 
 #: src/os/console/setup_console.cpp
 msgid "USB drive {1}"
@@ -1458,7 +1634,7 @@ msgstr "Искать в другой папке..."
 msgid "Pick Files..."
 msgstr "Выбрать файлы..."
 
-#: src/ui/device_setup.cpp src/ui/wizard.cpp
+#: src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
 msgid "Back"
 msgstr "Назад"
 
@@ -1849,7 +2025,7 @@ msgstr "Язык самого лаунчера и установщика. Авт
 msgid "Auto"
 msgstr "Авто"
 
-#: src/ui/launcher.cpp
+#: src/ui/launcher.cpp src/ui/settings_menu.cpp
 msgid "Upscaling"
 msgstr "Масштабирование"
 
@@ -2189,12 +2365,24 @@ msgid "None installed"
 msgstr "Не установлены"
 
 #: src/ui/launcher.cpp
+msgid "The system's driver at the next start"
+msgstr "Системный драйвер при следующем запуске"
+
+#: src/ui/launcher.cpp
+msgid "{1} at the next start"
+msgstr "{1} при следующем запуске"
+
+#: src/ui/launcher.cpp
 msgid "{1} fps"
 msgstr "{1} FPS"
 
 #: src/ui/launcher.cpp src/ui/wizard.cpp
 msgid "Mods"
 msgstr "Моды"
+
+#: src/ui/launcher.cpp
+msgid "GPU Drivers"
+msgstr "Драйверы GPU"
 
 #: src/ui/launcher.cpp
 msgid "Settings"
@@ -2466,6 +2654,102 @@ msgid "Reset"
 msgstr "Сбросить"
 
 #: src/ui/launcher.cpp
+msgid "System driver"
+msgstr "Системный драйвер"
+
+#: src/ui/launcher.cpp
+msgid "In use"
+msgstr "Используется"
+
+#: src/ui/launcher.cpp
+msgid "Android's own Vulkan driver. Every phone has one."
+msgstr "Собственный драйвер Vulkan от Android. Он есть у каждого телефона."
+
+#: src/ui/launcher.cpp
+msgid "Use"
+msgstr "Использовать"
+
+#: src/ui/launcher.cpp
+msgid "Unusable"
+msgstr "Непригоден"
+
+#: src/ui/launcher.cpp
+msgid "Remove?"
+msgstr "Удалить?"
+
+#: src/ui/launcher.cpp
+msgid "{1} removed"
+msgstr "{1} удалён"
+
+#: src/ui/launcher.cpp
+msgid "Keep"
+msgstr "Оставить"
+
+#: src/ui/launcher.cpp
+msgid "Working..."
+msgstr "Выполняется..."
+
+#: src/ui/launcher.cpp
+msgid "Retry"
+msgstr "Повторить"
+
+#: src/ui/launcher.cpp
+msgid "Dismiss"
+msgstr "Закрыть"
+
+#: src/ui/launcher.cpp
+msgid "Install from File..."
+msgstr "Установить из файла..."
+
+#: src/ui/launcher.cpp
+msgid "A GPU driver's .zip package"
+msgstr "ZIP-пакет драйвера GPU"
+
+#: src/ui/launcher.cpp
+msgid "Driver packages (.zip)"
+msgstr "Пакеты драйверов (.zip)"
+
+#: src/ui/launcher.cpp
+msgid "Browse Drivers..."
+msgstr "Обзор драйверов..."
+
+#: src/ui/launcher.cpp
+msgid "A package is used at the next start. Keep the system driver if the custom one does not run."
+msgstr "Пакет применяется при следующем запуске. Если свой драйвер не работает, верните системный."
+
+#: src/ui/launcher.cpp
+msgid "Adreno Turbo Mode"
+msgstr "Режим Adreno Turbo"
+
+#: src/ui/launcher.cpp
+msgid "Holds the GPU at its highest clocks while the game runs. Used at the next start."
+msgstr "Держит GPU на максимальных частотах во время игры. Применяется при следующем запуске."
+
+#: src/ui/launcher.cpp
+msgid "Adreno Turbo Mode on at the next start"
+msgstr "Режим Adreno Turbo включён со следующего запуска"
+
+#: src/ui/launcher.cpp
+msgid "Adreno Turbo Mode off"
+msgstr "Режим Adreno Turbo выключен"
+
+#: src/ui/launcher.cpp
+msgid "No custom drivers yet."
+msgstr "Своих драйверов пока нет."
+
+#: src/ui/launcher.cpp
+msgid "Repositories"
+msgstr "Репозитории"
+
+#: src/ui/launcher.cpp
+msgid "Show Packages"
+msgstr "Показать пакеты"
+
+#: src/ui/launcher.cpp
+msgid "No .zip packages in the latest releases."
+msgstr "В последних выпусках нет .zip-пакетов."
+
+#: src/ui/launcher.cpp
 msgid "KEYBOARD"
 msgstr "КЛАВИАТУРА"
 
@@ -2501,6 +2785,10 @@ msgstr "Зарабатываются в игре и хранятся вмест�
 #: src/ui/launcher.cpp
 msgid "A newer release of the port, from its GitHub page."
 msgstr "Новый релиз порта со страницы проекта на GitHub."
+
+#: src/ui/launcher.cpp
+msgid "The Vulkan driver the game starts with. A custom package is used at the next start."
+msgstr "Драйвер Vulkan, с которым запускается игра. Свой пакет применяется при следующем запуске."
 
 #: src/ui/launcher.cpp
 msgid "The work this port is built on."
@@ -2607,6 +2895,74 @@ msgstr "1280x720 (оригинал)"
 msgctxt "in-game"
 msgid "1280x720 (Original)"
 msgstr "1280x720 (оригинал)"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Upscaling"
+msgstr "Масштабирование"
+
+#: src/ui/settings_menu.cpp
+msgid "Draws the scene smaller and enlarges it at the Resolution."
+msgstr "Сцена рисуется в меньшем размере и увеличивается до разрешения."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Draws the scene smaller and enlarges it at the Resolution."
+msgstr "Сцена рисуется в меньшем размере и увеличивается до разрешения."
+
+#: src/ui/settings_menu.cpp
+msgid "Upscale Amount"
+msgstr "Процент апскейла"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Upscale Amount"
+msgstr "Процент апскейла"
+
+#: src/ui/settings_menu.cpp
+msgid "How much of the Resolution the scene is drawn at, with an upscaler on."
+msgstr "Какую долю разрешения занимает сцена при включённом апскейле."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "How much of the Resolution the scene is drawn at, with an upscaler on."
+msgstr "Какую долю разрешения занимает сцена при включённом апскейле."
+
+#: src/ui/settings_menu.cpp
+msgid "Sharpness"
+msgstr "Резкость"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Sharpness"
+msgstr "Резкость"
+
+#: src/ui/settings_menu.cpp
+msgid "Sharpens an upscaled picture. 0% is off, 100% the most."
+msgstr "Повышает резкость апскейленного изображения. 0% — выкл., 100% — максимум."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Sharpens an upscaled picture. 0% is off, 100% the most."
+msgstr "Повышает резкость апскейленного изображения. 0% — выкл., 100% — максимум."
+
+#: src/ui/settings_menu.cpp
+msgid "Dynamic Resolution"
+msgstr "Динамическое разрешение"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Dynamic Resolution"
+msgstr "Динамическое разрешение"
+
+#: src/ui/settings_menu.cpp
+msgid "Lowers the scene's size to hold the Frame Rate. No upscaler runs with it."
+msgstr "Понижает размер сцены, чтобы удержать частоту кадров. Апскейлер с ним не работает."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Lowers the scene's size to hold the Frame Rate. No upscaler runs with it."
+msgstr "Понижает размер сцены, чтобы удержать частоту кадров. Апскейлер с ним не работает."
 
 #: src/ui/settings_menu.cpp
 msgid "Display Mode"

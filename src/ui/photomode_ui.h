@@ -31,4 +31,9 @@ void dod3_photomode_ui_draw_background(ImDrawList* bg, float W, float H);
 /* Draw the interactive Photomode side panel (if open). */
 void dod3_photomode_ui_draw_panel(const dod3setup::look::Fonts& fonts, float W, float H);
 
+/* The panel's place on the frame, in its pixels, as the last draw had it:
+ * false while the panel is closed. The touch pad lets a touch that starts
+ * here work the panel, not the buttons it covers (touchpad.c). */
+bool dod3_photomode_ui_panel_rect(float* x0, float* y0, float* x1, float* y1);
+
 #endif

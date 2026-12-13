@@ -59,6 +59,9 @@
 #include "ui/ini.h"                    /* dod3.ini */
 #include "ui/overlay.h"                /* the in-game layer: the trophy pop-ups */
 #include "kernel/achievements.h"       /* RecompLauncher's achievements */
+#ifdef __ANDROID__
+#include "os/android/gpu_drivers.h"  /* Adreno Turbo Mode (DOD3_ADRENO_TURBO) */
+#endif
 
 /* The Win32 names -- Sleep, GetTickCount64, CreateThread, InterlockedIncrement,
  * VirtualAlloc, the scalar typedefs -- from one place. On Windows this is a
@@ -374,9 +377,26 @@ extern "C" unsigned ppu_boot_frames_presented(void) { return (unsigned)g_frames_
 
 static void frame_cpu_tick(void);
 static void trace(uint32_t type, uint32_t a, uint32_t b);
+
+/* Dynamic resolution (rsx_dynres.h): how far apart the presents are, which is
+ * the frame time the controller steps the internal scale on, measured on the
+ * thread that makes them. RSX_DYNRES is off unless set, and off this is one
+ * call and a return a frame: no clock read. */
+extern "C" void rsx_dynres_frame(double frame_ms);
+extern "C" int rsx_dynres_active(void);
+static void dynres_tick(void)
+{
+    static uint64_t last_us;
+    if (!rsx_dynres_active()) return;
+    const uint64_t now = dod3_now_us();
+    if (last_us && now > last_us) rsx_dynres_frame((double)(now - last_us) * 1e-3);
+    last_us = now;
+}
+
 static void present_guest_frame(void)
 {
     trace(4, 0, 0);
+    dynres_tick();
     rsx_backend_present();
     frame_cpu_tick();
     /* This thread increments and guest threads read, so interlocked rather
@@ -1007,11 +1027,26 @@ static void pgo_write(void) {}
  * written. */
 extern "C" int ps3_savedata_busy(void);   /* libs/system/cellSaveData.c */
 static std::atomic<bool> s_quit_asked;
+static std::atomic<bool> s_quit_to_menu;
 void dod3_quit()
 {
     fprintf(stderr, "[menu] Quit Game\n");
     s_quit_asked = true;
 }
+
+/* EXIT TO MENU on the Android drawer: the game ends and the app opens the
+ * launcher again. The guest cannot be unloaded, so the launcher runs in a
+ * process of its own (LauncherActivity, :launcher): device_android.cpp
+ * starts its activity, this process ends, and the launcher begins as at the
+ * app's own start. */
+extern "C" void dod3_quit_to_menu()
+{
+    fprintf(stderr, "[menu] Exit to Menu\n");
+    s_quit_to_menu = true;
+}
+#ifdef __ANDROID__
+extern "C" void dod3_android_restart_to_launcher(void);   /* src/os/android/device_android.cpp */
+#endif
 
 [[noreturn]] static void window_closed_exit(void)
 {
@@ -1025,6 +1060,11 @@ void dod3_quit()
 #elif defined(PS3RECOMP_HOST_CONSOLE)
     ps3_console_exit(0);   /* the console is asked to close the title */
 #else
+#ifdef __ANDROID__
+    /* _exit skips atexit: let the GPU's turbo go here, or the phone stays
+     * at its highest clocks after the game (src/os/android/gpu_drivers.cpp) */
+    dod3drivers::release_adreno_turbo();
+#endif
     _exit(0);
 #endif
 }
@@ -1977,7 +2017,14 @@ static DWORD WINAPI frame_clock(LPVOID)
             if (pump_now - last_pump >= 2000) {
                 last_pump = pump_now;
                 if (rsx_backend_pump() != 0) window_closed_exit();
-                if (s_quit_asked.load(std::memory_order_relaxed) && !ps3_savedata_busy()) window_closed_exit();
+                if ((s_quit_asked.load(std::memory_order_relaxed) ||
+                     s_quit_to_menu.load(std::memory_order_relaxed)) &&
+                    !ps3_savedata_busy()) {
+#ifdef __ANDROID__
+                    if (s_quit_to_menu.load(std::memory_order_relaxed)) dod3_android_restart_to_launcher();
+#endif
+                    window_closed_exit();
+                }
             }
             /* Present on a guest flip. A present on a fixed clock can catch the
              * drain mid-frame and flash a partial one. Before the first flip
@@ -2819,6 +2866,12 @@ int main(int argc, char** argv)
     }
     dod3_boot_mark("the setup's checks done");
     load_settings_file();
+#ifdef __ANDROID__
+    /* DOD3_ADRENO_TURBO=1: the launcher's GPU Drivers page writes it; the
+     * game holds the GPU at its highest clocks for this run and lets go at
+     * the end (src/os/android/gpu_drivers.cpp). */
+    dod3drivers::apply_adreno_turbo();
+#endif
     /* the game's menus' language falls back on the launcher's, and their
      * translations are looked for beside the executable: started with an ELF
      * (no launcher), that is found now */

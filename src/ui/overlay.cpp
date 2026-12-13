@@ -33,6 +33,9 @@
 #if defined(_WIN32) || defined(__APPLE__) || defined(DOD3_OVERLAY_VK)
 #define DOD3_OVERLAY_LAYER 1
 #include "ui/look.h"
+#ifdef __ANDROID__
+#include "os/android/touchpad/touchpad_bridge.h"   /* the drawer's text, in the port's fonts */
+#endif
 #include "ui/warmup_bar.h"
 #include "rsx_draw_engine.h"   /* rsx_overlay_set */
 #include "util.h"
@@ -651,9 +654,18 @@ std::atomic<uint64_t> g_live_at{ 0 };   /* the last frame the layer could have d
  * frame of ours at all (photo mode told it is idle). */
 struct Wants {
     bool photo = false, toast = false, dialog = false, shaders = false;
+#ifdef __ANDROID__
+    bool pad = false;   /* the drawer's text, which the on-screen pad queued */
+#endif
 };
 bool overlay_wants(Wants* w)
 {
+#ifdef __ANDROID__
+    /* the pad's own ASCII font cannot spell the translations: its text is
+     * this layer's when it runs; with the bar alone, it keeps its font */
+    if (g_bar_only || g_failed) tp_pad_text_layer_set(0);
+    w->pad = !g_bar_only && !g_failed && tp_pad_text_count() > 0;
+#endif
 #ifdef DOD3_OVERLAY_PHOTOMODE
     /* with the bar alone (DOD3_VULKAN_LAYER=0) there is no panel: F6 says so */
     if (!g_failed && !g_bar_only) g_live_at.store(dod3_now_us(), std::memory_order_relaxed);
@@ -667,7 +679,11 @@ bool overlay_wants(Wants* w)
     w->dialog = !g_bar_only && dialog_pending();
     w->shaders = dod3_warmup_bar_wanted();
     if (w->shaders) dod3_kbm_bar_poll();   /* Esc to skip, also before the game reads its pad */
-    if (!w->toast && !w->photo && !g_perf && !w->dialog && !w->shaders) {
+    if (!w->toast && !w->photo && !g_perf && !w->dialog && !w->shaders
+#ifdef __ANDROID__
+        && !w->pad
+#endif
+    ) {
 #ifdef DOD3_OVERLAY_PHOTOMODE
         dod3_photomode_ui_idle(g_ctx);
 #endif
@@ -737,6 +753,11 @@ void overlay_compose(const rsx_overlay_frame* f, const Wants& w, void (*new_fram
     }
 #ifdef DOD3_OVERLAY_PHOTOMODE
     dod3_photomode_ui_draw_panel(g_fonts, io.DisplaySize.x, io.DisplaySize.y);
+#endif
+#ifdef __ANDROID__
+    /* the on-screen pad's drawer: on top of its shapes, in the port's fonts */
+    if (w.pad) tp_pad_text_draw(&g_fonts, io.DisplaySize.x, io.DisplaySize.y);
+    tp_pad_text_layer_set(1);
 #endif
     ImGui::Render();
 }

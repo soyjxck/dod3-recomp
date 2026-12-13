@@ -44,7 +44,12 @@
  * prints why not if it is refused; DOD3_LAUNCHER_KEYS='Down,Down,Space,...'
  * presses those keys, one every 12 frames (a key a player presses, as ImGui
  * gets it from the platform); DOD3_LAUNCHER_SCROLL=<n> shows the settings
- * list scrolled n units down. The first start's language page (ui/setup_shared.h)
+ * list scrolled n units down. DOD3_LAUNCHER_OPEN also takes drivers (the GPU
+ * driver page). On Android, DOD3_DRIVER_IMPORT=<a package's .zip>,
+ * DOD3_DRIVER_SELECT=<a folder under files/drivers> and
+ * DOD3_DRIVER_FETCH=<owner/repo[:name of an asset]> install, choose and
+ * download a GPU driver at start, without the page's pickers.
+ * The first start's language page (ui/setup_shared.h)
  * is not shown with DOD3_UI_LANGUAGE in the environment. */
 #include "ui/ui.h"
 #include "ui/ini.h"
@@ -62,6 +67,7 @@
 #include "imgui_internal.h"    /* SetKeyOwner */
 #ifdef __ANDROID__
 #include "os/android/touchpad/touchpad_bridge.h"
+#include "os/android/gpu_drivers.h"
 #endif
 
 /* The launcher's own updates from GitHub (install/update.h): Windows' and
@@ -173,8 +179,10 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                      .choices = { { nullptr, TR_NOOP("Off") }, { "metalfx", "MetalFX" } } });
 #elif defined(PS3RECOMP_VULKAN_ENGINE_SDL) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
     /* The Vulkan renderer's (Linux, Android, the consoles: the toolkit's
-     * rsx_vulkan_upscale.inc): AMD's FSR 3.1 where the build has it compiled
-     * in (PS3RECOMP_VK_FSR3), and the renderer's own. */
+     * rsx_vulkan_upscale.inc, and the port's own present path for FSR 1.0
+     * and SGSR2): AMD's FSR 3.1 where the build has it compiled in
+     * (PS3RECOMP_VK_FSR3), the renderer's own, and FSR 1.0; SGSR2 on an
+     * Adreno GPU (it is Qualcomm's). */
     {
         Dod3RowSpec r{ .key = "RSX_UPSCALE",
                        .label = TR_NOOP("Upscaling"),
@@ -184,6 +192,10 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
         r.choices.push_back({ "fsr3", "FSR" });
 #endif
         r.choices.push_back({ "taa", TR_NOOP("Built-in") });
+        r.choices.push_back({ "fsr", "FSR 1.0" });
+#ifdef __ANDROID__
+        if (dod3drivers::sgsr2_supported()) r.choices.push_back({ "sgsr2", "SGSR2" });
+#endif
         rows.push_back(r);
     }
 #endif
@@ -331,6 +343,7 @@ const struct {
     { "RSX_DISPLAY", kDisplay },    { "RSX_WINDOW", kDisplay },      { "RSX_SCALE", kDisplay },
     { "DOD3_ASPECT", kDisplay },    { "DOD3_FPS", kDisplay },        { "RSX_VSYNC", kDisplay },
     { "RSX_UPSCALE", kDisplay },    { "RSX_UPSCALE_QUALITY", kDisplay }, { "RSX_UPSCALE_SHARPNESS", kDisplay },
+    { "RSX_DYNRES", kDisplay },
     { "RSX_DLSS_PRESET", kDisplay },
     { "RSX_FRAMEGEN", kDisplay },   { "RSX_FRAMEGEN_MULT", kDisplay }, { "RSX_REFLEX", kDisplay },
     { "DOD3_PERF_OVERLAY", kDisplay },
@@ -457,7 +470,7 @@ const char* key_name(ImGuiKey k)
 
 /* ---- the launcher -------------------------------------------------------------- */
 
-enum class Panel { None, Mods, Dlc, Settings, Trophies, Update, Credits };
+enum class Panel { None, Mods, Dlc, Settings, Drivers, Trophies, Update, Credits };
 
 #ifdef DOD3_SELF_UPDATE
 /* A release's notes (GitHub Markdown) as the Update panel shows them: one
@@ -552,6 +565,14 @@ struct Launcher : Kit {
     TrophiesPanel trophies;
     LanguagePage ask;   /* the first start: which language */
     std::vector<Dod3RowSpec> rows;
+#ifdef __ANDROID__
+    /* the GPU driver page (src/os/android/gpu_drivers.h) */
+    std::vector<dod3drivers::Driver> drivers;
+    std::vector<dod3drivers::Asset> drv_assets;
+    dod3drivers::Job drv_job;
+    std::string drv_repo, drv_remove_ask;
+    int drv_page = 0;   /* 0 installed, 1 repositories, 2 a repository's packages */
+#endif
     int tab = kDisplay;
     const char* sliding = nullptr;          /* a range row whose slider the mouse is dragging (its key) */
     int capture = -1, capture_frames = 0;   /* a key binding being set */
@@ -579,12 +600,18 @@ struct Launcher : Kit {
 #ifdef DOD3_SELF_UPDATE
         if (ujob && ujob->running()) return true;
 #endif
+#ifdef __ANDROID__
+        if (drv_job.busy()) return true;
+#endif
         return flow == Flow::Working;
     }
     float panel_in() const { return panel == Panel::None ? 0.0f : ease_out((float)(now - panel_at) / kPanelSlide); }
 
     void open_panel(Panel p)
     {
+#ifdef __ANDROID__
+        if (p == Panel::Drivers) drivers_refresh();
+#endif
         panel = p;
         panel_at = now;
         focus_panel = ImGui::GetIO().NavVisible;
@@ -704,14 +731,22 @@ struct Launcher : Kit {
 
     /* ---- dod3.ini ---- */
 
-    /* a key set in memory, or with nullptr back to its default */
+    /* a key set in memory, or with nullptr back to its default. The process's
+     * environment takes it too: the game is started by this process, and a
+     * key already there (dod3.env's, or the one the app read before this
+     * window) is one load_settings_file would leave as it was. */
     void put(const std::string& key, const char* v)
     {
         if (v)
             kv[key] = v;
         else
             kv.erase(key);
-        if (key == "DOD3_UI_LANGUAGE") dod3::set_language(v ? v : "");   /* this window's own language, at once */
+        if (key == "DOD3_UI_LANGUAGE")
+            dod3::set_language(v ? v : "");   /* this window's own language, at once */
+        else if (v)
+            dod3_setenv(key.c_str(), v, 1);
+        else
+            dod3_unsetenv(key.c_str());
     }
     /* the keys written to the file; the toast says `said`, or that it failed */
     void save(const std::vector<std::pair<std::string, const char*>>& keys, const std::string& said = "")
@@ -732,6 +767,43 @@ struct Launcher : Kit {
         if (other) parts.push_back(trnf(other, "{1} other", "{1} others", other));
         return parts.empty() ? tr("None installed") : join(parts);
     }
+
+#ifdef __ANDROID__
+    /* ---- the GPU driver page ------------------------------------------------ */
+
+    std::string driver_selected() const
+    {
+        const auto it = kv.find("RSX_VULKAN_DRIVER");
+        return it == kv.end() ? std::string() : it->second;
+    }
+
+    std::string drivers_summary() const
+    {
+        const std::string id = driver_selected();
+        if (id.empty()) return tr("System");
+        for (const dod3drivers::Driver& d : drivers)
+            if (d.id == id) return d.name;
+        return id;
+    }
+
+    void drivers_refresh() { drivers = dod3drivers::installed(); }
+
+    void driver_select(const std::string& id)
+    {
+        std::string shown = id;
+        for (const dod3drivers::Driver& d : drivers)
+            if (d.id == id) shown = d.name;
+        const std::string said = id.empty() ? tr("The system's driver at the next start")
+                                            : trf("{1} at the next start", shown);
+        if (id.empty()) {
+            put("RSX_VULKAN_DRIVER", nullptr);
+            save({ { "RSX_VULKAN_DRIVER", nullptr } }, said);
+        } else {
+            put("RSX_VULKAN_DRIVER", id.c_str());
+            save({ { "RSX_VULKAN_DRIVER", id.c_str() } }, said);
+        }
+    }
+#endif
 
     std::string settings_summary() const
     {
@@ -807,7 +879,22 @@ struct Launcher : Kit {
     {
         /* while files are being recognised, leaving would wait for them with the window still */
         const bool busy = working() || checks.pending() > 0;
-        float y = H * 0.36f;
+        /* The entries after Play, which the footer's line must clear: the
+         * footer's version and its Game Files and Credits links sit at
+         * edge_b(52), and a menu entry's hit box is a row 420 wide by 52
+         * high. Without the room, the last entry (Quit) takes the clicks
+         * meant for the Game Files link above it. */
+        int entries = 3;   /* Settings, Trophies, Quit */
+#ifdef PS3RECOMP_HOST_CONSOLE
+        entries += 1;      /* Game Files */
+#else
+        entries += 2;      /* Mods, DLC */
+#endif
+#ifdef __ANDROID__
+        entries += 1;      /* GPU Drivers */
+#endif
+        const float menu_h = px(84) + (entries - 1) * px(62) + px(52);
+        float y = std::min(H * 0.36f, edge_b(52) - px(14) - menu_h);
         int result = kGoOn;
 #ifdef PS3RECOMP_HOST_CONSOLE
         const bool can_play = !busy && have.ready();   /* a console installs the game from here first */
@@ -847,6 +934,12 @@ struct Launcher : Kit {
         const std::string dlc = trf("{1} of {2} installed", have.dlc.size(), known_dlc().size());
         back_here(Panel::Dlc);
         if (menu_item("##dlc", tr("DLC"), dlc.c_str(), y, panel == Panel::Dlc, true)) open(Panel::Dlc);
+        y += px(62);
+#endif
+#ifdef __ANDROID__
+        back_here(Panel::Drivers);
+        if (menu_item("##drivers", tr("GPU Drivers"), drivers_summary().c_str(), y, panel == Panel::Drivers, true))
+            open(Panel::Drivers);
         y += px(62);
 #endif
         back_here(Panel::Settings);
@@ -1752,6 +1845,220 @@ struct Launcher : Kit {
         }
     }
 
+#ifdef __ANDROID__
+    void driver_detail(const dod3drivers::Driver& d)
+    {
+        std::vector<std::string> bits;
+        if (!d.version.empty()) bits.push_back(d.version);
+        if (!d.author.empty()) bits.push_back(d.author);
+        if (d.min_api) bits.push_back("API " + std::to_string(d.min_api) + "+");
+        if (d.bytes) bits.push_back(size_text(d.bytes));
+        if (!bits.empty()) para(F.medium, 13, kDim, join(bits).c_str());
+        if (!d.description.empty()) para(F.regular, 13, alpha(kText, 0.82f), d.description.c_str());
+        if (!d.valid) {
+            ImGui::Dummy(ImVec2(0, px(2)));
+            para(F.medium, 13, kErr, d.error.c_str());
+        }
+    }
+
+    void system_driver_card()
+    {
+        const bool cur = driver_selected().empty();
+        card_begin();
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        label(F.semibold, 18, kText, tr("System driver"));
+        if (cur) pill(dl, ImVec2(card_x1 - px(18), ImGui::GetItemRectMin().y), tr("In use"), kOk);
+        para(F.regular, 13, kDim, tr("Android's own Vulkan driver. Every phone has one."));
+        if (!cur) {
+            ImGui::Dummy(ImVec2(0, px(6)));
+            if (button(tr("Use"), px(120), ButtonKind::Main)) driver_select({});
+        }
+        card_end();
+    }
+
+    void driver_card(const dod3drivers::Driver& d)
+    {
+        const bool cur = d.id == driver_selected();
+        card_begin();
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        label(F.semibold, 18, kText, d.name.c_str());
+        if (cur)
+            pill(dl, ImVec2(card_x1 - px(18), ImGui::GetItemRectMin().y), tr("In use"), kOk);
+        else if (!d.valid)
+            pill(dl, ImVec2(card_x1 - px(18), ImGui::GetItemRectMin().y), tr("Unusable"), kErr);
+        driver_detail(d);
+        ImGui::Dummy(ImVec2(0, px(6)));
+        ImGui::PushID(d.id.c_str());
+        if (!cur) {
+            if (d.valid && button(tr("Use"), px(120), ButtonKind::Main)) driver_select(d.id);
+            if (d.valid) ImGui::SameLine(0, px(10));
+            if (drv_remove_ask == d.id) {
+                if (button(tr("Remove?"), px(140), ButtonKind::Danger)) {
+                    const std::string name = d.name;   /* drivers_refresh frees d */
+                    std::string err;
+                    if (dod3drivers::remove_driver(d, &err)) {
+                        drv_remove_ask.clear();
+                        drivers_refresh();
+                        say(trf("{1} removed", name));
+                    } else {
+                        say(err);
+                    }
+                }
+                ImGui::SameLine(0, px(10));
+                if (button(tr("Keep"), px(100), ButtonKind::Quiet)) drv_remove_ask.clear();
+            } else if (button(tr("Remove"), px(120), ButtonKind::Quiet)) {
+                drv_remove_ask = d.id;
+            }
+        }
+        ImGui::PopID();
+        card_end();
+    }
+
+    void drivers_panel(ImVec2 body, ImVec2 size)
+    {
+        const bool running = drv_job.busy();
+        if (!running) {
+            const auto st = drv_job.state();
+            if (st == dod3drivers::Job::State::Done) {
+                const auto kind = drv_job.kind();
+                if (kind == dod3drivers::Job::Kind::Releases) {
+                    drv_assets = drv_job.assets();
+                    drv_job.clear();
+                    drv_page = 2;
+                } else {
+                    const dod3drivers::Driver d = drv_job.driver();
+                    drv_job.clear();
+                    drivers_refresh();
+                    if (d.valid) {
+                        driver_select(d.id);
+                        drv_page = 0;
+                    }
+                }
+            }
+        }
+
+        ImGui::SetCursorScreenPos(body);
+        ImGui::BeginChild("##drivers", size, ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
+        drag_scroll();
+        take_focus();
+
+        if (running) {
+            const std::string status = drv_job.status();
+            label(F.semibold, 15, kText, status.empty() ? tr("Working...") : status.c_str());
+            const float p = drv_job.progress();
+            if (p >= 0.0f) {
+                ImGui::Dummy(ImVec2(0, px(8)));
+                progress(p);
+            }
+            ImGui::Dummy(ImVec2(0, px(8)));
+            /* an import has no point to stop at: it is a few files' copy */
+            if (drv_job.kind() != dod3drivers::Job::Kind::Import &&
+                button(tr("Cancel"), px(120), ButtonKind::Quiet))
+                drv_job.cancel();
+            ImGui::Dummy(ImVec2(0, px(12)));
+        } else if (drv_job.state() == dod3drivers::Job::State::Failed) {
+            para(F.medium, 14, kErr, drv_job.error().c_str());
+            ImGui::Dummy(ImVec2(0, px(6)));
+            if (drv_job.kind() == dod3drivers::Job::Kind::Releases && !drv_repo.empty()) {
+                if (button(tr("Retry"), px(120), ButtonKind::Main)) drv_job.start_releases(drv_repo);
+                ImGui::SameLine(0, px(10));
+            }
+            if (button(tr("Dismiss"), px(120), ButtonKind::Quiet)) drv_job.clear();
+            ImGui::Dummy(ImVec2(0, px(12)));
+        }
+
+        if (drv_page == 0) {
+            if (!running && drv_job.state() != dod3drivers::Job::State::Failed) {
+                if (button(tr("Install from File..."), px(240), ButtonKind::Main)) {
+                    const auto files = ui_pick_files(
+                        tr("A GPU driver's .zip package"),
+                        { { tr("Driver packages (.zip)"), "*.zip" }, { tr("All files"), "*.*" } });
+                    if (!files.empty()) drv_job.start_import(files.front());
+                }
+                ImGui::SameLine(0, px(10));
+                if (button(tr("Browse Drivers..."), px(210), ButtonKind::Quiet)) drv_page = 1;
+                ImGui::Dummy(ImVec2(0, px(12)));
+            }
+            para(F.regular, 13, kFaint,
+                 tr("A package is used at the next start. Keep the system driver if the custom one does not run."));
+            ImGui::Dummy(ImVec2(0, px(10)));
+            if (dod3drivers::adreno_turbo_supported()) {
+                card_begin();
+                label(F.semibold, 18, kText, tr("Adreno Turbo Mode"));
+                para(F.regular, 13, kDim,
+                     tr("Holds the GPU at its highest clocks while the game runs. Used at the next start."));
+                ImGui::Dummy(ImVec2(0, px(6)));
+                ImGui::PushID("adreno_turbo");
+                const auto it = kv.find("DOD3_ADRENO_TURBO");
+                const bool on = it != kv.end() && !it->second.empty() && it->second != "0";
+                if (toggle("##turbo", on)) {
+                    const bool next = !on;
+                    put("DOD3_ADRENO_TURBO", next ? "1" : nullptr);
+                    save({ { "DOD3_ADRENO_TURBO", next ? "1" : nullptr } },
+                         next ? tr("Adreno Turbo Mode on at the next start") : tr("Adreno Turbo Mode off"));
+                }
+                ImGui::PopID();
+                card_end();
+                ImGui::Dummy(ImVec2(0, px(10)));
+            }
+            system_driver_card();
+            for (const dod3drivers::Driver& d : drivers) driver_card(d);
+            if (drivers.empty()) {
+                ImGui::Dummy(ImVec2(0, px(6)));
+                para(F.regular, 14, kDim, tr("No custom drivers yet."));
+            }
+        } else if (drv_page == 1) {
+            if (button(tr("Back"), px(110), ButtonKind::Quiet)) drv_page = 0;
+            ImGui::SameLine(0, px(12));
+            label(F.semibold, 15, kDim, tr("Repositories"));
+            ImGui::Dummy(ImVec2(0, px(10)));
+            for (const dod3drivers::Repo& r : dod3drivers::repositories()) {
+                card_begin();
+                label(F.semibold, 18, kText, r.name);
+                para(F.regular, 13, kDim, r.about);
+                ImGui::Dummy(ImVec2(0, px(4)));
+                ImGui::PushID(r.slug);
+                if (button(tr("Show Packages"), px(190), ButtonKind::Quiet, !running)) {
+                    drv_repo = r.slug;
+                    drv_assets.clear();
+                    drv_page = 2;
+                    drv_job.start_releases(drv_repo);
+                }
+                ImGui::PopID();
+                card_end();
+            }
+        } else {
+            if (button(tr("Back"), px(110), ButtonKind::Quiet)) {
+                drv_page = 1;
+                drv_assets.clear();
+            }
+            ImGui::SameLine(0, px(12));
+            label(F.semibold, 15, kDim, drv_repo.c_str());
+            ImGui::Dummy(ImVec2(0, px(10)));
+            if (!running && drv_assets.empty() && drv_job.state() != dod3drivers::Job::State::Failed) {
+                para(F.regular, 14, kDim, tr("No .zip packages in the latest releases."));
+            }
+            if (!running) {
+                for (const dod3drivers::Asset& a : drv_assets) {
+                    card_begin();
+                    label(F.semibold, 17, kText, a.name.c_str());
+                    std::vector<std::string> bits;
+                    if (!a.tag.empty()) bits.push_back(a.tag);
+                    if (a.size) bits.push_back(size_text(a.size));
+                    if (!bits.empty()) para(F.medium, 13, kDim, join(bits).c_str());
+                    ImGui::Dummy(ImVec2(0, px(4)));
+                    ImGui::PushID(a.url.c_str());
+                    if (button(tr("Install"), px(140), ButtonKind::Main, drv_job.state() != dod3drivers::Job::State::Failed))
+                        drv_job.start_download(a);
+                    ImGui::PopID();
+                    card_end();
+                }
+            }
+        }
+        ImGui::EndChild();
+    }
+#endif
+
     void settings_panel(ImVec2 body, ImVec2 size)
     {
         ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -1873,6 +2180,7 @@ struct Launcher : Kit {
                                   : panel == Panel::Dlc      ? tr("DLC")
                                   : panel == Panel::Trophies ? tr("Trophies")
                                   : panel == Panel::Update   ? trc("heading", "Update")
+                                  : panel == Panel::Drivers  ? tr("GPU Drivers")
                                   : panel == Panel::Credits  ? tr("Credits")
                                                              : tr("Settings");
             const char* sub =
@@ -1880,11 +2188,16 @@ struct Launcher : Kit {
                 : panel == Panel::Dlc      ? tr("The downloadable content you own.")
                 : panel == Panel::Trophies ? tr("Earned as you play; kept with your saves.")
                 : panel == Panel::Update   ? tr("A newer release of the port, from its GitHub page.")
+                : panel == Panel::Drivers  ? tr("The Vulkan driver the game starts with. A custom package is used at the next start.")
                 : panel == Panel::Credits  ? tr("The work this port is built on.")
                                            : tr("Saved to dod3.ini as you change them; used at the next start.");
             const bool close = panel_frame(heading, sub, panel_in(), true, &body, &size);
             if (panel == Panel::Settings)
                 settings_panel(body, size);
+#ifdef __ANDROID__
+            else if (panel == Panel::Drivers)
+                drivers_panel(body, size);
+#endif
             else if (panel == Panel::Trophies) {
                 trophies.draw(*this, body, size, focus_panel);
                 focus_panel = false;
@@ -1912,6 +2225,9 @@ struct Launcher : Kit {
         }
         ImGui::End();
         toast_draw();
+#ifdef __ANDROID__
+        tp_layout_editor_draw(static_cast<dod3setup::look::Kit*>(this));
+#endif
         return test_step(result);
     }
 
@@ -1929,11 +2245,20 @@ struct Launcher : Kit {
             panel = !strncmp(o, "mods", 4)       ? Panel::Mods
                     : !strncmp(o, "dlc", 3)      ? Panel::Dlc
                     : !strncmp(o, "settings", 8) ? Panel::Settings
+                    : !strncmp(o, "drivers", 7)  ? Panel::Drivers
                     : !strncmp(o, "trophies", 8) ? Panel::Trophies
                     : !strncmp(o, "update", 6)   ? Panel::Update
                     : !strncmp(o, "credits", 7)  ? Panel::Credits
                                                  : Panel::None;
             if (const char* c = strchr(o, ':')) tab = std::clamp(atoi(c + 1), 0, kTabs - 1);
+        }
+        /* DOD3_LAYOUT_EDIT=1: the Controls page's layout editor, at start (a test's) */
+        if (getenv("DOD3_LAYOUT_EDIT")) {
+            panel = Panel::Settings;
+            tab = kControls;
+#ifdef __ANDROID__
+            tp_layout_editor_open();
+#endif
         }
         std::vector<fs::path> paths;
         for (const std::string& f : env_list("DOD3_LAUNCHER_ADD", '|')) paths.push_back(fs::u8path(f));
@@ -2036,6 +2361,40 @@ int run_launcher(const fs::path& base)
     L.ask.start(L.ini);
     dod3_setting_rows(L.rows);
     extra_rows(L.rows);
+    /* main.cpp's load_settings_file leaves a key the environment already has:
+     * show that value here too (dod3.env's, or one a test set), so the page
+     * and the game it starts agree */
+    for (const Dod3RowSpec& r : L.rows)
+        if (const char* e = getenv(r.key)) L.kv[r.key] = e;
+#ifdef __ANDROID__
+    L.drivers_refresh();
+    /* A test's package and choice, without the picker: DOD3_DRIVER_IMPORT is
+     * a .zip the app can read, DOD3_DRIVER_SELECT a folder under files/drivers. */
+    if (const char* imp = getenv("DOD3_DRIVER_IMPORT")) {
+        dod3drivers::Driver d;
+        std::string err;
+        if (dod3drivers::import_zip(fs::u8path(imp), &d, &err)) {
+            L.drivers_refresh();
+            L.driver_select(d.id);
+            fprintf(stderr, "[launcher] driver imported: %s\n", d.id.c_str());
+        } else {
+            fprintf(stderr, "[launcher] driver import failed: %s\n", err.c_str());
+        }
+    }
+    if (const char* sel = getenv("DOD3_DRIVER_SELECT")) L.driver_select(sel);
+    /* DOD3_DRIVER_FETCH=owner/repo[:name]: the panel's download, at start */
+    if (const char* fetch = getenv("DOD3_DRIVER_FETCH")) {
+        dod3drivers::Driver d;
+        std::string err;
+        if (dod3drivers::download_from(fetch, &d, &err)) {
+            L.drivers_refresh();
+            L.driver_select(d.id);
+            fprintf(stderr, "[launcher] driver downloaded: %s\n", d.id.c_str());
+        } else {
+            fprintf(stderr, "[launcher] driver download failed: %s\n", err.c_str());
+        }
+    }
+#endif
     L.read_test_env();
 #ifdef DOD3_SELF_UPDATE
     {

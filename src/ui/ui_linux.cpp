@@ -21,6 +21,9 @@
  * written to <prefix>.ppm and the request removed (as on the Mac).
  */
 #include "ui/ui.h"
+#ifdef __ANDROID__
+#include "install/device.h"
+#endif
 
 #include "imgui.h"
 #include "backends/imgui_impl_sdl3.h"
@@ -369,6 +372,22 @@ std::vector<std::filesystem::path> ui_pick_files(const char* title,
                                                  const std::vector<std::pair<std::string, std::string>>& filters)
 {
     std::vector<std::filesystem::path> out;
+#ifdef __ANDROID__
+    /* The system's document picker, which is Dod3Activity's: it opens as
+     * another activity and answers on the Java UI thread. This one waits for
+     * it, keeping Android's events moving; the launcher's frame is not drawn
+     * while it is up. */
+    (void)title;
+    (void)filters;
+    if (!dod3setup::device_pick_start(dod3setup::DevicePick::Files)) return out;
+    for (;;) {
+        SDL_PumpEvents();
+        const dod3setup::PickState st = dod3setup::device_pick_poll(&out);
+        if (st == dod3setup::PickState::Done) return out;
+        if (st == dod3setup::PickState::Cancelled) return {};
+        SDL_Delay(16);
+    }
+#else
     const std::string tool = picker();
     if (tool.empty()) {
         fprintf(stderr, "[setup] no file picker (kdialog or zenity) on this system; install from a terminal: "
@@ -394,6 +413,7 @@ std::vector<std::filesystem::path> ui_pick_files(const char* title,
         for (const std::string& l : lines(text)) out.emplace_back(l);
     if (s_ui.live) after_picker();
     return out;
+#endif
 }
 
 std::filesystem::path ui_pick_folder(const char* title)

@@ -328,6 +328,20 @@ if(PS3RECOMP_CONSOLE STREQUAL "ps4")
 endif()
 add_subdirectory("${PS3RECOMP_DIR}" "${CMAKE_BINARY_DIR}/ps3recomp_sdk"
                  EXCLUDE_FROM_ALL)
+# Android: custom Vulkan drivers through libadrenotools (third_party/
+# libadrenotools, BSD-2-Clause; liblinkernsbypass). The runtime's Vulkan engine
+# loads a driver from the app's files/drivers/<name> when RSX_VULKAN_DRIVER
+# names one; the hook libraries are packaged beside libmain.so.
+if(ANDROID)
+    add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/third_party/libadrenotools"
+                     "${CMAKE_BINARY_DIR}/libadrenotools")
+    # The engine names adrenotools_open_libvulkan itself (rsx_vulkan_encode.inc),
+    # and the library is linked into the app only ($<LINK_ONLY:>): its include
+    # folders stay out of every object's compile flags, which a plain link to
+    # ps3recomp_runtime's interface would put there.
+    add_library(dod3_adrenotools INTERFACE)
+    target_link_libraries(dod3_adrenotools INTERFACE "$<LINK_ONLY:adrenotools>")
+endif()
 # (the runtime's public PS3RECOMP_VULKAN_ENGINE_SDL says it built the engine:
 # its option's variables stay in the subdirectory's scope)
 if(DOD3_LINUX OR DOD3_HOST_CONSOLE)
@@ -505,7 +519,8 @@ elseif(DOD3_LINUX)
     if(ANDROID)
         list(APPEND PORT_PLATFORM_SOURCES
             "${CMAKE_CURRENT_SOURCE_DIR}/src/os/android/touchpad/touchpad.c"
-            "${CMAKE_CURRENT_SOURCE_DIR}/src/os/android/touchpad/touchpad_bridge.cpp")
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/os/android/touchpad/touchpad_bridge.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/os/android/gpu_drivers.cpp")
         set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/os/android/touchpad/touchpad_bridge.cpp"
                      APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui")
     endif()
@@ -1143,6 +1158,12 @@ if(WIN32 OR APPLE OR DOD3_LINUX)
     target_link_libraries(${PROJECT_NAME} PRIVATE rl_achievements)
     set_property(SOURCE src/kernel/achievements.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${RL_ACH_DIR}/include")
     set_property(SOURCE src/kernel/achievements.cpp APPEND PROPERTY COMPILE_DEFINITIONS DOD3_RL_ACHIEVEMENTS=1)
+    if(ANDROID)
+        # gpu_drivers.cpp reads meta.json and GitHub's answers with cJSON (MIT),
+        # built into rl_achievements.
+        set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/os/android/gpu_drivers.cpp"
+                     APPEND PROPERTY INCLUDE_DIRECTORIES "${RL_ACH_DIR}/third_party/cjson")
+    endif()
 endif()
 # The installer's window on the Mac (src/ui/ui_mac.mm): MetalKit's view,
 # pads for ImGui through GameController, file types for the open panels.
@@ -1174,7 +1195,9 @@ if(DOD3_LINUX)
     find_package(Threads REQUIRED)
     target_link_libraries(${PROJECT_NAME} PRIVATE ${_dod3_sdl3} Threads::Threads ${CMAKE_DL_LIBS})
     if(ANDROID)
-        target_link_libraries(${PROJECT_NAME} PRIVATE log android)   # __android_log_print
+        # log/android: __android_log_print; dod3_adrenotools (above): the
+        # custom GPU driver's loader, linked but with no compile flags.
+        target_link_libraries(${PROJECT_NAME} PRIVATE log android dod3_adrenotools)
     endif()
     # No rpath: everything dod3 links is the system's (tools/package_linux.sh
     # checks), and an rpath CMake writes empty entries into searches the

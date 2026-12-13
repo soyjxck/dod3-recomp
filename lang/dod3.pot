@@ -902,6 +902,102 @@ msgid "Uninstalling the app deletes the installed game, unless you choose to kee
 msgstr ""
 
 #: src/os/android/touchpad/touchpad.c
+msgid "PORT MENU"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RESUME"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "CONTROLS: ON"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "CONTROLS: OFF"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "EDIT LAYOUT"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "SCALE"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "OPACITY"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "UPSCALE"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "SHARPNESS"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RIGHT STICK: ON"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RIGHT STICK: OFF"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "VSYNC: ON"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "VSYNC: OFF"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "DYN RES: ON"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "DYN RES: OFF"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "CONFIRM EXIT"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "EXIT TO MENU"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c src/os/android/touchpad/touchpad_bridge.cpp
+msgid "HIDE/SHOW"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c src/os/android/touchpad/touchpad_bridge.cpp
+msgid "HIDE"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c src/os/android/touchpad/touchpad_bridge.cpp
+msgid "SHOW"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c src/os/android/touchpad/touchpad_bridge.cpp
+msgid "SIZE -"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c src/os/android/touchpad/touchpad_bridge.cpp
+msgid "SIZE +"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c src/os/android/touchpad/touchpad_bridge.cpp
+msgid "RESET"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c src/os/android/touchpad/touchpad_bridge.cpp
+msgid "DONE"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
 msgid "TOUCH CONTROLS"
 msgstr ""
 
@@ -946,7 +1042,87 @@ msgid "Transparency of the virtual gamepad."
 msgstr ""
 
 #: src/os/android/touchpad/touchpad.c
+msgid "Edit Layout"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
 msgid "Reset Touch Layout"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RES: 640X360"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RES: 800X450"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RES: 960X540"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RES: 1280X720"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RES: 1920X1080"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RES: 2560X1440"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RES: 3840X2160"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RES: 5120X2880"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "FPS: 30"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "FPS: 60"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "FPS: AUTO"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "FPS: MAX"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "UPSCALE: OFF"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "UPSCALE: FSR1"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "UPSCALE: SGSR2"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad_bridge.cpp
+msgid "On-Screen Layout"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad_bridge.cpp
+msgid "Drag a control to move it. Tap one to select it."
+msgstr ""
+
+#: src/os/android/touchpad/touchpad_bridge.cpp
+msgid "Selected"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad_bridge.cpp
+msgid "No control selected"
 msgstr ""
 
 #: src/os/console/setup_console.cpp
@@ -1449,7 +1625,7 @@ msgstr ""
 msgid "Pick Files..."
 msgstr ""
 
-#: src/ui/device_setup.cpp src/ui/wizard.cpp
+#: src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
 msgid "Back"
 msgstr ""
 
@@ -1835,7 +2011,7 @@ msgstr ""
 msgid "Auto"
 msgstr ""
 
-#: src/ui/launcher.cpp
+#: src/ui/launcher.cpp src/ui/settings_menu.cpp
 msgid "Upscaling"
 msgstr ""
 
@@ -2174,11 +2350,23 @@ msgid "None installed"
 msgstr ""
 
 #: src/ui/launcher.cpp
+msgid "The system's driver at the next start"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "{1} at the next start"
+msgstr ""
+
+#: src/ui/launcher.cpp
 msgid "{1} fps"
 msgstr ""
 
 #: src/ui/launcher.cpp src/ui/wizard.cpp
 msgid "Mods"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "GPU Drivers"
 msgstr ""
 
 #: src/ui/launcher.cpp
@@ -2451,6 +2639,102 @@ msgid "Reset"
 msgstr ""
 
 #: src/ui/launcher.cpp
+msgid "System driver"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "In use"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Android's own Vulkan driver. Every phone has one."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Use"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Unusable"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Remove?"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "{1} removed"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Keep"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Working..."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Retry"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Dismiss"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Install from File..."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "A GPU driver's .zip package"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Driver packages (.zip)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Browse Drivers..."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "A package is used at the next start. Keep the system driver if the custom one does not run."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Adreno Turbo Mode"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Holds the GPU at its highest clocks while the game runs. Used at the next start."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Adreno Turbo Mode on at the next start"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Adreno Turbo Mode off"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "No custom drivers yet."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Repositories"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Show Packages"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "No .zip packages in the latest releases."
+msgstr ""
+
+#: src/ui/launcher.cpp
 msgid "KEYBOARD"
 msgstr ""
 
@@ -2485,6 +2769,10 @@ msgstr ""
 
 #: src/ui/launcher.cpp
 msgid "A newer release of the port, from its GitHub page."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "The Vulkan driver the game starts with. A custom package is used at the next start."
 msgstr ""
 
 #: src/ui/launcher.cpp
@@ -2590,6 +2878,74 @@ msgstr ""
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid "1280x720 (Original)"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Upscaling"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Draws the scene smaller and enlarges it at the Resolution."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Draws the scene smaller and enlarges it at the Resolution."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Upscale Amount"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Upscale Amount"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "How much of the Resolution the scene is drawn at, with an upscaler on."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "How much of the Resolution the scene is drawn at, with an upscaler on."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Sharpness"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Sharpness"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Sharpens an upscaled picture. 0% is off, 100% the most."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Sharpens an upscaled picture. 0% is off, 100% the most."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Dynamic Resolution"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Dynamic Resolution"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Lowers the scene's size to hold the Frame Rate. No upscaler runs with it."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Lowers the scene's size to hold the Frame Rate. No upscaler runs with it."
 msgstr ""
 
 #: src/ui/settings_menu.cpp

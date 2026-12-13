@@ -6,11 +6,15 @@
 # Built from the SDK's own tools, without Gradle: SDL's Java classes (from
 # tools/build_android_deps.sh, the same SDL as libSDL3.so) compiled with javac
 # and d8, the manifest and the assets linked with aapt2, the libraries added,
-# then zipalign and apksigner. The activity is SDL's with the device setup's
-# document picker added (src/os/android/java/.../Dod3Activity.java): it loads
-# libSDL3.so and libmain.so and runs SDL_main, which is main.cpp's main.
+# then zipalign and apksigner. The game's activity is SDL's with the device
+# setup's document picker added (src/os/android/java/.../Dod3Activity.java): it
+# loads libSDL3.so and libmain.so and runs SDL_main, which is main.cpp's main.
+# The launcher's, LauncherActivity, is a Dod3Activity in a process of its own
+# (the manifest's android:process), so EXIT TO MENU can end the game's process
+# (src/os/android/device_android.cpp).
 #
-# Contents: lib/arm64-v8a/{libmain.so, libSDL3.so, libc++_shared.so}; assets the
+# Contents: lib/arm64-v8a/{libmain.so, libSDL3.so, libc++_shared.so, the
+# libadrenotools hooks}; assets the
 # data folder takes on the first run (src/os/linux/setup_linux.cpp): the default
 # dod3.ini as committed, the controller mappings, our own shaders, the shader
 # cache (DOD3_SPIRV_CACHE=<folder>|none, below; copied by a thread of its own on
@@ -21,7 +25,11 @@
 #
 # Without --release the APK is for testing, dist/...-android-arm64-debug.apk:
 # debuggable (`adb exec-in run-as` reaches its data folder) and signed with the
-# SDK's debug key (~/.android/debug.keystore, made here if it is missing).
+# SDK's debug key (~/.android/debug.keystore, made here if it is missing), or
+# with DOD3_ANDROID_DEBUG_KEYSTORE's. DOD3_ANDROID_PACKAGE, DOD3_ANDROID_LABEL
+# and DOD3_ANDROID_NAME give a test build a package, label and output of its
+# own (build-android/package_test.sh sets them for the install beside the
+# release).
 # With --release it is the one to publish: not debuggable, signed with the
 # release key, which is kept outside the repository and named by
 #   DOD3_ANDROID_KEYSTORE   the keystore file
@@ -54,7 +62,12 @@ vh="$build/gen/app_version.h"
 maj=$(awk '/DOD3_VER_MAJOR/{print $3}' "$vh"); min=$(awk '/DOD3_VER_MINOR/{print $3}' "$vh"); pat=$(awk '/DOD3_VER_PATCH/{print $3}' "$vh")
 ver="v$maj.$min.$pat-alpha"
 code=$((maj * 10000 + min * 100 + pat))
-name=dod3-recomp-$ver-android-arm64
+# A test build beside the installed app: a package and a label of its own,
+# signed with its own key, so the release install and its game data are left
+# alone (build-android/package_test.sh sets these).
+pkg=${DOD3_ANDROID_PACKAGE:-io.github.soyjxck.dod3recomp}
+label=${DOD3_ANDROID_LABEL:-Drakengard 3 Recompiled}
+name=${DOD3_ANDROID_NAME:-dod3-recomp-$ver-android-arm64}
 if [ $release = 1 ]; then out=dist/$name.apk; dbg=; else out=dist/$name-debug.apk; dbg=--debug-mode; fi
 work=$build/apk
 rm -rf "$work"
@@ -71,7 +84,7 @@ find "$deps/java" src/os/android/java -name '*.java' > "$work/sources.txt"
 cat > "$work/AndroidManifest.xml" <<EOF
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="io.github.soyjxck.dod3recomp"
+    package="$pkg"
     android:versionCode="$code"
     android:versionName="$maj.$min.$pat"
     android:installLocation="auto">
@@ -86,7 +99,7 @@ cat > "$work/AndroidManifest.xml" <<EOF
     <!-- RecompLauncher's achievements: a connection to the launcher on the
          device itself (127.0.0.1, src/kernel/achievements.cpp) -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <application android:label="Drakengard 3 Recompiled"
+    <application android:label="$label"
         android:icon="@mipmap/ic_launcher"
         android:hasCode="true"
         android:extractNativeLibs="true"
@@ -108,6 +121,19 @@ cat > "$work/AndroidManifest.xml" <<EOF
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
+        <!-- The launcher in a process of its own: the game's guest cannot be
+             unloaded, so EXIT TO MENU starts this activity and the game's
+             process ends; Play here starts Dod3Activity again
+             (src/os/android/java/.../LauncherActivity.java). -->
+        <activity android:name="io.github.soyjxck.dod3recomp.LauncherActivity"
+            android:exported="false"
+            android:process=":launcher"
+            android:screenOrientation="sensorLandscape"
+            android:alwaysRetainTaskState="true"
+            android:launchMode="singleInstance"
+            android:preferMinimalPostProcessing="true"
+            android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation">
         </activity>
     </application>
 </manifest>
@@ -212,6 +238,15 @@ RES
 # names the NDK's headers by their absolute paths, under a home directory.
 "$LLVM/bin/llvm-strip" --strip-unneeded -o "$work/lib/arm64-v8a/libSDL3.so" "$deps/lib/libSDL3.so"
 cp "$LLVM/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" "$work/lib/arm64-v8a/"
+# libadrenotools' hook libraries (third_party/libadrenotools): they must be in
+# the app's native library folder, where libadrenotools creates its namespace
+# for the custom driver. extractNativeLibs is true in the manifest above.
+_hook=$(find "$build" -name libmain_hook.so -print -quit)
+if [ -z "$_hook" ]; then echo "package_android: libadrenotools' hooks are not built (build main_hook)"; exit 1; fi
+for _l in libmain_hook.so libhook_impl.so libfile_redirect_hook.so libgsl_alloc_hook.so; do
+    [ -f "$(dirname "$_hook")/$_l" ] || { echo "package_android: missing $_l"; exit 1; }
+    "$LLVM/bin/llvm-strip" --strip-unneeded -o "$work/lib/arm64-v8a/$_l" "$(dirname "$_hook")/$_l"
+done
 if grep -rlaF -e "/Users/" -e "$HOME" "$work/lib" "$work/assets"; then
     echo "package_android: a home directory path is in the files above"; exit 1
 fi
@@ -238,7 +273,7 @@ if [ $release = 1 ]; then
     "$BT/apksigner" sign --ks "$ks" --ks-key-alias "${DOD3_ANDROID_KEY_ALIAS:-dod3}" --ks-pass "$pass" \
         --out "$out" "$work/aligned.apk"
 else
-    ks=$HOME/.android/debug.keystore
+    ks=${DOD3_ANDROID_DEBUG_KEYSTORE:-$HOME/.android/debug.keystore}
     if [ ! -f "$ks" ]; then
         mkdir -p "$HOME/.android"
         "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$ks" -storepass android -alias androiddebugkey \
