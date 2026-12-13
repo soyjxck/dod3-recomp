@@ -62,6 +62,7 @@
 extern "C" void rsx_draw_engine_present_blank(void);
 #include "kernel/achievements.h"       /* RecompLauncher's achievements */
 #ifdef __ANDROID__
+#include "os/android/adpf.h"         /* Android Performance Hint API (DOD3_ADPF) */
 #include "os/android/gpu_drivers.h"  /* Adreno Turbo Mode (DOD3_ADRENO_TURBO) */
 #endif
 
@@ -88,6 +89,9 @@ extern "C" void rsx_draw_engine_present_blank(void);
 #endif
 #ifdef __linux__
 #include <sys/prctl.h>                   /* PR_SET_TIMERSLACK */
+#ifdef __ANDROID__
+#include <sys/syscall.h>                 /* SYS_gettid */
+#endif
 #endif
 #ifdef __APPLE__
 #include <mach/mach.h>
@@ -379,6 +383,9 @@ extern "C" unsigned ppu_boot_frames_presented(void) { return (unsigned)g_frames_
 
 static void frame_cpu_tick(void);
 static void trace(uint32_t type, uint32_t a, uint32_t b);
+#ifdef __ANDROID__
+static void adpf_on_present(void);
+#endif
 
 /* Dynamic resolution (rsx_dynres.h): how far apart the presents are, which is
  * the frame time the controller steps the internal scale on, measured on the
@@ -400,6 +407,9 @@ static void present_guest_frame(void)
     trace(4, 0, 0);
     dynres_tick();
     rsx_backend_present();
+#ifdef __ANDROID__
+    adpf_on_present();
+#endif
     frame_cpu_tick();
     /* This thread increments and guest threads read, so interlocked rather
      * than a volatile ++, which on arm64 is neither atomic nor a fence. */
@@ -672,6 +682,19 @@ static int guest_usleep_hook(uint32_t lr, uint64_t usec)
 {
     slack_apply();
     qos_apply();
+#ifdef __ANDROID__
+    {
+        static thread_local bool adpf_checked = false;
+        if (!adpf_checked) {
+            adpf_checked = true;
+            char name[32] = "";
+            if (pthread_getname_np(pthread_self(), name, sizeof name) == 0 &&
+                strncmp(name, "RenderingThread", 15) == 0) {
+                dod3_adpf_register_thread((int32_t)syscall(SYS_gettid));
+            }
+        }
+    }
+#endif
     if (s_usleep_sites < 0) s_usleep_sites = getenv("DOD3_USLEEP_SITES") ? 1 : 0;
     if (s_usleep_sites) usleep_site_note(lr, usec);
     if (s_trace) trace(1, lr, (uint32_t)usec);
@@ -775,6 +798,7 @@ static void hitch_to_profiler(double ms)
  * are finished). With none there is no slack to do it in. */
 extern "C" void rsx_present_pace_enable(int on);
 extern "C" void rsx_present_pace_period(double seconds);
+extern "C" double rsx_present_pace_spacing(void);
 static unsigned s_fps_target;        /* for the vblank rate; 0 = the title's own */
 static unsigned s_vblank_mult = 2;
 static int s_fps_lock = -1;     /* -1 the title's own cap, 0 none, n locked */
@@ -951,6 +975,61 @@ static bool shader_wait_on()
 static std::atomic<int> s_rsx_started{ 0 };       /* the renderer's start: 0 going on, 1 up, -1 failed */
 static std::atomic<bool> s_guest_held{ false };   /* the title held at its start: the frame clock shows a black frame */
 
+#ifdef __ANDROID__
+static std::atomic<uint64_t> s_adpf_last_present_ns{ 0 };
+
+static int64_t adpf_target_ns(void)
+{
+    if (s_fps_lock > 0) return 1000000000LL / s_fps_lock;
+    if (s_fps_lock < 0) return 33333333LL;
+    if (s_fps_adaptive) {
+        int64_t ns = (int64_t)(rsx_present_pace_spacing() * 1e9);
+        if (ns < 8333333LL) ns = 8333333LL;
+        else if (ns > 33333333LL) ns = 33333333LL;
+        return ns;
+    }
+    return 4166667LL;   /* uncapped: 240 Hz (4.17 ms) target so PowerHAL boosts even at ~158 fps */
+}
+
+static void adpf_reset_baseline(void)
+{
+    s_adpf_last_present_ns.store(0, std::memory_order_release);
+    dod3_adpf_reset_clock();
+}
+
+static void adpf_on_present(void)
+{
+    if (s_guest_held.load(std::memory_order_acquire)) {
+        adpf_reset_baseline();
+        return;
+    }
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    const uint64_t now_ns = (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
+    const uint64_t prev_ns = s_adpf_last_present_ns.exchange(now_ns, std::memory_order_acq_rel);
+    if (prev_ns != 0 && now_ns > prev_ns)
+        dod3_adpf_frame(adpf_target_ns(), (int64_t)(now_ns - prev_ns));
+}
+
+extern "C" void dod3_android_on_background(void)
+{
+    dod3drivers::suspend_adreno_turbo();
+    adpf_reset_baseline();
+}
+
+extern "C" void dod3_android_on_foreground(void)
+{
+    dod3drivers::apply_adreno_turbo();
+    adpf_reset_baseline();
+}
+
+extern "C" void dod3_android_on_focus_gained(void)
+{
+    dod3drivers::boost_adreno_turbo_reapply();
+    adpf_reset_baseline();
+}
+#endif
+
 /* Is the game's window the one in front? DOD3_FOCUS_FILE=<path> (testing):
  * out of focus while that file exists. */
 static bool window_focused(void)
@@ -1000,10 +1079,16 @@ static int unfocused_hold(uint64_t now_us)
             ps3_guest_clock_pause(1);
             paused_at = now_us;
             guest_at = ppu_timebase_now();
+#ifdef __ANDROID__
+            adpf_reset_baseline();
+#endif
         }
         g_audio_hold = want;
         if (hold == 2) {
             ps3_guest_clock_pause(0);
+#ifdef __ANDROID__
+            adpf_reset_baseline();
+#endif
             /* what the title saw of the pause: the guest clock's step across it */
             fprintf(stderr, "[focus] resumed after %.1f s paused; the guest clock moved %.1f ms\n",
                     (now_us - paused_at) / 1e6, (ppu_timebase_now() - guest_at) * 1000.0 / 79800000.0);
@@ -1084,6 +1169,7 @@ extern "C" int dod3_android_restart_to_launcher(void);   /* src/os/android/devic
 #ifdef __ANDROID__
     /* _exit skips atexit: let the GPU's turbo go here, or the phone stays
      * at its highest clocks after the game (src/os/android/gpu_drivers.cpp) */
+    dod3_adpf_shutdown();
     dod3drivers::release_adreno_turbo();
 #endif
     _exit(0);
@@ -1840,6 +1926,9 @@ static void ab_step(uint64_t now_us)
 
 static DWORD WINAPI frame_clock(LPVOID)
 {
+#ifdef __ANDROID__
+    dod3_adpf_register_thread((int32_t)syscall(SYS_gettid));
+#endif
 #if defined(__APPLE__)
     dod3_name_thread("rsx walker");
     /* Linux: not renamed. The frame clock runs on the main thread there, and
@@ -1875,6 +1964,9 @@ static DWORD WINAPI frame_clock(LPVOID)
                                  NULL);
         _exit(1);
     }
+    /* DOD3_ADRENO_TURBO=1: hold the GPU at its highest clocks once VkDevice
+     * and the swapchain exist (src/os/android/gpu_drivers.cpp). */
+    dod3drivers::apply_adreno_turbo();
 #endif
 
     unsigned last_flip = 0;
@@ -1916,6 +2008,9 @@ static DWORD WINAPI frame_clock(LPVOID)
     for (;;) {
         /* DOD3_UNFOCUSED=pause, out of focus (or Android touch menu open): only the window is served. */
         if (unfocused_hold(dod3_now_us()) == 2) {
+#ifdef __ANDROID__
+            adpf_reset_baseline();
+#endif
             if (rsx_ok && rsx_backend_pump() != 0) window_closed_exit();
 #ifdef __ANDROID__
             if (rsx_ok && tp_is_paused()) {
@@ -1957,6 +2052,9 @@ static DWORD WINAPI frame_clock(LPVOID)
             }
         }
         uint64_t now = dod3_now_us();
+#ifdef __ANDROID__
+        dod3drivers::tick_adreno_turbo(now);
+#endif
         slack_apply();
         fps_install_override();
         dod3_sysset_poll();
@@ -2256,6 +2354,9 @@ static uint32_t s_boot_entry;
 static void* guest_main(void*)
 {
     dod3_name_thread("main");
+#ifdef __ANDROID__
+    dod3_adpf_register_thread((int32_t)syscall(SYS_gettid));
+#endif
     wait_for_shaders();
     int rc = ppu_run(s_boot_entry, STACK_TOP);
     printf("\n[boot] ppu_run returned %d (entry function unwound)\n", rc);
@@ -2928,12 +3029,6 @@ int main(int argc, char** argv)
     }
     dod3_boot_mark("the setup's checks done");
     load_settings_file();
-#ifdef __ANDROID__
-    /* DOD3_ADRENO_TURBO=1: the launcher's GPU Drivers page writes it; the
-     * game holds the GPU at its highest clocks for this run and lets go at
-     * the end (src/os/android/gpu_drivers.cpp). */
-    dod3drivers::apply_adreno_turbo();
-#endif
     /* the game's menus' language falls back on the launcher's, and their
      * translations are looked for beside the executable: started with an ELF
      * (no launcher), that is found now */
