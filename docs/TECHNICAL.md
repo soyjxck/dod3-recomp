@@ -531,6 +531,24 @@ flowchart TD
   the bar out). The bar's drawing uses only ImGui and the launcher's look,
   so another platform's layer, or its launcher's footer (the compact form),
   draws the same.
+- **The game waits for the warm-up** (0.8.6, `DOD3_SHADER_WAIT`, default
+  on; every platform and renderer): the title's main thread does not start
+  until the renderer's warm-up is over, as Dolphin's "Compile Shaders Before
+  Starting" and RPCS3's shader-cache load at boot hold a game, so no listed
+  pipeline is built in play. `src/main.cpp` tells the toolkit before the
+  renderer starts (`rsx_warmup_set_blocking`); the backends then build on all
+  cores but one at the game's own priority, and report the warm-up as going
+  on until what it built is saved: the Vulkan engine's
+  `vk_pipeline_cache.bin` written by its saver, Metal's binary archive
+  written and folded (Direct3D 12's drivers keep their own shader caches).
+  Meanwhile the frame clock serves the window and presents a black frame of
+  the engine's own (`rsx_draw_engine_present_blank`: the title has made no
+  display buffer yet), and the bar is drawn over it as a panel in the
+  middle, with no Esc. `[shaders] the game waits for its shaders` and
+  `[shaders] ready after <s>` in `dod3.log` give the wait. A warm start
+  (the driver's cache, or the saved pipeline cache, already holding them)
+  waits about half a second and shows no bar. `DOD3_SHADER_WAIT=0` is the
+  warm-up beside the title, as before.
 - **Linux** ships the translations instead: a release's `cache/spirv` holds
   the SPIR-V of every pipeline of the guest list, made by the build released
   (`tools/spirv_cache_linux.sh`, below). A file there is keyed on the HLSL

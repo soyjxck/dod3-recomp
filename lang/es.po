@@ -3857,6 +3857,10 @@ msgid "Preparing shaders"
 msgstr "Preparando shaders"
 
 #: src/ui/warmup_bar.cpp
+msgid "The game starts when they are ready."
+msgstr "El juego empezará cuando estén listos."
+
+#: src/ui/warmup_bar.cpp
 msgid "Esc to skip"
 msgstr "Esc para omitir"
 

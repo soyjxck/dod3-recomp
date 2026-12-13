@@ -190,12 +190,50 @@ bool dod3_warmup_bar_wanted()
     return true;
 }
 
+/* The title waits for the warm-up (DOD3_SHADER_WAIT, src/main.cpp): the bar
+ * is all there is on the screen, a panel in its middle, with a line that
+ * says the game starts after it; nothing skips it. */
+static void draw_held(const Fonts& F, float W, float H, float a)
+{
+    const float s = H / 720.0f;
+    auto px = [s](float v) { return v * s; };
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    const float w = std::min(px(440), W - px(48)), pad_x = px(20), pad_y = px(16), title_fs = px(17),
+                count_fs = px(14.5f), bar_h = px(4), note_fs = px(12.5f);
+    const std::string count = count_text(done_of(g_st)) + " / " + count_text(g_st.total);
+    const ImVec2 cs = F.regular->CalcTextSizeA(count_fs, FLT_MAX, 0, count.c_str());
+    const std::string title =
+        fit_line(F.semibold, title_fs, dod3::tr("Preparing shaders"), w - pad_x * 2 - cs.x - px(12));
+    const ImVec2 ts = F.semibold->CalcTextSizeA(title_fs, FLT_MAX, 0, title.c_str());
+    const std::string note = fit_line(F.regular, note_fs, dod3::tr("The game starts when they are ready."),
+                                      w - pad_x * 2);
+    const ImVec2 ns = F.regular->CalcTextSizeA(note_fs, FLT_MAX, 0, note.c_str());
+    const float line_h = std::max(ts.y, cs.y);
+    const float h = pad_y + line_h + px(10) + bar_h + px(10) + ns.y + pad_y;
+    const ImVec2 p0((W - w) / 2, (H - h) / 2), p1(p0.x + w, p0.y + h);
+
+    dl->AddRectFilled(p0, p1, alpha(IM_COL32(12, 12, 16, 255), 0.85f * a), px(10));
+    dl->AddRect(p0, p1, alpha(IM_COL32(255, 255, 255, 22), a), px(10), 0, std::max(1.0f, px(1)));
+    float y = p0.y + pad_y;
+    dl->AddText(F.semibold, title_fs, ImVec2(p0.x + pad_x, y + (line_h - ts.y) / 2), alpha(kText, a), title.c_str());
+    dl->AddText(F.regular, count_fs, ImVec2(p1.x - pad_x - cs.x, y + (line_h - cs.y) / 2), alpha(kDim, a),
+                count.c_str());
+    y += line_h + px(10);
+    bar(dl, p0.x + pad_x, y, p1.x - pad_x, bar_h, a);
+    y += bar_h + px(10);
+    dl->AddText(F.regular, note_fs, ImVec2(p0.x + pad_x, y), alpha(kFaint, a), note.c_str());
+}
+
 void dod3_warmup_bar_draw(const Fonts& F, float W, float H)
 {
     if ((g_phase != kShowing && g_phase != kEnding) || g_alpha <= 0.0f) return;
     const float a = g_alpha;
     if (g_phase == kShowing) g_drawn_at.store(dod3_now_us(), std::memory_order_relaxed);
     follow();
+    if (rsx_warmup_blocking()) {
+        draw_held(F, W, H, a);
+        return;
+    }
 
     /* a panel at the bottom left, in design units (1/720 of the height): the
      * game's "Now Loading..." is at the bottom right, its other words at the
@@ -263,7 +301,8 @@ bool dod3_warmup_bar_finished() { return !enabled() || g_phase == kDone; }
 
 bool dod3_warmup_bar_escape()
 {
-    if (!enabled() || g_skipped.load()) return false;
+    /* the title waiting for it (DOD3_SHADER_WAIT): nothing skips it */
+    if (!enabled() || g_skipped.load() || rsx_warmup_blocking()) return false;
     const uint64_t at = g_drawn_at.load(std::memory_order_relaxed);
     if (!at || dod3_now_us() - at > 250000) return false;   /* not on the screen */
     rsx_warmup_state st;

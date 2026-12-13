@@ -242,6 +242,12 @@ pipelines in its window is something else: `DOD3_SLOW_FRAME_MS`,
   engine's `pipeline list:` lines give the warm-up's own time and, after a
   skip, where it stopped; `DOD3_SHADER_BAR_LOG=1` adds a line a frame (its
   phase and fade) from the warm-up's first sighting until the bar is over.
+- `DOD3_SHADER_WAIT=0`: the game starts at once and the warm-up runs beside
+  it, as before 0.8.6 (unset, the game waits for it: `[shaders] the game
+  waits for its shaders` and `[shaders] ready after <s>: <n> of <m> built`;
+  a long wait on every start, not only the first after an update, means the
+  driver's or the engine's pipeline cache is not kept: the
+  `pipeline cache:` lines say whether it was read and saved).
   `DOD3_KBM_FILE=<path>` presses keys through a
   file without the window's focus, for tests (`src/input/kbm.cpp`): a line
   such as `Esc #10` holds Esc for ten pad polls; the file is emptied when

@@ -58,6 +58,8 @@
 #include "install/scan.h"              /* --scan */
 #include "ui/ini.h"                    /* dod3.ini */
 #include "ui/overlay.h"                /* the in-game layer: the trophy pop-ups */
+#include "rsx_warmup.h"                /* ps3recomp: the renderer's warm-up (DOD3_SHADER_WAIT) */
+extern "C" void rsx_draw_engine_present_blank(void);
 #include "kernel/achievements.h"       /* RecompLauncher's achievements */
 #ifdef __ANDROID__
 #include "os/android/gpu_drivers.h"  /* Adreno Turbo Mode (DOD3_ADRENO_TURBO) */
@@ -929,6 +931,25 @@ extern "C" int rsx_metal_backend_window_focused(void);   /* the app active and t
 #endif
 /* Linux: rsx_vulkan_engine_window_focused (rsx_vulkan_engine.h): the SDL window has the keyboard. */
 static bool s_window_up;   /* the backend opened its window */
+
+/* The title waits for its shaders (wait_for_shaders). DOD3_SHADER_WAIT
+ * (dod3.ini; default 1): the title starts only once the renderer has built
+ * the shipped list of pipelines (the warm-up, ps3recomp rsx_warmup.h) and
+ * saved what it built where the next start finds it, as Dolphin's "Compile
+ * Shaders Before Starting" and RPCS3's shader-cache load at boot do, while
+ * the window shows the "Preparing shaders" bar; a pipeline the title needs
+ * is then never built in play. 0: the warm-up runs beside the title, under
+ * its threads, and what it has not built yet is built when first drawn. */
+static bool shader_wait_on()
+{
+    static const bool on = [] {
+        const char* e = getenv("DOD3_SHADER_WAIT");
+        return !(e && e[0] == '0');
+    }();
+    return on;
+}
+static std::atomic<int> s_rsx_started{ 0 };       /* the renderer's start: 0 going on, 1 up, -1 failed */
+static std::atomic<bool> s_guest_held{ false };   /* the title held at its start: the frame clock shows a black frame */
 
 /* Is the game's window the one in front? DOD3_FOCUS_FILE=<path> (testing):
  * out of focus while that file exists. */
@@ -1832,9 +1853,11 @@ static DWORD WINAPI frame_clock(LPVOID)
     if (!title || !*title) title = "ps3recomp";
 
     dod3_boot_mark("the renderer's start");
+    rsx_warmup_set_blocking(shader_wait_on() ? 1 : 0);   /* the backend's warm-up: on more threads, then saved */
     int rsx_ok = (rsx_backend_init(WINDOW_WIDTH, WINDOW_HEIGHT, title) == 0);
     dod3_boot_mark("the renderer up");
     s_window_up = rsx_ok != 0;
+    s_rsx_started.store(rsx_ok ? 1 : -1, std::memory_order_release);
     const char* backend_name = RSX_BACKEND_NAME;
 #ifdef _WIN32
     if (const char* b = getenv("RSX_BACKEND"))
@@ -2035,7 +2058,10 @@ static DWORD WINAPI frame_clock(LPVOID)
                 last_flip = fc;
             } else if (fc == 0 && pump_now - last_boot_present >= 16000) {
                 last_boot_present = pump_now;
-                rsx_backend_present();
+                /* the title held for its shaders has made no display buffer
+                 * yet: a black frame, for the bar drawn over it */
+                if (s_guest_held.load(std::memory_order_acquire)) rsx_draw_engine_present_blank();
+                else rsx_backend_present();
             }
         }
     }
@@ -2183,6 +2209,30 @@ static void harness_guest_caller(uint32_t opd, uint64_t a0, uint64_t a1, uint64_
     ppu_guest_call(opd, a0, a1, a2, a3, a4, a5, a6, a7);
 }
 
+/* The title's start held until the renderer's warm-up is over -- the shipped
+ * pipelines built and saved (shader_wait_on) -- while the frame clock keeps
+ * the window served and shows the bar over a black frame. Nothing to wait
+ * for: no renderer, a backend without a list, or a warm-up already over (a
+ * warm driver cache takes about half a second). From the guest's main
+ * thread, before the entry function. */
+static void wait_for_shaders(void)
+{
+    if (!shader_wait_on()) return;
+    while (s_rsx_started.load(std::memory_order_acquire) == 0) Sleep(5);
+    if (s_rsx_started.load(std::memory_order_acquire) < 0) return;
+    rsx_warmup_state st;
+    if (!rsx_warmup_progress(&st) || !st.running) return;
+    const uint64_t t0 = dod3_now_us();
+    s_guest_held.store(true, std::memory_order_release);
+    fprintf(stderr, "[shaders] the game waits for its shaders: %u listed, %u ready (DOD3_SHADER_WAIT)\n", st.total,
+            st.built + st.failed);
+    while (rsx_warmup_progress(&st) && st.running) Sleep(10);
+    s_guest_held.store(false, std::memory_order_release);
+    fprintf(stderr, "[shaders] ready after %.1f s: %u of %u built (%u not); the game starts\n",
+            (double)(dod3_now_us() - t0) / 1e6, st.built, st.total, st.failed);
+    dod3_boot_mark("the shaders ready");
+}
+
 #if defined(__APPLE__) || defined(__linux__) || defined(PS3RECOMP_HOST_CONSOLE)
 static uint32_t s_boot_entry;
 
@@ -2195,6 +2245,7 @@ static uint32_t s_boot_entry;
 static void* guest_main(void*)
 {
     dod3_name_thread("main");
+    wait_for_shaders();
     int rc = ppu_run(s_boot_entry, STACK_TOP);
     printf("\n[boot] ppu_run returned %d (entry function unwound)\n", rc);
     fflush(stdout);
@@ -3289,6 +3340,7 @@ int main(int argc, char** argv)
 #else
     CreateThread(NULL, 4u * 1024 * 1024, frame_clock, NULL, 0, NULL);
 
+    wait_for_shaders();
     int rc = ppu_run(entry, STACK_TOP);
     printf("\n[boot] ppu_run returned %d (entry function unwound)\n", rc);
 
