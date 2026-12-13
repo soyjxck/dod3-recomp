@@ -774,6 +774,10 @@ msgid "Installing"
 msgstr "Instalando"
 
 #: src/install/update.cpp
+msgid "Android could not install the update. Try again."
+msgstr "Android no ha podido instalar la actualización. Vuelve a intentarlo."
+
+#: src/install/update.cpp
 msgid "Updates are installed this way on Windows only."
 msgstr "Las actualizaciones solo se instalan así en Windows."
 
@@ -2607,10 +2611,6 @@ msgid "Close the launcher and start dod3 again to play {1}."
 msgstr "Cierra el lanzador y vuelve a iniciar dod3 para jugar con la {1}."
 
 #: src/ui/launcher.cpp
-msgid "The Android installer has been opened. Confirm the update to finish installing."
-msgstr "Se ha abierto el instalador de Android. Confirma la actualización para terminar de instalar."
-
-#: src/ui/launcher.cpp
 msgid "Close the launcher and start dod3.exe again to play {1}."
 msgstr "Cierra el lanzador y vuelve a iniciar dod3.exe para jugar con la {1}."
 
@@ -2631,12 +2631,20 @@ msgid "The launcher starts again when it is done."
 msgstr "El lanzador se reinicia al terminar."
 
 #: src/ui/launcher.cpp
+msgid "Retry"
+msgstr "Reintentar"
+
+#: src/ui/launcher.cpp
 msgid "Install Update"
 msgstr "Instalar actualización"
 
 #: src/ui/launcher.cpp
 msgid "Release Page"
 msgstr "Página de la versión"
+
+#: src/ui/launcher.cpp
+msgid "The Android installer has been opened. Confirm the update to finish installing."
+msgstr "Se ha abierto el instalador de Android. Confirma la actualización para terminar de instalar."
 
 #: src/ui/launcher.cpp
 msgid "Your game, saves and settings stay as they are. The launcher starts again when it is done."
@@ -2717,10 +2725,6 @@ msgstr "Conservar"
 #: src/ui/launcher.cpp
 msgid "Working..."
 msgstr "Trabajando..."
-
-#: src/ui/launcher.cpp
-msgid "Retry"
-msgstr "Reintentar"
 
 #: src/ui/launcher.cpp
 msgid "Dismiss"

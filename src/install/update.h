@@ -1,6 +1,6 @@
 /*
  * Updates from the port's GitHub releases, for the launcher (src/ui/launcher.cpp),
- * on Windows, macOS and Linux.
+ * on Windows, macOS, Linux and Android.
  *
  * The check: when the launcher opens (unless DOD3_UPDATE_CHECK = 0), it reads
  * the repository's list of releases -- not GitHub's "latest release", which
@@ -44,6 +44,10 @@
  * Debian's libcurl-gnutls.so.4) rather than linked, as a release needs
  * nothing from the system but glibc, libstdc++ and zlib; without it the check
  * says GitHub could not be reached.
+ *
+ * On Android the launcher passes the verified APK to PackageInstaller. The
+ * user confirms in Android. A new app process normally takes over on success,
+ * so only a version change on the next start counts as an installed update.
  *
  * The approach follows King Kong Recompiled's updater (MIT): the release's
  * hash checked before anything is installed, files staged and then swapped
@@ -128,10 +132,13 @@ struct UpdateCheck {
 
 /* The download and install, on a thread of its own. */
 struct UpdateJob {
-    enum Step { kDownloading, kChecking, kUnpacking, kInstalling, kDone };
+    enum Step { kDownloading, kChecking, kUnpacking, kInstalling, kAwaitingInstaller, kDone };
     std::atomic<int> step{ kDownloading };
     std::atomic<uint64_t> done{ 0 }, total{ 1 };   /* of the step: bytes, or files */
     std::atomic<bool> cancel{ false };             /* before the files are swapped in */
+#ifdef DOD3_UPDATE_ANDROID
+    int install_session = -1;                      /* PackageInstaller's session ID */
+#endif
     bool ok = false;                               /* once collected */
     bool changed = false;                          /* a failure left the folder changed (never: put back) */
     std::string error;

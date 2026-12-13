@@ -1064,6 +1064,23 @@ bool UpdateCheck::collect()
 
 /* ---- the install ---------------------------------------------------------------------- */
 
+#ifdef DOD3_UPDATE_ANDROID
+/* The Android callback can arrive before the download thread returns, or after
+ * the launcher has closed. Never keep a pointer to a job on the Java side. */
+struct InstallResult {
+    int session;
+    bool success;
+    bool cancelled;
+};
+static std::atomic<InstallResult> install_result{ { -1, false, false } };
+
+extern "C" JNIEXPORT void JNICALL Java_io_github_soyjxck_dod3recomp_Dod3Activity_nativeInstallResult(
+    JNIEnv*, jclass, jint session, jboolean success, jboolean cancelled)
+{
+    install_result.store({ session, success == JNI_TRUE, cancelled == JNI_TRUE });
+}
+#endif
+
 UpdateJob::~UpdateJob()
 {
     cancel = true;
@@ -1083,8 +1100,28 @@ std::string UpdateJob::what() const
 
 bool UpdateJob::collect()
 {
+#ifdef DOD3_UPDATE_ANDROID
+    if (thread.joinable()) {
+        if (!finished) return false;
+        thread.join();
+        if (step != kAwaitingInstaller) return true;   /* download, permission or handoff failed */
+    }
+    if (step != kAwaitingInstaller) return false;
+    const auto result = install_result.load();
+    if (result.session != install_session) return false;
+    step = kDone;
+    ok = result.success;
+    if (!ok) {
+        cancel = result.cancelled;
+        error = cancel ? dod3::tr("Cancelled") : dod3::tr("Android could not install the update. Try again.");
+        std::error_code ec;
+        const auto dir = update_program_dir();
+        if (!dir.empty()) fs::remove(work_of(dir) / kFromFile, ec);
+    }
+#else
     if (!thread.joinable() || !finished) return false;
     thread.join();
+#endif
     return true;
 }
 
@@ -1178,20 +1215,20 @@ void UpdateJob::start(const fs::path& dir, const Release& r)
         done = 0;
         total = 1;
         if (File f(work / kFromFile, "wb"); f.f) fputs(update_current_version().c_str(), f.f);
-        const int rc = android_install_apk(zip);
-        if (rc == 0) {
+        install_session = android_install_apk(zip);
+        fs::remove(zip, ec);   /* A committed session has its own copy. */
+        if (install_session >= 0) {
             done = 1;
             fprintf(stderr, "[update] APK of %s handed to Android installer\n", r.label.c_str());
-            step = kDone;
-            ok = true;
+            step = kAwaitingInstaller;
             finished = true;
         } else {
             fs::remove(work / kFromFile, ec);
-            if (rc != 1) fs::remove(zip, ec);
             ok = false;
-            error = rc == 1 ? dod3::tr("Allow installing updates for this app in Android Settings, then try again.")
-                            : dod3::tr("Could not launch the Android package installer.");
-            fprintf(stderr, "[update] installApk returned %d\n", rc);
+            error = install_session == -1
+                        ? dod3::tr("Allow installing updates for this app in Android Settings, then try again.")
+                        : dod3::tr("Could not launch the Android package installer.");
+            fprintf(stderr, "[update] installApk returned %d\n", install_session);
             finished = true;
         }
 #else

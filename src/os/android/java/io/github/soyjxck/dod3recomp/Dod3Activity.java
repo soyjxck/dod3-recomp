@@ -32,6 +32,7 @@ import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class Dod3Activity extends SDLActivity {
     private static final String TAG = "dod3";
@@ -229,10 +230,15 @@ public class Dod3Activity extends SDLActivity {
 
     /* ---- self-update APK install ---------------------------------------------- */
 
+    // The launcher can retry while Android still has an earlier session.
+    private static final AtomicInteger activeInstall = new AtomicInteger(-1);
+    private static native void nativeInstallResult(int id, boolean success, boolean cancelled);
+
+    // Return the session ID, -1 for the Settings prompt or -2 on failure.
     public static int installApk(final String path)
     {
         final Dod3Activity a = self();
-        if (a == null) return -1;
+        if (a == null) return -2;
         if (!a.getPackageManager().canRequestPackageInstalls()) {
             final Intent s = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                                         Uri.parse("package:" + a.getPackageName()));
@@ -244,7 +250,7 @@ public class Dod3Activity extends SDLActivity {
                     Log.e(TAG, "no unknown app sources settings", e);
                 }
             });
-            return 1;
+            return -1;
         }
         PackageInstaller.Session session = null;
         try {
@@ -267,11 +273,13 @@ public class Dod3Activity extends SDLActivity {
             PendingIntent piSender = PendingIntent.getActivity(
                 a, sessionId, statusIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+            activeInstall.set(sessionId);
             session.commit(piSender.getIntentSender());
             session.close();
             session = null;
-            return 0;
+            return sessionId;
         } catch (Exception e) {
+            activeInstall.set(-1);
             Log.e(TAG, "installApk failed", e);
             if (session != null) {
                 try {
@@ -287,16 +295,25 @@ public class Dod3Activity extends SDLActivity {
     protected void onNewIntent(Intent intent)
     {
         super.onNewIntent(intent);
-        if (intent != null && ACTION_INSTALL_STATUS.equals(intent.getAction())) {
-            int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999);
-            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-                Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
-                if (confirm != null) startActivity(confirm);
-            } else if (status != PackageInstaller.STATUS_SUCCESS &&
-                       status != PackageInstaller.STATUS_FAILURE_ABORTED) {
-                Log.w(TAG, "installApk status " + status + ": " +
-                           intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
+        if (intent == null || !ACTION_INSTALL_STATUS.equals(intent.getAction())) return;
+        final int id = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1);
+        if (id < 0 || id != activeInstall.get()) return;
+        int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+            if (confirm != null) {
+                try {
+                    startActivity(confirm);
+                    return;
+                } catch (ActivityNotFoundException e) {
+                    Log.e(TAG, "no package installer", e);
+                }
             }
+            status = PackageInstaller.STATUS_FAILURE;
         }
+        if (!activeInstall.compareAndSet(id, -1)) return;
+        Log.i(TAG, "Android install session " + id + " finished with status " + status);
+        nativeInstallResult(id, status == PackageInstaller.STATUS_SUCCESS,
+                            status == PackageInstaller.STATUS_FAILURE_ABORTED);
     }
 }

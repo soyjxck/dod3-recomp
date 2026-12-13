@@ -1479,10 +1479,7 @@ struct Launcher : Kit {
                      trf("Close the launcher and open Drakengard 3 Recompiled again to play {1}.", r.label).c_str());
 #elif defined(DOD3_UPDATE_LINUX)
                 para(F.regular, 14, kDim, trf("Close the launcher and start dod3 again to play {1}.", r.label).c_str());
-#elif defined(DOD3_UPDATE_ANDROID)
-                para(F.regular, 14, kDim,
-                     dod3::tr("The Android installer has been opened. Confirm the update to finish installing."));
-#else
+#elif !defined(DOD3_UPDATE_ANDROID)
                 para(F.regular, 14, kDim,
                      trf("Close the launcher and start dod3.exe again to play {1}.", r.label).c_str());
 #endif
@@ -1502,9 +1499,12 @@ struct Launcher : Kit {
                     take_focus();
                     if (button(ujob->cancel ? tr("Cancelling...") : tr("Cancel"), 0, ButtonKind::Quiet, !ujob->cancel))
                         ujob->cancel = true;
-                } else {
+                }
+#ifndef DOD3_UPDATE_ANDROID
+                else {
                     para(F.regular, 13, kFaint, tr("The launcher starts again when it is done."));
                 }
+#endif
             }
             ImGui::EndChild();
             return;
@@ -1515,11 +1515,21 @@ struct Launcher : Kit {
         dl->AddLine(ImVec2(body.x, y - px(16)), ImVec2(body.x + size.x, y - px(16)), kLine);
         ImGui::SetCursorScreenPos(ImVec2(body.x, y));
         take_focus();
+#ifdef DOD3_UPDATE_ANDROID
+        if (button(ujob ? tr("Retry") : tr("Install Update"), 0, ButtonKind::Main)) start_update();
+#else
         if (button(tr("Install Update"), 0, ButtonKind::Main)) start_update();
+#endif
         ImGui::SameLine(0, px(10));
         if (button(tr("Release Page"), 0)) open_in_browser(r.page);
+#ifdef DOD3_UPDATE_ANDROID
+        if (ujob && ujob->step == UpdateJob::kAwaitingInstaller)
+            foot_note(ImGui::GetItemRectMax().x + px(18), y, body.x + size.x,
+                      dod3::tr("The Android installer has been opened. Confirm the update to finish installing."));
+#else
         foot_note(ImGui::GetItemRectMax().x + px(18), y, body.x + size.x,
                   tr("Your game, saves and settings stay as they are. The launcher starts again when it is done."));
+#endif
         ImGui::SetCursorScreenPos(body);
         ImGui::BeginChild("##update", ImVec2(size.x, size.y - px(64)), ImGuiChildFlags_NavFlattened,
                           ImGuiWindowFlags_NoBackground);
