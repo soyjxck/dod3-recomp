@@ -105,10 +105,23 @@ typedef struct {
     uint8_t touch_camera;
     uint8_t _pad;
     ControlItem items[CTRL_COUNT];
+} TouchpadConfigV3;
+
+typedef struct {
+    uint32_t magic;
+    uint32_t version;
+    float global_alpha;
+    float global_scale;
+    float touch_cam_sens;
+    uint8_t show_overlay;
+    uint8_t show_rstick;
+    uint8_t touch_camera;
+    uint8_t _pad;
+    ControlItem items[CTRL_COUNT];
 } TouchpadConfig;
 
 #define CFG_MAGIC 0x44335450 /* "D3TP" */
-#define CFG_VER   3
+#define CFG_VER   4
 
 static TouchpadConfig g_cfg;
 static int g_cfg_loaded = 0;
@@ -119,7 +132,7 @@ typedef struct {
     int active;
     uint64_t finger_id;
     int target_ctrl; /* -1 = none, -2 = UI, -3 = touch camera, >=0 = ControlItem */
-    int slider_row;  /* -1 = none, ROW_SCALE / ROW_OPACITY when FINGER_DOWN started in slider */
+    int slider_row;  /* -1 = none, slider row id when FINGER_DOWN started in slider */
     float start_x, start_y;
     float cur_x, cur_y;
     float drag_off_x, drag_off_y;
@@ -162,7 +175,7 @@ static inline float tp_fabsf(float x) { return x < 0.0f ? -x : x; }
 
 /* Port settings cycles */
 static int g_res_idx = 3;    /* RSX_SCALE: one of the eight below */
-static int g_up_idx = 0;     /* RSX_UPSCALE: off, FSR 1.0, SGSR2 (where the GPU has it) */
+static int g_up_idx = 0;     /* RSX_UPSCALE: off, FSR 3 (if built), FSR 1.0, SGSR2 (where the GPU has it) */
 static int g_upq_pct = 65;   /* RSX_UPSCALE_QUALITY, a percent of the Resolution */
 static int g_sharp_pct = 30; /* RSX_UPSCALE_SHARPNESS, 0 (off) to 100 (the most) */
 static int g_dynres_on = 0;  /* RSX_DYNRES */
@@ -182,15 +195,23 @@ static const char* const RES_LABEL[RES_COUNT] = {
     "RES: 640X360",  "RES: 800X450",  "RES: 960X540",  "RES: 1280X720",
     "RES: 1920X1080", "RES: 2560X1440", "RES: 3840X2160", "RES: 5120X2880",
 };
-/* RSX_UPSCALE: the Vulkan backend's two (docs/PLAYING.md), and off. SGSR2 is
- * Qualcomm's, and offered only on an Adreno GPU (tp_bridge_sgsr2_supported). */
-static const char* const UP_LABEL[3] = { "UPSCALE: OFF", "UPSCALE: FSR1", "UPSCALE: SGSR2" };
+/* RSX_UPSCALE: off, AMD FSR 3.1 (when PS3RECOMP_VK_FSR3 is built in), FSR 1.0,
+ * and Qualcomm's SGSR2 (offered only on an Adreno GPU, tp_bridge_sgsr2_supported). */
+#ifdef PS3RECOMP_VK_FSR3
+#define UP_MAX 4
+static const char* const UP_ENV[UP_MAX] = { NULL, "fsr3", "fsr", "sgsr2" };
+static const char* const UP_LABEL[UP_MAX] = { "UPSCALE: OFF", "UPSCALE: FSR 3", "UPSCALE: FSR1", "UPSCALE: SGSR2" };
+#else
+#define UP_MAX 3
+static const char* const UP_ENV[UP_MAX] = { NULL, "fsr", "sgsr2" };
+static const char* const UP_LABEL[UP_MAX] = { "UPSCALE: OFF", "UPSCALE: FSR1", "UPSCALE: SGSR2" };
+#endif
 static const char* const FPS_ENV[4] = { "30", "60", "adaptive", "uncapped" };
 static const char* const FPS_LABEL[4] = { "FPS: 30", "FPS: 60", "FPS: AUTO", "FPS: MAX" };
 
 /* How many upscalers the drawer cycles: SGSR2 is Qualcomm's and is left out
  * on a device whose GPU is not an Adreno. */
-static int up_count(void) { return tp_bridge_sgsr2_supported() ? 3 : 2; }
+static int up_count(void) { return tp_bridge_sgsr2_supported() ? UP_MAX : UP_MAX - 1; }
 
 /* Stick values (-1..1): instant for cellPad, smoothed for visual thumb ring */
 static volatile float g_lx = 0.0f, g_ly = 0.0f;
@@ -318,9 +339,23 @@ static void sync_env_settings(void)
     if (!(g_res_scale >= 0.1f) || g_res_scale > 8.0f) g_res_scale = 1.0f;
 
     const char* up = getenv("RSX_UPSCALE");
-    if (up && (tp_streq(up, "fsr") || tp_streq(up, "fsr1"))) g_up_idx = 1;
-    else if (up && (tp_streq(up, "sgsr2") || tp_streq(up, "sgsr"))) g_up_idx = tp_bridge_sgsr2_supported() ? 2 : 1;
-    else g_up_idx = 0;
+    g_up_idx = 0;
+    if (up && up[0]) {
+        const char* want = NULL;
+        if (tp_streq(up, "fsr") || tp_streq(up, "fsr1") || tp_streq(up, "FSR")) want = "fsr";
+        else if (tp_streq(up, "fsr3") || tp_streq(up, "fsr2")) want = "fsr3";
+        else if (tp_streq(up, "sgsr2") || tp_streq(up, "sgsr"))
+            want = tp_bridge_sgsr2_supported() ? "sgsr2" : "fsr";
+        if (want) {
+            const int n = up_count();
+            for (int i = 1; i < n; i++) {
+                if (tp_streq(UP_ENV[i], want)) {
+                    g_up_idx = i;
+                    break;
+                }
+            }
+        }
+    }
 
     {   /* unset, the engine draws at 67% with a temporal upscaler and at the
          * Resolution with FSR 1.0: the nearest is shown */
@@ -330,7 +365,7 @@ static void sync_env_settings(void)
             const float f = tp_atof(q);
             if (f >= 0.30f && f <= 1.0f) pct = (int)(f * 100.0f + 0.5f);
         }
-        if (pct < 0) pct = g_up_idx == 1 ? 100 : 67;
+        if (pct < 0) pct = tp_streq(UP_ENV[g_up_idx], "fsr") ? 100 : 67;
         if (pct < 30) pct = 30;
         if (pct > 100) pct = 100;
         g_upq_pct = pct;
@@ -361,6 +396,7 @@ static void reset_default_config(void)
     g_cfg.version = CFG_VER;
     g_cfg.global_alpha = 0.85f;
     g_cfg.global_scale = 1.0f;
+    g_cfg.touch_cam_sens = 1.0f;
     g_cfg.show_overlay = 1;
     g_cfg.show_rstick = 0;
     g_cfg.touch_camera = 1;
@@ -403,21 +439,38 @@ static void load_config(void)
     int migrated = 0;
     FILE* f = fopen(tp_bridge_cfg_path(), "rb");
     if (f) {
-        TouchpadConfig tmp;
-        if (fread(&tmp, 1, sizeof(tmp), f) == sizeof(tmp) && tmp.magic == CFG_MAGIC) {
-            if (tmp.version == 1 || tmp.version == 2) {
+        union {
+            TouchpadConfig v4;
+            TouchpadConfigV3 v3;
+            uint8_t raw[sizeof(TouchpadConfig) + 1];
+        } buf;
+        size_t n = fread(buf.raw, 1, sizeof(buf.raw), f);
+        if (n == sizeof(TouchpadConfigV3) && buf.v3.magic == CFG_MAGIC) {
+            if (buf.v3.version == 1 || buf.v3.version == 2) {
                 /* Migrate v1/v2 cleanly: keep user toggles & opacity, use new
                  * +30% base geometry and adjusted positions with global_scale 1.0f. */
-                g_cfg.show_overlay = tmp.show_overlay ? 1 : 0;
-                g_cfg.touch_camera = tmp.touch_camera ? 1 : 0;
-                g_cfg.show_rstick = tmp.show_rstick ? 1 : 0;
-                g_cfg.global_alpha = tmp.global_alpha;
+                g_cfg.show_overlay = buf.v3.show_overlay ? 1 : 0;
+                g_cfg.touch_camera = buf.v3.touch_camera ? 1 : 0;
+                g_cfg.show_rstick = buf.v3.show_rstick ? 1 : 0;
+                g_cfg.global_alpha = buf.v3.global_alpha;
                 g_cfg.global_scale = 1.0f;
+                g_cfg.touch_cam_sens = 1.0f;
                 g_cfg.version = CFG_VER;
                 migrated = 1;
-            } else if (tmp.version == CFG_VER) {
-                g_cfg = tmp;
+            } else if (buf.v3.version == 3) {
+                /* Migrate v3 -> v4: preserve all v3 fields and initialize touch_cam_sens. */
+                g_cfg.global_alpha = buf.v3.global_alpha;
+                g_cfg.global_scale = buf.v3.global_scale;
+                g_cfg.touch_cam_sens = 1.0f;
+                g_cfg.show_overlay = buf.v3.show_overlay ? 1 : 0;
+                g_cfg.show_rstick = buf.v3.show_rstick ? 1 : 0;
+                g_cfg.touch_camera = buf.v3.touch_camera ? 1 : 0;
+                memcpy(g_cfg.items, buf.v3.items, sizeof(g_cfg.items));
+                g_cfg.version = CFG_VER;
+                migrated = 1;
             }
+        } else if (n == sizeof(TouchpadConfig) && buf.v4.magic == CFG_MAGIC && buf.v4.version == CFG_VER) {
+            g_cfg = buf.v4;
         }
         fclose(f);
     }
@@ -425,6 +478,9 @@ static void load_config(void)
     if (g_cfg.global_scale > 1.60f) g_cfg.global_scale = 1.60f;
     if (!(g_cfg.global_alpha >= 0.25f)) g_cfg.global_alpha = 0.25f;
     if (g_cfg.global_alpha > 1.00f) g_cfg.global_alpha = 1.00f;
+    if (g_cfg.touch_cam_sens != g_cfg.touch_cam_sens) g_cfg.touch_cam_sens = 1.0f;
+    if (g_cfg.touch_cam_sens < 0.30f) g_cfg.touch_cam_sens = 0.30f;
+    if (g_cfg.touch_cam_sens > 2.50f) g_cfg.touch_cam_sens = 2.50f;
     g_cfg_loaded = 1;
     if (migrated) save_config();
 }
@@ -518,7 +574,9 @@ static void process_pending_actions(void)
     }
     if (acts & ACT_APPLY_UPSCALE) {
         int ui = __atomic_load_n(&g_up_idx, __ATOMIC_RELAXED);
-        tp_bridge_apply_upscale(ui == 1 ? "fsr" : ui == 2 ? "sgsr2" : NULL);
+        const int n = up_count();
+        if (ui < 0 || ui >= n) ui = 0;
+        tp_bridge_apply_upscale(UP_ENV[ui]);
     }
     if (acts & ACT_APPLY_UPQ) {
         char frac[8];
@@ -827,6 +885,8 @@ enum {
     ROW_EDIT,
     ROW_SCALE,
     ROW_OPACITY,
+    ROW_TOUCH_CAM,
+    ROW_CAM_SENS,
     ROW_RSTICK,
     ROW_RES,
     ROW_FPS,
@@ -844,6 +904,7 @@ static void slider_range(int row, float* lo, float* hi)
 {
     if (row == ROW_SCALE) { *lo = 0.60f; *hi = 1.60f; }
     else if (row == ROW_OPACITY) { *lo = 0.25f; *hi = 1.00f; }
+    else if (row == ROW_CAM_SENS) { *lo = 0.30f; *hi = 2.50f; }
     else if (row == ROW_UPQ) { *lo = 30.0f; *hi = 100.0f; }
     else { *lo = 0.0f; *hi = 100.0f; }    /* ROW_SHARP */
 }
@@ -852,6 +913,7 @@ static float slider_get(int row)
 {
     if (row == ROW_SCALE) return g_cfg.global_scale;
     if (row == ROW_OPACITY) return g_cfg.global_alpha;
+    if (row == ROW_CAM_SENS) return g_cfg.touch_cam_sens;
     if (row == ROW_UPQ) return (float)g_upq_pct;
     return (float)g_sharp_pct;
 }
@@ -866,6 +928,7 @@ static void slider_set(int row, float v)
     if (v > hi) v = hi;
     if (row == ROW_SCALE) g_cfg.global_scale = v;
     else if (row == ROW_OPACITY) g_cfg.global_alpha = v;
+    else if (row == ROW_CAM_SENS) g_cfg.touch_cam_sens = v;
     else if (row == ROW_SHARP) {
         int p = (int)(v + 0.5f);
         p = ((p + 2) / 5) * 5;
@@ -883,25 +946,27 @@ static void slider_set(int row, float v)
 
 static float slider_step(int row)
 {
-    return (row == ROW_UPQ || row == ROW_SHARP) ? 5.0f : 0.08f;
+    if (row == ROW_UPQ || row == ROW_SHARP) return 5.0f;
+    if (row == ROW_CAM_SENS) return 0.15f;
+    return 0.08f;
 }
 
 static int row_is_slider(int row)
 {
-    return row == ROW_SCALE || row == ROW_OPACITY || row == ROW_UPQ || row == ROW_SHARP;
+    return row == ROW_SCALE || row == ROW_OPACITY || row == ROW_CAM_SENS || row == ROW_UPQ || row == ROW_SHARP;
 }
 
 static void get_drawer_row_rect(int row, float sw, float sh, float* cx, float* cy, float* hw, float* hh)
 {
     float dw = sw * 0.28f;
     float pad_x = dw * 0.06f;
-    float top = sh * 0.095f;
-    float bot = sh * 0.975f;
+    float top = sh * 0.090f;
+    float bot = sh * 0.980f;
     float step = (bot - top) / (float)DRAWER_ROW_COUNT;
     *cx = dw * 0.50f;
     *cy = top + ((float)row + 0.50f) * step;
     *hw = (dw - 2.0f * pad_x) * 0.50f;
-    *hh = step * 0.42f;
+    *hh = step * 0.43f;
 }
 
 static void get_drawer_step_btns(int row, float sw, float sh, float* mcx, float* mcy, float* pcx, float* pcy,
@@ -953,7 +1018,7 @@ static void update_drawer_slider_from_touch(int row, float px, float sw, float s
       slider_set(row, lo + t * (hi - lo)); }
 }
 
-/* Edit Mode compact left bar (5 buttons) */
+/* Edit Mode compact top-center bar (5 buttons) */
 enum {
     EDIT_BTN_SIZE_MINUS = 0,
     EDIT_BTN_SIZE_PLUS,
@@ -963,18 +1028,27 @@ enum {
     EDIT_BTN_COUNT
 };
 
-static float get_edit_bar_width(float sw) { return sw * 0.16f; }
+static void get_edit_bar_rect(float sw, float sh, float* x0, float* y0, float* x1, float* y1)
+{
+    float bw = sw * 0.50f;
+    if (bw > sw - 40.0f) bw = sw - 40.0f;
+    *x0 = (sw - bw) * 0.50f;
+    *x1 = *x0 + bw;
+    *y0 = sh * 0.088f;
+    *y1 = sh * 0.165f;
+}
 
 static void get_edit_bar_btn(int idx, float sw, float sh, float* cx, float* cy, float* hw, float* hh)
 {
-    float bw = get_edit_bar_width(sw);
-    float top = sh * 0.16f;
-    float bot = sh * 0.84f;
-    float step = (bot - top) / (float)EDIT_BTN_COUNT;
-    *cx = bw * 0.50f;
-    *cy = top + ((float)idx + 0.50f) * step;
-    *hw = bw * 0.42f;
-    *hh = step * 0.38f;
+    float x0, y0, x1, y1;
+    get_edit_bar_rect(sw, sh, &x0, &y0, &x1, &y1);
+    float pad = 12.0f * (sh / 1200.0f);
+    float inner_w = (x1 - x0) - 2.0f * pad;
+    float step = inner_w / (float)EDIT_BTN_COUNT;
+    *cx = x0 + pad + ((float)idx + 0.50f) * step;
+    *cy = (y0 + y1) * 0.50f;
+    *hw = step * 0.45f;
+    *hh = (y1 - y0) * 0.39f;
 }
 
 /* A finger lifted (or lost): its slot freed, and a stick it held centred
@@ -1143,22 +1217,30 @@ static void handle_touch_event(const SDL_Event* ev)
                     g_exit_armed_until = 0;
                     g_edit_mode = 1;
                     g_selected_ctrl = -1;
+                } else if (r == ROW_TOUCH_CAM) {
+                    g_cfg.touch_camera = !g_cfg.touch_camera;
+                    if (!g_cfg.touch_camera) clear_drawer_sliders_locked();
+                    pending |= ACT_SAVE_CFG;
                 } else if (row_is_slider(r)) {
-                    float bmcx, bmcy, bpcx, bpcy, bhw, bhh;
-                    get_drawer_step_btns(r, sw, sh, &bmcx, &bmcy, &bpcx, &bpcy, &bhw, &bhh);
-                    if (hit_test_rect(px, py, bmcx, bmcy, bhw * 1.15f, bhh * 1.15f, 1)) {
-                        slider_set(r, slider_get(r) - slider_step(r));
-                        pending |= r == ROW_UPQ ? ACT_APPLY_UPQ : r == ROW_SHARP ? ACT_APPLY_SHARP : ACT_SAVE_CFG;
-                    } else if (hit_test_rect(px, py, bpcx, bpcy, bhw * 1.15f, bhh * 1.15f, 1)) {
-                        slider_set(r, slider_get(r) + slider_step(r));
-                        pending |= r == ROW_UPQ ? ACT_APPLY_UPQ : r == ROW_SHARP ? ACT_APPLY_SHARP : ACT_SAVE_CFG;
+                    if (r == ROW_CAM_SENS && !g_cfg.touch_camera) {
+                        /* Disabled while Touch Camera is off */
                     } else {
-                        float sx0, sx1, sy0, sy1;
-                        get_drawer_slider_rect(r, sw, sh, &sx0, &sx1, &sy0, &sy1);
-                        if ((sx1 - sx0) > 16.0f && px >= sx0 && px <= sx1 && py >= sy0 && py <= sy1) {
-                            fs->slider_row = r;
-                            update_drawer_slider_from_touch(r, px, sw, sh);
-                            pending |= (r == ROW_UPQ || r == ROW_SHARP) ? 0u : ACT_SAVE_CFG;
+                        float bmcx, bmcy, bpcx, bpcy, bhw, bhh;
+                        get_drawer_step_btns(r, sw, sh, &bmcx, &bmcy, &bpcx, &bpcy, &bhw, &bhh);
+                        if (hit_test_rect(px, py, bmcx, bmcy, bhw * 1.15f, bhh * 1.15f, 1)) {
+                            slider_set(r, slider_get(r) - slider_step(r));
+                            pending |= r == ROW_UPQ ? ACT_APPLY_UPQ : r == ROW_SHARP ? ACT_APPLY_SHARP : ACT_SAVE_CFG;
+                        } else if (hit_test_rect(px, py, bpcx, bpcy, bhw * 1.15f, bhh * 1.15f, 1)) {
+                            slider_set(r, slider_get(r) + slider_step(r));
+                            pending |= r == ROW_UPQ ? ACT_APPLY_UPQ : r == ROW_SHARP ? ACT_APPLY_SHARP : ACT_SAVE_CFG;
+                        } else {
+                            float sx0, sx1, sy0, sy1;
+                            get_drawer_slider_rect(r, sw, sh, &sx0, &sx1, &sy0, &sy1);
+                            if ((sx1 - sx0) > 16.0f && px >= sx0 && px <= sx1 && py >= sy0 && py <= sy1) {
+                                fs->slider_row = r;
+                                update_drawer_slider_from_touch(r, px, sw, sh);
+                                pending |= (r == ROW_UPQ || r == ROW_SHARP) ? 0u : ACT_SAVE_CFG;
+                            }
                         }
                     }
                 } else if (r == ROW_UPSCALE) {
@@ -1204,10 +1286,11 @@ static void handle_touch_event(const SDL_Event* ev)
             return;
         }
 
-        /* 3. Edit Layout compact left bar */
+        /* 3. Edit Layout compact top-center bar */
         if (g_edit_mode) {
-            float ebw = get_edit_bar_width(sw);
-            if (px <= ebw) {
+            float bx0, by0, bx1, by1;
+            get_edit_bar_rect(sw, sh, &bx0, &by0, &bx1, &by1);
+            if (px >= bx0 && px <= bx1 && py >= by0 && py <= by1) {
                 for (int i = 0; i < EDIT_BTN_COUNT; i++) {
                     float bcx, bcy, bhw, bhh;
                     get_edit_bar_btn(i, sw, sh, &bcx, &bcy, &bhw, &bhh);
@@ -1322,7 +1405,8 @@ static void handle_touch_event(const SDL_Event* ev)
                     if (it->ny > 0.95f) it->ny = 0.95f;
                 } else if (!g_edit_mode && g_drawer_open) {
                     /* Only respond to a finger whose FINGER_DOWN started inside this slider while drawer_open == 1 */
-                    if (fs->target_ctrl == -2 && row_is_slider(fs->slider_row)) {
+                    if (fs->target_ctrl == -2 && row_is_slider(fs->slider_row) &&
+                        !(fs->slider_row == ROW_CAM_SENS && !g_cfg.touch_camera)) {
                         update_drawer_slider_from_touch(fs->slider_row, px, sw, sh);
                     }
                 } else if (!g_edit_mode && !g_drawer_open) {
@@ -1351,8 +1435,8 @@ static void handle_touch_event(const SDL_Event* ev)
                         }
                     } else if (fs->target_ctrl == -3) {
                         float sens = 18.0f / (sh / 1200.0f);
-                        float vx = (dx / sens);
-                        float vy = (dy / sens);
+                        float vx = (dx / sens) * g_cfg.touch_cam_sens;
+                        float vy = (dy / sens) * g_cfg.touch_cam_sens;
                         if (vx > 1.0f) vx = 1.0f;
                         if (vx < -1.0f) vx = -1.0f;
                         if (vy > 1.0f) vy = 1.0f;
@@ -1629,6 +1713,7 @@ int tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
     int selected_ctrl = g_selected_ctrl;
     uint8_t show_overlay = g_cfg.show_overlay;
     uint8_t show_rstick = g_cfg.show_rstick;
+    uint8_t touch_camera = g_cfg.touch_camera;
     float alpha = g_cfg.global_alpha;
     tp_unlock(&g_touch_lock);
 
@@ -1682,18 +1767,22 @@ int tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
             float pressed = (pressed_mask & (1u << i)) ? 1.0f : 0.0f;
             float a = it->visible ? alpha : (alpha * 0.30f);
             float r = 0.0f, g = 0.0f, b = 0.0f;
+            float ba = 0.45f;
             if (edit_mode && selected_ctrl == i) {
-                r = 0.85f;
-                g = 0.25f;
-                b = 0.25f;
+                /* Port theme crimson kAccentHi highlight */
+                r = 0.871f;
+                g = 0.196f;
+                b = 0.251f;
                 pressed = 1.0f;
+                ba = 0.70f;
+                if (a < 0.65f) a = 0.65f;
             }
 
             float rad = (it->shape == 1) ? (hh * 0.45f) : hw;
             if (i >= CTRL_DPAD_UP && i <= CTRL_DPAD_RIGHT) rad = hh * 0.28f;
 
             draw_elem(cmd, cx, cy, hw, hh, (float)it->shape, (float)it->icon, a, pressed, rad, 1.8f * u, sw, sh, r, g,
-                      b, 0.45f);
+                      b, ba);
 
             if (i == CTRL_LSTICK || i == CTRL_RSTICK) {
                 float sx = (i == CTRL_LSTICK) ? g_vis_lx : g_vis_rx;
@@ -1706,48 +1795,102 @@ int tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
         }
     }
 
-    /* 2. Left-Side Port Settings Drawer */
+    /* 2. Left-Side Port Settings Drawer (restyled to match native port UI theme).
+     * Note on overlay.frag: for shape=1, fill alpha is 0.42 * alpha and RGB is
+     * mixed 0.75 * tint + 0.25 * base; icon=0 skips icon blending, while +/-
+     * icon pills keep alpha <= 1.0f so iAlpha stays in [0, 1]. */
     if (drawer_open) {
         float dw = sw * 0.28f;
-        /* Full-height dark semi-transparent panel on left edge */
-        draw_elem(cmd, dw * 0.5f, sh * 0.5f, dw * 0.5f, sh * 0.5f, 1.0f, 0.0f, 0.92f, 0.0f, 0.0f, 1.5f * u, sw, sh,
-                  0.04f, 0.05f, 0.07f, 0.40f);
+        float pad_x = dw * 0.06f;
+        float panel_m = 8.0f * u;
+        /* Dark obsidian kPanel (0.051, 0.051, 0.067) backdrop, ~0.92 actual opacity */
+        draw_elem(cmd, dw * 0.5f, sh * 0.5f, dw * 0.5f - panel_m, sh * 0.5f - panel_m, 1.0f, 0.0f, 2.19f, 0.0f,
+                  14.0f * u, 1.2f * u, sw, sh, 0.051f, 0.051f, 0.067f, 0.07f);
 
-        float max_ch_w = dw * 0.058f;
-        float char_h = 24.0f * u;
+        float max_ch_w = dw * 0.054f;
+        float char_h = 20.0f * u;
         if (char_h > max_ch_w) char_h = max_ch_w;
 
-        /* Header */
-        draw_text_centered(cmd, dw * 0.5f, sh * 0.05f, char_h * 1.15f, tp_tr("PORT MENU"), 0.95f, sw, sh, 0.92f, 0.94f,
-                           0.98f);
+        /* Header: crisp kText + subtle hairline divider + kAccentHi crimson accent bar */
+        draw_text_centered(cmd, dw * 0.5f, sh * 0.045f, char_h * 1.18f, tp_tr("PORT MENU"), 0.96f, sw, sh, 0.949f,
+                           0.941f, 0.925f);
+        draw_elem(cmd, dw * 0.5f, sh * 0.078f, (dw - 2.0f * pad_x) * 0.5f, 0.75f * u, 1.0f, 0.0f, 0.24f, 0.0f, 0.0f,
+                  0.0f, sw, sh, 1.0f, 1.0f, 1.0f, 0.0f);
+        draw_elem(cmd, dw * 0.5f, sh * 0.078f, 24.0f * u, 1.4f * u, 1.0f, 0.0f, 2.25f, 0.0f, 1.4f * u, 0.0f, sw, sh,
+                  0.871f, 0.196f, 0.251f, 0.0f);
 
         for (int r = 0; r < DRAWER_ROW_COUNT; r++) {
             float rcx, rcy, rhw, rhh;
             get_drawer_row_rect(r, sw, sh, &rcx, &rcy, &rhw, &rhh);
 
-            float br = 0.09f, bg = 0.11f, bb = 0.15f;
-            if (r == ROW_RESUME) {
-                br = 0.14f;
-                bg = 0.18f;
-                bb = 0.23f;
-            }
             const int exit_armed =
                 r == ROW_EXIT_MENU && g_exit_armed_until && SDL_GetTicks() < g_exit_armed_until;
-            if (r == ROW_EXIT_MENU) {
-                br = exit_armed ? 0.36f : 0.22f;
-                bg = exit_armed ? 0.11f : 0.07f;
-                bb = exit_armed ? 0.11f : 0.07f;
-            }
-            draw_elem(cmd, rcx, rcy, rhw, rhh, 1.0f, 0.0f, 0.88f, 0.0f, 10.0f * u, 1.4f * u, sw, sh, br, bg, bb, 0.55f);
+            const int row_disabled = (r == ROW_CAM_SENS && !touch_camera);
+            const int is_toggle = (r == ROW_CONTROLS || r == ROW_TOUCH_CAM || r == ROW_RSTICK ||
+                                   r == ROW_VSYNC || r == ROW_DYNRES);
+            const int toggle_on = (r == ROW_CONTROLS)  ? (show_overlay != 0)
+                                : (r == ROW_TOUCH_CAM) ? (touch_camera != 0)
+                                : (r == ROW_RSTICK)    ? (show_rstick != 0)
+                                : (r == ROW_VSYNC)     ? (g_vsync_on != 0)
+                                : (r == ROW_DYNRES)    ? (g_dynres_on != 0)
+                                                       : 0;
+
+            float br = 0.090f, bg = 0.090f, bb = 0.115f;
+            float row_alpha = row_disabled ? 1.05f : 1.80f;
+            float brd_px = 1.0f * u;
+            float brd_alpha = row_disabled ? 0.03f : 0.06f;
 
             if (r == ROW_RESUME) {
-                draw_text_centered(cmd, rcx, rcy, char_h, tp_tr("RESUME"), 0.98f, sw, sh, 0.96f, 0.97f, 1.0f);
+                /* Primary crimson Main button (kAccent / kAccentHi) */
+                br = 0.871f;
+                bg = 0.196f;
+                bb = 0.251f;
+                row_alpha = 2.20f;
+                brd_alpha = 0.16f;
+            } else if (r == ROW_EXIT_MENU && exit_armed) {
+                /* Danger kErr highlight when armed */
+                br = 0.925f;
+                bg = 0.361f;
+                bb = 0.376f;
+                row_alpha = 1.35f;
+                brd_px = 1.4f * u;
+                brd_alpha = 0.62f;
+            } else if (is_toggle && toggle_on) {
+                brd_alpha = 0.11f;
+            }
+
+            draw_elem(cmd, rcx, rcy, rhw, rhh, 1.0f, 0.0f, row_alpha, 0.0f, 10.0f * u, brd_px, sw, sh, br, bg, bb,
+                      brd_alpha);
+
+            if (is_toggle) {
+                float ind_x = rcx - rhw + 10.0f * u;
+                if (toggle_on) {
+                    draw_elem(cmd, ind_x, rcy, 2.5f * u, rhh * 0.46f, 1.0f, 0.0f, 2.25f, 0.0f, 2.5f * u, 0.0f, sw, sh,
+                              0.871f, 0.196f, 0.251f, 0.0f);
+                } else {
+                    draw_elem(cmd, ind_x, rcy, 2.0f * u, rhh * 0.36f, 1.0f, 0.0f, 0.90f, 0.0f, 2.0f * u, 0.0f, sw, sh,
+                              0.20f, 0.20f, 0.24f, 0.0f);
+                }
+            }
+
+            if (r == ROW_RESUME) {
+                draw_text_centered(cmd, rcx, rcy, char_h, tp_tr("RESUME"), 0.98f, sw, sh, 0.949f, 0.941f, 0.925f);
             } else if (r == ROW_CONTROLS) {
+                float tc = toggle_on ? 0.949f : 0.667f;
+                float tg = toggle_on ? 0.941f : 0.651f;
+                float tb = toggle_on ? 0.925f : 0.675f;
                 draw_text_centered(cmd, rcx, rcy, char_h,
-                                   show_overlay ? tp_tr("CONTROLS: ON") : tp_tr("CONTROLS: OFF"), 0.95f, sw, sh, 0.90f,
-                                   0.93f, 0.96f);
+                                   show_overlay ? tp_tr("ON-SCREEN CONTROLS: ON") : tp_tr("ON-SCREEN CONTROLS: OFF"),
+                                   0.95f, sw, sh, tc, tg, tb);
             } else if (r == ROW_EDIT) {
-                draw_text_centered(cmd, rcx, rcy, char_h, tp_tr("EDIT LAYOUT"), 0.95f, sw, sh, 0.90f, 0.93f, 0.96f);
+                draw_text_centered(cmd, rcx, rcy, char_h, tp_tr("EDIT LAYOUT"), 0.95f, sw, sh, 0.949f, 0.941f, 0.925f);
+            } else if (r == ROW_TOUCH_CAM) {
+                float tc = toggle_on ? 0.949f : 0.667f;
+                float tg = toggle_on ? 0.941f : 0.651f;
+                float tb = toggle_on ? 0.925f : 0.675f;
+                draw_text_centered(cmd, rcx, rcy, char_h,
+                                   touch_camera ? tp_tr("TOUCH CAMERA: ON") : tp_tr("TOUCH CAMERA: OFF"), 0.95f, sw, sh,
+                                   tc, tg, tb);
             } else if (row_is_slider(r)) {
                 float bmcx, bmcy, bpcx, bpcy, bhw, bhh;
                 get_drawer_step_btns(r, sw, sh, &bmcx, &bmcy, &bpcx, &bpcy, &bhw, &bhh);
@@ -1766,12 +1909,17 @@ int tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
                 /* The amount's value is the percent and the size it means
                  * (the Resolution times it), not the fraction the file keeps. */
                 char valbuf[24];
-                const char* lbl = tp_tr("SCALE");
+                const char* lbl = tp_tr("BUTTON SCALE");
                 if (r == ROW_SCALE) {
                     fmt_float_0_xx(valbuf, g_cfg.global_scale);
                 } else if (r == ROW_OPACITY) {
-                    lbl = tp_tr("OPACITY");
+                    lbl = tp_tr("BUTTON OPACITY");
                     fmt_float_0_xx(valbuf, g_cfg.global_alpha);
+                } else if (r == ROW_CAM_SENS) {
+                    lbl = tp_tr("TOUCH CAM SENS");
+                    fmt_float_0_xx(valbuf, g_cfg.touch_cam_sens);
+                    valbuf[4] = 'x';
+                    valbuf[5] = '\0';
                 } else if (r == ROW_UPQ) {
                     lbl = tp_tr("UPSCALE");
                     fmt_upq(valbuf);
@@ -1781,65 +1929,95 @@ int tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
                     valbuf[at++] = '%';
                     valbuf[at] = 0;
                 }
-                draw_text(cmd, left_edge, rcy - rhh * 0.34f, char_h * 0.85f, lbl, 0.95f, sw, sh, 0.88f, 0.91f, 0.95f);
-                draw_text_right(cmd, bar_right, rcy - rhh * 0.34f, char_h * 0.85f, valbuf, 0.95f, sw, sh, 0.78f, 0.84f,
-                                0.92f);
+                if (row_disabled) {
+                    draw_text(cmd, left_edge, rcy - rhh * 0.36f, char_h * 0.80f, lbl, 0.60f, sw, sh, 0.463f, 0.455f,
+                              0.486f);
+                    draw_text_right(cmd, bar_right, rcy - rhh * 0.36f, char_h * 0.80f, valbuf, 0.50f, sw, sh, 0.463f,
+                                    0.455f, 0.486f);
+                } else {
+                    draw_text(cmd, left_edge, rcy - rhh * 0.36f, char_h * 0.80f, lbl, 0.95f, sw, sh, 0.949f, 0.941f,
+                              0.925f);
+                    draw_text_right(cmd, bar_right, rcy - rhh * 0.36f, char_h * 0.80f, valbuf, 0.95f, sw, sh, 0.667f,
+                                    0.651f, 0.675f);
+                }
 
-                /* Progress bar track + fill */
+                /* Progress bar track + crimson kAccentHi fill (dimmed when disabled) */
                 if (bar_w > 16.0f) {
-                    float bar_y = rcy + rhh * 0.32f;
-                    float bar_hh = 6.0f * u;
-                    draw_elem(cmd, left_edge + bar_w * 0.5f, bar_y, bar_w * 0.5f, bar_hh, 1.0f, 0.0f, 0.90f, 0.0f,
-                              bar_hh, 0.0f, sw, sh, 0.03f, 0.04f, 0.06f, 0.0f);
+                    float bar_y = rcy + rhh * 0.40f;
+                    float bar_hh = 4.5f * u;
+                    draw_elem(cmd, left_edge + bar_w * 0.5f, bar_y, bar_w * 0.5f, bar_hh, 1.0f, 0.0f,
+                              row_disabled ? 0.80f : 1.65f, 0.0f, bar_hh, 0.0f, sw, sh, 0.03f, 0.03f, 0.04f, 0.0f);
                     float fw = bar_w * norm;
                     if (fw > 4.0f) {
-                        draw_elem(cmd, left_edge + fw * 0.5f, bar_y, fw * 0.5f, bar_hh, 1.0f, 0.0f, 0.95f, 0.0f, bar_hh,
-                                  0.0f, sw, sh, 0.75f, 0.82f, 0.90f, 0.0f);
+                        if (row_disabled) {
+                            draw_elem(cmd, left_edge + fw * 0.5f, bar_y, fw * 0.5f, bar_hh, 1.0f, 0.0f, 0.85f, 0.0f,
+                                      bar_hh, 0.0f, sw, sh, 0.36f, 0.35f, 0.38f, 0.0f);
+                        } else {
+                            draw_elem(cmd, left_edge + fw * 0.5f, bar_y, fw * 0.5f, bar_hh, 1.0f, 0.0f, 2.25f, 0.0f,
+                                      bar_hh, 0.0f, sw, sh, 0.871f, 0.196f, 0.251f, 0.0f);
+                        }
                     }
                 }
 
-                /* - and + buttons */
-                draw_elem(cmd, bmcx, bmcy, bhw, bhh, 1.0f, 20.0f, 0.92f, 0.0f, 8.0f * u, 1.2f * u, sw, sh, 0.14f, 0.17f,
-                          0.22f, 0.65f);
-                draw_elem(cmd, bpcx, bpcy, bhw, bhh, 1.0f, 19.0f, 0.92f, 0.0f, 8.0f * u, 1.2f * u, sw, sh, 0.14f, 0.17f,
-                          0.22f, 0.65f);
+                /* - and + stepper pills */
+                float pill_a = row_disabled ? 0.32f : 0.92f;
+                float pill_ba = row_disabled ? 0.05f : 0.18f;
+                float pill_rgb = row_disabled ? 0.09f : 0.11f;
+                float pill_b = row_disabled ? 0.11f : 0.14f;
+                draw_elem(cmd, bmcx, bmcy, bhw, bhh, 1.0f, 20.0f, pill_a, 0.0f, 9.0f * u, 1.0f * u, sw, sh, pill_rgb,
+                          pill_rgb, pill_b, pill_ba);
+                draw_elem(cmd, bpcx, bpcy, bhw, bhh, 1.0f, 19.0f, pill_a, 0.0f, 9.0f * u, 1.0f * u, sw, sh, pill_rgb,
+                          pill_rgb, pill_b, pill_ba);
             } else if (r == ROW_RSTICK) {
+                float tc = toggle_on ? 0.949f : 0.667f;
+                float tg = toggle_on ? 0.941f : 0.651f;
+                float tb = toggle_on ? 0.925f : 0.675f;
                 draw_text_centered(cmd, rcx, rcy, char_h,
-                                   show_rstick ? tp_tr("RIGHT STICK: ON") : tp_tr("RIGHT STICK: OFF"), 0.95f, sw, sh,
-                                   0.90f, 0.93f, 0.96f);
+                                   show_rstick ? tp_tr("RIGHT STICK: ON") : tp_tr("RIGHT STICK: OFF"), 0.95f, sw, sh, tc,
+                                   tg, tb);
             } else if (r == ROW_RES) {
-                draw_text_centered(cmd, rcx, rcy, char_h, tp_tr(RES_LABEL[g_res_idx]), 0.95f, sw, sh, 0.90f, 0.93f,
-                                   0.96f);
+                draw_text_centered(cmd, rcx, rcy, char_h, tp_tr(RES_LABEL[g_res_idx]), 0.95f, sw, sh, 0.949f, 0.941f,
+                                   0.925f);
             } else if (r == ROW_FPS) {
-                draw_text_centered(cmd, rcx, rcy, char_h, tp_tr(FPS_LABEL[g_fps_idx]), 0.95f, sw, sh, 0.90f, 0.93f,
-                                   0.96f);
+                draw_text_centered(cmd, rcx, rcy, char_h, tp_tr(FPS_LABEL[g_fps_idx]), 0.95f, sw, sh, 0.949f, 0.941f,
+                                   0.925f);
             } else if (r == ROW_VSYNC) {
+                float tc = toggle_on ? 0.949f : 0.667f;
+                float tg = toggle_on ? 0.941f : 0.651f;
+                float tb = toggle_on ? 0.925f : 0.675f;
                 draw_text_centered(cmd, rcx, rcy, char_h, g_vsync_on ? tp_tr("VSYNC: ON") : tp_tr("VSYNC: OFF"), 0.95f,
-                                   sw, sh, 0.90f, 0.93f, 0.96f);
+                                   sw, sh, tc, tg, tb);
             } else if (r == ROW_UPSCALE) {
                 const int upn = up_count();
-                if (g_up_idx >= upn) g_up_idx = 0;
-                draw_text_centered(cmd, rcx, rcy, char_h, tp_tr(UP_LABEL[g_up_idx]), 0.95f, sw, sh, 0.90f, 0.93f,
-                                   0.96f);
+                if (g_up_idx < 0 || g_up_idx >= upn) g_up_idx = 0;
+                draw_text_centered(cmd, rcx, rcy, char_h, tp_tr(UP_LABEL[g_up_idx]), 0.95f, sw, sh, 0.949f, 0.941f,
+                                   0.925f);
             } else if (r == ROW_DYNRES) {
+                float tc = toggle_on ? 0.949f : 0.667f;
+                float tg = toggle_on ? 0.941f : 0.651f;
+                float tb = toggle_on ? 0.925f : 0.675f;
                 draw_text_centered(cmd, rcx, rcy, char_h, g_dynres_on ? tp_tr("DYN RES: ON") : tp_tr("DYN RES: OFF"),
-                                   0.95f, sw, sh, 0.90f, 0.93f, 0.96f);
+                                   0.95f, sw, sh, tc, tg, tb);
             } else if (r == ROW_EXIT_MENU) {
                 draw_text_centered(cmd, rcx, rcy, char_h,
-                                   exit_armed ? tp_tr("CONFIRM EXIT") : tp_tr("EXIT TO MENU"), 0.95f, sw, sh, 1.0f,
-                                   0.86f, 0.86f);
+                                   exit_armed ? tp_tr("CONFIRM EXIT") : tp_tr("EXIT TO MENU"), 0.96f, sw, sh, 0.949f,
+                                   0.941f, 0.925f);
             }
         }
     }
 
-    /* 3. Edit Layout compact left bar */
+    /* 3. Edit Layout compact top-center bar (restyled to match native port UI theme) */
     if (edit_mode) {
-        float ebw = get_edit_bar_width(sw);
-        draw_elem(cmd, ebw * 0.5f, sh * 0.5f, ebw * 0.5f, sh * 0.5f, 1.0f, 0.0f, 0.85f, 0.0f, 0.0f, 1.4f * u, sw, sh,
-                  0.04f, 0.05f, 0.07f, 0.40f);
+        float x0, y0, x1, y1;
+        get_edit_bar_rect(sw, sh, &x0, &y0, &x1, &y1);
+        /* Dark obsidian kPanel (0.051, 0.051, 0.067) backdrop, ~0.92 actual opacity */
+        draw_elem(cmd, (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, (x1 - x0) * 0.5f, (y1 - y0) * 0.5f, 1.0f, 0.0f, 2.19f, 0.0f,
+                  14.0f * u, 1.2f * u, sw, sh, 0.051f, 0.051f, 0.067f, 0.07f);
 
-        float char_h = 20.0f * u;
-        float max_cw = ebw * 0.072f;
+        float dummy_cx, dummy_cy, bhw0, bhh0;
+        get_edit_bar_btn(0, sw, sh, &dummy_cx, &dummy_cy, &bhw0, &bhh0);
+        float char_h = 18.0f * u;
+        float max_cw = bhw0 * 0.15f;
         if (char_h > max_cw) char_h = max_cw;
 
         const char* vis_lbl = tp_tr("HIDE/SHOW");
@@ -1850,11 +2028,21 @@ int tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
         for (int i = 0; i < EDIT_BTN_COUNT; i++) {
             float bcx, bcy, bhw, bhh;
             get_edit_bar_btn(i, sw, sh, &bcx, &bcy, &bhw, &bhh);
-            float br = (i == EDIT_BTN_DONE) ? 0.16f : 0.10f;
-            float bg = (i == EDIT_BTN_DONE) ? 0.22f : 0.12f;
-            float bb = (i == EDIT_BTN_DONE) ? 0.28f : 0.16f;
-            draw_elem(cmd, bcx, bcy, bhw, bhh, 1.0f, 0.0f, 0.90f, 0.0f, 10.0f * u, 1.4f * u, sw, sh, br, bg, bb, 0.60f);
-            draw_text_centered(cmd, bcx, bcy, char_h, labels[i], 0.96f, sw, sh, 0.94f, 0.96f, 0.99f);
+            const int is_done = (i == EDIT_BTN_DONE);
+            const int vis_hidden = (i == EDIT_BTN_TOGGLE_VIS && selected_ctrl >= 0 && !g_cfg.items[selected_ctrl].visible);
+            float br = is_done ? 0.871f : 0.090f;
+            float bg = is_done ? 0.196f : 0.090f;
+            float bb = is_done ? 0.251f : 0.115f;
+            float ba_fill = is_done ? 2.20f : 1.80f;
+            float ba_brd = is_done ? 0.16f : (vis_hidden ? 0.20f : 0.06f);
+            draw_elem(cmd, bcx, bcy, bhw, bhh, 1.0f, 0.0f, ba_fill, 0.0f, 9.0f * u, 1.0f * u, sw, sh, br, bg, bb,
+                      ba_brd);
+            if (vis_hidden) {
+                draw_elem(cmd, bcx - bhw + 8.0f * u, bcy, 2.2f * u, bhh * 0.44f, 1.0f, 0.0f, 2.25f, 0.0f, 2.2f * u,
+                          0.0f, sw, sh, 0.871f, 0.196f, 0.251f, 0.0f);
+            }
+            draw_text_centered(cmd, bcx, bcy, char_h, labels[i], is_done ? 0.98f : 0.95f, sw, sh, 0.949f, 0.941f,
+                               0.925f);
         }
     }
 
@@ -1905,7 +2093,8 @@ static void draw_native_toggle_row(void* kit, float s, const char* id, const cha
 }
 
 static void draw_native_stepper_row(void* kit, float s, const char* id, const char* title, const char* desc,
-                                    const float* steps, const char* const* labels, int count, float* val, int* changed)
+                                    const float* steps, const char* const* labels, int count, float* val, int* changed,
+                                    int enabled)
 {
     int active_idx = 0;
     float best_diff = tp_fabsf(*val - steps[0]);
@@ -1930,42 +2119,54 @@ static void draw_native_stepper_row(void* kit, float s, const char* id, const ch
     float pill_y0 = pill_cy - 17.0f * s;
     float pill_y1 = pill_cy + 17.0f * s;
 
+    tp_ui_begin_disabled(!enabled);
+
     float hit_w = avail.x - 270.0f * s;
     if (hit_w < 10.0f) hit_w = 10.0f;
     tp_ui_invisible_button("##row", hit_w, row_h, 0);
-    int row_hov = tp_ui_is_item_hovered(0);
+    int row_hov = enabled ? tp_ui_is_item_hovered(0) : 0;
 
     tp_ui_set_cursor_screen_pos(pill_x0, pill_y0);
     int prev_click = tp_ui_invisible_button("##prev", pill_w * 0.5f, pill_h, 0);
-    int prev_hov = tp_ui_is_item_hovered(0);
+    int prev_hov = enabled ? tp_ui_is_item_hovered(0) : 0;
 
     tp_ui_set_cursor_screen_pos(pill_x0 + pill_w * 0.5f, pill_y0);
     int next_click = tp_ui_invisible_button("##next", pill_w * 0.5f, pill_h, 0);
-    int next_hov = tp_ui_is_item_hovered(0);
+    int next_hov = enabled ? tp_ui_is_item_hovered(0) : 0;
 
-    int pill_hov = (prev_hov || next_hov) ? 1 : 0;
+    tp_ui_end_disabled();
 
-    if (row_hov || pill_hov) { tp_ui_dl_rect_filled(p0.x, p0.y, p0.x + avail.x, p0.y + row_h, 0x0AFFFFFFu, 0.0f, 0); }
+    int pill_hov = (enabled && (prev_hov || next_hov)) ? 1 : 0;
+
+    if (enabled && (row_hov || pill_hov)) {
+        tp_ui_dl_rect_filled(p0.x, p0.y, p0.x + avail.x, p0.y + row_h, 0x0AFFFFFFu, 0.0f, 0);
+    }
 
     float wrap_w = avail.x - 294.0f * s;
     if (wrap_w < 60.0f * s) wrap_w = 60.0f * s;
 
-    tp_ui_dl_text(kit, TP_FONT_SEMIBOLD, 15.0f * s, p0.x + 14.0f * s, p0.y + 11.0f * s, 0xFFECF0F2u, title, 0.0f);
-    tp_ui_dl_text(kit, TP_FONT_REGULAR, 13.0f * s, p0.x + 14.0f * s, p0.y + 33.0f * s, 0xFFACA6AAu, desc, wrap_w);
+    uint32_t title_col = enabled ? 0xFFECF0F2u : 0x66ECF0F2u;
+    uint32_t desc_col = enabled ? 0xFFACA6AAu : 0x66ACA6AAu;
+    uint32_t pill_bg = enabled ? (pill_hov ? 0x16FFFFFFu : 0x0CFFFFFFu) : 0x05FFFFFFu;
+    uint32_t ch_col = enabled ? (pill_hov ? 0xF2ECF0F2u : 0x73ECF0F2u) : 0x2EECF0F2u;
+    uint32_t dot_act = enabled ? 0xFF4032DEu : 0x667C7476u;
+    uint32_t dot_dim = enabled ? 0x28FFFFFFu : 0x10FFFFFFu;
+
+    tp_ui_dl_text(kit, TP_FONT_SEMIBOLD, 15.0f * s, p0.x + 14.0f * s, p0.y + 11.0f * s, title_col, title, 0.0f);
+    tp_ui_dl_text(kit, TP_FONT_REGULAR, 13.0f * s, p0.x + 14.0f * s, p0.y + 33.0f * s, desc_col, desc, wrap_w);
 
     /* Pill background */
-    tp_ui_dl_rect_filled(pill_x0, pill_y0, pill_x1, pill_y1, pill_hov ? 0x16FFFFFFu : 0x0CFFFFFFu, 9.0f * s, 0);
+    tp_ui_dl_rect_filled(pill_x0, pill_y0, pill_x1, pill_y1, pill_bg, 9.0f * s, 0);
 
     /* Centered value label */
     const char* lbl = labels[active_idx];
     TpVec2 tsz = tp_ui_kit_text_size(kit, TP_FONT_MEDIUM, 15.0f, lbl, 0.0f);
     tp_ui_dl_text(kit, TP_FONT_MEDIUM, 15.0f * s, pill_x0 + (pill_w - tsz.x) * 0.5f, pill_cy - tsz.y * 0.5f,
-                  0xFFECF0F2u, lbl, 0.0f);
+                  title_col, lbl, 0.0f);
 
     /* Left & right chevrons */
     float ch_h = 4.5f * s;
     float ch_hw = ch_h * 0.5f;
-    uint32_t ch_col = pill_hov ? 0xF2ECF0F2u : 0x73ECF0F2u;
     float lcx = pill_x0 + 20.0f * s;
     float rcx = pill_x1 - 20.0f * s;
     TpVec2 lpts[3] = { { lcx + ch_hw, pill_cy - ch_h }, { lcx - ch_hw, pill_cy }, { lcx + ch_hw, pill_cy + ch_h } };
@@ -1980,18 +2181,19 @@ static void draw_native_stepper_row(void* kit, float s, const char* id, const ch
     float dot_y = pill_y1 + 6.0f * s;
     float dot_r = 1.6f * s;
     for (int k = 0; k < count; k++) {
-        tp_ui_dl_circle_filled(start_x + (float)k * dot_step, dot_y, dot_r,
-                               (k == active_idx) ? 0xFF4032DEu : 0x28FFFFFFu, 0);
+        tp_ui_dl_circle_filled(start_x + (float)k * dot_step, dot_y, dot_r, (k == active_idx) ? dot_act : dot_dim, 0);
     }
 
-    if (prev_click) {
-        active_idx = (active_idx + count - 1) % count;
-        *val = steps[active_idx];
-        *changed = 1;
-    } else if (next_click) {
-        active_idx = (active_idx + 1) % count;
-        *val = steps[active_idx];
-        *changed = 1;
+    if (enabled) {
+        if (prev_click) {
+            active_idx = (active_idx + count - 1) % count;
+            *val = steps[active_idx];
+            *changed = 1;
+        } else if (next_click) {
+            active_idx = (active_idx + 1) % count;
+            *val = steps[active_idx];
+            *changed = 1;
+        }
     }
 
     tp_ui_set_cursor_screen_pos(p0.x, p0.y + row_h);
@@ -2032,13 +2234,21 @@ void tp_draw_launcher_controls(void* kit_ptr)
     static const char* const SCALE_LABELS[7] = { "0.70", "0.85", "1.00", "1.15", "1.30", "1.45", "1.60" };
     draw_native_stepper_row(kit_ptr, s, "tp_btn_scale", tp_tr("Button Scale"),
                             tp_tr("Size of on-screen buttons and sticks."), SCALE_STEPS, SCALE_LABELS, 7,
-                            &g_cfg.global_scale, &changed);
+                            &g_cfg.global_scale, &changed, 1);
 
     static const float ALPHA_STEPS[6] = { 0.30f, 0.45f, 0.60f, 0.75f, 0.85f, 1.00f };
     static const char* const ALPHA_LABELS[6] = { "30%", "45%", "60%", "75%", "85%", "100%" };
     draw_native_stepper_row(kit_ptr, s, "tp_btn_alpha", tp_tr("Button Opacity"),
                             tp_tr("Transparency of the virtual gamepad."), ALPHA_STEPS, ALPHA_LABELS, 6,
-                            &g_cfg.global_alpha, &changed);
+                            &g_cfg.global_alpha, &changed, 1);
+
+    static const float CAM_SENS_STEPS[8] = { 0.40f, 0.60f, 0.80f, 1.00f, 1.25f, 1.50f, 2.00f, 2.50f };
+    static const char* const CAM_SENS_LABELS[8] = { "0.40x", "0.60x", "0.80x", "1.00x",
+                                                    "1.25x", "1.50x", "2.00x", "2.50x" };
+    draw_native_stepper_row(kit_ptr, s, "tp_cam_sens", tp_tr("Touch Camera Sensitivity"),
+                            tp_tr("Speed of rotating the camera by swiping on the right half."),
+                            CAM_SENS_STEPS, CAM_SENS_LABELS, 8, &g_cfg.touch_cam_sens, &changed,
+                            g_cfg.touch_camera ? 1 : 0);
 
     tp_ui_dummy(0.0f, 8.0f * s);
     if (tp_ui_kit_button(kit_ptr, tp_tr("Edit Layout"), 0.0f, 0, 1, 40.0f)) tp_layout_editor_open();
@@ -2138,6 +2348,7 @@ static void tp_mark_labels(void)
     (void)tp_tr("FPS: AUTO");
     (void)tp_tr("FPS: MAX");
     (void)tp_tr("UPSCALE: OFF");
+    (void)tp_tr("UPSCALE: FSR 3");
     (void)tp_tr("UPSCALE: FSR1");
     (void)tp_tr("UPSCALE: SGSR2");
 }

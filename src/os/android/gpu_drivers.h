@@ -58,10 +58,13 @@ bool adreno_gpu();
 bool sgsr2_supported();       /* Adreno: SGSR2 is Qualcomm's upscaler */
 bool adreno_turbo_supported(); /* /dev/kgsl-3d0: the kernel interface it sets */
 
-/* DOD3_ADRENO_TURBO=1: hold the GPU at its highest clocks for this run, and
- * let go when the process ends. Called once the settings are loaded; nothing
- * on a device without KGSL. */
+/* DOD3_ADRENO_TURBO=1: hold the GPU at its highest clocks while in the
+ * foreground, suspend when backgrounded, and let go when the process ends.
+ * Nothing on a device without KGSL. */
 void apply_adreno_turbo();
+void boost_adreno_turbo_reapply(void);
+void tick_adreno_turbo(uint64_t now_us);
+void suspend_adreno_turbo();
 void release_adreno_turbo();
 
 /* What is under files/drivers, read now. */

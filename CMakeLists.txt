@@ -520,7 +520,8 @@ elseif(DOD3_LINUX)
         list(APPEND PORT_PLATFORM_SOURCES
             "${CMAKE_CURRENT_SOURCE_DIR}/src/os/android/touchpad/touchpad.c"
             "${CMAKE_CURRENT_SOURCE_DIR}/src/os/android/touchpad/touchpad_bridge.cpp"
-            "${CMAKE_CURRENT_SOURCE_DIR}/src/os/android/gpu_drivers.cpp")
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/os/android/gpu_drivers.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/os/android/adpf.cpp")
         set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/os/android/touchpad/touchpad_bridge.cpp"
                      APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui")
     endif()

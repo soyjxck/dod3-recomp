@@ -910,11 +910,11 @@ msgid "RESUME"
 msgstr ""
 
 #: src/os/android/touchpad/touchpad.c
-msgid "CONTROLS: ON"
+msgid "ON-SCREEN CONTROLS: ON"
 msgstr ""
 
 #: src/os/android/touchpad/touchpad.c
-msgid "CONTROLS: OFF"
+msgid "ON-SCREEN CONTROLS: OFF"
 msgstr ""
 
 #: src/os/android/touchpad/touchpad.c
@@ -922,11 +922,23 @@ msgid "EDIT LAYOUT"
 msgstr ""
 
 #: src/os/android/touchpad/touchpad.c
-msgid "SCALE"
+msgid "TOUCH CAMERA: ON"
 msgstr ""
 
 #: src/os/android/touchpad/touchpad.c
-msgid "OPACITY"
+msgid "TOUCH CAMERA: OFF"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "BUTTON SCALE"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "BUTTON OPACITY"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "TOUCH CAM SENS"
 msgstr ""
 
 #: src/os/android/touchpad/touchpad.c
@@ -1042,6 +1054,14 @@ msgid "Transparency of the virtual gamepad."
 msgstr ""
 
 #: src/os/android/touchpad/touchpad.c
+msgid "Touch Camera Sensitivity"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Speed of rotating the camera by swiping on the right half."
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
 msgid "Edit Layout"
 msgstr ""
 
@@ -1099,6 +1119,10 @@ msgstr ""
 
 #: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE: OFF"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "UPSCALE: FSR 3"
 msgstr ""
 
 #: src/os/android/touchpad/touchpad.c

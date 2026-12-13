@@ -32,12 +32,14 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <strings.h>
 #include <fstream>
 #include <functional>
 #include <map>
 #include <mutex>
 #include <system_error>
 #include <thread>
+#include <time.h>
 #include <unistd.h>
 
 namespace dod3drivers {
@@ -663,30 +665,134 @@ bool sgsr2_supported() { return adreno_gpu(); }
 /* The renderer (ps3recomp/libs/video/rsx_draw_engine.c) asks this from C. */
 extern "C" int dod3_android_sgsr2_supported(void) { return sgsr2_supported() ? 1 : 0; }
 
+namespace {
+
+std::mutex g_turbo_mu;
+std::atomic<bool> g_turbo_active{ false };
+std::atomic<bool> g_turbo_wanted{ false };
+std::atomic<bool> g_turbo_suspended{ false };
+std::atomic<uint64_t> g_turbo_next_reapply_us{ 0 };
+uint64_t g_turbo_burst_base_us = 0;
+int g_turbo_burst_step = 0;
+
+constexpr uint64_t kTurboBurstOffsetsUs[] = { 450000ULL, 1000000ULL, 1600000ULL };
+constexpr int kTurboBurstSteps = (int)(sizeof(kTurboBurstOffsetsUs) / sizeof(kTurboBurstOffsetsUs[0]));
+constexpr uint64_t kTurboKeepaliveIntervalUs = 2000000ULL;
+
+uint64_t monotonic_us()
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000000ULL + (uint64_t)ts.tv_nsec / 1000ULL;
+}
+
+void arm_turbo_schedule_locked(uint64_t now_us)
+{
+    g_turbo_burst_base_us = now_us;
+    g_turbo_burst_step = 0;
+    g_turbo_next_reapply_us.store(now_us + kTurboBurstOffsetsUs[0], std::memory_order_release);
+}
+
+bool adreno_turbo_enabled()
+{
+    const char* e = getenv("DOD3_ADRENO_TURBO");
+    return e && *e && strcmp(e, "0") != 0 && strcasecmp(e, "off") != 0;
+}
+
+}  // namespace
+
 bool adreno_turbo_supported() { return access("/dev/kgsl-3d0", F_OK) == 0; }
 
 void apply_adreno_turbo()
 {
-    static std::atomic<bool> applied{ false };
-    const char* e = getenv("DOD3_ADRENO_TURBO");
-    if (!e || !*e || !strcmp(e, "0") || !strcmp(e, "off")) return;
+    static std::atomic<bool> atexit_done{ false };
+    static std::atomic<bool> unsupported_logged{ false };
+    if (!adreno_turbo_enabled()) return;
     if (!adreno_turbo_supported()) {
-        logi("Adreno Turbo is not available on this GPU");
+        if (!unsupported_logged.exchange(true, std::memory_order_acq_rel)) {
+            logi("Adreno Turbo is not available on this GPU");
+            fprintf(stderr, "[drivers] Adreno Turbo is not available on this GPU\n");
+        }
         return;
     }
-    if (applied.exchange(true, std::memory_order_acq_rel)) return;
+    if (!atexit_done.exchange(true, std::memory_order_acq_rel)) {
+        std::atexit(release_adreno_turbo);
+    }
+    std::lock_guard<std::mutex> lk(g_turbo_mu);
+    g_turbo_suspended.store(false, std::memory_order_release);
+    g_turbo_wanted.store(true, std::memory_order_release);
     adrenotools_set_turbo(true);
-    std::atexit(release_adreno_turbo);
-    logi("Adreno Turbo Mode on (the GPU held at its highest clocks)");
+    arm_turbo_schedule_locked(monotonic_us());
+    if (!g_turbo_active.exchange(true, std::memory_order_acq_rel)) {
+        logi("Adreno Turbo Mode on (the GPU held at its highest clocks)");
+        fprintf(stderr, "[drivers] Adreno Turbo Mode on (the GPU held at its highest clocks)\n");
+    }
+}
+
+void boost_adreno_turbo_reapply(void)
+{
+    if (!adreno_turbo_enabled() || !adreno_turbo_supported()) return;
+    std::lock_guard<std::mutex> lk(g_turbo_mu);
+    if (!g_turbo_wanted.load(std::memory_order_acquire) || g_turbo_suspended.load(std::memory_order_acquire)) return;
+    adrenotools_set_turbo(true);
+    arm_turbo_schedule_locked(monotonic_us());
+    if (!g_turbo_active.exchange(true, std::memory_order_acq_rel)) {
+        logi("Adreno Turbo Mode on (the GPU held at its highest clocks)");
+        fprintf(stderr, "[drivers] Adreno Turbo Mode on (the GPU held at its highest clocks)\n");
+    }
+}
+
+void tick_adreno_turbo(uint64_t now_us)
+{
+    if (!g_turbo_wanted.load(std::memory_order_acquire) || g_turbo_suspended.load(std::memory_order_acquire)) return;
+    const uint64_t due = g_turbo_next_reapply_us.load(std::memory_order_acquire);
+    if (due == 0 || now_us < due) return;
+
+    std::lock_guard<std::mutex> lk(g_turbo_mu);
+    if (!g_turbo_wanted.load(std::memory_order_relaxed) || g_turbo_suspended.load(std::memory_order_relaxed)) return;
+    const uint64_t locked_due = g_turbo_next_reapply_us.load(std::memory_order_relaxed);
+    if (locked_due == 0 || now_us < locked_due) return;
+    if (!adreno_turbo_enabled() || !adreno_turbo_supported()) return;
+
+    adrenotools_set_turbo(true);
+
+    g_turbo_burst_step++;
+    while (g_turbo_burst_step < kTurboBurstSteps &&
+           g_turbo_burst_base_us + kTurboBurstOffsetsUs[g_turbo_burst_step] <= now_us) {
+        g_turbo_burst_step++;
+    }
+    const uint64_t next_us = (g_turbo_burst_step < kTurboBurstSteps)
+                                 ? (g_turbo_burst_base_us + kTurboBurstOffsetsUs[g_turbo_burst_step])
+                                 : (now_us + kTurboKeepaliveIntervalUs);
+    g_turbo_next_reapply_us.store(next_us, std::memory_order_release);
+}
+
+void suspend_adreno_turbo()
+{
+    std::lock_guard<std::mutex> lk(g_turbo_mu);
+    g_turbo_suspended.store(true, std::memory_order_release);
+    g_turbo_next_reapply_us.store(0, std::memory_order_release);
+    if (!adreno_turbo_enabled() || !adreno_turbo_supported()) return;
+    adrenotools_set_turbo(false);
+    if (g_turbo_active.exchange(false, std::memory_order_acq_rel)) {
+        logi("Adreno Turbo Mode suspended");
+        fprintf(stderr, "[drivers] Adreno Turbo Mode suspended\n");
+    }
 }
 
 void release_adreno_turbo()
 {
     static std::atomic<bool> released{ false };
     if (released.exchange(true, std::memory_order_acq_rel)) return;
-    if (!adreno_turbo_supported()) return;
+    std::lock_guard<std::mutex> lk(g_turbo_mu);
+    g_turbo_wanted.store(false, std::memory_order_release);
+    g_turbo_suspended.store(false, std::memory_order_release);
+    g_turbo_next_reapply_us.store(0, std::memory_order_release);
+    if (!adreno_turbo_enabled() || !adreno_turbo_supported()) return;
+    g_turbo_active.store(false, std::memory_order_release);
     adrenotools_set_turbo(false);
     logi("Adreno Turbo Mode off");
+    fprintf(stderr, "[drivers] Adreno Turbo Mode off\n");
 }
 
 std::vector<Driver> installed()

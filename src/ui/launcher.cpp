@@ -165,7 +165,7 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
         if (dod3::beside_exe("nvngx_dlss.dll") && dod3::nvidia_gpu()) r.choices.push_back({ "dlss", "DLSS" });
 #endif
         if (dod3::beside_exe("amd_fidelityfx_loader_dx12.dll") && dod3::beside_exe("amd_fidelityfx_upscaler_dx12.dll"))
-            r.choices.push_back({ "fsr3", "FSR" });
+            r.choices.push_back({ "fsr3", "FSR 3" });
         if (dod3::beside_exe("libxess.dll")) r.choices.push_back({ "xess", "XeSS" });
         r.choices.push_back({ "taa", TR_NOOP("Built-in") });
         r.choices.push_back({ "fsr", "FSR 1.0" });
@@ -177,29 +177,28 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                      .label = TR_NOOP("Upscaling"),
                      .desc = TR_NOOP("Draws the scene smaller and rebuilds it at the Resolution. The interface stays sharp."),
                      .choices = { { nullptr, TR_NOOP("Off") }, { "metalfx", "MetalFX" } } });
-#elif defined(PS3RECOMP_VULKAN_ENGINE_SDL) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
-    /* The Vulkan renderer's (Linux, Android, the consoles: the toolkit's
+#elif (defined(PS3RECOMP_VULKAN_ENGINE_SDL) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)) && !defined(__ANDROID__)
+    /* The Vulkan renderer's (Linux, the consoles: the toolkit's
      * rsx_vulkan_upscale.inc): AMD's FSR 3.1 where the build has it compiled
-     * in (PS3RECOMP_VK_FSR3) and the renderer's own; on Android also the
-     * present path's FSR 1.0, and SGSR2 on an Adreno GPU (it is Qualcomm's),
-     * which have been tried on phones only. */
+     * in (PS3RECOMP_VK_FSR3) and the renderer's own. Android adds RSX_UPSCALE
+     * (including FSR 1.0 and SGSR2) and RSX_UPSCALE_QUALITY in
+     * dod3_setting_rows (src/ui/settings_menu.cpp) so the launcher and the
+     * in-game settings share one set of rows. */
     {
         Dod3RowSpec r{ .key = "RSX_UPSCALE",
                        .label = TR_NOOP("Upscaling"),
                        .desc = TR_NOOP("Draws the scene smaller and rebuilds it at the Resolution. The interface stays sharp."),
                        .choices = { { nullptr, TR_NOOP("Off") } } };
 #ifdef PS3RECOMP_VK_FSR3
-        r.choices.push_back({ "fsr3", "FSR" });
+        r.choices.push_back({ "fsr3", "FSR 3" });
 #endif
         r.choices.push_back({ "taa", TR_NOOP("Built-in") });
-#ifdef __ANDROID__
-        r.choices.push_back({ "fsr", "FSR 1.0" });
-        if (dod3drivers::sgsr2_supported()) r.choices.push_back({ "sgsr2", "SGSR2" });
-#endif
         rows.push_back(r);
     }
 #endif
-#if defined(_WIN32) || defined(__APPLE__) || defined(PS3RECOMP_VULKAN_ENGINE_SDL) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
+#if (defined(_WIN32) || defined(__APPLE__) || defined(PS3RECOMP_VULKAN_ENGINE_SDL) || \
+     defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)) && \
+    !defined(__ANDROID__)
     rows.push_back({ .key = "RSX_UPSCALE_QUALITY",
                      .label = TR_NOOP("Upscaling Quality"),
                      .desc = TR_NOOP("How much smaller the scene is drawn. Native keeps its size and only smooths edges."),

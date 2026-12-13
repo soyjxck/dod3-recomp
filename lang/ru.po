@@ -919,24 +919,36 @@ msgid "RESUME"
 msgstr "ПРОДОЛЖИТЬ"
 
 #: src/os/android/touchpad/touchpad.c
-msgid "CONTROLS: ON"
-msgstr "УПРАВЛЕНИЕ: ВКЛ"
+msgid "ON-SCREEN CONTROLS: ON"
+msgstr "ЭКРАННЫЕ КНОПКИ: ВКЛ"
 
 #: src/os/android/touchpad/touchpad.c
-msgid "CONTROLS: OFF"
-msgstr "УПРАВЛЕНИЕ: ВЫКЛ"
+msgid "ON-SCREEN CONTROLS: OFF"
+msgstr "ЭКРАННЫЕ КНОПКИ: ВЫКЛ"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "EDIT LAYOUT"
-msgstr "РАСКЛАДКА"
+msgstr "ИЗМЕНИТЬ РАСКЛАДКУ"
 
 #: src/os/android/touchpad/touchpad.c
-msgid "SCALE"
-msgstr "МАСШТАБ"
+msgid "TOUCH CAMERA: ON"
+msgstr "СЕНСОРНАЯ КАМЕРА: ВКЛ"
 
 #: src/os/android/touchpad/touchpad.c
-msgid "OPACITY"
-msgstr "ПРОЗРАЧНОСТЬ"
+msgid "TOUCH CAMERA: OFF"
+msgstr "СЕНСОРНАЯ КАМЕРА: ВЫКЛ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "BUTTON SCALE"
+msgstr "РАЗМЕР КНОПОК"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "BUTTON OPACITY"
+msgstr "ПРОЗРАЧНОСТЬ КНОПОК"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "TOUCH CAM SENS"
+msgstr "ЧУВСТВ. КАМЕРЫ"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE"
@@ -1051,6 +1063,14 @@ msgid "Transparency of the virtual gamepad."
 msgstr "Прозрачность экранного геймпада."
 
 #: src/os/android/touchpad/touchpad.c
+msgid "Touch Camera Sensitivity"
+msgstr "Чувствительность сенсорной камеры"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Speed of rotating the camera by swiping on the right half."
+msgstr "Скорость поворота камеры свайпом по правой половине экрана."
+
+#: src/os/android/touchpad/touchpad.c
 msgid "Edit Layout"
 msgstr "Изменить раскладку"
 
@@ -1109,6 +1129,10 @@ msgstr "FPS: МАКС"
 #: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE: OFF"
 msgstr "АПСКЕЙЛ: ВЫКЛ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "UPSCALE: FSR 3"
+msgstr "АПСКЕЙЛ: FSR 3"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE: FSR1"
@@ -4386,3 +4410,13 @@ msgstr "Порт и установленная игра одной папкой 
 #~ msgctxt "in-game"
 #~ msgid "Quit to the desktop? Unsaved progress is lost."
 #~ msgstr "Выйти на рабочий стол? Несохранённый прогресс будет потерян."
+#~ msgid "CONTROLS: ON"
+#~ msgstr "УПРАВЛЕНИЕ: ВКЛ"
+#~ msgid "CONTROLS: OFF"
+#~ msgstr "УПРАВЛЕНИЕ: ВЫКЛ"
+#~ msgid "SCALE"
+#~ msgstr "МАСШТАБ"
+#~ msgid "OPACITY"
+#~ msgstr "ПРОЗРАЧНОСТЬ"
+#~ msgid "CAM SENS"
+#~ msgstr "ЧУВСТВ. КАМЕРЫ"

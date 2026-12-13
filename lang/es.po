@@ -910,24 +910,36 @@ msgid "RESUME"
 msgstr "REANUDAR"
 
 #: src/os/android/touchpad/touchpad.c
-msgid "CONTROLS: ON"
-msgstr "CONTROLES: SÍ"
+msgid "ON-SCREEN CONTROLS: ON"
+msgstr "CONTROLES EN PANTALLA: SÍ"
 
 #: src/os/android/touchpad/touchpad.c
-msgid "CONTROLS: OFF"
-msgstr "CONTROLES: NO"
+msgid "ON-SCREEN CONTROLS: OFF"
+msgstr "CONTROLES EN PANTALLA: NO"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "EDIT LAYOUT"
-msgstr "DISPOSICIÓN"
+msgstr "EDITAR DISPOSICIÓN"
 
 #: src/os/android/touchpad/touchpad.c
-msgid "SCALE"
-msgstr "ESCALA"
+msgid "TOUCH CAMERA: ON"
+msgstr "CÁMARA TÁCTIL: SÍ"
 
 #: src/os/android/touchpad/touchpad.c
-msgid "OPACITY"
-msgstr "OPACIDAD"
+msgid "TOUCH CAMERA: OFF"
+msgstr "CÁMARA TÁCTIL: NO"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "BUTTON SCALE"
+msgstr "TAMAÑO DE BOTONES"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "BUTTON OPACITY"
+msgstr "OPACIDAD DE BOTONES"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "TOUCH CAM SENS"
+msgstr "SENS. CÁMARA TÁCTIL"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE"
@@ -1042,6 +1054,14 @@ msgid "Transparency of the virtual gamepad."
 msgstr "Transparencia del mando virtual."
 
 #: src/os/android/touchpad/touchpad.c
+msgid "Touch Camera Sensitivity"
+msgstr "Sensibilidad de cámara táctil"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Speed of rotating the camera by swiping on the right half."
+msgstr "Velocidad al girar la cámara deslizando la mitad derecha."
+
+#: src/os/android/touchpad/touchpad.c
 msgid "Edit Layout"
 msgstr "Editar disposición"
 
@@ -1100,6 +1120,10 @@ msgstr "FPS: MÁX"
 #: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE: OFF"
 msgstr "REESCALADO: NO"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "UPSCALE: FSR 3"
+msgstr "REESCALADO: FSR 3"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE: FSR1"
@@ -4347,3 +4371,13 @@ msgstr "El port y tu juego instalado, en una sola carpeta para una PlayStation 5
 #~ msgctxt "in-game"
 #~ msgid "Quit to the desktop? Unsaved progress is lost."
 #~ msgstr "¿Salir al escritorio? Se pierde lo no guardado."
+#~ msgid "CONTROLS: ON"
+#~ msgstr "CONTROLES: SÍ"
+#~ msgid "CONTROLS: OFF"
+#~ msgstr "CONTROLES: NO"
+#~ msgid "SCALE"
+#~ msgstr "ESCALA"
+#~ msgid "OPACITY"
+#~ msgstr "OPACIDAD"
+#~ msgid "CAM SENS"
+#~ msgstr "SENS. CÁMARA"
