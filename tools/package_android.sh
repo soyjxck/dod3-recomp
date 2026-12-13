@@ -28,8 +28,7 @@
 # SDK's debug key (~/.android/debug.keystore, made here if it is missing), or
 # with DOD3_ANDROID_DEBUG_KEYSTORE's. DOD3_ANDROID_PACKAGE, DOD3_ANDROID_LABEL
 # and DOD3_ANDROID_NAME give a test build a package, label and output of its
-# own (build-android/package_test.sh sets them for the install beside the
-# release).
+# own, for a test install beside the release.
 # With --release it is the one to publish: not debuggable, signed with the
 # release key, which is kept outside the repository and named by
 #   DOD3_ANDROID_KEYSTORE   the keystore file
@@ -64,7 +63,7 @@ ver="v$maj.$min.$pat-alpha"
 code=$((maj * 10000 + min * 100 + pat))
 # A test build beside the installed app: a package and a label of its own,
 # signed with its own key, so the release install and its game data are left
-# alone (build-android/package_test.sh sets these).
+# alone.
 pkg=${DOD3_ANDROID_PACKAGE:-io.github.soyjxck.dod3recomp}
 label=${DOD3_ANDROID_LABEL:-Drakengard 3 Recompiled}
 name=${DOD3_ANDROID_NAME:-dod3-recomp-$ver-android-arm64}
@@ -186,6 +185,10 @@ cp ps3recomp/LICENSE "$lic/LICENSE-ps3recomp.txt"
 cp third_party/imgui/LICENSE.txt "$lic/LICENSE-imgui.txt"
 # FSR 3.1, compiled into the Vulkan renderer (THIRD_PARTY_NOTICES.md)
 cp ps3recomp/third_party/fidelityfx_vk/LICENSE.txt "$lic/LICENSE-fidelityfx-sdk-1.1.4.txt"
+cp ps3recomp/third_party/fsr1/LICENSE.txt "$lic/LICENSE-fidelityfx-fsr.txt"
+cp ps3recomp/third_party/sgsr2/LICENSE.txt "$lic/LICENSE-sgsr2.txt"
+cp third_party/libadrenotools/LICENSE "$lic/LICENSE-libadrenotools.txt"
+cp third_party/libadrenotools/lib/linkernsbypass/LICENSE "$lic/LICENSE-linkernsbypass.txt"
 cp ps3recomp/third_party/fidelityfx_vk/LICENSE-TotK-Recomp.txt "$lic/LICENSE-totk-recomp.txt"
 cp ps3recomp/third_party/fidelityfx_vk/LICENSE-SavageWindRecomp.txt "$lic/LICENSE-savagewind-recomp.txt"
 cp third_party/gamecontrollerdb/LICENSE.txt "$lic/LICENSE-gamecontrollerdb.txt"

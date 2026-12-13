@@ -78,6 +78,8 @@ cp shaders/override/*.hlsl "$app/shaders/override/"
 cp LICENSE "$app/LICENSE.txt"
 cp THIRD_PARTY_NOTICES.md "$app/THIRD_PARTY_NOTICES.md"
 cp ps3recomp/LICENSE "$app/LICENSE-ps3recomp.txt"
+cp ps3recomp/third_party/fsr1/LICENSE.txt "$app/LICENSE-fidelityfx-fsr.txt"
+cp ps3recomp/third_party/sgsr2/LICENSE.txt "$app/LICENSE-sgsr2.txt"
 cp "$notice" "$app/NOTICE-vulkan-driver.md"
 # how to put it on the console and update it, in plain words (CRLF: it is
 # read on a Windows computer too)

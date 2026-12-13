@@ -1257,7 +1257,8 @@ void refresh_live_row(Row& r)
 
 void refresh_live_rows()
 {
-    for (Row& r : s_rows) refresh_live_row(r);
+    for (Row& r : s_rows)
+        if (!r.preset) refresh_live_row(r);
     sync_preset();
 }
 
@@ -1291,7 +1292,9 @@ int bridge(int cmd, int a, int b)
     case CMD_ISDEF: { /* is the row shown a-th at its default? (asked for each every frame the page is drawn) */
         s_page_drawn = std::chrono::steady_clock::now();
         Row* r = row_at(s_top + a);
-        if (r) refresh_live_row(*r);   /* the drawer's value, if it moved meanwhile */
+        /* the drawer's value, if it moved meanwhile; not the Quality Preset's,
+         * which no setting holds (it is the detail rows', sync_preset) */
+        if (r && !r->preset) refresh_live_row(*r);
         return (r && r->pending == r->def) ? 1 : 0;
     }
     case CMD_RESET:
@@ -1336,7 +1339,7 @@ int bridge(int cmd, int a, int b)
     case CMD_V_ISDEF: { /* is Visual row a at its default? */
         s_visual_drawn = std::chrono::steady_clock::now();
         Row* r = visual_at(a);
-        if (r) refresh_live_row(*r);
+        if (r && !r->preset) refresh_live_row(*r);
         return (r && r->pending == r->def) ? 1 : 0;
     }
     case CMD_FOV: { /* the camera's field of view (float bits); b: the gameplay camera's */

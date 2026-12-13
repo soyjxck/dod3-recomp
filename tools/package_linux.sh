@@ -107,6 +107,8 @@ cp third_party/rl_achievements/sdk/third_party/rcheevos/LICENSE "$out/LICENSE-rc
 cp third_party/rl_achievements/sdk/third_party/cjson/LICENSE "$out/LICENSE-cjson.txt"
 # FSR 3.1, compiled into the Vulkan renderer (THIRD_PARTY_NOTICES.md)
 cp ps3recomp/third_party/fidelityfx_vk/LICENSE.txt "$out/LICENSE-fidelityfx-sdk-1.1.4.txt"
+cp ps3recomp/third_party/fsr1/LICENSE.txt "$out/LICENSE-fidelityfx-fsr.txt"
+cp ps3recomp/third_party/sgsr2/LICENSE.txt "$out/LICENSE-sgsr2.txt"
 cp ps3recomp/third_party/fidelityfx_vk/LICENSE-TotK-Recomp.txt "$out/LICENSE-totk-recomp.txt"
 cp ps3recomp/third_party/fidelityfx_vk/LICENSE-SavageWindRecomp.txt "$out/LICENSE-savagewind-recomp.txt"
 # glslang and SPIRV-Tools (the Vulkan renderer's shader translation) are

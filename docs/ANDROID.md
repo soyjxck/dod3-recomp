@@ -48,7 +48,7 @@ The package's hook libraries (`libmain_hook.so`, `libhook_impl.so`) must be in
 the app's native library folder, where `libadrenotools` makes its linker
 namespace. `tools/package_android.sh` puts them beside `libmain.so`, and
 Android extracts them because the manifest sets `extractNativeLibs="true"`.
-The test build (`build-android/package_test.sh`) carries them the same way.
+A test build (below) carries them the same way.
 
 A package whose driver cannot be opened is reported in `dod3.log` and the
 system driver is used instead, so a package the loader refuses does not keep
@@ -87,9 +87,10 @@ one, with `dod3_boot_game` set so the game skips the launcher
 (`src/os/android/device_android.cpp`, `src/os/linux/setup_linux.cpp`). An
 activity start from the one in front is never a background start, so this
 needs no alarm and none of Android's background-start exemptions.
-`build-android/package_test.sh` builds the APK beside the release install
-(the `dod3test99` package) with the test key
-(`build-android/repack_test.py`'s).
+A test build beside the release install is `tools/package_android.sh` with
+`DOD3_ANDROID_PACKAGE`, `DOD3_ANDROID_LABEL` and `DOD3_ANDROID_NAME` set: a
+package, label and output of its own, so the release install and its game
+data are left alone.
 
 `tools/package_android.sh --release` makes the one to publish,
 `dist/dod3-recomp-<version>-android-arm64.apk`: not debuggable, and signed

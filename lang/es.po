@@ -2019,7 +2019,7 @@ msgstr "Reescalado"
 msgid "Draws the scene smaller and rebuilds it at the Resolution. The interface stays sharp."
 msgstr "La escena se dibuja más pequeña y se reconstruye a la resolución. La interfaz se mantiene nítida."
 
-#: src/ui/launcher.cpp
+#: src/ui/launcher.cpp src/ui/settings_menu.cpp
 msgid "Built-in"
 msgstr "Integrado"
 
@@ -2893,6 +2893,11 @@ msgstr "Dibuja la escena más pequeña y la amplía a la resolución."
 msgctxt "in-game"
 msgid "Draws the scene smaller and enlarges it at the Resolution."
 msgstr "Dibuja la escena más pequeña y la amplía a la resolución."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Built-in"
+msgstr "Integrado"
 
 #: src/ui/settings_menu.cpp
 msgid "Upscale Amount"

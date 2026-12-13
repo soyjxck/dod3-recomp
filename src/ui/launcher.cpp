@@ -179,10 +179,10 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                      .choices = { { nullptr, TR_NOOP("Off") }, { "metalfx", "MetalFX" } } });
 #elif defined(PS3RECOMP_VULKAN_ENGINE_SDL) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
     /* The Vulkan renderer's (Linux, Android, the consoles: the toolkit's
-     * rsx_vulkan_upscale.inc, and the port's own present path for FSR 1.0
-     * and SGSR2): AMD's FSR 3.1 where the build has it compiled in
-     * (PS3RECOMP_VK_FSR3), the renderer's own, and FSR 1.0; SGSR2 on an
-     * Adreno GPU (it is Qualcomm's). */
+     * rsx_vulkan_upscale.inc): AMD's FSR 3.1 where the build has it compiled
+     * in (PS3RECOMP_VK_FSR3) and the renderer's own; on Android also the
+     * present path's FSR 1.0, and SGSR2 on an Adreno GPU (it is Qualcomm's),
+     * which have been tried on phones only. */
     {
         Dod3RowSpec r{ .key = "RSX_UPSCALE",
                        .label = TR_NOOP("Upscaling"),
@@ -192,8 +192,8 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
         r.choices.push_back({ "fsr3", "FSR" });
 #endif
         r.choices.push_back({ "taa", TR_NOOP("Built-in") });
-        r.choices.push_back({ "fsr", "FSR 1.0" });
 #ifdef __ANDROID__
+        r.choices.push_back({ "fsr", "FSR 1.0" });
         if (dod3drivers::sgsr2_supported()) r.choices.push_back({ "sgsr2", "SGSR2" });
 #endif
         rows.push_back(r);

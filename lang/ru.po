@@ -2033,7 +2033,7 @@ msgstr "Масштабирование"
 msgid "Draws the scene smaller and rebuilds it at the Resolution. The interface stays sharp."
 msgstr "Сцена рисуется в меньшем размере и восстанавливается до разрешения. Интерфейс остаётся чётким."
 
-#: src/ui/launcher.cpp
+#: src/ui/launcher.cpp src/ui/settings_menu.cpp
 msgid "Built-in"
 msgstr "Встроенное"
 
@@ -2909,6 +2909,11 @@ msgstr "Сцена рисуется в меньшем размере и увел
 msgctxt "in-game"
 msgid "Draws the scene smaller and enlarges it at the Resolution."
 msgstr "Сцена рисуется в меньшем размере и увеличивается до разрешения."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Built-in"
+msgstr "Встроенное"
 
 #: src/ui/settings_menu.cpp
 msgid "Upscale Amount"

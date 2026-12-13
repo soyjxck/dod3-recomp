@@ -2019,7 +2019,7 @@ msgstr ""
 msgid "Draws the scene smaller and rebuilds it at the Resolution. The interface stays sharp."
 msgstr ""
 
-#: src/ui/launcher.cpp
+#: src/ui/launcher.cpp src/ui/settings_menu.cpp
 msgid "Built-in"
 msgstr ""
 
@@ -2892,6 +2892,11 @@ msgstr ""
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid "Draws the scene smaller and enlarges it at the Resolution."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Built-in"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
