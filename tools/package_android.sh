@@ -64,10 +64,19 @@ code=$((maj * 10000 + min * 100 + pat))
 # A test build beside the installed app: a package and a label of its own,
 # signed with its own key, so the release install and its game data are left
 # alone.
-pkg=${DOD3_ANDROID_PACKAGE:-io.github.soyjxck.dod3recomp}
-label=${DOD3_ANDROID_LABEL:-Drakengard 3 Recompiled}
-name=${DOD3_ANDROID_NAME:-dod3-recomp-$ver-android-arm64}
-if [ $release = 1 ]; then out=dist/$name.apk; dbg=; else out=dist/$name-debug.apk; dbg=--debug-mode; fi
+if [ $release = 1 ]; then
+    pkg=io.github.soyjxck.dod3recomp
+    label="Drakengard 3 Recompiled"
+    name="dod3-recomp-$ver-android-arm64"
+    out=dist/$name.apk
+    dbg=
+else
+    pkg=${DOD3_ANDROID_PACKAGE:-io.github.soyjxck.dod3recomp}
+    label=${DOD3_ANDROID_LABEL:-Drakengard 3 Recompiled}
+    name=${DOD3_ANDROID_NAME:-dod3-recomp-$ver-android-arm64}
+    out=dist/$name-debug.apk
+    dbg=--debug-mode
+fi
 work=$build/apk
 rm -rf "$work"
 mkdir -p "$work/classes" "$work/dex" "$work/assets/shaders/override" "$work/lib/arm64-v8a" dist
@@ -244,7 +253,7 @@ cp "$LLVM/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" "$work/lib/arm
 # libadrenotools' hook libraries (third_party/libadrenotools): they must be in
 # the app's native library folder, where libadrenotools creates its namespace
 # for the custom driver. extractNativeLibs is true in the manifest above.
-_hook=$(find "$build" -name libmain_hook.so -print -quit)
+_hook=$(find "$build" -path "${build%/}/pkg" -prune -o -path "${build%/}/apk" -prune -o -name libmain_hook.so -print -quit)
 if [ -z "$_hook" ]; then echo "package_android: libadrenotools' hooks are not built (build main_hook)"; exit 1; fi
 for _l in libmain_hook.so libhook_impl.so libfile_redirect_hook.so libgsl_alloc_hook.so; do
     [ -f "$(dirname "$_hook")/$_l" ] || { echo "package_android: missing $_l"; exit 1; }

@@ -331,20 +331,23 @@ extern "C" int dod3_setup_linux(const char* base_dir, int force)
      * DOD3_LAUNCHER=0 in dod3.env (a test's) goes straight to the game. */
     const char* skip = getenv("DOD3_LAUNCHER");
     const bool play_now = skip && strcmp(skip, "0") == 0;
-    if (!play_now) {
-        const int r = run_launcher_loop(base);
-        if (r != 0) return r;
+    for (;;) {
+        if (!play_now) {
+            const int r = run_launcher_loop(base);
+            if (r != 0) return r;
+        }
+        if (dod3_android_is_launcher_process()) {
+            /* Play in the launcher's own process (LauncherActivity, :launcher):
+             * the game starts in the app's default process, and this one ends --
+             * the guest is never loaded here (see the top). Ending it also keeps
+             * the next EXIT TO MENU's launcher process fresh: SDL cannot begin
+             * twice in one. */
+            if (dod3_android_start_game() == 0) _exit(0);
+            if (!play_now) continue;
+            return 1;
+        }
+        return 0;
     }
-    if (dod3_android_is_launcher_process()) {
-        /* Play in the launcher's own process (LauncherActivity, :launcher):
-         * the game starts in the app's default process, and this one ends --
-         * the guest is never loaded here (see the top). Ending it also keeps
-         * the next EXIT TO MENU's launcher process fresh: SDL cannot begin
-         * twice in one. */
-        if (dod3_android_start_game() == 0) _exit(0);
-        return 1;
-    }
-    return 0;
 #endif
     if (!installed(base).ready() || force) {
         const int r = run_installer(base);

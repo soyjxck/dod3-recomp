@@ -544,12 +544,13 @@ bool start_other_activity(const char* class_name, bool boot_game)
 
 }  // namespace
 
-extern "C" void dod3_android_restart_to_launcher(void)
+extern "C" int dod3_android_restart_to_launcher(void)
 {
     const bool ok = start_other_activity("io.github.soyjxck.dod3recomp.LauncherActivity", false);
     fprintf(stderr, "[menu] Exit to Menu: %s\n",
             ok ? "the launcher's process starts" : "the launcher could not be started");
     fflush(stderr);
+    return ok ? 0 : -1;
 }
 
 /* Play in the launcher's process: the game runs in the app's default

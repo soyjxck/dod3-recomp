@@ -1066,7 +1066,7 @@ extern "C" void dod3_quit_to_menu()
     s_quit_to_menu = true;
 }
 #ifdef __ANDROID__
-extern "C" void dod3_android_restart_to_launcher(void);   /* src/os/android/device_android.cpp */
+extern "C" int dod3_android_restart_to_launcher(void);   /* src/os/android/device_android.cpp */
 #endif
 
 [[noreturn]] static void window_closed_exit(void)
@@ -2043,10 +2043,18 @@ static DWORD WINAPI frame_clock(LPVOID)
                 if ((s_quit_asked.load(std::memory_order_relaxed) ||
                      s_quit_to_menu.load(std::memory_order_relaxed)) &&
                     !ps3_savedata_busy()) {
+                    bool should_exit = s_quit_asked.load(std::memory_order_relaxed);
 #ifdef __ANDROID__
-                    if (s_quit_to_menu.load(std::memory_order_relaxed)) dod3_android_restart_to_launcher();
+                    if (s_quit_to_menu.load(std::memory_order_relaxed)) {
+                        if (dod3_android_restart_to_launcher() == 0)
+                            should_exit = true;
+                        else
+                            s_quit_to_menu = false;
+                    }
+#else
+                    should_exit = true;
 #endif
-                    window_closed_exit();
+                    if (should_exit) window_closed_exit();
                 }
             }
             /* Present on a guest flip. A present on a fixed clock can catch the
