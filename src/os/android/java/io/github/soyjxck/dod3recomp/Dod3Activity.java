@@ -11,23 +11,31 @@
  */
 package io.github.soyjxck.dod3recomp;
 
+import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.UriPermission;
+import android.content.pm.PackageInstaller;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
+import android.provider.Settings;
 import android.util.Log;
 
 import org.libsdl.app.SDLActivity;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 
 public class Dod3Activity extends SDLActivity {
     private static final String TAG = "dod3";
+    private static final String ACTION_INSTALL_STATUS = "io.github.soyjxck.dod3recomp.INSTALL_STATUS";
     /* request codes: SDL's own file dialog counts up from 1 */
     private static final int PICK_FILES = 0x0D03;
     private static final int PICK_FOLDER = 0x0D04;
@@ -216,6 +224,79 @@ public class Dod3Activity extends SDLActivity {
         } catch (Exception e) {
             Log.w(TAG, "delete " + uri + ": " + e);
             return false;
+        }
+    }
+
+    /* ---- self-update APK install ---------------------------------------------- */
+
+    public static int installApk(final String path)
+    {
+        final Dod3Activity a = self();
+        if (a == null) return -1;
+        if (!a.getPackageManager().canRequestPackageInstalls()) {
+            final Intent s = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                        Uri.parse("package:" + a.getPackageName()));
+            s.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            a.runOnUiThread(() -> {
+                try {
+                    a.startActivity(s);
+                } catch (ActivityNotFoundException e) {
+                    Log.e(TAG, "no unknown app sources settings", e);
+                }
+            });
+            return 1;
+        }
+        PackageInstaller.Session session = null;
+        try {
+            File f = new File(path);
+            PackageInstaller pi = a.getPackageManager().getPackageInstaller();
+            PackageInstaller.SessionParams params =
+                new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+            int sessionId = pi.createSession(params);
+            session = pi.openSession(sessionId);
+            try (InputStream in = new FileInputStream(f);
+                 OutputStream out = session.openWrite("base.apk", 0, f.length())) {
+                byte[] buf = new byte[65536];
+                int n;
+                while ((n = in.read(buf)) >= 0) {
+                    if (n > 0) out.write(buf, 0, n);
+                }
+                session.fsync(out);
+            }
+            Intent statusIntent = new Intent(a, a.getClass()).setAction(ACTION_INSTALL_STATUS);
+            PendingIntent piSender = PendingIntent.getActivity(
+                a, sessionId, statusIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+            session.commit(piSender.getIntentSender());
+            session.close();
+            session = null;
+            return 0;
+        } catch (Exception e) {
+            Log.e(TAG, "installApk failed", e);
+            if (session != null) {
+                try {
+                    session.abandon();
+                } catch (Exception ignored) {
+                }
+            }
+            return -2;
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent)
+    {
+        super.onNewIntent(intent);
+        if (intent != null && ACTION_INSTALL_STATUS.equals(intent.getAction())) {
+            int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999);
+            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+                if (confirm != null) startActivity(confirm);
+            } else if (status != PackageInstaller.STATUS_SUCCESS &&
+                       status != PackageInstaller.STATUS_FAILURE_ABORTED) {
+                Log.w(TAG, "installApk status " + status + ": " +
+                           intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
+            }
         }
     }
 }

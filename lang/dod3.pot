@@ -798,6 +798,14 @@ msgid "The download does not match the SHA-256 GitHub lists for it. Nothing was 
 msgstr ""
 
 #: src/install/update.cpp
+msgid "Allow installing updates for this app in Android Settings, then try again."
+msgstr ""
+
+#: src/install/update.cpp
+msgid "Could not launch the Android package installer."
+msgstr ""
+
+#: src/install/update.cpp
 msgid "The download could not be unpacked: {1}."
 msgstr ""
 
@@ -2571,6 +2579,10 @@ msgid "Close the launcher and start dod3 again to play {1}."
 msgstr ""
 
 #: src/ui/launcher.cpp
+msgid "The Android installer has been opened. Confirm the update to finish installing."
+msgstr ""
+
+#: src/ui/launcher.cpp
 msgid "Close the launcher and start dod3.exe again to play {1}."
 msgstr ""
 
@@ -2612,6 +2624,10 @@ msgstr ""
 
 #: src/ui/launcher.cpp
 msgid "you have {1}"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Open the Release Page to download and install the APK."
 msgstr ""
 
 #: src/ui/launcher.cpp

@@ -638,12 +638,11 @@ elseif(DOD3_LINUX)
         "${CMAKE_CURRENT_SOURCE_DIR}/src/install/console_package.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/install/package_ps5.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/src/install/package_ps4.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/install/update.cpp"
         ${IMGUI_SOURCES})
     if(NOT ANDROID)
-        # the launcher's updates from GitHub (libcurl loaded when the check is
-        # made, not linked; the release's .tar.gz read through zlib)
+        # Linux's release .tar.gz read through zlib
         list(APPEND SETUP_SOURCES
-            "${CMAKE_CURRENT_SOURCE_DIR}/src/install/update.cpp"
             "${CMAKE_CURRENT_SOURCE_DIR}/src/install/targz.cpp")
     endif()
 elseif(DOD3_HOST_CONSOLE)
@@ -1041,6 +1040,9 @@ endif()
 if(APPLE)
     set(_dod3_shown "${DOD3_VERSION_LABEL}")
     set(_dod3_asset "-macos-arm64.zip")
+elseif(ANDROID)
+    set(_dod3_shown "${DOD3_VERSION_LABEL}")
+    set(_dod3_asset "-android-arm64.apk")
 elseif(DOD3_LINUX AND NOT ANDROID AND DOD3_NOAVX2)
     set(_dod3_shown "${DOD3_VERSION_LABEL} (NoAVX2)")
     set(_dod3_asset "-linux-${CMAKE_SYSTEM_PROCESSOR}-NoAVX2.tar.gz")

@@ -47,6 +47,13 @@ extern char** environ;
 #include <unistd.h>
 extern char** environ;
 #endif
+#ifdef DOD3_UPDATE_ANDROID
+#include <SDL3/SDL.h>
+#include <jni.h>
+#include <sys/statvfs.h>
+#include <unistd.h>
+extern "C" const char* dod3_linux_data_dir(void);
+#endif
 
 namespace dod3setup {
 
@@ -704,6 +711,233 @@ bool http_get(const std::string& url, bool api, const std::function<bool(const u
 }
 #endif
 
+#ifdef DOD3_UPDATE_ANDROID
+/* http_get's error when it was cancelled: a cancel is told from a failure by it; it is not what is shown */
+const char kCancelled[] = "Cancelled";
+
+bool jni_clear(JNIEnv* env, std::string* err)
+{
+    if (!env->ExceptionCheck()) return false;
+    std::string text = "the Java call failed";
+    if (jthrowable t = env->ExceptionOccurred()) {
+        env->ExceptionClear();
+        jclass tc = env->FindClass("java/lang/Throwable");
+        if (tc) {
+            jmethodID ts = env->GetMethodID(tc, "toString", "()Ljava/lang/String;");
+            if (ts) {
+                if (jstring s = (jstring)env->CallObjectMethod(t, ts)) {
+                    if (const char* c = env->GetStringUTFChars(s, nullptr)) {
+                        text = c;
+                        env->ReleaseStringUTFChars(s, c);
+                    }
+                    env->DeleteLocalRef(s);
+                }
+            }
+            env->DeleteLocalRef(tc);
+        }
+        env->DeleteLocalRef(t);
+    } else {
+        env->ExceptionClear();
+    }
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    if (err) *err = text;
+    return true;
+}
+
+/* GET `url` (https only; GitHub's redirects to its download host followed); the body to `sink` as it
+ * arrives, its length to *total when the answer gives one. `api`: GitHub's API headers. */
+bool http_get(const std::string& url, bool api, const std::function<bool(const uint8_t*, size_t)>& sink,
+              std::atomic<uint64_t>* got, std::atomic<uint64_t>* total, const std::atomic<bool>* cancel,
+              std::string* err)
+{
+    if (url.compare(0, 8, "https://") != 0) {
+        *err = dod3::trf("not an https address: {1}", url);
+        return false;
+    }
+    JNIEnv* env = (JNIEnv*)SDL_GetAndroidJNIEnv();
+    if (!env) {
+        *err = dod3::trf("GitHub could not be reached (error {1})", "JNI");
+        return false;
+    }
+    if (env->PushLocalFrame(64) != 0) {
+        env->ExceptionClear();
+        *err = dod3::trf("GitHub could not be reached (error {1})", "JNI");
+        return false;
+    }
+    bool ok = false;
+    jobject conn = nullptr;
+    jobject stream = nullptr;
+    jclass http = nullptr;
+    auto cleanup = [&] {
+        if (stream) {
+            if (jclass is_cls = env->FindClass("java/io/InputStream")) {
+                if (jmethodID close_m = env->GetMethodID(is_cls, "close", "()V"))
+                    env->CallVoidMethod(stream, close_m);
+            }
+            env->ExceptionClear();
+        }
+        if (conn && http) {
+            if (jmethodID disconnect = env->GetMethodID(http, "disconnect", "()V"))
+                env->CallVoidMethod(conn, disconnect);
+            env->ExceptionClear();
+        }
+        env->PopLocalFrame(nullptr);
+    };
+
+    jclass url_class = env->FindClass("java/net/URL");
+    jmethodID url_ctor = url_class ? env->GetMethodID(url_class, "<init>", "(Ljava/lang/String;)V") : nullptr;
+    jmethodID open = url_class ? env->GetMethodID(url_class, "openConnection", "()Ljava/net/URLConnection;") : nullptr;
+    std::string jerr;
+    if (!url_ctor || !open || jni_clear(env, &jerr)) {
+        *err = dod3::trf("GitHub could not be reached (error {1})", jerr.empty() ? "URL" : jerr);
+        cleanup();
+        return false;
+    }
+    jstring jurl = env->NewStringUTF(url.c_str());
+    jobject url_obj = jurl ? env->NewObject(url_class, url_ctor, jurl) : nullptr;
+    if (jurl) env->DeleteLocalRef(jurl);
+    if (!url_obj || jni_clear(env, &jerr)) {
+        *err = dod3::trf("GitHub could not be reached (error {1})", jerr.empty() ? "URL" : jerr);
+        cleanup();
+        return false;
+    }
+    conn = env->CallObjectMethod(url_obj, open);
+    env->DeleteLocalRef(url_obj);
+    if (!conn || jni_clear(env, &jerr)) {
+        *err = dod3::trf("GitHub could not be reached (error {1})", jerr.empty() ? "openConnection" : jerr);
+        cleanup();
+        return false;
+    }
+
+    http = env->FindClass("java/net/HttpURLConnection");
+    jclass uconn = env->FindClass("java/net/URLConnection");
+    if (!http || !uconn || jni_clear(env, &jerr)) {
+        *err = dod3::trf("GitHub could not be reached (error {1})", jerr.empty() ? "HttpURLConnection" : jerr);
+        cleanup();
+        return false;
+    }
+    if (jmethodID m = env->GetMethodID(http, "setConnectTimeout", "(I)V")) env->CallVoidMethod(conn, m, 15000);
+    if (jmethodID m = env->GetMethodID(http, "setReadTimeout", "(I)V")) env->CallVoidMethod(conn, m, 30000);
+    if (jmethodID m = env->GetMethodID(http, "setInstanceFollowRedirects", "(Z)V"))
+        env->CallVoidMethod(conn, m, JNI_TRUE);
+    if (jmethodID set_prop = env->GetMethodID(uconn, "setRequestProperty", "(Ljava/lang/String;Ljava/lang/String;)V")) {
+        auto set_hdr = [&](const char* k, const char* v) {
+            jstring jk = env->NewStringUTF(k);
+            jstring jv = env->NewStringUTF(v);
+            if (jk && jv) env->CallVoidMethod(conn, set_prop, jk, jv);
+            if (jk) env->DeleteLocalRef(jk);
+            if (jv) env->DeleteLocalRef(jv);
+        };
+        std::string agent = std::string("dod3-recomp/") + DOD3_VERSION_STRING;
+        std::replace(agent.begin(), agent.end(), ' ', '-');
+        set_hdr("User-Agent", agent.c_str());
+        if (api) {
+            set_hdr("Accept", "application/vnd.github+json");
+            set_hdr("X-GitHub-Api-Version", "2022-11-28");
+        }
+    }
+    if (jni_clear(env, &jerr)) {
+        *err = dod3::trf("GitHub could not be reached (error {1})", jerr);
+        cleanup();
+        return false;
+    }
+
+    jmethodID get_code = env->GetMethodID(http, "getResponseCode", "()I");
+    if (!get_code || jni_clear(env, &jerr)) {
+        *err = dod3::trf("GitHub could not be reached (error {1})", jerr.empty() ? "getResponseCode" : jerr);
+        cleanup();
+        return false;
+    }
+    const jint code = env->CallIntMethod(conn, get_code);
+    if (jni_clear(env, &jerr)) {
+        *err = dod3::trf("GitHub could not be reached (error {1})", jerr);
+        cleanup();
+        return false;
+    }
+    if (code != 200) {
+        *err = dod3::trf("GitHub answered {1}", (int)code);
+        cleanup();
+        return false;
+    }
+
+    if (total) {
+        if (jmethodID get_len = env->GetMethodID(http, "getContentLengthLong", "()J")) {
+            const jlong l = env->CallLongMethod(conn, get_len);
+            if (l > 0) *total = (uint64_t)l;
+            env->ExceptionClear();
+        }
+    }
+    jmethodID get_in = env->GetMethodID(http, "getInputStream", "()Ljava/io/InputStream;");
+    stream = get_in ? env->CallObjectMethod(conn, get_in) : nullptr;
+    if (!stream || jni_clear(env, &jerr)) {
+        *err = dod3::trf("GitHub could not be reached (error {1})", jerr.empty() ? "getInputStream" : jerr);
+        cleanup();
+        return false;
+    }
+    jclass is_class = env->FindClass("java/io/InputStream");
+    jmethodID read = is_class ? env->GetMethodID(is_class, "read", "([B)I") : nullptr;
+    jbyteArray buf = read ? env->NewByteArray(65536) : nullptr;
+    if (!buf || jni_clear(env, &jerr)) {
+        *err = dod3::trf("the download stopped (error {1})", jerr.empty() ? "buffer" : jerr);
+        cleanup();
+        return false;
+    }
+
+    std::vector<uint8_t> chunk(65536);
+    for (;;) {
+        if (cancel && *cancel) {
+            *err = kCancelled;
+            break;
+        }
+        const jint n = env->CallIntMethod(stream, read, buf);
+        if (jni_clear(env, &jerr)) {
+            *err = dod3::trf("the download stopped (error {1})", jerr);
+            break;
+        }
+        if (n < 0) {
+            ok = true;
+            break;
+        }
+        if (n == 0) continue;
+        env->GetByteArrayRegion(buf, 0, n, reinterpret_cast<jbyte*>(chunk.data()));
+        if (!sink(chunk.data(), (size_t)n)) {
+            *err = dod3::tr("could not write the download");
+            break;
+        }
+        if (got) *got += (uint64_t)n;
+    }
+    cleanup();
+    return ok;
+}
+
+int android_install_apk(const fs::path& apk)
+{
+    JNIEnv* env = (JNIEnv*)SDL_GetAndroidJNIEnv();
+    if (!env) return -2;
+    if (env->PushLocalFrame(16) != 0) {
+        env->ExceptionClear();
+        return -2;
+    }
+    int rc = -2;
+    jobject act = (jobject)SDL_GetAndroidActivity();
+    if (act) {
+        jclass cls = env->GetObjectClass(act);
+        jmethodID mid = cls ? env->GetStaticMethodID(cls, "installApk", "(Ljava/lang/String;)I") : nullptr;
+        if (mid) {
+            const std::string path = dod3::utf8(apk);
+            jstring jpath = env->NewStringUTF(path.c_str());
+            if (jpath) rc = (int)env->CallStaticIntMethod(cls, mid, jpath);
+        }
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+            rc = -2;
+        }
+    }
+    env->PopLocalFrame(nullptr);
+    return rc;
+}
+#endif
+
 }  // namespace
 
 /* ---- the release list ------------------------------------------------------------- */
@@ -794,7 +1028,7 @@ void UpdateCheck::start()
                 err = std::string("cannot read ") + f;
             }
         } else {
-#if defined(_WIN32) || defined(__APPLE__) || defined(DOD3_UPDATE_LINUX)
+#if defined(_WIN32) || defined(__APPLE__) || defined(DOD3_UPDATE_LINUX) || defined(DOD3_UPDATE_ANDROID)
             read = http_get(kReleasesApi, true,
                             [&](const uint8_t* p, size_t n) {
                                 json.append((const char*)p, n);
@@ -864,7 +1098,7 @@ void UpdateJob::start(const fs::path& dir, const Release& r)
             fprintf(stderr, "[update] failed: %s\n", why.c_str());
             finished = true;
         };
-#if !defined(_WIN32) && !defined(__APPLE__) && !defined(DOD3_UPDATE_LINUX)
+#if !defined(_WIN32) && !defined(__APPLE__) && !defined(DOD3_UPDATE_LINUX) && !defined(DOD3_UPDATE_ANDROID)
         (void)dir;
         (void)r;
         fail(dod3::tr("Updates are installed this way on Windows only."));
@@ -873,21 +1107,35 @@ void UpdateJob::start(const fs::path& dir, const Release& r)
 #ifdef __APPLE__
         if (const std::string why = mac_cannot_update(dir); !why.empty()) return fail(why);
 #endif
+#ifdef DOD3_UPDATE_ANDROID
+        const fs::path work = work_of(dir);
+        fs::remove_all(work, ec);
+        fs::create_directories(work, ec);
+        if (ec) return fail(dod3::trf("Could not make the folder {1}.", dod3::utf8(work)));
+        const uint64_t space = free_bytes(dir);
+        const uint64_t need = r.size * 2 + (32ull << 20);
+#else
         const fs::path work = work_of(dir), files = work / "files";
         fs::remove_all(files, ec);   /* a cancelled or failed attempt's */
         fs::create_directories(files, ec);
         if (ec) return fail(dod3::trf("Could not make the folder {1}.", dod3::utf8(files)));
         const uint64_t space = free_bytes(dir);
-        if (space && r.size && space < r.size * 4)
+        const uint64_t need = r.size * 4;
+#endif
+        if (space && r.size && space < need)
             return fail(dod3::trf("Not enough space on the drive: the update needs about {1} MB while it is "
                                   "installed.",
-                                  r.size * 4 >> 20));
+                                  need >> 20));
 
         /* 1. the download, hashed as it is written */
         step = kDownloading;
         done = 0;
         total = r.size ? r.size : 1;
+#ifdef DOD3_UPDATE_ANDROID
+        const fs::path zip = work / "update.apk";
+#else
         const fs::path zip = work / r.name;
+#endif
         Sha256 sha;
         uint64_t got = 0;
         {
@@ -924,6 +1172,29 @@ void UpdateJob::start(const fs::path& dir, const Release& r)
             return fail(
                 dod3::tr("The download does not match the SHA-256 GitHub lists for it. Nothing was installed."));
 
+#ifdef DOD3_UPDATE_ANDROID
+        /* 3. hand the verified APK to Android's PackageInstaller */
+        step = kInstalling;
+        done = 0;
+        total = 1;
+        if (File f(work / kFromFile, "wb"); f.f) fputs(update_current_version().c_str(), f.f);
+        const int rc = android_install_apk(zip);
+        if (rc == 0) {
+            done = 1;
+            fprintf(stderr, "[update] APK of %s handed to Android installer\n", r.label.c_str());
+            step = kDone;
+            ok = true;
+            finished = true;
+        } else {
+            fs::remove(work / kFromFile, ec);
+            if (rc != 1) fs::remove(zip, ec);
+            ok = false;
+            error = rc == 1 ? dod3::tr("Allow installing updates for this app in Android Settings, then try again.")
+                            : dod3::tr("Could not launch the Android package installer.");
+            fprintf(stderr, "[update] installApk returned %d\n", rc);
+            finished = true;
+        }
+#else
         /* 3. unpacked: a zip's entries each checked against its CRC-32 (install/zip.h), Linux's .tar.gz against
          * gzip's (install/targz.h) */
         step = kUnpacking;
@@ -1144,6 +1415,7 @@ void UpdateJob::start(const fs::path& dir, const Release& r)
         ok = true;
         finished = true;
 #endif
+#endif
     });
 }
 
@@ -1159,19 +1431,30 @@ bool update_cleanup(const fs::path& dir, std::string* from)
     if (File f(work / kFromFile, "rb"); f.f) {
         char b[64] = {};
         const size_t n = fread(b, 1, sizeof b - 1, f.f);
-        *from = std::string(b, n);
+        std::string saved(b, n);
+        while (!saved.empty() && (saved.back() == '\n' || saved.back() == '\r')) saved.pop_back();
+#ifdef DOD3_UPDATE_ANDROID
+        if (!saved.empty() && saved != update_current_version()) {
+            *from = saved;
+            updated = true;
+        }
+#else
+        *from = saved;
         updated = true;
+#endif
     }
     fs::remove(work / kFromFile, ec);   /* said once */
-#if defined(__APPLE__) || defined(DOD3_UPDATE_LINUX)
+#if defined(__APPLE__) || defined(DOD3_UPDATE_LINUX) || defined(DOD3_UPDATE_ANDROID)
     /* the Mac's old app the update set aside, then the work folder. Linux's .old files went as the update
      * ended (a running program's file can be removed there), so nothing else is looked for: the program's
-     * folder may be one the player shares with other things. */
+     * folder may be one the player shares with other things. Android's work folder holds update.apk. */
     std::thread([dir, work] {
         std::error_code ec;
 #ifdef __APPLE__
         fs::remove_all(mac_old(dir), ec);
         if (ec) return;
+#else
+        (void)dir;
 #endif
         fs::remove_all(work, ec);
     }).detach();
@@ -1238,6 +1521,9 @@ fs::path update_program_dir()
     const fs::path dir = exe.parent_path();
     if (!fs::is_regular_file(dir / "dod3.default.ini", ec) || access(dir.c_str(), W_OK) != 0) return fs::path();
     return dir;
+#elif defined(DOD3_UPDATE_ANDROID)
+    const char* data = dod3_linux_data_dir();
+    return data && *data ? fs::u8path(data) : fs::path();
 #else
     return fs::path();
 #endif
@@ -1285,6 +1571,8 @@ void open_in_browser(const std::string& url)
     char* const argv[] = { const_cast<char*>("xdg-open"), const_cast<char*>(url.c_str()), nullptr };
     pid_t pid;
     posix_spawnp(&pid, "xdg-open", nullptr, nullptr, argv, environ);
+#elif defined(DOD3_UPDATE_ANDROID)
+    SDL_OpenURL(url.c_str());
 #endif
 }
 

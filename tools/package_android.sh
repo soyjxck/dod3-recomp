@@ -98,6 +98,7 @@ cat > "$work/AndroidManifest.xml" <<EOF
     <!-- RecompLauncher's achievements: a connection to the launcher on the
          device itself (127.0.0.1, src/kernel/achievements.cpp) -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application android:label="$label"
         android:icon="@mipmap/ic_launcher"
         android:hasCode="true"
