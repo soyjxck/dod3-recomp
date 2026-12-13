@@ -953,7 +953,7 @@ static void update_drawer_slider_from_touch(int row, float px, float sw, float s
       slider_set(row, lo + t * (hi - lo)); }
 }
 
-/* Edit Mode compact left bar (5 buttons) */
+/* Edit Mode compact top-center bar (5 buttons) */
 enum {
     EDIT_BTN_SIZE_MINUS = 0,
     EDIT_BTN_SIZE_PLUS,
@@ -963,18 +963,27 @@ enum {
     EDIT_BTN_COUNT
 };
 
-static float get_edit_bar_width(float sw) { return sw * 0.16f; }
+static void get_edit_bar_rect(float sw, float sh, float* x0, float* y0, float* x1, float* y1)
+{
+    float bw = sw * 0.50f;
+    if (bw > sw - 40.0f) bw = sw - 40.0f;
+    *x0 = (sw - bw) * 0.50f;
+    *x1 = *x0 + bw;
+    *y0 = sh * 0.088f;
+    *y1 = sh * 0.165f;
+}
 
 static void get_edit_bar_btn(int idx, float sw, float sh, float* cx, float* cy, float* hw, float* hh)
 {
-    float bw = get_edit_bar_width(sw);
-    float top = sh * 0.16f;
-    float bot = sh * 0.84f;
-    float step = (bot - top) / (float)EDIT_BTN_COUNT;
-    *cx = bw * 0.50f;
-    *cy = top + ((float)idx + 0.50f) * step;
-    *hw = bw * 0.42f;
-    *hh = step * 0.38f;
+    float x0, y0, x1, y1;
+    get_edit_bar_rect(sw, sh, &x0, &y0, &x1, &y1);
+    float pad = 12.0f * (sh / 1200.0f);
+    float inner_w = (x1 - x0) - 2.0f * pad;
+    float step = inner_w / (float)EDIT_BTN_COUNT;
+    *cx = x0 + pad + ((float)idx + 0.50f) * step;
+    *cy = (y0 + y1) * 0.50f;
+    *hw = step * 0.45f;
+    *hh = (y1 - y0) * 0.39f;
 }
 
 /* A finger lifted (or lost): its slot freed, and a stick it held centred
@@ -1204,10 +1213,11 @@ static void handle_touch_event(const SDL_Event* ev)
             return;
         }
 
-        /* 3. Edit Layout compact left bar */
+        /* 3. Edit Layout compact top-center bar */
         if (g_edit_mode) {
-            float ebw = get_edit_bar_width(sw);
-            if (px <= ebw) {
+            float bx0, by0, bx1, by1;
+            get_edit_bar_rect(sw, sh, &bx0, &by0, &bx1, &by1);
+            if (px >= bx0 && px <= bx1 && py >= by0 && py <= by1) {
                 for (int i = 0; i < EDIT_BTN_COUNT; i++) {
                     float bcx, bcy, bhw, bhh;
                     get_edit_bar_btn(i, sw, sh, &bcx, &bcy, &bhw, &bhh);
@@ -1832,14 +1842,17 @@ int tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
         }
     }
 
-    /* 3. Edit Layout compact left bar */
+    /* 3. Edit Layout compact top-center bar */
     if (edit_mode) {
-        float ebw = get_edit_bar_width(sw);
-        draw_elem(cmd, ebw * 0.5f, sh * 0.5f, ebw * 0.5f, sh * 0.5f, 1.0f, 0.0f, 0.85f, 0.0f, 0.0f, 1.4f * u, sw, sh,
-                  0.04f, 0.05f, 0.07f, 0.40f);
+        float x0, y0, x1, y1;
+        get_edit_bar_rect(sw, sh, &x0, &y0, &x1, &y1);
+        draw_elem(cmd, (x0 + x1) * 0.5f, (y0 + y1) * 0.5f, (x1 - x0) * 0.5f, (y1 - y0) * 0.5f, 1.0f, 0.0f, 0.85f, 0.0f,
+                  12.0f * u, 1.4f * u, sw, sh, 0.04f, 0.05f, 0.07f, 0.55f);
 
-        float char_h = 20.0f * u;
-        float max_cw = ebw * 0.072f;
+        float dummy_cx, dummy_cy, bhw0, bhh0;
+        get_edit_bar_btn(0, sw, sh, &dummy_cx, &dummy_cy, &bhw0, &bhh0);
+        float char_h = 18.0f * u;
+        float max_cw = bhw0 * 0.15f;
         if (char_h > max_cw) char_h = max_cw;
 
         const char* vis_lbl = tp_tr("HIDE/SHOW");
