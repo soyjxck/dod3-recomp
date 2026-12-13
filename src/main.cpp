@@ -2224,6 +2224,9 @@ static void wait_for_shaders(void)
     if (!rsx_warmup_progress(&st) || !st.running) return;
     const uint64_t t0 = dod3_now_us();
     s_guest_held.store(true, std::memory_order_release);
+    /* (Metal registers its warm-up before it has read the list: its count
+     * comes a moment later) */
+    while (rsx_warmup_progress(&st) && st.running && !st.total && dod3_now_us() - t0 < 2000000) Sleep(5);
     fprintf(stderr, "[shaders] the game waits for its shaders: %u listed, %u ready (DOD3_SHADER_WAIT)\n", st.total,
             st.built + st.failed);
     while (rsx_warmup_progress(&st) && st.running) Sleep(10);
