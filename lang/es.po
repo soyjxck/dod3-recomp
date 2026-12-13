@@ -1126,6 +1126,10 @@ msgid "UPSCALE: FSR 3"
 msgstr "REESCALADO: FSR 3"
 
 #: src/os/android/touchpad/touchpad.c
+msgid "UPSCALE: BUILT-IN"
+msgstr "REESCALADO: INTEGRADO"
+
+#: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE: FSR1"
 msgstr "REESCALADO: FSR1"
 

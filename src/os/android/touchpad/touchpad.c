@@ -175,7 +175,7 @@ static inline float tp_fabsf(float x) { return x < 0.0f ? -x : x; }
 
 /* Port settings cycles */
 static int g_res_idx = 3;    /* RSX_SCALE: one of the eight below */
-static int g_up_idx = 0;     /* RSX_UPSCALE: off, FSR 3 (if built), FSR 1.0, SGSR2 (where the GPU has it) */
+static int g_up_idx = 0;     /* RSX_UPSCALE: off, FSR 3 (if built), Built-in, FSR 1.0, SGSR2 (where the GPU has it) */
 static int g_upq_pct = 65;   /* RSX_UPSCALE_QUALITY, a percent of the Resolution */
 static int g_sharp_pct = 30; /* RSX_UPSCALE_SHARPNESS, 0 (off) to 100 (the most) */
 static int g_dynres_on = 0;  /* RSX_DYNRES */
@@ -195,17 +195,20 @@ static const char* const RES_LABEL[RES_COUNT] = {
     "RES: 640X360",  "RES: 800X450",  "RES: 960X540",  "RES: 1280X720",
     "RES: 1920X1080", "RES: 2560X1440", "RES: 3840X2160", "RES: 5120X2880",
 };
-/* RSX_UPSCALE: off, AMD FSR 3.1 (when PS3RECOMP_VK_FSR3 is built in), FSR 1.0,
- * and Qualcomm's SGSR2 (offered only on an Adreno GPU, tp_bridge_sgsr2_supported). */
+/* Match the launcher. SGSR2 stays last so up_count can omit it on other GPUs. */
+static const struct {
+    const char* env;
+    const char* label;
+} UPSCALERS[] = {
+    { NULL, "UPSCALE: OFF" },
 #ifdef PS3RECOMP_VK_FSR3
-#define UP_MAX 4
-static const char* const UP_ENV[UP_MAX] = { NULL, "fsr3", "fsr", "sgsr2" };
-static const char* const UP_LABEL[UP_MAX] = { "UPSCALE: OFF", "UPSCALE: FSR 3", "UPSCALE: FSR1", "UPSCALE: SGSR2" };
-#else
-#define UP_MAX 3
-static const char* const UP_ENV[UP_MAX] = { NULL, "fsr", "sgsr2" };
-static const char* const UP_LABEL[UP_MAX] = { "UPSCALE: OFF", "UPSCALE: FSR1", "UPSCALE: SGSR2" };
+    { "fsr3", "UPSCALE: FSR 3" },
 #endif
+    { "taa", "UPSCALE: BUILT-IN" },
+    { "fsr", "UPSCALE: FSR1" },
+    { "sgsr2", "UPSCALE: SGSR2" },
+};
+enum { UP_MAX = sizeof(UPSCALERS) / sizeof(UPSCALERS[0]) };
 static const char* const FPS_ENV[4] = { "30", "60", "adaptive", "uncapped" };
 static const char* const FPS_LABEL[4] = { "FPS: 30", "FPS: 60", "FPS: AUTO", "FPS: MAX" };
 
@@ -341,18 +344,16 @@ static void sync_env_settings(void)
     const char* up = getenv("RSX_UPSCALE");
     g_up_idx = 0;
     if (up && up[0]) {
-        const char* want = NULL;
+        const char* want = up;
         if (tp_streq(up, "fsr") || tp_streq(up, "fsr1") || tp_streq(up, "FSR")) want = "fsr";
         else if (tp_streq(up, "fsr3") || tp_streq(up, "fsr2")) want = "fsr3";
         else if (tp_streq(up, "sgsr2") || tp_streq(up, "sgsr"))
             want = tp_bridge_sgsr2_supported() ? "sgsr2" : "fsr";
-        if (want) {
-            const int n = up_count();
-            for (int i = 1; i < n; i++) {
-                if (tp_streq(UP_ENV[i], want)) {
-                    g_up_idx = i;
-                    break;
-                }
+        const int n = up_count();
+        for (int i = 1; i < n; i++) {
+            if (tp_streq(UPSCALERS[i].env, want)) {
+                g_up_idx = i;
+                break;
             }
         }
     }
@@ -365,7 +366,7 @@ static void sync_env_settings(void)
             const float f = tp_atof(q);
             if (f >= 0.30f && f <= 1.0f) pct = (int)(f * 100.0f + 0.5f);
         }
-        if (pct < 0) pct = tp_streq(UP_ENV[g_up_idx], "fsr") ? 100 : 67;
+        if (pct < 0) pct = tp_streq(UPSCALERS[g_up_idx].env, "fsr") ? 100 : 67;
         if (pct < 30) pct = 30;
         if (pct > 100) pct = 100;
         g_upq_pct = pct;
@@ -576,7 +577,7 @@ static void process_pending_actions(void)
         int ui = __atomic_load_n(&g_up_idx, __ATOMIC_RELAXED);
         const int n = up_count();
         if (ui < 0 || ui >= n) ui = 0;
-        tp_bridge_apply_upscale(UP_ENV[ui]);
+        tp_bridge_apply_upscale(UPSCALERS[ui].env);
     }
     if (acts & ACT_APPLY_UPQ) {
         char frac[8];
@@ -1990,7 +1991,7 @@ int tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
             } else if (r == ROW_UPSCALE) {
                 const int upn = up_count();
                 if (g_up_idx < 0 || g_up_idx >= upn) g_up_idx = 0;
-                draw_text_centered(cmd, rcx, rcy, char_h, tp_tr(UP_LABEL[g_up_idx]), 0.95f, sw, sh, 0.949f, 0.941f,
+                draw_text_centered(cmd, rcx, rcy, char_h, tp_tr(UPSCALERS[g_up_idx].label), 0.95f, sw, sh, 0.949f, 0.941f,
                                    0.925f);
             } else if (r == ROW_DYNRES) {
                 float tc = toggle_on ? 0.949f : 0.667f;
@@ -2349,6 +2350,7 @@ static void tp_mark_labels(void)
     (void)tp_tr("FPS: MAX");
     (void)tp_tr("UPSCALE: OFF");
     (void)tp_tr("UPSCALE: FSR 3");
+    (void)tp_tr("UPSCALE: BUILT-IN");
     (void)tp_tr("UPSCALE: FSR1");
     (void)tp_tr("UPSCALE: SGSR2");
 }

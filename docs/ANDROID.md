@@ -193,16 +193,19 @@ starts on the right half of the picture turns the camera when Touch Camera
 is on. The rest of the picture does nothing.
 
 Settings -> Controls in the launcher has the pad's own page: On-Screen
-Controls, Touch Camera and Right Analog Stick, Button Scale and Button
-Opacity, Reset Touch Layout, and Edit Layout, which takes the whole screen:
+Controls, Touch Camera and its sensitivity, Right Analog Stick,
+Button Scale and Button Opacity, Reset Touch Layout, and Edit Layout, which takes the whole screen:
 drag a control to move it, tap one to select it, then grow, shrink, hide or
 show it, reset the layout, or done. The drawer's Edit Layout does the same
-over the game, with its bar on the left. The button at the top centre opens
+over the game, with its bar at the top centre. The button at the top centre opens
 the port's drawer over the paused game — Resume, Controls, Edit Layout,
-Scale, Opacity, Right Stick, Res, FPS, V-Sync, Upscale (and its quality),
-Sharpness, Dynamic Resolution and Exit to Menu — and the last frame stays on
+Scale, Opacity, Touch Camera, camera sensitivity, Right Stick, Res, FPS,
+V-Sync, Upscale (and its quality), Sharpness, Dynamic Resolution and Exit to
+Menu — and the last frame stays on
 the screen behind it instead of black. Res offers the launcher's eight
-resolutions, 640x360 through 5120x2880. The layout lives in `touchpad.cfg`
+resolutions, 640x360 through 5120x2880. Upscale cycles through Off, FSR 3
+(when built in), Built-in, FSR 1.0 and, on Adreno, SGSR2. The drawer also
+shows the upscaler selected in the launcher. The layout lives in `touchpad.cfg`
 beside `dod3.ini` in the data folder. While the pad is shown, the game's
 button prompts are its own DualShock 3 art (not the keyboard's keys); a real
 controller still chooses its own prompts while it is the one in use.

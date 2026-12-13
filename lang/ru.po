@@ -1135,6 +1135,10 @@ msgid "UPSCALE: FSR 3"
 msgstr "АПСКЕЙЛ: FSR 3"
 
 #: src/os/android/touchpad/touchpad.c
+msgid "UPSCALE: BUILT-IN"
+msgstr "АПСКЕЙЛ: ВСТРОЕННОЕ"
+
+#: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE: FSR1"
 msgstr "АПСКЕЙЛ: FSR1"
 
