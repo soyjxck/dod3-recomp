@@ -341,7 +341,7 @@ console builds (the PlayStation 5 title), which are work in progress.
 | Windows, Vulkan | Experimental (`RSX_BACKEND = vulkan`) |
 | Linux, Vulkan | Experimental. Tested on a Steam Deck (SteamOS, Desktop Mode): the chapter 1 battle at about 114 fps uncapped (about 72 without the native bodies); Gaming Mode not yet tried |
 | macOS 13+, Apple silicon, Metal | Playable. 60 fps at 1080p in battle on an M1 Pro |
-| Android, arm64, Vulkan | Experimental. Run in the Android Emulator (on an M1 Pro: about 24 fps in the prologue's battle); the on-screen controls also on one phone. A controller or the on-screen controls |
+| Android, arm64, Vulkan | Experimental. Run on a phone (Snapdragon 8 Elite, Adreno 830, Android 16): the prologue battle at 140 fps at 1280x720 and 26 fps at 5120x2880, Adreno Turbo on ([ANDROID.md](docs/ANDROID.md#performance)); in the Android Emulator (on an M1 Pro) about 24 fps. A controller or the on-screen controls |
 | PlayStation 5 (homebrew), Vulkan | Experimental. Run on a console with firmware 13.60: about 60 fps at 1080p, fewer at 4K, where the console's graphics chip is the limit |
 | Game version | The 1.01 update (required) |
 | DLC | All 20 packs, including the Japanese voice pack |
@@ -383,7 +383,7 @@ Known issues: the game has been tested on few machines; the Android version
 has run in the Android Emulator (and its touch controls on one phone); the
 PlayStation 5's in-game layer and photo mode have not been tried on a
 console yet; at 16:10, 21:9 and 32:9 some of the
-HUD is still out of place; nothing has been tested above 120 fps; the
+HUD is still out of place; above 120 fps only the Android build has run (about 170 fps uncapped at 1280x720); the
 vendors' upscalers and frame generation need Direct3D 12 (macOS has
 MetalFX's). Each release's notes list the rest.
 

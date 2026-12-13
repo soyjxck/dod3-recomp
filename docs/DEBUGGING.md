@@ -491,7 +491,14 @@ buffer of its own for a reused vertex-cache entry under 64 KB),
 engine whole), `RSX_VK_ENCODER=0` (Vulkan: no encoder thread, everything
 encoded at the submit), `RSX_ENCODE_THREAD=0` (Direct3D 12: the same; the
 encoder thread is not used while an upscaler, frame generation or ReShade
-is on anyway), `RSX_VK_REBIND=1` (Vulkan: every draw sets
+is on anyway), `RSX_DEPTH_DONT_CARE=1` (Vulkan: once a second, a
+`[depth-dont-care]` line says how many depth stores of a frame could have
+been skipped and whether the image was cleared, read or simply not touched
+again; nothing changes), `RSX_DEPTH_DONT_CARE=2` (the stores are skipped, but
+only when the records of the same submit prove the depth dead: a whole
+depth+stencil clear before anything loads or samples it again; it turns the
+encoder thread off; in Drakengard 3 neither mode finds a store to skip, so
+leave it at 0), `RSX_VK_REBIND=1` (Vulkan: every draw sets
 everything), `RSX_VP_FLOW=loop` (a vertex program that only branches forward
 as a loop over its blocks again, not straight-line code, as before 0.7.2:
 the translucent materials' programs, which in that form drew fire, smoke,

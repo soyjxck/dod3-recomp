@@ -5,10 +5,12 @@ lifted code, SDL3 for the activity, the window, controllers, touch and audio,
 and the draw engine's Vulkan backend (`rsx_vulkan_engine.c`). From 0.7.3 a
 release has it as an experimental download,
 `dod3-recomp-<version>-android-arm64.apk` ([PLAYING.md](PLAYING.md#android-experimental)
-is how a player installs it); this page is how it is built and tried. So far it plays: in the
-Android Emulator on an M1 Pro (Android 16, arm64) a New Game goes through the
-opening movie into the prologue battle, about 24 fps there in the fight and 30
-at the title, with a controller (or `PAD_FILE`).
+is how a player installs it); this page is how it is built and tried. So far it plays: on a phone
+(Snapdragon 8 Elite, Adreno 830, Android 16) a New Game goes through the
+opening movie into the prologue battle at 140 fps at 1280x720 with Adreno
+Turbo on ([Performance](#performance)); in the Android Emulator on an M1 Pro
+(Android 16, arm64) the same fight runs at about 24 fps and the title at 30,
+with a controller (or `PAD_FILE`).
 
 ## What it needs
 
@@ -28,6 +30,34 @@ at the title, with a controller (or `PAD_FILE`).
 - The lifted code, as for any build (`README.md`): `recompiled_101/` and
   `spu/`.
 
+## Custom GPU drivers
+
+The launcher's **GPU Drivers** page installs a Vulkan driver that its game
+uses instead of the system's (libadrenotools, BSD-2-Clause, in
+`third_party/libadrenotools`). A package is a `.zip` with the AdrenoTools
+format's `meta.json` and the driver's `.so` files; the page imports one with
+the system's document picker, or downloads a release asset from the
+repositories it lists (K11MCH1/AdrenoToolsDrivers, StevenMXZ, MrPurple666,
+Droid-Deck, The412Banner, nihui, bmdhacks, faux123, sherft2607 and
+AlexSanz0902). It keeps packages under the app's `files/drivers/<name>`, and
+`RSX_VULKAN_DRIVER=<name>` in `dod3.ini` selects one; without it the system's
+driver is used. A custom driver applies at the next start: the page's game
+starts after the launcher, so Play uses the choice just made.
+
+The package's hook libraries (`libmain_hook.so`, `libhook_impl.so`) must be in
+the app's native library folder, where `libadrenotools` makes its linker
+namespace. `tools/package_android.sh` puts them beside `libmain.so`, and
+Android extracts them because the manifest sets `extractNativeLibs="true"`.
+The test build (`build-android/package_test.sh`) carries them the same way.
+
+A package whose driver cannot be opened is reported in `dod3.log` and the
+system driver is used instead, so a package the loader refuses does not keep
+the title from starting. One that opens but whose Vulkan cannot start makes
+the engine's initialisation fail: the message is in `dod3.log`, and choosing
+the system driver on the page is the way back. The page shows the package's
+`minApi`; a driver for a newer Android than the device's may still load, or
+may not.
+
 ## Building
 
 ```sh
@@ -38,7 +68,7 @@ cmake -S . -B build-android -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake \
     -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-31 -DANDROID_STL=c++_shared \
     -DCMAKE_PREFIX_PATH=$PWD/deps/android-arm64 -DCMAKE_FIND_ROOT_PATH=$PWD/deps/android-arm64
-cmake --build build-android -- -j6   # the lifted files need about 1.5 GB each
+cmake --build build-android -- -j2   # the lifted files need about 1.5 GB each; -j1 on a small machine
 tools/package_android.sh             # -> dist/dod3-recomp-<version>-android-arm64-debug.apk
 ```
 
@@ -47,6 +77,19 @@ The game is `libmain.so`; the app's activity
 picker added: `src/os/android/java`) loads it and runs `SDL_main`, which is
 `main()` in `src/main.cpp`. That APK is for testing: debuggable, and signed
 with the SDK's debug key.
+
+The app has a second activity, `LauncherActivity` (a `Dod3Activity` with
+nothing added), in a process of its own (the manifest's
+`android:process=":launcher"`): the guest cannot be unloaded, so EXIT TO MENU
+on the game's drawer starts that activity and lets the game's process end,
+and Play in the launcher's process starts `Dod3Activity` again in the default
+one, with `dod3_boot_game` set so the game skips the launcher
+(`src/os/android/device_android.cpp`, `src/os/linux/setup_linux.cpp`). An
+activity start from the one in front is never a background start, so this
+needs no alarm and none of Android's background-start exemptions.
+`build-android/package_test.sh` builds the APK beside the release install
+(the `dod3test99` package) with the test key
+(`build-android/repack_test.py`'s).
 
 `tools/package_android.sh --release` makes the one to publish,
 `dist/dod3-recomp-<version>-android-arm64.apk`: not debuggable, and signed
@@ -150,12 +193,55 @@ is on. The rest of the picture does nothing.
 
 Settings -> Controls in the launcher has the pad's own page: On-Screen
 Controls, Touch Camera and Right Analog Stick, Button Scale and Button
-Opacity, Reset Touch Layout, and Edit Layout, which takes one button and
-moves it with the finger (and grows, shrinks or hides it from the bar on the
-left). The button at the top centre opens the port's drawer over the paused
-game — Resume, Controls, Edit Layout, Scale, Opacity, Right Stick, Res, FPS,
-V-Sync — and the last frame stays on the screen behind it instead of black.
-The layout lives in `touchpad.cfg` beside `dod3.ini` in the data folder.
+Opacity, Reset Touch Layout, and Edit Layout, which takes the whole screen:
+drag a control to move it, tap one to select it, then grow, shrink, hide or
+show it, reset the layout, or done. The drawer's Edit Layout does the same
+over the game, with its bar on the left. The button at the top centre opens
+the port's drawer over the paused game — Resume, Controls, Edit Layout,
+Scale, Opacity, Right Stick, Res, FPS, V-Sync, Upscale (and its quality),
+Sharpness, Dynamic Resolution and Exit to Menu — and the last frame stays on
+the screen behind it instead of black. Res offers the launcher's eight
+resolutions, 640x360 through 5120x2880. The layout lives in `touchpad.cfg`
+beside `dod3.ini` in the data folder. While the pad is shown, the game's
+button prompts are its own DualShock 3 art (not the keyboard's keys); a real
+controller still chooses its own prompts while it is the one in use.
+
+SGSR2 is offered only on an Adreno GPU: the drawer's Upscale row and the
+Settings page leave it out elsewhere, and a settings file that still names it
+falls back to FSR 1.0 (the log says why); [SGSR2.md](SGSR2.md) is how it
+works. GPU Drivers has **Adreno Turbo Mode** where the kernel interface
+exists (`/dev/kgsl-3d0`): it holds the GPU at its highest clocks for the next
+run of the game and lets go when the game ends.
+
+## Performance
+
+The game is drawn at an internal resolution and enlarged to the screen:
+`RSX_SCALE` sets it (640x360 through 5120x2880; 1 is 1280x720), and the
+drawer's Res row or the launcher's Settings changes it. The cost is close to
+linear in pixels.
+
+On a Snapdragon 8 Elite (Adreno 830, Android 16), the game's own graphics
+settings -- the PS3 release's -- Adreno Turbo on, V-Sync off and the frame
+rate uncapped, the prologue battle runs at:
+
+| Internal resolution | RSX_SCALE | Frame rate |
+| :--- | :--- | :--- |
+| 1280x720 | 1 | 140 fps |
+| 1920x1080 | 1.5 | 105 fps |
+| 2560x1440 | 2 | 80 fps |
+| 3840x2160 | 3 | 42 fps |
+| 5120x2880 | 4 | 26 fps |
+
+Without Adreno Turbo the same battle at 1280x720 averages about 70 fps: the
+frame rate follows the GPU's clocks rather than its work, and Turbo holds
+them at the top for as long as the game runs. With `RSX_DYNRES=1` the port
+picks the rung itself, aiming at `DOD3_FPS` (or 60), and
+`RSX_UPSCALE = fsr` or `sgsr2` enlarges a scene drawn smaller than the frame
+([SGSR2.md](SGSR2.md)).
+
+| 1280x720, 140 fps | 1920x1080, 105 fps | 2560x1440, 80 fps | 3840x2160, 42 fps | 5120x2880, 26 fps |
+| :---: | :---: | :---: | :---: | :---: |
+| [![1280x720 at 140 fps](images/android-perf-720p.jpg)](images/android-perf-720p.jpg) | [![1920x1080 at 105 fps](images/android-perf-1080p.jpg)](images/android-perf-1080p.jpg) | [![2560x1440 at 80 fps](images/android-perf-1440p.jpg)](images/android-perf-1440p.jpg) | [![3840x2160 at 42 fps](images/android-perf-2160p.jpg)](images/android-perf-2160p.jpg) | [![5120x2880 at 26 fps](images/android-perf-2880p.jpg)](images/android-perf-2880p.jpg) |
 
 ## RecompLauncher
 
@@ -189,7 +275,8 @@ emulator's guest then has Vulkan 1.3 with BC textures. Its data partition
 - Touch controls: the on-screen pad has run on one phone (Snapdragon 8
   Elite, Adreno 830, Android 16) and in the emulator (0.8.1: L2 and R2, the
   drawer, Edit Layout, and the photo mode worked by the pad alone); other
-  GPUs are untested. In the photo mode its panel covers the right-hand
-  buttons, which still work where they are (Triangle hides the panel).
+  GPUs are untested. The photo mode's panel takes a finger: a touch on it
+  works its controls, and it no longer presses the pad buttons drawn under
+  it; its X hides it.
 - The release APK (0.7.3) has not been run on a real phone or tablet
   either.
