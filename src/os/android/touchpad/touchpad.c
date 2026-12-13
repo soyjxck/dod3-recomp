@@ -143,6 +143,11 @@ enum {
     ACT_APPLY_RES = 1u << 4,
     ACT_APPLY_FPS = 1u << 5,
     ACT_APPLY_VSYNC = 1u << 6,
+    ACT_APPLY_UPSCALE = 1u << 7,
+    ACT_APPLY_UPQ = 1u << 8,
+    ACT_APPLY_DYNRES = 1u << 9,
+    ACT_APPLY_SHARP = 1u << 10,
+    ACT_QUIT_MENU = 1u << 11,   /* EXIT TO MENU: the app starts again at the launcher */
 };
 static volatile uint32_t g_pending_actions = 0;
 
@@ -156,14 +161,36 @@ static inline void tp_unlock(volatile int* lk) { __atomic_clear(lk, __ATOMIC_REL
 static inline float tp_fabsf(float x) { return x < 0.0f ? -x : x; }
 
 /* Port settings cycles */
-static int g_res_idx = 1; /* 0: 0.75, 1: 1.0, 2: 1.5, 3: 2.0 */
-static int g_fps_idx = 0; /* 0: 30, 1: 60, 2: AUTO, 3: MAX */
+static int g_res_idx = 3;    /* RSX_SCALE: one of the eight below */
+static int g_up_idx = 0;     /* RSX_UPSCALE: off, FSR 1.0, SGSR2 (where the GPU has it) */
+static int g_upq_pct = 65;   /* RSX_UPSCALE_QUALITY, a percent of the Resolution */
+static int g_sharp_pct = 30; /* RSX_UPSCALE_SHARPNESS, 0 (off) to 100 (the most) */
+static int g_dynres_on = 0;  /* RSX_DYNRES */
+static uint64_t g_exit_armed_until = 0;   /* EXIT TO MENU's first tap: a second before this quits */
+static int g_fps_idx = 0;    /* 0: 30, 1: 60, 2: AUTO, 3: MAX */
 static int g_vsync_on = 1;
+static float g_res_scale = 1.0f;   /* RSX_SCALE as a number: the labels count from it */
 
-static const char* const RES_ENV[4] = { "0.75", "1.0", "1.5", "2.0" };
-static const char* const RES_LABEL[4] = { "RES: 0.75", "RES: 1.0", "RES: 1.5", "RES: 2.0" };
+/* The Resolution row is the game's own size in pixels -- RSX_SCALE of the
+ * title's 1280x720, the renderer's "internal resolution" -- not the factor it
+ * is set by. The list is the launcher's Resolution row's (the game's own
+ * choices included): 640x360 up to 5120x2880. */
+#define RES_COUNT 8
+static const char* const RES_ENV[RES_COUNT] = { "0.5", "0.625", "0.75", "1.0",
+                                                "1.5", "2.0",   "3.0",  "4.0" };
+static const char* const RES_LABEL[RES_COUNT] = {
+    "RES: 640X360",  "RES: 800X450",  "RES: 960X540",  "RES: 1280X720",
+    "RES: 1920X1080", "RES: 2560X1440", "RES: 3840X2160", "RES: 5120X2880",
+};
+/* RSX_UPSCALE: the Vulkan backend's two (docs/PLAYING.md), and off. SGSR2 is
+ * Qualcomm's, and offered only on an Adreno GPU (tp_bridge_sgsr2_supported). */
+static const char* const UP_LABEL[3] = { "UPSCALE: OFF", "UPSCALE: FSR1", "UPSCALE: SGSR2" };
 static const char* const FPS_ENV[4] = { "30", "60", "adaptive", "uncapped" };
 static const char* const FPS_LABEL[4] = { "FPS: 30", "FPS: 60", "FPS: AUTO", "FPS: MAX" };
+
+/* How many upscalers the drawer cycles: SGSR2 is Qualcomm's and is left out
+ * on a device whose GPU is not an Adreno. */
+static int up_count(void) { return tp_bridge_sgsr2_supported() ? 3 : 2; }
 
 /* Stick values (-1..1): instant for cellPad, smoothed for visual thumb ring */
 static volatile float g_lx = 0.0f, g_ly = 0.0f;
@@ -196,20 +223,73 @@ static int tp_strlen(const char* s)
     return n;
 }
 
+/* "0.75" or "75%": the number it starts with, 1 for anything else. */
+static float tp_atof(const char* s)
+{
+    float v = 0.0f;
+    int neg = 0;
+    if (!s) return 1.0f;
+    while (*s == ' ') s++;
+    if (*s == '-') { neg = 1; s++; }
+    while (*s >= '0' && *s <= '9') { v = v * 10.0f + (float)(*s - '0'); s++; }
+    if (*s == '.') {
+        float f = 0.1f;
+        s++;
+        while (*s >= '0' && *s <= '9') { v += f * (float)(*s - '0'); f *= 0.1f; s++; }
+    }
+    return neg ? -v : v;
+}
+
+static int tp_put_uint(char* out, int at, unsigned v)
+{
+    char d[12];
+    int n = 0;
+    do { d[n++] = (char)('0' + (int)(v % 10u)); v /= 10u; } while (v);
+    while (n) out[at++] = d[--n];
+    out[at] = 0;
+    return at;
+}
+
+/* The size the scene is drawn at with the amount below: the Resolution times
+ * it, rounded as the renderer rounds it (sc_dim, rsx_vulkan_engine.c). */
+static void fmt_upq(char* out /* 24 bytes */)
+{
+    int gw = (int)(1280.0f * g_res_scale + 0.5f), gh = (int)(720.0f * g_res_scale + 0.5f);
+    int rw = (int)((float)gw * (float)g_upq_pct / 100.0f + 0.5f);
+    int rh = (int)((float)gh * (float)g_upq_pct / 100.0f + 0.5f);
+    if (rw < 1) rw = 1;
+    if (rh < 1) rh = 1;
+    int at = tp_put_uint(out, 0, (unsigned)g_upq_pct);
+    out[at++] = '%';
+    out[at++] = ' ';
+    at = tp_put_uint(out, at, (unsigned)rw);
+    out[at++] = 'x';
+    tp_put_uint(out, at, (unsigned)rh);
+}
+
+/* The amount as the engine takes it: "0.75", "1" at the whole Resolution. */
+static void fmt_frac(char* out /* 8 bytes */, int pct)
+{
+    if (pct >= 100) { out[0] = '1'; out[1] = 0; return; }
+    int at = tp_put_uint(out, 0, (unsigned)(pct / 100));
+    out[at++] = '.';
+    tp_put_uint(out, at, (unsigned)(pct % 100));
+}
+
 static void sync_env_settings(void)
 {
     const char* scale = getenv("RSX_SCALE");
+    g_res_idx = 3;   /* 1.0, the title's own 1280x720 */
     if (scale && scale[0]) {
-        if (tp_streq(scale, "0.75"))
-            g_res_idx = 0;
-        else if (tp_streq(scale, "1.5") || tp_streq(scale, "1.50"))
-            g_res_idx = 2;
-        else if (tp_streq(scale, "2.0") || tp_streq(scale, "2") || tp_streq(scale, "2.00"))
-            g_res_idx = 3;
-        else
-            g_res_idx = 1;
-    } else {
-        g_res_idx = 1;
+        const float v = tp_atof(scale);
+        float best = 1e30f;
+        for (int i = 0; i < RES_COUNT; i++) {
+            const float d = tp_fabsf(v - tp_atof(RES_ENV[i]));
+            if (d < best) {
+                best = d;
+                g_res_idx = i;
+            }
+        }
     }
 
     const char* fps = getenv("DOD3_FPS");
@@ -232,6 +312,45 @@ static void sync_env_settings(void)
     } else {
         g_vsync_on = 1;
     }
+
+    /* the Resolution as a number, for the labels the amount's size counts on */
+    g_res_scale = scale && scale[0] ? tp_atof(scale) : 1.0f;
+    if (!(g_res_scale >= 0.1f) || g_res_scale > 8.0f) g_res_scale = 1.0f;
+
+    const char* up = getenv("RSX_UPSCALE");
+    if (up && (tp_streq(up, "fsr") || tp_streq(up, "fsr1"))) g_up_idx = 1;
+    else if (up && (tp_streq(up, "sgsr2") || tp_streq(up, "sgsr"))) g_up_idx = tp_bridge_sgsr2_supported() ? 2 : 1;
+    else g_up_idx = 0;
+
+    {   /* unset, the engine draws at 67% with a temporal upscaler and at the
+         * Resolution with FSR 1.0: the nearest is shown */
+        const char* q = getenv("RSX_UPSCALE_QUALITY");
+        int pct = -1;
+        if (q && q[0]) {
+            const float f = tp_atof(q);
+            if (f >= 0.30f && f <= 1.0f) pct = (int)(f * 100.0f + 0.5f);
+        }
+        if (pct < 0) pct = g_up_idx == 1 ? 100 : 67;
+        if (pct < 30) pct = 30;
+        if (pct > 100) pct = 100;
+        g_upq_pct = pct;
+    }
+
+    {   /* the sharpening after an upscaler: unset, 30% (rsx_draw_engine.c) */
+        const char* q = getenv("RSX_UPSCALE_SHARPNESS");
+        int pct = 30;
+        if (q && q[0]) {
+            const float f = tp_atof(q);
+            if (f >= 0.0f && f <= 1.0f) pct = (int)(f * 100.0f + 0.5f);
+        }
+        if (pct < 0) pct = 0;
+        if (pct > 100) pct = 100;
+        g_sharp_pct = pct;
+    }
+
+    { const char* d = getenv("RSX_DYNRES");
+      g_dynres_on = d && (d[0] == '1' || d[0] == 'o' || d[0] == 'O' || d[0] == 't' || d[0] == 'T' || d[0] == 'y' ||
+                          d[0] == 'Y') ? 1 : 0; }
 }
 
 /* --- Config defaults & persistence --- */
@@ -377,11 +496,16 @@ static void process_pending_actions(void)
     tp_lock(&g_act_lock);
     /* the settings' values as the drawer opens -- not over a Res, FPS or
      * V-Sync tap in the same frame, which they would undo */
-    if ((acts & ACT_SYNC_ENV) && !(acts & (ACT_APPLY_RES | ACT_APPLY_FPS | ACT_APPLY_VSYNC))) { sync_env_settings(); }
+    if ((acts & ACT_SYNC_ENV) &&
+        !(acts & (ACT_APPLY_RES | ACT_APPLY_FPS | ACT_APPLY_VSYNC | ACT_APPLY_UPSCALE | ACT_APPLY_UPQ |
+                  ACT_APPLY_DYNRES | ACT_APPLY_SHARP))) {
+        sync_env_settings();
+    }
     if (want_pause) enter_pause();
     else exit_pause();
     if (acts & ACT_APPLY_RES) {
-        int ri = __atomic_load_n(&g_res_idx, __ATOMIC_RELAXED) & 3;
+        int ri = __atomic_load_n(&g_res_idx, __ATOMIC_RELAXED) % RES_COUNT;
+        if (ri < 0) ri += RES_COUNT;
         tp_bridge_apply_res(RES_ENV[ri]);
     }
     if (acts & ACT_APPLY_FPS) {
@@ -392,6 +516,24 @@ static void process_pending_actions(void)
         int vs = __atomic_load_n(&g_vsync_on, __ATOMIC_RELAXED);
         tp_bridge_apply_vsync(vs ? "1" : "0");
     }
+    if (acts & ACT_APPLY_UPSCALE) {
+        int ui = __atomic_load_n(&g_up_idx, __ATOMIC_RELAXED);
+        tp_bridge_apply_upscale(ui == 1 ? "fsr" : ui == 2 ? "sgsr2" : NULL);
+    }
+    if (acts & ACT_APPLY_UPQ) {
+        char frac[8];
+        fmt_frac(frac, __atomic_load_n(&g_upq_pct, __ATOMIC_RELAXED));
+        tp_bridge_apply_upq(frac);
+    }
+    if (acts & ACT_APPLY_DYNRES) {
+        tp_bridge_apply_dynres(__atomic_load_n(&g_dynres_on, __ATOMIC_RELAXED));
+    }
+    if (acts & ACT_APPLY_SHARP) {
+        char frac[8];
+        fmt_frac(frac, __atomic_load_n(&g_sharp_pct, __ATOMIC_RELAXED));
+        tp_bridge_apply_sharpness(frac);
+    }
+    if (acts & ACT_QUIT_MENU) tp_bridge_quit_to_menu();
     if (acts & ACT_SAVE_CFG) {
         TouchpadConfig cfg_copy;
         tp_lock(&g_touch_lock);
@@ -689,8 +831,65 @@ enum {
     ROW_RES,
     ROW_FPS,
     ROW_VSYNC,
+    ROW_UPSCALE,
+    ROW_UPQ,
+    ROW_SHARP,
+    ROW_DYNRES,
+    ROW_EXIT_MENU,
     DRAWER_ROW_COUNT
 };
+
+/* The rows with a slider: its ends, in the units the row's value is in */
+static void slider_range(int row, float* lo, float* hi)
+{
+    if (row == ROW_SCALE) { *lo = 0.60f; *hi = 1.60f; }
+    else if (row == ROW_OPACITY) { *lo = 0.25f; *hi = 1.00f; }
+    else if (row == ROW_UPQ) { *lo = 30.0f; *hi = 100.0f; }
+    else { *lo = 0.0f; *hi = 100.0f; }    /* ROW_SHARP */
+}
+
+static float slider_get(int row)
+{
+    if (row == ROW_SCALE) return g_cfg.global_scale;
+    if (row == ROW_OPACITY) return g_cfg.global_alpha;
+    if (row == ROW_UPQ) return (float)g_upq_pct;
+    return (float)g_sharp_pct;
+}
+
+/* The amount stops on steps of five: the engine takes any fraction, but a
+ * slider (and a label) of every percent is no use. */
+static void slider_set(int row, float v)
+{
+    float lo, hi;
+    slider_range(row, &lo, &hi);
+    if (v < lo) v = lo;
+    if (v > hi) v = hi;
+    if (row == ROW_SCALE) g_cfg.global_scale = v;
+    else if (row == ROW_OPACITY) g_cfg.global_alpha = v;
+    else if (row == ROW_SHARP) {
+        int p = (int)(v + 0.5f);
+        p = ((p + 2) / 5) * 5;
+        if (p < 0) p = 0;
+        if (p > 100) p = 100;
+        g_sharp_pct = p;
+    } else {
+        int p = (int)(v + 0.5f);
+        p = ((p + 2) / 5) * 5;
+        if (p < 30) p = 30;
+        if (p > 100) p = 100;
+        g_upq_pct = p;
+    }
+}
+
+static float slider_step(int row)
+{
+    return (row == ROW_UPQ || row == ROW_SHARP) ? 5.0f : 0.08f;
+}
+
+static int row_is_slider(int row)
+{
+    return row == ROW_SCALE || row == ROW_OPACITY || row == ROW_UPQ || row == ROW_SHARP;
+}
 
 static void get_drawer_row_rect(int row, float sw, float sh, float* cx, float* cy, float* hw, float* hh)
 {
@@ -749,11 +948,9 @@ static void update_drawer_slider_from_touch(int row, float px, float sw, float s
     float t = (px - x0) / bar_w;
     if (t < 0.0f) t = 0.0f;
     if (t > 1.0f) t = 1.0f;
-    if (row == ROW_SCALE) {
-        g_cfg.global_scale = 0.60f + t * (1.60f - 0.60f);
-    } else if (row == ROW_OPACITY) {
-        g_cfg.global_alpha = 0.25f + t * (1.00f - 0.25f);
-    }
+    { float lo, hi;
+      slider_range(row, &lo, &hi);
+      slider_set(row, lo + t * (hi - lo)); }
 }
 
 /* Edit Mode compact left bar (5 buttons) */
@@ -788,6 +985,10 @@ static void finger_release_locked(FingerState* fs, uint32_t* pending)
     if (g_edit_mode && tc >= 0) { *pending |= ACT_SAVE_CFG; }
     if (fs->slider_row >= 0) {   /* a drawer slider let go: its value saved */
         *pending |= ACT_SAVE_CFG;
+        /* the upscale amount is applied now, not as the finger moved: each
+         * change of it remakes the frame's targets */
+        if (fs->slider_row == ROW_UPQ) *pending |= ACT_APPLY_UPQ;
+        else if (fs->slider_row == ROW_SHARP) *pending |= ACT_APPLY_SHARP;
         fs->slider_row = -1;
     }
     fs->active = 0;
@@ -889,15 +1090,18 @@ static void handle_touch_event(const SDL_Event* ev)
                 g_selected_ctrl = -1;
                 g_drawer_open = 1;
                 clear_drawer_sliders_locked();
+                g_exit_armed_until = 0;
                 pending |= ACT_SAVE_CFG;
             } else if (g_drawer_open) {
                 g_drawer_open = 0;
                 clear_drawer_sliders_locked();
+                g_exit_armed_until = 0;
                 pending |= ACT_SAVE_CFG | ACT_EXIT_PAUSE;
             } else {
                 g_drawer_open = 1;
                 clear_game_touches_locked();
                 clear_drawer_sliders_locked();
+                g_exit_armed_until = 0;
                 pending |= ACT_SYNC_ENV | ACT_ENTER_PAUSE;
             }
             fs->target_ctrl = -2;
@@ -913,6 +1117,7 @@ static void handle_touch_event(const SDL_Event* ev)
                 /* Tapping outside drawer resumes */
                 g_drawer_open = 0;
                 clear_drawer_sliders_locked();
+                g_exit_armed_until = 0;
                 pending |= ACT_SAVE_CFG | ACT_EXIT_PAUSE;
                 fs->target_ctrl = -2;
                 tp_unlock(&g_touch_lock);
@@ -927,6 +1132,7 @@ static void handle_touch_event(const SDL_Event* ev)
                 if (r == ROW_RESUME) {
                     g_drawer_open = 0;
                     clear_drawer_sliders_locked();
+                    g_exit_armed_until = 0;
                     pending |= ACT_SAVE_CFG | ACT_EXIT_PAUSE;
                 } else if (r == ROW_CONTROLS) {
                     g_cfg.show_overlay = !g_cfg.show_overlay;
@@ -934,43 +1140,41 @@ static void handle_touch_event(const SDL_Event* ev)
                 } else if (r == ROW_EDIT) {
                     g_drawer_open = 0;
                     clear_drawer_sliders_locked();
+                    g_exit_armed_until = 0;
                     g_edit_mode = 1;
                     g_selected_ctrl = -1;
-                } else if (r == ROW_SCALE || r == ROW_OPACITY) {
+                } else if (row_is_slider(r)) {
                     float bmcx, bmcy, bpcx, bpcy, bhw, bhh;
                     get_drawer_step_btns(r, sw, sh, &bmcx, &bmcy, &bpcx, &bpcy, &bhw, &bhh);
                     if (hit_test_rect(px, py, bmcx, bmcy, bhw * 1.15f, bhh * 1.15f, 1)) {
-                        if (r == ROW_SCALE) {
-                            g_cfg.global_scale -= 0.08f;
-                            if (g_cfg.global_scale < 0.60f) g_cfg.global_scale = 0.60f;
-                        } else {
-                            g_cfg.global_alpha -= 0.08f;
-                            if (g_cfg.global_alpha < 0.25f) g_cfg.global_alpha = 0.25f;
-                        }
-                        pending |= ACT_SAVE_CFG;
+                        slider_set(r, slider_get(r) - slider_step(r));
+                        pending |= r == ROW_UPQ ? ACT_APPLY_UPQ : r == ROW_SHARP ? ACT_APPLY_SHARP : ACT_SAVE_CFG;
                     } else if (hit_test_rect(px, py, bpcx, bpcy, bhw * 1.15f, bhh * 1.15f, 1)) {
-                        if (r == ROW_SCALE) {
-                            g_cfg.global_scale += 0.08f;
-                            if (g_cfg.global_scale > 1.60f) g_cfg.global_scale = 1.60f;
-                        } else {
-                            g_cfg.global_alpha += 0.08f;
-                            if (g_cfg.global_alpha > 1.00f) g_cfg.global_alpha = 1.00f;
-                        }
-                        pending |= ACT_SAVE_CFG;
+                        slider_set(r, slider_get(r) + slider_step(r));
+                        pending |= r == ROW_UPQ ? ACT_APPLY_UPQ : r == ROW_SHARP ? ACT_APPLY_SHARP : ACT_SAVE_CFG;
                     } else {
                         float sx0, sx1, sy0, sy1;
                         get_drawer_slider_rect(r, sw, sh, &sx0, &sx1, &sy0, &sy1);
                         if ((sx1 - sx0) > 16.0f && px >= sx0 && px <= sx1 && py >= sy0 && py <= sy1) {
                             fs->slider_row = r;
                             update_drawer_slider_from_touch(r, px, sw, sh);
-                            pending |= ACT_SAVE_CFG;
+                            pending |= (r == ROW_UPQ || r == ROW_SHARP) ? 0u : ACT_SAVE_CFG;
                         }
                     }
+                } else if (r == ROW_UPSCALE) {
+                    const int n = up_count();
+                    g_up_idx = (g_up_idx + 1) % n;
+                    if (g_up_idx) g_dynres_on = 0;   /* the backend takes one or the other */
+                    pending |= ACT_APPLY_UPSCALE | ACT_APPLY_DYNRES;
+                } else if (r == ROW_DYNRES) {
+                    g_dynres_on = !g_dynres_on;
+                    if (g_dynres_on) g_up_idx = 0;
+                    pending |= ACT_APPLY_DYNRES | ACT_APPLY_UPSCALE;
                 } else if (r == ROW_RSTICK) {
                     g_cfg.show_rstick = !g_cfg.show_rstick;
                     pending |= ACT_SAVE_CFG;
                 } else if (r == ROW_RES) {
-                    g_res_idx = (g_res_idx + 1) & 3;
+                    g_res_idx = (g_res_idx + 1) % RES_COUNT;
                     pending |= ACT_APPLY_RES;
                 } else if (r == ROW_FPS) {
                     g_fps_idx = (g_fps_idx + 1) & 3;
@@ -978,6 +1182,19 @@ static void handle_touch_event(const SDL_Event* ev)
                 } else if (r == ROW_VSYNC) {
                     g_vsync_on = !g_vsync_on;
                     pending |= ACT_APPLY_VSYNC;
+                } else if (r == ROW_EXIT_MENU) {
+                    /* Two taps: the game may be far from its last save. */
+                    const uint64_t now = SDL_GetTicks();
+                    if (g_exit_armed_until && now < g_exit_armed_until) {
+                        g_exit_armed_until = 0;
+                        /* Close the drawer as the exit is taken: the game must
+                         * run on (not stay paused) for the save in progress
+                         * to finish before the process ends. */
+                        g_drawer_open = 0;
+                        pending |= ACT_QUIT_MENU;
+                    } else {
+                        g_exit_armed_until = now + 4000;
+                    }
                 }
                 break;
             }
@@ -1023,6 +1240,18 @@ static void handle_touch_event(const SDL_Event* ev)
                 fs->target_ctrl = -2;
                 tp_unlock(&g_touch_lock);
                 if (pending) __atomic_fetch_or(&g_pending_actions, pending, __ATOMIC_RELEASE);
+                return;
+            }
+        }
+
+        /* 3b. The photo mode's panel: a touch that starts on it is the
+         * panel's (the in-game layer's ImGui, through the window's touch
+         * mouse), not the pad's drawn underneath it. */
+        if (!g_edit_mode && !g_drawer_open) {
+            float x0, y0, x1, y1;
+            if (tp_bridge_photo_panel_rect(&x0, &y0, &x1, &y1) && px >= x0 && px <= x1 && py >= y0 && py <= y1) {
+                fs->target_ctrl = -4;   /* the photo mode's panel */
+                tp_unlock(&g_touch_lock);
                 return;
             }
         }
@@ -1093,7 +1322,7 @@ static void handle_touch_event(const SDL_Event* ev)
                     if (it->ny > 0.95f) it->ny = 0.95f;
                 } else if (!g_edit_mode && g_drawer_open) {
                     /* Only respond to a finger whose FINGER_DOWN started inside this slider while drawer_open == 1 */
-                    if (fs->target_ctrl == -2 && (fs->slider_row == ROW_SCALE || fs->slider_row == ROW_OPACITY)) {
+                    if (fs->target_ctrl == -2 && row_is_slider(fs->slider_row)) {
                         update_drawer_slider_from_touch(fs->slider_row, px, sw, sh);
                     }
                 } else if (!g_edit_mode && !g_drawer_open) {
@@ -1266,10 +1495,28 @@ static void draw_elem(VkCommandBuffer cmd, float cx, float cy, float hw, float h
     p_CmdDraw(cmd, 6, 1, 0, 0);
 }
 
+/* The pad's own font is ASCII only. Where the in-game layer runs, its ImGui
+ * draws the drawer's text instead (the port's Inter, Cyrillic and accents
+ * included); the text is queued here and drawn over the pad's shapes. */
+static uint32_t tp_text_rgba(float alpha, float r, float g, float b)
+{
+    int a = (int)(alpha * 255.0f + 0.5f), rr = (int)(r * 255.0f + 0.5f);
+    int gg = (int)(g * 255.0f + 0.5f), bb = (int)(b * 255.0f + 0.5f);
+    if (a < 0) a = 0; if (a > 255) a = 255;
+    if (rr < 0) rr = 0; if (rr > 255) rr = 255;
+    if (gg < 0) gg = 0; if (gg > 255) gg = 255;
+    if (bb < 0) bb = 0; if (bb > 255) bb = 255;
+    return ((uint32_t)a << 24) | ((uint32_t)bb << 16) | ((uint32_t)gg << 8) | (uint32_t)rr;
+}
+
 static void draw_text(VkCommandBuffer cmd, float x_left, float cy, float char_h, const char* str, float alpha, float sw,
                       float sh, float r, float g, float b)
 {
     if (!str || !str[0]) return;
+    if (tp_pad_text_layer_ready()) {
+        tp_pad_text_add(x_left, cy, char_h, tp_text_rgba(alpha, r, g, b), 0, str);
+        return;
+    }
     float char_w = char_h * (6.0f / 7.0f);
     float cur_x = x_left;
     int pos = 0;
@@ -1306,8 +1553,25 @@ static void draw_text_centered(VkCommandBuffer cmd, float cx, float cy, float ch
 {
     int n = tp_strlen(str);
     if (n <= 0) return;
+    if (tp_pad_text_layer_ready()) {
+        tp_pad_text_add(cx, cy, char_h, tp_text_rgba(alpha, r, g, b), 1, str);
+        return;
+    }
     float total_w = (float)n * char_h * (6.0f / 7.0f);
     draw_text(cmd, cx - total_w * 0.5f, cy, char_h, str, alpha, sw, sh, r, g, b);
+}
+
+/* `str` with its last letter ending at `x_right` */
+static void draw_text_right(VkCommandBuffer cmd, float x_right, float cy, float char_h, const char* str, float alpha,
+                            float sw, float sh, float r, float g, float b)
+{
+    int n = tp_strlen(str);
+    if (n <= 0) return;
+    if (tp_pad_text_layer_ready()) {
+        tp_pad_text_add(x_right, cy, char_h, tp_text_rgba(alpha, r, g, b), 2, str);
+        return;
+    }
+    draw_text(cmd, x_right - (float)n * char_h * (6.0f / 7.0f), cy, char_h, str, alpha, sw, sh, r, g, b);
 }
 
 static void fmt_float_0_xx(char* out, float v)
@@ -1327,15 +1591,16 @@ int tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
     if (!__atomic_load_n(&g_initialized, __ATOMIC_ACQUIRE)) return 0;
     if (!frame || frame->api != RSX_OVERLAY_VULKAN || !frame->list || !frame->target) return 0;
 
-    if (!over_layer) process_pending_actions();   /* once a frame: the call under the layer comes first */
+    if (!over_layer) {
+        process_pending_actions();   /* once a frame: the call under the layer comes first */
+        tp_pad_text_clear();         /* the drawer's text, for the layer's ImGui */
+    }
     {
-        /* The pad goes under the layer (the game's dialogs, Settings and the
-         * pop-ups stay readable over it); with the drawer or Edit Layout up it
-         * goes over, as they are the pad's own menus. One of the two calls a
-         * frame draws. */
-        tp_lock(&g_touch_lock);
-        const int on_top = g_drawer_open || g_edit_mode;
-        tp_unlock(&g_touch_lock);
+        /* The pad goes under the layer: the game's dialogs, Settings and the
+         * pop-ups stay readable over it, and the drawer's text is the layer's
+         * ImGui (which has the port's fonts). The layer covers none of the
+         * drawer's left-hand panel or the edit bar. */
+        const int on_top = 0;
         if (on_top != (over_layer != 0)) return 0;
     }
 
@@ -1453,7 +1718,8 @@ int tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
         if (char_h > max_ch_w) char_h = max_ch_w;
 
         /* Header */
-        draw_text_centered(cmd, dw * 0.5f, sh * 0.05f, char_h * 1.15f, "PORT MENU", 0.95f, sw, sh, 0.92f, 0.94f, 0.98f);
+        draw_text_centered(cmd, dw * 0.5f, sh * 0.05f, char_h * 1.15f, tp_tr("PORT MENU"), 0.95f, sw, sh, 0.92f, 0.94f,
+                           0.98f);
 
         for (int r = 0; r < DRAWER_ROW_COUNT; r++) {
             float rcx, rcy, rhw, rhh;
@@ -1465,16 +1731,24 @@ int tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
                 bg = 0.18f;
                 bb = 0.23f;
             }
+            const int exit_armed =
+                r == ROW_EXIT_MENU && g_exit_armed_until && SDL_GetTicks() < g_exit_armed_until;
+            if (r == ROW_EXIT_MENU) {
+                br = exit_armed ? 0.36f : 0.22f;
+                bg = exit_armed ? 0.11f : 0.07f;
+                bb = exit_armed ? 0.11f : 0.07f;
+            }
             draw_elem(cmd, rcx, rcy, rhw, rhh, 1.0f, 0.0f, 0.88f, 0.0f, 10.0f * u, 1.4f * u, sw, sh, br, bg, bb, 0.55f);
 
             if (r == ROW_RESUME) {
-                draw_text_centered(cmd, rcx, rcy, char_h, "RESUME", 0.98f, sw, sh, 0.96f, 0.97f, 1.0f);
+                draw_text_centered(cmd, rcx, rcy, char_h, tp_tr("RESUME"), 0.98f, sw, sh, 0.96f, 0.97f, 1.0f);
             } else if (r == ROW_CONTROLS) {
-                draw_text_centered(cmd, rcx, rcy, char_h, show_overlay ? "CONTROLS: ON" : "CONTROLS: OFF", 0.95f, sw,
-                                   sh, 0.90f, 0.93f, 0.96f);
+                draw_text_centered(cmd, rcx, rcy, char_h,
+                                   show_overlay ? tp_tr("CONTROLS: ON") : tp_tr("CONTROLS: OFF"), 0.95f, sw, sh, 0.90f,
+                                   0.93f, 0.96f);
             } else if (r == ROW_EDIT) {
-                draw_text_centered(cmd, rcx, rcy, char_h, "EDIT LAYOUT", 0.95f, sw, sh, 0.90f, 0.93f, 0.96f);
-            } else if (r == ROW_SCALE || r == ROW_OPACITY) {
+                draw_text_centered(cmd, rcx, rcy, char_h, tp_tr("EDIT LAYOUT"), 0.95f, sw, sh, 0.90f, 0.93f, 0.96f);
+            } else if (row_is_slider(r)) {
                 float bmcx, bmcy, bpcx, bpcy, bhw, bhh;
                 get_drawer_step_btns(r, sw, sh, &bmcx, &bmcy, &bpcx, &bpcy, &bhw, &bhh);
 
@@ -1483,17 +1757,33 @@ int tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
                 (void)sy0;
                 (void)sy1;
                 float bar_w = bar_right - left_edge;
-                float norm = (r == ROW_SCALE) ? ((g_cfg.global_scale - 0.60f) / (1.60f - 0.60f))
-                                              : ((g_cfg.global_alpha - 0.25f) / (1.00f - 0.25f));
+                float lo, hi;
+                slider_range(r, &lo, &hi);
+                float norm = (slider_get(r) - lo) / (hi - lo);
                 if (norm < 0.0f) norm = 0.0f;
                 if (norm > 1.0f) norm = 1.0f;
 
-                char valbuf[8];
-                fmt_float_0_xx(valbuf, (r == ROW_SCALE) ? g_cfg.global_scale : g_cfg.global_alpha);
-                draw_text(cmd, left_edge, rcy - rhh * 0.34f, char_h * 0.85f, (r == ROW_SCALE) ? "SCALE" : "OPACITY",
-                          0.95f, sw, sh, 0.88f, 0.91f, 0.95f);
-                draw_text(cmd, bar_right - 4.0f * char_h * 0.85f * (6.0f / 7.0f), rcy - rhh * 0.34f, char_h * 0.85f,
-                          valbuf, 0.95f, sw, sh, 0.78f, 0.84f, 0.92f);
+                /* The amount's value is the percent and the size it means
+                 * (the Resolution times it), not the fraction the file keeps. */
+                char valbuf[24];
+                const char* lbl = tp_tr("SCALE");
+                if (r == ROW_SCALE) {
+                    fmt_float_0_xx(valbuf, g_cfg.global_scale);
+                } else if (r == ROW_OPACITY) {
+                    lbl = tp_tr("OPACITY");
+                    fmt_float_0_xx(valbuf, g_cfg.global_alpha);
+                } else if (r == ROW_UPQ) {
+                    lbl = tp_tr("UPSCALE");
+                    fmt_upq(valbuf);
+                } else {
+                    lbl = tp_tr("SHARPNESS");
+                    int at = tp_put_uint(valbuf, 0, (unsigned)g_sharp_pct);
+                    valbuf[at++] = '%';
+                    valbuf[at] = 0;
+                }
+                draw_text(cmd, left_edge, rcy - rhh * 0.34f, char_h * 0.85f, lbl, 0.95f, sw, sh, 0.88f, 0.91f, 0.95f);
+                draw_text_right(cmd, bar_right, rcy - rhh * 0.34f, char_h * 0.85f, valbuf, 0.95f, sw, sh, 0.78f, 0.84f,
+                                0.92f);
 
                 /* Progress bar track + fill */
                 if (bar_w > 16.0f) {
@@ -1514,15 +1804,30 @@ int tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
                 draw_elem(cmd, bpcx, bpcy, bhw, bhh, 1.0f, 19.0f, 0.92f, 0.0f, 8.0f * u, 1.2f * u, sw, sh, 0.14f, 0.17f,
                           0.22f, 0.65f);
             } else if (r == ROW_RSTICK) {
-                draw_text_centered(cmd, rcx, rcy, char_h, show_rstick ? "RIGHT STICK: ON" : "RIGHT STICK: OFF", 0.95f,
-                                   sw, sh, 0.90f, 0.93f, 0.96f);
+                draw_text_centered(cmd, rcx, rcy, char_h,
+                                   show_rstick ? tp_tr("RIGHT STICK: ON") : tp_tr("RIGHT STICK: OFF"), 0.95f, sw, sh,
+                                   0.90f, 0.93f, 0.96f);
             } else if (r == ROW_RES) {
-                draw_text_centered(cmd, rcx, rcy, char_h, RES_LABEL[g_res_idx], 0.95f, sw, sh, 0.90f, 0.93f, 0.96f);
+                draw_text_centered(cmd, rcx, rcy, char_h, tp_tr(RES_LABEL[g_res_idx]), 0.95f, sw, sh, 0.90f, 0.93f,
+                                   0.96f);
             } else if (r == ROW_FPS) {
-                draw_text_centered(cmd, rcx, rcy, char_h, FPS_LABEL[g_fps_idx], 0.95f, sw, sh, 0.90f, 0.93f, 0.96f);
+                draw_text_centered(cmd, rcx, rcy, char_h, tp_tr(FPS_LABEL[g_fps_idx]), 0.95f, sw, sh, 0.90f, 0.93f,
+                                   0.96f);
             } else if (r == ROW_VSYNC) {
-                draw_text_centered(cmd, rcx, rcy, char_h, g_vsync_on ? "VSYNC: ON" : "VSYNC: OFF", 0.95f, sw, sh, 0.90f,
-                                   0.93f, 0.96f);
+                draw_text_centered(cmd, rcx, rcy, char_h, g_vsync_on ? tp_tr("VSYNC: ON") : tp_tr("VSYNC: OFF"), 0.95f,
+                                   sw, sh, 0.90f, 0.93f, 0.96f);
+            } else if (r == ROW_UPSCALE) {
+                const int upn = up_count();
+                if (g_up_idx >= upn) g_up_idx = 0;
+                draw_text_centered(cmd, rcx, rcy, char_h, tp_tr(UP_LABEL[g_up_idx]), 0.95f, sw, sh, 0.90f, 0.93f,
+                                   0.96f);
+            } else if (r == ROW_DYNRES) {
+                draw_text_centered(cmd, rcx, rcy, char_h, g_dynres_on ? tp_tr("DYN RES: ON") : tp_tr("DYN RES: OFF"),
+                                   0.95f, sw, sh, 0.90f, 0.93f, 0.96f);
+            } else if (r == ROW_EXIT_MENU) {
+                draw_text_centered(cmd, rcx, rcy, char_h,
+                                   exit_armed ? tp_tr("CONFIRM EXIT") : tp_tr("EXIT TO MENU"), 0.95f, sw, sh, 1.0f,
+                                   0.86f, 0.86f);
             }
         }
     }
@@ -1537,9 +1842,10 @@ int tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
         float max_cw = ebw * 0.072f;
         if (char_h > max_cw) char_h = max_cw;
 
-        const char* vis_lbl = "HIDE/SHOW";
-        if (selected_ctrl >= 0) { vis_lbl = g_cfg.items[selected_ctrl].visible ? "HIDE" : "SHOW"; }
-        const char* labels[EDIT_BTN_COUNT] = { "SIZE -", "SIZE +", vis_lbl, "RESET", "DONE" };
+        const char* vis_lbl = tp_tr("HIDE/SHOW");
+        if (selected_ctrl >= 0) { vis_lbl = g_cfg.items[selected_ctrl].visible ? tp_tr("HIDE") : tp_tr("SHOW"); }
+        const char* labels[EDIT_BTN_COUNT] = { tp_tr("SIZE -"), tp_tr("SIZE +"), vis_lbl, tp_tr("RESET"),
+                                               tp_tr("DONE") };
 
         for (int i = 0; i < EDIT_BTN_COUNT; i++) {
             float bcx, bcy, bhw, bhh;
@@ -1735,6 +2041,8 @@ void tp_draw_launcher_controls(void* kit_ptr)
                             &g_cfg.global_alpha, &changed);
 
     tp_ui_dummy(0.0f, 8.0f * s);
+    if (tp_ui_kit_button(kit_ptr, tp_tr("Edit Layout"), 0.0f, 0, 1, 40.0f)) tp_layout_editor_open();
+    tp_ui_dummy(0.0f, 8.0f * s);
     if (tp_ui_kit_button(kit_ptr, tp_tr("Reset Touch Layout"), 0.0f, 0, 1, 40.0f)) {
         reset_default_config();
         changed = 1;
@@ -1743,12 +2051,104 @@ void tp_draw_launcher_controls(void* kit_ptr)
     if (changed) save_config();
 }
 
+/* --- The pad's layout, for the launcher's editor (touchpad_bridge.cpp: a
+ * full-screen page over the launcher). The file stays here: the editor moves
+ * an item, and the next game start or Controls page write keeps it. --- */
+static const char* const LAYOUT_NAME[CTRL_COUNT] = {
+    "L2", "L1", "L3", "R2", "R1", "R3", "SELECT", "START", "D-PAD UP", "D-PAD DOWN", "D-PAD LEFT",
+    "D-PAD RIGHT", "TRIANGLE", "CIRCLE", "CROSS", "SQUARE", "L-STICK", "R-STICK",
+};
+
+int tp_layout_count(void) { return CTRL_COUNT; }
+
+const char* tp_layout_name(int i) { return i >= 0 && i < CTRL_COUNT ? LAYOUT_NAME[i] : ""; }
+
+void tp_layout_item(int i, float* nx, float* ny, float* size, int* visible, int* shape, float* base_hw, float* base_hh)
+{
+    if (!g_cfg_loaded) load_config();
+    if (i < 0 || i >= CTRL_COUNT) return;
+    const ControlItem* it = &g_cfg.items[i];
+    if (nx) *nx = it->nx;
+    if (ny) *ny = it->ny;
+    if (size) *size = it->size;
+    if (visible) *visible = it->visible;
+    if (shape) *shape = it->shape;
+    if (base_hw) *base_hw = it->base_hw;
+    if (base_hh) *base_hh = it->base_hh;
+}
+
+float tp_layout_global_scale(void)
+{
+    if (!g_cfg_loaded) load_config();
+    return g_cfg.global_scale;
+}
+
+void tp_layout_move(int i, float nx, float ny)
+{
+    if (!g_cfg_loaded) load_config();
+    if (i < 0 || i >= CTRL_COUNT) return;
+    if (nx < 0.03f) nx = 0.03f;
+    if (nx > 0.97f) nx = 0.97f;
+    if (ny < 0.05f) ny = 0.05f;
+    if (ny > 0.95f) ny = 0.95f;
+    g_cfg.items[i].nx = nx;
+    g_cfg.items[i].ny = ny;
+}
+
+void tp_layout_bump_size(int i, float delta)
+{
+    if (!g_cfg_loaded) load_config();
+    if (i < 0 || i >= CTRL_COUNT) return;
+    float v = g_cfg.items[i].size + delta;
+    if (v < 0.50f) v = 0.50f;
+    if (v > 2.00f) v = 2.00f;
+    g_cfg.items[i].size = v;
+}
+
+void tp_layout_set_visible(int i, int visible)
+{
+    if (!g_cfg_loaded) load_config();
+    if (i < 0 || i >= CTRL_COUNT) return;
+    g_cfg.items[i].visible = visible ? 1 : 0;
+}
+
+void tp_layout_reset(void)
+{
+    reset_default_config();
+    g_cfg_loaded = 1;
+}
+
+void tp_layout_save(void) { save_config(); }
+
+/* The drawer's labels are picked from these arrays at run time, so their
+ * text is marked here for tools/lang.py (the update needs every string a
+ * tp_tr call names). */
+static void tp_mark_labels(void)
+{
+    (void)tp_tr("RES: 640X360");
+    (void)tp_tr("RES: 800X450");
+    (void)tp_tr("RES: 960X540");
+    (void)tp_tr("RES: 1280X720");
+    (void)tp_tr("RES: 1920X1080");
+    (void)tp_tr("RES: 2560X1440");
+    (void)tp_tr("RES: 3840X2160");
+    (void)tp_tr("RES: 5120X2880");
+    (void)tp_tr("FPS: 30");
+    (void)tp_tr("FPS: 60");
+    (void)tp_tr("FPS: AUTO");
+    (void)tp_tr("FPS: MAX");
+    (void)tp_tr("UPSCALE: OFF");
+    (void)tp_tr("UPSCALE: FSR1");
+    (void)tp_tr("UPSCALE: SGSR2");
+}
+
 /* --- Entry Point called from dod3_overlay_vulkan_install() on Android: the
  * layer's frame draws the pad (tp_overlay_draw); the engine has one overlay
  * function, and it is the layer's. --- */
 void tp_init_android(void)
 {
     if (__atomic_load_n(&g_initialized, __ATOMIC_ACQUIRE)) return;
+    tp_mark_labels();
 
     if (!g_cfg_loaded) load_config();
     sync_env_settings();
@@ -1756,4 +2156,14 @@ void tp_init_android(void)
     SDL_AddEventWatch(tp_event_watch, NULL);
 
     __atomic_store_n(&g_initialized, 1, __ATOMIC_RELEASE);
+}
+
+/* The Controls setting, for the button prompts: the pad is a DualShock 3 to
+ * the player even though its input reaches the game as the host's keyboard
+ * fallback (ps3recomp's cellPad_host_kind says NONE). Asked before the pad is
+ * initialized too, so the first textures the game uploads are its own art. */
+int tp_controls_shown(void)
+{
+    if (!g_cfg_loaded) load_config();
+    return g_cfg.show_overlay != 0;
 }

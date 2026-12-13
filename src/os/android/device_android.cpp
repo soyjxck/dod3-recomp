@@ -480,3 +480,139 @@ extern "C" JNIEXPORT void JNICALL Java_io_github_soyjxck_dod3recomp_Dod3Activity
     g_picked = std::move(v);
     g_pick = uris ? Pick::Done : Pick::Cancelled;
 }
+
+/* EXIT TO MENU on the drawer (src/os/android/touchpad/touchpad.c) and Play
+ * in the launcher start the app's other activity. Each has a process of its
+ * own (the manifest's android:process): the start is then an ordinary
+ * activity start from the one in front, which Android allows, and the
+ * process that made it can end. The guest cannot be unloaded, so the
+ * launcher never runs in the game's process and the game never starts in the
+ * launcher's (src/ui/launcher.cpp, src/os/linux/setup_linux.cpp):
+ *
+ *   :launcher   LauncherActivity, the launcher's
+ *   the default Dod3Activity, the game's (from the app's icon it shows the
+ *               launcher first, and Play then boots the game in place) */
+namespace {
+
+/* The intent extra Play sets and Dod3Activity reads (see the manifest's two
+ * activities). */
+constexpr const char* kBootGameExtra = "dod3_boot_game";
+
+/* Start one of the app's activities by class, in a task of its own (the
+ * manifest's singleInstance), and close this activity's. boot_game tells
+ * Dod3Activity to skip the launcher (dod3_android_boot_requested); the
+ * launcher ignores it. */
+bool start_other_activity(const char* class_name, bool boot_game)
+{
+    using namespace dod3setup;
+    JNIEnv* env = jni();
+    if (!env) return false;
+    jobject act = (jobject)SDL_GetAndroidActivity();
+    if (!act) return false;
+    jclass act_cls = env->GetObjectClass(act);
+    jclass intent_cls = env->FindClass("android/content/Intent");
+    if (cleared(env) || !act_cls || !intent_cls) return false;
+    jmethodID get_pkg = env->GetMethodID(act_cls, "getPackageName", "()Ljava/lang/String;");
+    jmethodID start = env->GetMethodID(act_cls, "startActivity", "(Landroid/content/Intent;)V");
+    jmethodID finish = env->GetMethodID(act_cls, "finishAndRemoveTask", "()V");
+    jmethodID init = env->GetMethodID(intent_cls, "<init>", "()V");
+    jmethodID set_class = env->GetMethodID(intent_cls, "setClassName",
+                                           "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;");
+    jmethodID add_flags = env->GetMethodID(intent_cls, "addFlags", "(I)Landroid/content/Intent;");
+    jmethodID put_extra = env->GetMethodID(intent_cls, "putExtra", "(Ljava/lang/String;Z)Landroid/content/Intent;");
+    if (cleared(env) || !get_pkg || !start || !init || !set_class || !add_flags) return false;
+    jstring pkg = (jstring)env->CallObjectMethod(act, get_pkg);
+    jstring cls = env->NewStringUTF(class_name);
+    jobject intent = env->NewObject(intent_cls, init);
+    if (cleared(env) || !pkg || !cls || !intent) return false;
+    env->CallObjectMethod(intent, set_class, pkg, cls);
+    if (cleared(env)) return false;
+    env->CallObjectMethod(intent, add_flags, 0x10000000);   /* NEW_TASK */
+    if (cleared(env)) return false;
+    if (boot_game && put_extra) {
+        jstring key = env->NewStringUTF(kBootGameExtra);
+        env->CallObjectMethod(intent, put_extra, key, JNI_TRUE);
+        env->DeleteLocalRef(key);
+        if (cleared(env)) return false;
+    }
+    env->CallVoidMethod(act, start, intent);
+    const bool failed = cleared(env);
+    if (!failed && finish) env->CallVoidMethod(act, finish);
+    cleared(env);
+    return !failed;
+}
+
+}  // namespace
+
+extern "C" void dod3_android_restart_to_launcher(void)
+{
+    const bool ok = start_other_activity("io.github.soyjxck.dod3recomp.LauncherActivity", false);
+    fprintf(stderr, "[menu] Exit to Menu: %s\n",
+            ok ? "the launcher's process starts" : "the launcher could not be started");
+    fflush(stderr);
+}
+
+/* Play in the launcher's process: the game runs in the app's default
+ * process, and the launcher's ends. 0 if the game's start was made. */
+extern "C" int dod3_android_start_game(void)
+{
+    const bool ok = start_other_activity("io.github.soyjxck.dod3recomp.Dod3Activity", true);
+    fprintf(stderr, "[menu] Play: %s\n", ok ? "the game's process starts" : "the game could not be started");
+    fflush(stderr);
+    return ok ? 0 : -1;
+}
+
+/* Whether this process runs LauncherActivity (the launcher's own). */
+extern "C" int dod3_android_is_launcher_process(void)
+{
+    using namespace dod3setup;
+    JNIEnv* env = jni();
+    jobject act = env ? (jobject)SDL_GetAndroidActivity() : nullptr;
+    if (!act) return 0;
+    jclass act_cls = env->GetObjectClass(act);
+    jmethodID get_cn =
+        act_cls ? env->GetMethodID(act_cls, "getComponentName", "()Landroid/content/ComponentName;") : nullptr;
+    jobject cn = (get_cn && !cleared(env)) ? env->CallObjectMethod(act, get_cn) : nullptr;
+    if (!cn) {
+        cleared(env);
+        return 0;
+    }
+    jclass cn_cls = env->GetObjectClass(cn);
+    jmethodID get_name = cn_cls ? env->GetMethodID(cn_cls, "getClassName", "()Ljava/lang/String;") : nullptr;
+    jstring name = (get_name && !cleared(env)) ? (jstring)env->CallObjectMethod(cn, get_name) : nullptr;
+    if (!name) {
+        cleared(env);
+        return 0;
+    }
+    const char* s = env->GetStringUTFChars(name, nullptr);
+    const bool same = s && strcmp(s, "io.github.soyjxck.dod3recomp.LauncherActivity") == 0;
+    if (s) env->ReleaseStringUTFChars(name, s);
+    if (cleared(env)) return 0;
+    return same ? 1 : 0;
+}
+
+/* Whether this activity was started to boot the game straight away (the
+ * launcher's Play): no launcher page first. */
+extern "C" int dod3_android_boot_requested(void)
+{
+    using namespace dod3setup;
+    JNIEnv* env = jni();
+    jobject act = env ? (jobject)SDL_GetAndroidActivity() : nullptr;
+    if (!act) return 0;
+    jclass act_cls = env->GetObjectClass(act);
+    jmethodID get_intent = act_cls ? env->GetMethodID(act_cls, "getIntent", "()Landroid/content/Intent;") : nullptr;
+    jobject intent = (get_intent && !cleared(env)) ? env->CallObjectMethod(act, get_intent) : nullptr;
+    if (!intent) {
+        cleared(env);
+        return 0;
+    }
+    jclass intent_cls = env->GetObjectClass(intent);
+    jmethodID get_bool =
+        intent_cls ? env->GetMethodID(intent_cls, "getBooleanExtra", "(Ljava/lang/String;Z)Z") : nullptr;
+    if (cleared(env) || !get_bool) return 0;
+    jstring key = env->NewStringUTF(kBootGameExtra);
+    jboolean v = env->CallBooleanMethod(intent, get_bool, key, JNI_FALSE);
+    env->DeleteLocalRef(key);
+    if (cleared(env)) return 0;
+    return v != JNI_FALSE ? 1 : 0;
+}

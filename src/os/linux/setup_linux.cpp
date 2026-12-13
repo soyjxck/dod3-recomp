@@ -48,6 +48,14 @@
 #include <system_error>
 #include <thread>
 
+#ifdef __ANDROID__
+/* src/os/android/device_android.cpp: the launcher and the game, each in a
+ * process of its own (the APK's android:process), start each other. */
+extern "C" int dod3_android_boot_requested(void);
+extern "C" int dod3_android_is_launcher_process(void);
+extern "C" int dod3_android_start_game(void);
+#endif
+
 namespace {
 
 const char kTitle[] = "Drakengard 3 Recompiled";
@@ -313,13 +321,30 @@ extern "C" int dod3_setup_linux(const char* base_dir, int force)
         no_window(base);
         return 1;
     }
+    /* Started by the launcher's Play: straight to the game, no launcher page
+     * (this is Dod3Activity, the app's default process). */
+    if (dod3_android_boot_requested()) return 0;
     /* The launcher at each start: an app has no key to hold for it, and it
      * is the player's way to the settings and, through Game Files, back to
      * the setup. Not dod3.ini's DOD3_LAUNCHER, whose row Android's settings
      * leave out (an install brought from a computer may have it at 0);
      * DOD3_LAUNCHER=0 in dod3.env (a test's) goes straight to the game. */
-    if (const char* e = getenv("DOD3_LAUNCHER"); e && strcmp(e, "0") == 0) return 0;
-    return run_launcher_loop(base);
+    const char* skip = getenv("DOD3_LAUNCHER");
+    const bool play_now = skip && strcmp(skip, "0") == 0;
+    if (!play_now) {
+        const int r = run_launcher_loop(base);
+        if (r != 0) return r;
+    }
+    if (dod3_android_is_launcher_process()) {
+        /* Play in the launcher's own process (LauncherActivity, :launcher):
+         * the game starts in the app's default process, and this one ends --
+         * the guest is never loaded here (see the top). Ending it also keeps
+         * the next EXIT TO MENU's launcher process fresh: SDL cannot begin
+         * twice in one. */
+        if (dod3_android_start_game() == 0) _exit(0);
+        return 1;
+    }
+    return 0;
 #endif
     if (!installed(base).ready() || force) {
         const int r = run_installer(base);

@@ -19,15 +19,65 @@ int tp_overlay_draw(const struct rsx_overlay_frame* frame, int over_layer);
 void tp_draw_launcher_controls(void* kit_ptr);
 int tp_merge_host_input(struct CellPadHostInput* out);
 int tp_is_paused(void);
+/* The Controls setting: nonzero while the on-screen pad is drawn and can be
+ * pressed. Its buttons are PlayStation ones, so the prompts follow it. */
+int tp_controls_shown(void);
 
 /* The launcher's language (src/lang.h) for the touch page's text. */
 const char* tp_tr(const char* en);
 
 /* Host bridge helpers called from touchpad.c. */
 const char* tp_bridge_cfg_path(void);
+/* SGSR2 is Qualcomm's: the settings and the drawer offer it on an Adreno GPU
+ * only (src/os/android/gpu_drivers.cpp). */
+int tp_bridge_sgsr2_supported(void);
+/* The photo mode's panel, while it shows, in the frame's pixels: a touch
+ * that starts on it works the panel (the in-game layer's ImGui), not the
+ * on-screen pad underneath. 0 when the panel is not open. */
+int tp_bridge_photo_panel_rect(float* x0, float* y0, float* x1, float* y1);
+
+/* The launcher's on-screen layout editor (touchpad_bridge.cpp): a full-screen
+ * page over the launcher, opened from Settings > Controls. */
+void tp_layout_editor_open(void);
+int tp_layout_editor_active(void);
+void tp_layout_editor_draw(void* kit_ptr);
+
+/* The drawer's and the edit bar's text, drawn by the in-game layer's ImGui
+ * (which has the port's fonts, Cyrillic and accents included). The pad fills
+ * the list while it draws; overlay.cpp draws it over the pad's shapes and
+ * says when its layer is running (0 keeps the pad's own ASCII font). */
+void tp_pad_text_clear(void);
+void tp_pad_text_add(float x, float cy, float char_h, uint32_t rgba, int align, const char* text);
+int tp_pad_text_count(void);
+void tp_pad_text_draw(void* fonts_ptr, float w, float h);
+void tp_pad_text_layer_set(int on);
+int tp_pad_text_layer_ready(void);
+
+/* The pad's layout, for the launcher's editor (touchpad.c owns the file). */
+int tp_layout_count(void);
+const char* tp_layout_name(int i);
+void tp_layout_item(int i, float* nx, float* ny, float* size, int* visible, int* shape, float* base_hw,
+                    float* base_hh);
+float tp_layout_global_scale(void);
+void tp_layout_move(int i, float nx, float ny);
+void tp_layout_bump_size(int i, float delta);
+void tp_layout_set_visible(int i, int visible);
+void tp_layout_reset(void);
+void tp_layout_save(void);
 void tp_bridge_apply_res(const char* val);
 void tp_bridge_apply_vsync(const char* val);
 void tp_bridge_apply_fps(const char* val);
+/* The drawer's upscaling: the mode (NULL: off), the amount as a fraction of
+ * the Resolution ("0.75"), and dynamic resolution. Each is applied at once --
+ * the renderer remakes the frame's targets at its next present -- and kept in
+ * dod3.ini, as the in-game Settings page's Apply keeps its rows. */
+void tp_bridge_apply_upscale(const char* val);
+void tp_bridge_apply_upq(const char* frac);
+void tp_bridge_apply_sharpness(const char* frac);
+void tp_bridge_apply_dynres(int on);
+/* EXIT TO MENU: the game ends, and the app opens the port's launcher again
+ * (main.cpp restarts the process: the guest cannot be unloaded). */
+void tp_bridge_quit_to_menu(void);
 void tp_bridge_set_paused(int paused);
 
 /* ImGui / dod3setup::look::Kit UI bridge for launcher Controls tab. */

@@ -102,6 +102,9 @@
 #include "lang.h"                /* TR_NOOP: the rows' text, for the launcher's translations */
 #include "ui/ini.h"             /* dod3.ini, edited in place */
 #include "util.h"
+#ifdef __ANDROID__
+#include "os/android/gpu_drivers.h"   /* SGSR2 is offered on an Adreno GPU only */
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -125,6 +128,8 @@ void dod3_quit();                                                 /* src/main.cp
 void dod3_fps_reload();             /* main.cpp: DOD3_FPS again */
 void dod3_unfocused_reload();       /* main.cpp: DOD3_UNFOCUSED again */
 extern "C" volatile int g_rsx_display_reload;   /* rsx_draw_engine.c: the renderer re-reads its display settings */
+extern "C" void rsx_upscale_reload(void);       /* rsx_draw_engine.c: RSX_UPSCALE and its quality read again */
+extern "C" void rsx_dynres_reload(void);        /* rsx_dynres.c: dynamic resolution's settings read again */
 #if defined(_WIN32) || defined(__APPLE__) || defined(PS3RECOMP_VULKAN_ENGINE_SDL) || \
     defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
 extern "C" int g_rsx_aniso;         /* the live anisotropy level: rsx_d3d12_engine.c, rsx_metal_backend.m,
@@ -645,6 +650,91 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      LIVE_DISPLAY,
                      nullptr,
                      PAGE_GRAPHICS });
+#if defined(__ANDROID__)
+    /* The Vulkan backend's upscalers (docs/PLAYING.md): FSR 1.0, one frame;
+     * SGSR2, several of them, which needs the title's depth and view. Both
+     * draw the scene at a fraction of the Resolution and enlarge it at the
+     * present, the whole frame with it. Dynamic resolution is the other way
+     * to spend less on the scene, and the two are not combined: with it on,
+     * no upscaler runs. */
+    {
+        Dod3RowSpec r{ "RSX_UPSCALE",
+                       TRG_NOOP("Upscaling"),
+                       TRG_NOOP("Draws the scene smaller and enlarges it at the Resolution."),
+                       { { nullptr, TRG_NOOP("Off") } },
+                       0,
+                       LIVE_DISPLAY,
+                       nullptr,
+                       PAGE_GRAPHICS };
+#ifdef PS3RECOMP_VK_FSR3
+        r.choices.push_back({ "fsr3", "FSR" });           /* AMD FSR 3.1, as the launcher offers it */
+#endif
+        r.choices.push_back({ "taa", TRG_NOOP("Built-in") });
+        r.choices.push_back({ "fsr", "FSR 1.0" });
+        /* SGSR2 is Qualcomm's (Snapdragon Game Super Resolution): offered on
+         * an Adreno GPU, where it is designed to run. */
+        if (dod3drivers::sgsr2_supported()) r.choices.push_back({ "sgsr2", "SGSR2" });
+        rows.push_back(r);
+    }
+    {
+        /* 30% to 100% of the Resolution, in steps of five: a slider in the
+         * launcher, a row the pad steps in the game's menu. The fraction the
+         * engine takes (RSX_UPSCALE_QUALITY, 0.3 to 1); unset, it draws at
+         * 67% for a temporal upscaler and at the whole Resolution for FSR 1.0,
+         * so 65% is the nearest choice here. */
+        Dod3RowSpec r{ "RSX_UPSCALE_QUALITY",
+                       TRG_NOOP("Upscale Amount"),
+                       TRG_NOOP("How much of the Resolution the scene is drawn at, with an upscaler on."),
+                       {},
+                       7,
+                       LIVE_DISPLAY,
+                       nullptr,
+                       PAGE_GRAPHICS,
+                       true };
+        static char pct[16][5];   /* the row shows "30%" to "100%" ... */
+        static char val[16][6];   /* ... and dod3.ini gets "0.30" to "1" */
+        int i = 0;
+        for (int v = 30; v <= 100; v += 5, i++) {
+            snprintf(pct[i], sizeof pct[i], "%d%%", v);
+            if (v == 100) snprintf(val[i], sizeof val[i], "1");
+            else snprintf(val[i], sizeof val[i], "%.2f", v / 100.0);
+            r.choices.push_back({ val[i], pct[i] });
+        }
+        rows.push_back(r);
+    }
+    {
+        /* The sharpening after an upscaler, 0% (none) to 100% (the most):
+         * FSR 1.0's own RCAS, and for SGSR2 the same pass over its result.
+         * Unset, 30%. */
+        Dod3RowSpec r{ "RSX_UPSCALE_SHARPNESS",
+                       TRG_NOOP("Sharpness"),
+                       TRG_NOOP("Sharpens an upscaled picture. 0% is off, 100% the most."),
+                       {},
+                       6,
+                       LIVE_DISPLAY,
+                       nullptr,
+                       PAGE_GRAPHICS,
+                       true };
+        static char pct[21][5];
+        static char val[21][5];
+        int i = 0;
+        for (int v = 0; v <= 100; v += 5, i++) {
+            snprintf(pct[i], sizeof pct[i], "%d%%", v);
+            if (v == 100) snprintf(val[i], sizeof val[i], "1");
+            else snprintf(val[i], sizeof val[i], "0.%02d", v);
+            r.choices.push_back({ v == 0 ? "0" : val[i], pct[i] });
+        }
+        rows.push_back(r);
+    }
+    rows.push_back({ "RSX_DYNRES",
+                     TRG_NOOP("Dynamic Resolution"),
+                     TRG_NOOP("Lowers the scene's size to hold the Frame Rate. No upscaler runs with it."),
+                     { { nullptr, TRG_NOOP("Off") }, { "1", TRG_NOOP("On") } },
+                     0,
+                     LIVE_DISPLAY,
+                     nullptr,
+                     PAGE_GRAPHICS });
+#endif
 #if !defined(PS3RECOMP_HOST_CONSOLE) && !defined(__ANDROID__)   /* an Android app has the whole screen */
     rows.push_back({ "RSX_DISPLAY",
                      TRG_NOOP("Display Mode"),
@@ -1079,6 +1169,15 @@ void apply(int page)
                 !strcmp(r.key, "RSX_HDR") || !strcmp(r.key, "RSX_HDR_WHITE") ||
                 !strcmp(r.key, "RSX_HDR_PEAK") || !strcmp(r.key, "RSX_HDR_HUE"))
                 display = true;
+            if (!strcmp(r.key, "RSX_UPSCALE") || !strcmp(r.key, "RSX_UPSCALE_QUALITY") ||
+                !strcmp(r.key, "RSX_UPSCALE_SHARPNESS")) {
+                rsx_upscale_reload();   /* both are read once (rsx_draw_engine.c) */
+                display = true;
+            }
+            if (!strcmp(r.key, "RSX_DYNRES")) {
+                rsx_dynres_reload();    /* and its policy starts again (rsx_dynres.c) */
+                display = true;
+            }
             if (!strcmp(r.key, "DOD3_FPS")) fps = true;
             if (!strcmp(r.key, "DOD3_UNFOCUSED")) unfocused = true;
             if (r.apply_fn) r.apply_fn(v);
@@ -1143,6 +1242,25 @@ bool drawn_lately(std::chrono::steady_clock::time_point t)
  * settings as the pawn's native code reads them. */
 uint32_t s_bridge_self;
 
+/* The drawer (src/os/android/touchpad/) and the launcher write the same keys,
+ * and the drawer's changes are live: take the environment's value for a live
+ * row again so both pages say the same thing. A row the player has already
+ * edited (pending differs from saved) keeps that edit. */
+void refresh_live_row(Row& r)
+{
+    if (!r.live) return;
+    int now;
+    read_current(r, now);
+    r.running = now;
+    if (r.pending == r.saved) r.saved = r.pending = now;
+}
+
+void refresh_live_rows()
+{
+    for (Row& r : s_rows) refresh_live_row(r);
+    sync_preset();
+}
+
 /* The title's up/down camera sensitivity, negative when up/down is inverted:
  * what the pawn's native code multiplies the camera stick's Y by
  * (func_0095DA10). 0 when it is not known. */
@@ -1164,14 +1282,16 @@ int bridge(int cmd, int a, int b)
         cmd < CMD_MENU_ID)
         init_rows();   /* the cameras' and the menus' cursor's come every frame and need no rows */
     switch (cmd) {
-    case CMD_BEGIN: /* edit the saved values */
+    case CMD_BEGIN: /* edit the saved values (as they are now, the drawer's too) */
+        refresh_live_rows();
         each([](Row& r) { r.pending = r.saved; });
         sync_preset();
         return 0;
     case CMD_CHANGE: /* row a, a step in direction b */ return step(row_at(a), b);
     case CMD_ISDEF: { /* is the row shown a-th at its default? (asked for each every frame the page is drawn) */
         s_page_drawn = std::chrono::steady_clock::now();
-        const Row* r = row_at(s_top + a);
+        Row* r = row_at(s_top + a);
+        if (r) refresh_live_row(*r);   /* the drawer's value, if it moved meanwhile */
         return (r && r->pending == r->def) ? 1 : 0;
     }
     case CMD_RESET:
@@ -1200,7 +1320,10 @@ int bridge(int cmd, int a, int b)
     /* the Visual rows, after the title's own on its Visual Settings page */
     case CMD_V_ROWS: return s_old ? 0 : (int)s_page_rows[PAGE_VISUAL].size();
     case CMD_V_BEGIN:
-        if (!s_old) each_on(PAGE_VISUAL, [](Row& r) { r.pending = r.saved; });
+        if (!s_old) {
+            refresh_live_rows();
+            each_on(PAGE_VISUAL, [](Row& r) { r.pending = r.saved; });
+        }
         return 0;
     case CMD_V_RESET:
         if (!s_old) each_on(PAGE_VISUAL, [](Row& r) { r.pending = r.def; });
@@ -1212,7 +1335,8 @@ int bridge(int cmd, int a, int b)
     case CMD_V_CHANGE: /* Visual row a, a step in direction b */ return step(visual_at(a), b);
     case CMD_V_ISDEF: { /* is Visual row a at its default? */
         s_visual_drawn = std::chrono::steady_clock::now();
-        const Row* r = visual_at(a);
+        Row* r = visual_at(a);
+        if (r) refresh_live_row(*r);
         return (r && r->pending == r->def) ? 1 : 0;
     }
     case CMD_FOV: { /* the camera's field of view (float bits); b: the gameplay camera's */

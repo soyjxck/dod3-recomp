@@ -36,6 +36,7 @@
  * (Linux, Android); none on a console */
 extern "C" int rsx_vulkan_engine_cursor(float* x, float* y, unsigned* buttons);
 #endif
+#include <atomic>
 #include <cstring>
 #include <algorithm>
 #include <cfloat>
@@ -59,6 +60,12 @@ bool g_show_panel = false;
 bool g_show_letterbox = false;
 bool g_show_grid = false;
 bool g_show_logo = false;
+
+/* The panel's place on the frame, in its pixels: written by the draw, read by
+ * the on-screen pad's thread (touchpad.c) to let a touch on the panel work
+ * the panel. */
+std::atomic<float> g_panel_x0{ 0.0f }, g_panel_y0{ 0.0f }, g_panel_x1{ 0.0f }, g_panel_y1{ 0.0f };
+std::atomic<bool> g_panel_valid{ false };
 
 /* Photomode panel cursor & RMB drag state */
 bool g_prev_interactive = false;
@@ -359,6 +366,15 @@ void draw_photomode_panel(const Fonts& fonts, float W, float H, const Dod3Photom
     const bool shown = ImGui::Begin("##PhotomodePanel", nullptr, wf);
     g_panel_focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) ||
                       ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
+    if (shown) {
+        const ImVec2 pp = ImGui::GetWindowPos();
+        const ImVec2 ps = ImGui::GetWindowSize();
+        g_panel_x0.store(pp.x, std::memory_order_relaxed);
+        g_panel_y0.store(pp.y, std::memory_order_relaxed);
+        g_panel_x1.store(pp.x + ps.x, std::memory_order_relaxed);
+        g_panel_y1.store(pp.y + ps.y, std::memory_order_relaxed);
+        g_panel_valid.store(true, std::memory_order_release);
+    }
     if (shown) {
         Dod3PoseState pose{};
         dod3_photomode_get_pose_state(&pose);
@@ -1146,6 +1162,7 @@ bool dod3_photomode_ui_prepare()
     g_show_letterbox = pm_ok && g_pm.active && g_pfx.letterbox_mode != 0;
     g_show_grid = pm_ok && g_pm.active && g_pm.panel_open && g_pfx.grid_mode != 0;
     g_show_logo = pm_ok && g_pm.active && g_pfx.logo_enabled;
+    if (!g_show_panel) g_panel_valid.store(false, std::memory_order_release);
     return g_show_panel || g_show_letterbox || g_show_grid || g_show_logo;
 }
 
@@ -1302,6 +1319,16 @@ void dod3_photomode_ui_draw_background(ImDrawList* bg, float W, float H)
 void dod3_photomode_ui_draw_panel(const Fonts& fonts, float W, float H)
 {
     if (g_show_panel) draw_photomode_panel(fonts, W, H, g_pm, g_pfx);
+}
+
+bool dod3_photomode_ui_panel_rect(float* x0, float* y0, float* x1, float* y1)
+{
+    if (!g_show_panel || !g_panel_valid.load(std::memory_order_acquire)) return false;
+    if (x0) *x0 = g_panel_x0.load(std::memory_order_relaxed);
+    if (y0) *y0 = g_panel_y0.load(std::memory_order_relaxed);
+    if (x1) *x1 = g_panel_x1.load(std::memory_order_relaxed);
+    if (y1) *y1 = g_panel_y1.load(std::memory_order_relaxed);
+    return true;
 }
 
 #endif
