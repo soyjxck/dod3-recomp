@@ -910,24 +910,36 @@ msgid "RESUME"
 msgstr "REPRENDRE"
 
 #: src/os/android/touchpad/touchpad.c
-msgid "CONTROLS: ON"
-msgstr "COMMANDES: OUI"
+msgid "ON-SCREEN CONTROLS: ON"
+msgstr "COMMANDES À L'ÉCRAN: OUI"
 
 #: src/os/android/touchpad/touchpad.c
-msgid "CONTROLS: OFF"
-msgstr "COMMANDES: NON"
+msgid "ON-SCREEN CONTROLS: OFF"
+msgstr "COMMANDES À L'ÉCRAN: NON"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "EDIT LAYOUT"
-msgstr "DISPOSITION"
+msgstr "MODIFIER LA DISPOSITION"
 
 #: src/os/android/touchpad/touchpad.c
-msgid "SCALE"
-msgstr "ÉCHELLE"
+msgid "TOUCH CAMERA: ON"
+msgstr "CAMÉRA TACTILE: OUI"
 
 #: src/os/android/touchpad/touchpad.c
-msgid "OPACITY"
-msgstr "OPACITÉ"
+msgid "TOUCH CAMERA: OFF"
+msgstr "CAMÉRA TACTILE: NON"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "BUTTON SCALE"
+msgstr "TAILLE DES BOUTONS"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "BUTTON OPACITY"
+msgstr "OPACITÉ DES BOUTONS"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "TOUCH CAM SENS"
+msgstr "SENS. CAMÉRA TACTILE"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE"
@@ -1042,6 +1054,14 @@ msgid "Transparency of the virtual gamepad."
 msgstr "Transparence de la manette virtuelle."
 
 #: src/os/android/touchpad/touchpad.c
+msgid "Touch Camera Sensitivity"
+msgstr "Sensibilité de la caméra tactile"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Speed of rotating the camera by swiping on the right half."
+msgstr "Vitesse de rotation de la caméra en balayant la moitié droite."
+
+#: src/os/android/touchpad/touchpad.c
 msgid "Edit Layout"
 msgstr "Modifier la disposition"
 
@@ -1100,6 +1120,10 @@ msgstr "FPS: MAX"
 #: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE: OFF"
 msgstr "AGRANDISSEMENT: NON"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "UPSCALE: FSR 3"
+msgstr "AGRANDISSEMENT: FSR 3"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE: FSR1"
@@ -4347,3 +4371,13 @@ msgstr "Le portage et votre jeu installé, en un seul dossier pour une PlayStati
 #~ msgctxt "in-game"
 #~ msgid "Quit to the desktop? Unsaved progress is lost."
 #~ msgstr "Retour au bureau ? La progression non sauvegardée sera perdue."
+#~ msgid "CONTROLS: ON"
+#~ msgstr "COMMANDES: OUI"
+#~ msgid "CONTROLS: OFF"
+#~ msgstr "COMMANDES: NON"
+#~ msgid "SCALE"
+#~ msgstr "ÉCHELLE"
+#~ msgid "OPACITY"
+#~ msgstr "OPACITÉ"
+#~ msgid "CAM SENS"
+#~ msgstr "SENS. CAMÉRA"

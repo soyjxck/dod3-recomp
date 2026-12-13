@@ -261,6 +261,10 @@ void tp_ui_push_id(const char* str_id) { ImGui::PushID(str_id); }
 
 void tp_ui_pop_id(void) { ImGui::PopID(); }
 
+void tp_ui_begin_disabled(int disabled) { ImGui::BeginDisabled(disabled != 0); }
+
+void tp_ui_end_disabled(void) { ImGui::EndDisabled(); }
+
 void tp_ui_dl_rect_filled(float x0, float y0, float x1, float y1, uint32_t col, float rounding, int flags)
 { ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(x0, y0), ImVec2(x1, y1), col, rounding, flags); }
 

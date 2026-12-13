@@ -165,7 +165,7 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
         if (dod3::beside_exe("nvngx_dlss.dll") && dod3::nvidia_gpu()) r.choices.push_back({ "dlss", "DLSS" });
 #endif
         if (dod3::beside_exe("amd_fidelityfx_loader_dx12.dll") && dod3::beside_exe("amd_fidelityfx_upscaler_dx12.dll"))
-            r.choices.push_back({ "fsr3", "FSR" });
+            r.choices.push_back({ "fsr3", "FSR 3" });
         if (dod3::beside_exe("libxess.dll")) r.choices.push_back({ "xess", "XeSS" });
         r.choices.push_back({ "taa", TR_NOOP("Built-in") });
         r.choices.push_back({ "fsr", "FSR 1.0" });
@@ -190,7 +190,7 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                        .desc = TR_NOOP("Draws the scene smaller and rebuilds it at the Resolution. The interface stays sharp."),
                        .choices = { { nullptr, TR_NOOP("Off") } } };
 #ifdef PS3RECOMP_VK_FSR3
-        r.choices.push_back({ "fsr3", "FSR" });
+        r.choices.push_back({ "fsr3", "FSR 3" });
 #endif
         r.choices.push_back({ "taa", TR_NOOP("Built-in") });
         rows.push_back(r);

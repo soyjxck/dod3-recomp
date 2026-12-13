@@ -102,6 +102,8 @@ int tp_ui_invisible_button(const char* str_id, float w, float h, int flags);
 int tp_ui_is_item_hovered(int flags);
 void tp_ui_push_id(const char* str_id);
 void tp_ui_pop_id(void);
+void tp_ui_begin_disabled(int disabled);
+void tp_ui_end_disabled(void);
 void tp_ui_dl_rect_filled(float x0, float y0, float x1, float y1, uint32_t col, float rounding, int flags);
 void tp_ui_dl_text(const void* kit, int font_id, float font_size, float x, float y, uint32_t col, const char* text,
                    float wrap_width);

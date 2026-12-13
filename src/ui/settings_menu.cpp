@@ -667,7 +667,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                        nullptr,
                        PAGE_GRAPHICS };
 #ifdef PS3RECOMP_VK_FSR3
-        r.choices.push_back({ "fsr3", "FSR" });           /* AMD FSR 3.1, as the launcher offers it */
+        r.choices.push_back({ "fsr3", "FSR 3" });         /* AMD FSR 3.1, as the launcher offers it */
 #endif
         r.choices.push_back({ "taa", TRG_NOOP("Built-in") });
         r.choices.push_back({ "fsr", "FSR 1.0" });
