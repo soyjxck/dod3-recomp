@@ -197,6 +197,9 @@ controls ([docs/ANDROID.md](docs/ANDROID.md#on-screen-controls)).
    choose that folder, then Install. The game is installed into the app's
    own storage, so your copy and the installed game have to fit at once.
 
+For [updates](docs/ANDROID.md#updating-the-app), use the offer at the bottom
+of the launcher or install the new APK over the existing app.
+
 ### PlayStation 5 (homebrew, experimental)
 
 For a console that runs homebrew titles from `/data/homebrew`. The download

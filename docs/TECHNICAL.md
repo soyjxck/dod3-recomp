@@ -1180,6 +1180,15 @@ long names), and its files are swapped in as Windows' are, each move a
 `rename`. It is offered only where `dod3` runs from a release's folder (one
 with `dod3.default.ini` beside it) that it can write.
 
+On Android, `HttpURLConnection` fetches the list and the `-android-arm64.apk`
+over HTTPS. After checking the size and SHA-256, the launcher copies the APK
+into an Android `PackageInstaller` session. Submitting the session leaves
+the update pending. `Dod3Activity` opens the confirmation prompt and sends
+the final result and session ID back to the launcher. Cancelling or failing
+returns to the offer with Retry. A successful install can replace the process
+before the callback, so the next launch checks the saved version against
+the running version before reporting an update.
+
 Another launcher can do all of this in the port's place
 (`recomplauncher.json`, for RecompLauncher and Quiver Launcher):
 `dod3 --prepare` is the setup with no window (`prepare_cli` in

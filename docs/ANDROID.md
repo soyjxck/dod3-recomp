@@ -180,6 +180,19 @@ mouse and keyboard rows, and Launcher at Start, so `dod3.ini`'s
 `DOD3_LAUNCHER` is not read here; `DOD3_LAUNCHER=0` in `dod3.env` goes
 straight to the game (hands-off test runs).
 
+### Updating the app
+
+The launcher checks GitHub for a newer release with an arm64 APK. You can
+turn this off under Settings → System → Check for Updates. When RecompLauncher
+manages updates, the game skips its own check.
+
+Choose **Install Update** to download the APK and check its size and SHA-256.
+The first time, Android may open Settings. Allow installs from this app if
+you want to use the updater, return to the launcher and choose **Retry**.
+Android asks you to confirm the update. If you cancel, you can retry from
+the same screen. You can also install a release APK over a previous release
+by hand. Both routes keep the installed game and saves.
+
 ## On-screen controls
 
 A finger plays the game: the port draws a pad of its own over the picture
@@ -194,15 +207,13 @@ is on. The rest of the picture does nothing.
 
 Settings -> Controls in the launcher has the pad's own page: On-Screen
 Controls, Touch Camera and its sensitivity, Right Analog Stick,
-Button Scale and Button Opacity, Reset Touch Layout, and Edit Layout, which takes the whole screen:
-drag a control to move it, tap one to select it, then grow, shrink, hide or
-show it, reset the layout, or done. The drawer's Edit Layout does the same
-over the game, with its bar at the top centre. The button at the top centre opens
-the port's drawer over the paused game — Resume, Controls, Edit Layout,
-Scale, Opacity, Touch Camera, camera sensitivity, Right Stick, Res, FPS,
-V-Sync, Upscale (and its quality), Sharpness, Dynamic Resolution and Exit to
-Menu — and the last frame stays on
-the screen behind it instead of black. Res offers the launcher's eight
+Button Scale and Button Opacity, Reset Touch Layout and Edit Layout.
+In Edit Layout, drag a control to move it or tap it to resize, hide or
+show it. The toolbar sits at the top centre.
+
+During play, the button at the top centre opens the drawer and pauses the
+game. You can adjust the controls, edit the layout, change display settings
+or return to the launcher. Res offers the launcher's eight
 resolutions, 640x360 through 5120x2880. Upscale cycles through Off, FSR 3
 (when built in), Built-in, FSR 1.0 and, on Adreno, SGSR2. The drawer also
 shows the upscaler selected in the launcher. The layout lives in `touchpad.cfg`
@@ -215,7 +226,8 @@ Settings page leave it out elsewhere, and a settings file that still names it
 falls back to FSR 1.0 (the log says why); [SGSR2.md](SGSR2.md) is how it
 works. GPU Drivers has **Adreno Turbo Mode** where the kernel interface
 exists (`/dev/kgsl-3d0`): it holds the GPU at its highest clocks for the next
-run of the game and lets go when the game ends.
+run of the game, releases them in the background and reapplies the setting
+when the game returns to the foreground.
 
 ## Performance
 
@@ -240,8 +252,13 @@ Without Adreno Turbo the same battle at 1280x720 averages about 70 fps: the
 frame rate follows the GPU's clocks rather than its work, and Turbo holds
 them at the top for as long as the game runs. With `RSX_DYNRES=1` the port
 picks the rung itself, aiming at `DOD3_FPS` (or 60), and
-`RSX_UPSCALE = fsr` or `sgsr2` enlarges a scene drawn smaller than the frame
-([SGSR2.md](SGSR2.md)).
+upscaling is disabled while dynamic resolution is on. For a fixed resolution,
+`RSX_UPSCALE` accepts `taa` (Built-in), `fsr3` (FSR 3), `fsr` (FSR 1.0)
+and `sgsr2` ([SGSR2.md](SGSR2.md)).
+
+Where Android supports performance hints, the game reports frame times
+and the target frame duration to the system. Set `DOD3_ADPF=0` in
+`dod3.env` to disable those hints for comparison.
 
 | 1280x720, 140 fps | 1920x1080, 105 fps | 2560x1440, 80 fps | 3840x2160, 42 fps | 5120x2880, 26 fps |
 | :---: | :---: | :---: | :---: | :---: |
@@ -255,8 +272,9 @@ that one start. The achievements library (`third_party/rl_achievements`)
 reads it through SDL's activity, connects to `127.0.0.1:<port>` and sends
 the key first, then the same messages as on the desktop
 (`src/kernel/achievements.cpp`): `hello`, the trophies, the save's load. The
-connection is why the APK asks for the `INTERNET` permission; nothing leaves
-the device. Opened any other way, the app makes no connection. To try it
+achievement connection stays on the device. The APK also uses the
+`INTERNET` permission for the GitHub update check, APK downloads and
+GPU driver downloads. To try the achievement connection
 without the launcher, listen on a port of the computer, pass it to the
 device with `adb reverse tcp:<port> tcp:<port>`, and open the app with
 `adb shell am start -n io.github.soyjxck.dod3recomp/.Dod3Activity --es RL_SESSION tcp:<port>:<key>`.

@@ -192,9 +192,12 @@ or a mod. Its Settings leave out what a phone has no use for: the window's
 mode and size, V-Sync, the mouse and the keyboard. A controller or a finger
 works it, and Back goes back.
 
-Updating: install the newer .apk over the app. The installed game, your
-saves and your settings stay. Uninstalling the app deletes all of them,
-unless you choose to keep the app's data when Android asks.
+To update, tap the update offer at the bottom of the launcher. Tap
+**Install Update** and confirm in Android. If Android opens Settings,
+allow installs from this app, go back and tap **Retry**. You can also
+install the newer APK over the app, including when upgrading from 0.8.6
+or earlier. Both ways keep your game, saves and settings. Uninstalling
+the app deletes them unless you choose to keep the data when Android asks.
 
 Saves and settings are in the app's own storage, which a file manager or a
 computer cannot reach. The log is dod3.log (the run before: dod3.prev.log)
@@ -487,7 +490,7 @@ folder above). It explains each setting:
 | DOD3_SKIP_INTRO | 1 (default) skips the logos and the opening movie at start-up; 0 keeps them |
 | DOD3_LAUNCHER | 0 starts the game straight away, without the launcher; holding Shift (Option on a Mac, R1 on a PlayStation 5) while it starts opens the launcher anyway. Unset opens it at every start. Android does not read it: the launcher opens there at every start |
 | DOD3_UI_LANGUAGE | The launcher's and the setup's own language (not the game's text): en, ru, es or fr, or the code of a translation in a `lang` folder beside the executable ([TRANSLATING.md](TRANSLATING.md)). The first start asks, with the system's language chosen for you if there is a translation for it, and writes the answer here; Settings > System > Launcher Language changes it. Unset follows the system's language |
-| DOD3_UPDATE_CHECK | Windows, macOS and Linux: 0 stops the launcher asking GitHub for a newer release when it opens. In the launcher: Settings > System > Check for Updates. Unset asks |
+| DOD3_UPDATE_CHECK | Windows, macOS, Linux and Android: 0 stops the launcher asking GitHub for a newer release when it opens. In the launcher: Settings > System > Check for Updates. Unset asks |
 | DOD3_UNFOCUSED | While the window is in the background: unset keeps running, mute silences the audio, pause stops the game until you come back |
 | DOD3_SONG_AUTOPLAY | 1 plays the song of branch D's final mission for you: every note is pressed on its time (the RPCS3 patch "Auto Play Song of The D Branch Final Mission", by bucanero). In the launcher: Settings > Cheats > Final Song Auto-Play. Unset is off |
 | RSX_VULKAN_DRIVER | Android (Vulkan): the custom GPU driver package to use, by the folder name under the app's `files/drivers` (the launcher's GPU Drivers page makes it). Unset: the system's Vulkan driver. From the next start |
