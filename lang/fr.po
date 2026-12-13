@@ -798,6 +798,14 @@ msgid "The download does not match the SHA-256 GitHub lists for it. Nothing was 
 msgstr "Le téléchargement ne correspond pas au SHA-256 indiqué par GitHub. Rien n'a été installé."
 
 #: src/install/update.cpp
+msgid "Allow installing updates for this app in Android Settings, then try again."
+msgstr "Autorisez l'installation de mises à jour pour cette application dans les paramètres Android, puis réessayez."
+
+#: src/install/update.cpp
+msgid "Could not launch the Android package installer."
+msgstr "Impossible de lancer le programme d'installation de paquets Android."
+
+#: src/install/update.cpp
 msgid "The download could not be unpacked: {1}."
 msgstr "Le téléchargement n'a pas pu être décompressé : {1}."
 
@@ -2599,6 +2607,10 @@ msgid "Close the launcher and start dod3 again to play {1}."
 msgstr "Fermez le lanceur et relancez dod3 pour jouer avec la version {1}."
 
 #: src/ui/launcher.cpp
+msgid "The Android installer has been opened. Confirm the update to finish installing."
+msgstr "Le programme d'installation Android a été ouvert. Confirmez la mise à jour pour terminer l'installation."
+
+#: src/ui/launcher.cpp
 msgid "Close the launcher and start dod3.exe again to play {1}."
 msgstr "Fermez le lanceur et relancez dod3.exe pour jouer avec la version {1}."
 
@@ -2641,6 +2653,10 @@ msgstr "téléchargement de {1}"
 #: src/ui/launcher.cpp
 msgid "you have {1}"
 msgstr "vous avez la version {1}"
+
+#: src/ui/launcher.cpp
+msgid "Open the Release Page to download and install the APK."
+msgstr "Ouvrez Page de la version pour télécharger et installer l'APK."
 
 #: src/ui/launcher.cpp
 msgid "Download the release from its page and put its app where this one was to finish."

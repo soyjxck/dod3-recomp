@@ -24,6 +24,8 @@
 #endif
 #include <windows.h>
 #include <shellapi.h>   /* ShellExecuteW */
+#elif defined(__ANDROID__)
+#include <SDL3/SDL.h>
 #else
 #include <spawn.h>
 extern char** environ;
@@ -278,6 +280,8 @@ void open_url(const std::string& url)
 #elif defined(_WIN32)
     const std::wstring w(url.begin(), url.end());   /* ASCII */
     ShellExecuteW(nullptr, L"open", w.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+#elif defined(__ANDROID__)
+    SDL_OpenURL(url.c_str());
 #else
     /* the desktop's own opener, not waited for */
 #ifdef __APPLE__

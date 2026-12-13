@@ -71,8 +71,8 @@
 #endif
 
 /* The launcher's own updates from GitHub (install/update.h): Windows' and
- * Linux's files in the program's folder, the Mac's app bundle. */
-#if defined(_WIN32) || defined(__APPLE__) || (defined(__linux__) && !defined(__ANDROID__) && !defined(PS3RECOMP_HOST_CONSOLE))
+ * Linux's files in the program's folder, the Mac's app bundle, Android's APK. */
+#if defined(_WIN32) || defined(__APPLE__) || (defined(__linux__) && !defined(PS3RECOMP_HOST_CONSOLE))
 #define DOD3_SELF_UPDATE 1
 #include "install/update.h"    /* the newest release, installed in place */
 #endif
@@ -1479,6 +1479,9 @@ struct Launcher : Kit {
                      trf("Close the launcher and open Drakengard 3 Recompiled again to play {1}.", r.label).c_str());
 #elif defined(DOD3_UPDATE_LINUX)
                 para(F.regular, 14, kDim, trf("Close the launcher and start dod3 again to play {1}.", r.label).c_str());
+#elif defined(DOD3_UPDATE_ANDROID)
+                para(F.regular, 14, kDim,
+                     dod3::tr("The Android installer has been opened. Confirm the update to finish installing."));
 #else
                 para(F.regular, 14, kDim,
                      trf("Close the launcher and start dod3.exe again to play {1}.", r.label).c_str());
@@ -1530,6 +1533,10 @@ struct Launcher : Kit {
         if (ujob && !ujob->error.empty()) {
             ImGui::Dummy(ImVec2(0, px(6)));
             para(F.medium, 14, ujob->cancel ? kDim : kErr, ujob->error.c_str());
+#ifdef DOD3_UPDATE_ANDROID
+            if (!ujob->cancel)
+                para(F.regular, 13, kDim, dod3::tr("Open the Release Page to download and install the APK."));
+#else
             if (ujob->changed)
 #ifdef __APPLE__
                 para(F.regular, 13, kWarn,
@@ -1538,6 +1545,7 @@ struct Launcher : Kit {
                 para(F.regular, 13, kWarn, tr("Unpack the release from its page into this folder to finish."));
 #else
                 para(F.regular, 13, kWarn, tr("Unzip the release from its page into this folder to finish."));
+#endif
 #endif
         }
         ImGui::Dummy(ImVec2(0, px(10)));

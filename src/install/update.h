@@ -63,9 +63,11 @@
 #include <string>
 #include <thread>
 
-/* Linux's desktop build updates itself too; Android's and a console's do not */
+/* Linux's desktop build and Android update themselves too; a console does not */
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(PS3RECOMP_HOST_CONSOLE)
 #define DOD3_UPDATE_LINUX 1
+#elif defined(__ANDROID__)
+#define DOD3_UPDATE_ANDROID 1
 #endif
 
 namespace dod3setup {
