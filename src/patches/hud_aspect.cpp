@@ -48,6 +48,9 @@
 #include "patches/hud_aspect.h"
 
 extern "C" void rsx_present_set_content_aspect(float aspect);   /* rsx_draw_engine.h */
+extern "C" int rsx_present_movie_crop_active(void);
+extern "C" float rsx_present_movie_top(void);
+extern "C" float rsx_present_movie_bottom(void);
 extern "C" void rsx_canvas_remap_set(uint32_t mark, float k, float x, float y);
 
 namespace {
@@ -102,6 +105,7 @@ struct Fit {
     bool radar;                  /* the radar's: the 16:9 HUD's, marked */
     bool pause;                  /* the pause screen's: clipped at the HUD's sides */
     uint32_t canvas;             /* the HUD's UCanvas */
+    uint32_t fc;                 /* its FCanvas */
     uint32_t stack;              /* its FCanvas's TransformStack: a TArray (data, num, max) */
     int num;                     /* the stack's depth at the begin */
     uint32_t orig[kEntrySize / 4];
@@ -254,6 +258,7 @@ void begin(uint32_t canvas)
         return;
     }
     s.canvas = canvas;
+    s.fc = fc;
     const uint32_t e = top();
     for (uint32_t i = 0; i < kEntrySize / 4; i++) s.orig[i] = vm_read32(e + 4 * i);
     s.bx = bx;
@@ -264,6 +269,22 @@ void begin(uint32_t canvas)
         s.k = s.bh / 720.0f;
         s.ox = bx + (s.bw - 1280.0f * s.k) / 2;
         s.oy = by;
+        /* A movie with its baked bars cut is shown as its picture alone:
+         * fit the HUD cleanly inside the visible [top, bottom] band so
+         * neither top nor bottom of any HUD element is clipped outside it. */
+        if (rsx_present_movie_crop_active()) {
+            const float top = rsx_present_movie_top();
+            const float bottom = rsx_present_movie_bottom();
+            const float mh = bottom - top;
+            if (mh > 64.0f && mh < s.bh) {
+                s.k = mh / 720.0f;
+                s.oy = top;
+                s.ox = s.bx + (s.bw - 1280.0f * s.k) * 0.5f;
+            } else if (mh > 64.0f) {
+                if (s.oy < top) s.oy = top;
+                if (s.oy + s.bh > bottom) s.oy = bottom - s.bh;
+            }
+        }
     } else {         /* narrower: as wide */
         s.k = s.bw / 1280.0f;
         s.ox = bx;
@@ -290,9 +311,141 @@ void begin(uint32_t canvas)
     told_k = s.k;
 }
 
+/* Full-width overlays in the fitted HUD: a cinematic bar, a mission-end
+ * fade, a banner across the screen are 0..1280 wide in the HUD's space, and
+ * the fit leaves the view's sides outside them. The elements are already in
+ * FCanvas's sorted lists (+0x44: key, items, count, room; 16 bytes; an item:
+ * vtable, batch -- see decomp/src/d3/canvas.h): in the batches whose
+ * transform is the fit's (or the fit's with a translation pushed on top, as
+ * USqex03Menu::DrawTile draws its material tiles through push_transform --
+ * the pushed matrix's CRC is the real one, not the fit entry's mark, so the
+ * matrix itself is what tells), a quad or tile that spans 0..1280 gets its x
+ * extent moved to the view's edges, seen through the batch's own transform
+ * (m[0] over the base's, and m[12]'s move: the fit's, or a menu tile's push
+ * of it). y and the texture's place stay. */
+constexpr uint32_t kTrianglesVt = 0x016C70B0, kTilesVt = 0x016C70E8;
+
+bool guest_ok(uint32_t p) { return p >= 0x10000u && p < 0xF0000000u && !(p & 3u); }
+
+/* Is the transform at m the fit's (possibly with a translation pushed on
+ * top, as menu tiles push their place and turn): x and y scales k times the
+ * base's, no rotation or skew? */
+bool fit_transform(uint32_t m)
+{
+    const float b0 = s.base[0], b5 = s.base[5], k = s.k;
+    if (!(b0 != 0.0f && b5 != 0.0f && k > 0.0f)) return false;
+    const float mx = rdf(m), my = rdf(m + 20);
+    if (!(mx != 0.0f && my != 0.0f)) return false;
+    if (!(fabsf(mx / (b0 * k) - 1.0f) < 0.01f) || !(fabsf(my / (b5 * k) - 1.0f) < 0.01f)) return false;
+    return fabsf(rdf(m + 4)) <= 0.02f * fabsf(mx) && fabsf(rdf(m + 16)) <= 0.02f * fabsf(my);
+}
+
+/* The view's edges in the local x of the batch whose transform is at m,
+ * and where the batch's local x=0 is in the HUD (a menu tile's pushed
+ * move). */
+bool view_edges(uint32_t m, float* l, float* r, float* shift)
+{
+    if (!fit_transform(m)) return false;
+    const float bk = s.base[0];
+    const float a = rdf(m) / bk, t = (rdf(m + 48) - s.base[12]) / bk;
+    if (!(a > 0.0f)) return false;
+    *shift = (t - s.ox) / a;
+    *l = (s.bx - t) / a;
+    *r = (s.bx + s.bw - t) / a;
+    return *l < 0.0f && *r > 1280.0f;
+}
+
+/* The pause screen's fit clips at the HUD's own sides through the depth term
+ * (x/1280, set_top's clip_x) to hide a ring and an arrow parked outside it,
+ * but a full-screen rectangle widened past those sides would be clipped away
+ * there too. A batch with a widened element drops the x clip: its matrix is
+ * the batch's own copy, so the other batches keep it. */
+void unclip_x(uint32_t m)
+{
+    if (rdf(m + 8) == s.base[2] && rdf(m + 40) == s.base[10]) return;
+    wrf(m + 8, s.base[2]);
+    wrf(m + 24, s.base[6]);
+    wrf(m + 40, s.base[10]);
+    wrf(m + 56, s.base[14]);
+}
+
+/* Quads of four vertices (48 bytes: x*w, y*w, 0, w, ...) in a triangle batch. */
+unsigned widen_triangles(uint32_t b)
+{
+    if (!guest_ok(b) || vm_read32(b + 0x19C) != 1) return 0;
+    const uint32_t n = vm_read32(b + 0x170), p = vm_read32(b + 0x160);
+    if (n < 4 || n > 0x10000u || (n & 3u)) return 0;
+    const uint32_t v = p ? p : b + 0xA0;
+    if (p ? !guest_ok(p) : n != 4) return 0;
+    float l, r, shift;
+    if (!view_edges(b + 0x1A0, &l, &r, &shift)) return 0;
+    unsigned widened = 0;
+    for (uint32_t q = 0; q < n; q += 4) {
+        const uint32_t a = v + q * 48;
+        const float w = rdf(a + 12), x0 = rdf(a), x1 = rdf(a + 48), y0 = rdf(a + 4), y1 = rdf(a + 96 + 4);
+        if (!(w > 0.0f) || rdf(a + 48 + 12) != w || rdf(a + 96 + 12) != w || rdf(a + 144 + 12) != w) continue;
+        if (rdf(a + 96) != x0 || rdf(a + 144) != x1 || rdf(a + 52) != y0 || rdf(a + 144 + 4) != y1) continue;
+        if (!(x0 / w + shift <= 0.5f && x1 / w + shift >= 1279.5f)) continue;
+        wrf(a, l * w);
+        wrf(a + 96, l * w);
+        wrf(a + 48, r * w);
+        wrf(a + 144, r * w);
+        widened++;
+    }
+    if (widened) unclip_x(b + 0x1A0);
+    return widened;
+}
+
+/* Tiles of a material (36 bytes: x, y, sx, sy, u, v, su, sv, hit). */
+unsigned widen_tiles(uint32_t b)
+{
+    if (!guest_ok(b)) return 0;
+    const uint32_t n = vm_read32(b + 0x64), p = vm_read32(b + 0x60);
+    if (!n || n > 0x10000u || !guest_ok(p)) return 0;
+    float l, r, shift;
+    if (!view_edges(b + 0x10, &l, &r, &shift)) return 0;
+    unsigned widened = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        const uint32_t t = p + i * 36;
+        const float x = rdf(t) + shift, sx = rdf(t + 8);
+        if (!(sx > 0.0f) || !(x <= 0.5f && x + sx >= 1279.5f)) continue;
+        wrf(t, l);
+        wrf(t + 8, r - l);
+        widened++;
+    }
+    if (widened) unclip_x(b + 0x10);
+    return widened;
+}
+
+void widen_fullwidth()
+{
+    if (!guest_ok(s.fc)) return;
+    const uint32_t data = vm_read32(s.fc + 0x44), n = vm_read32(s.fc + 0x48);
+    if (!n || n > 4096u || !guest_ok(data)) return;
+    unsigned tri = 0, tiles = 0, batches = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        const uint32_t list = data + i * 16, items = vm_read32(list + 4), cnt = vm_read32(list + 8);
+        if (!cnt || cnt > 0x10000u || !guest_ok(items)) continue;
+        for (uint32_t j = 0; j < cnt; j++) {
+            const uint32_t item = vm_read32(items + j * 4);
+            if (!guest_ok(item)) continue;
+            const uint32_t vt = vm_read32(item), b = vm_read32(item + 4);
+            const unsigned got = vt == kTrianglesVt ? widen_triangles(b) : vt == kTilesVt ? widen_tiles(b) : 0;
+            if (got) { batches++; if (vt == kTrianglesVt) tri += got; else tiles += got; }
+        }
+    }
+    static const bool log = getenv("DOD3_HUD_WIDEN_LOG") != nullptr;
+    static unsigned last_t, last_b;
+    if (log && (tri != last_t || batches != last_b)) {
+        last_t = tri; last_b = batches;
+        fprintf(stderr, "[hud] widened %u quads, %u tiles in %u batches\n", tri, tiles, batches);
+    }
+}
+
 void end()
 {
     if (!s.on) return;
+    if (s.ox > s.bx + 0.5f) widen_fullwidth();
     s.on = s.full = s.radar = s.pause = false;
     if (const uint32_t e = top())
         for (uint32_t i = 0; i < kEntrySize / 4; i++) vm_write32(e + 4 * i, s.orig[i]);
