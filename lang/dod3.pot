@@ -954,6 +954,14 @@ msgid "TOUCH CAM SENS"
 msgstr ""
 
 #: src/os/android/touchpad/touchpad.c
+msgid "RESOLUTION"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "FPS"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE"
 msgstr ""
 
@@ -1081,52 +1089,16 @@ msgstr ""
 msgid "Reset Touch Layout"
 msgstr ""
 
-#: src/os/android/touchpad/touchpad.c
-msgid "RES: 640X360"
+#: src/os/android/touchpad/touchpad.c src/ui/settings_menu.cpp
+msgid "Adaptive"
 msgstr ""
 
-#: src/os/android/touchpad/touchpad.c
-msgid "RES: 800X450"
+#: src/os/android/touchpad/touchpad.c src/ui/settings_menu.cpp
+msgid "30 (Original)"
 msgstr ""
 
-#: src/os/android/touchpad/touchpad.c
-msgid "RES: 960X540"
-msgstr ""
-
-#: src/os/android/touchpad/touchpad.c
-msgid "RES: 1280X720"
-msgstr ""
-
-#: src/os/android/touchpad/touchpad.c
-msgid "RES: 1920X1080"
-msgstr ""
-
-#: src/os/android/touchpad/touchpad.c
-msgid "RES: 2560X1440"
-msgstr ""
-
-#: src/os/android/touchpad/touchpad.c
-msgid "RES: 3840X2160"
-msgstr ""
-
-#: src/os/android/touchpad/touchpad.c
-msgid "RES: 5120X2880"
-msgstr ""
-
-#: src/os/android/touchpad/touchpad.c
-msgid "FPS: 30"
-msgstr ""
-
-#: src/os/android/touchpad/touchpad.c
-msgid "FPS: 60"
-msgstr ""
-
-#: src/os/android/touchpad/touchpad.c
-msgid "FPS: AUTO"
-msgstr ""
-
-#: src/os/android/touchpad/touchpad.c
-msgid "FPS: MAX"
+#: src/os/android/touchpad/touchpad.c src/ui/settings_menu.cpp
+msgid "Unlimited"
 msgstr ""
 
 #: src/os/android/touchpad/touchpad.c
@@ -2875,25 +2847,13 @@ msgid "Do not close the game."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
-msgid "Adaptive"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid "Adaptive"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
-msgid "30 (Original)"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid "30 (Original)"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgid "Unlimited"
 msgstr ""
 
 #: src/ui/settings_menu.cpp

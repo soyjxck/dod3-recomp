@@ -3,6 +3,7 @@
 #include "util.h"
 
 #include <cstdio>
+#include <mutex>
 
 namespace dod3 {
 
@@ -78,6 +79,9 @@ std::map<std::string, std::string> ini_read(const std::filesystem::path& path)
  * NULL value comments the line out. */
 bool ini_write(const std::filesystem::path& path, const std::vector<std::pair<std::string, const char*>>& kv)
 {
+    // Serialize the entire read-modify-write so simultaneous saves keep both edits.
+    static std::mutex writers;
+    const std::lock_guard<std::mutex> lock(writers);
     bool crlf;    /* written back with the line ends it had */
     std::vector<std::string> lines = read_lines(path, &crlf);
     for (const auto& [key, value] : kv) {
@@ -101,13 +105,27 @@ bool ini_write(const std::filesystem::path& path, const std::vector<std::pair<st
         else
             lines.push_back(line);
     }
-    FILE* f = open_file(path, "wb");
+    /* A new file, then the name: a reader (the game's boot, another setting
+     * written at the same moment) never sees it truncated, which cost the
+     * whole file once: two writes racing left two keys in it. */
+    std::filesystem::path tmp = path;
+    tmp += ".tmp";
+    FILE* f = open_file(tmp, "wb");
     if (!f) {
         fprintf(stderr, "[settings] could not write %s\n", utf8(path).c_str());
         return false;
     }
     for (const std::string& l : lines) fprintf(f, "%s%s", l.c_str(), crlf ? "\r\n" : "\n");
-    fclose(f);
+    const bool written = !ferror(f);
+    const bool closed = fclose(f) == 0 && written;
+    std::error_code ec;
+    if (closed) std::filesystem::rename(tmp, path, ec);
+    if (!closed || ec) {
+        std::error_code ignored;
+        std::filesystem::remove(tmp, ignored);
+        fprintf(stderr, "[settings] could not write %s\n", utf8(path).c_str());
+        return false;
+    }
     fprintf(stderr, "[settings] saved %s\n", utf8(path).c_str());
     return true;
 }

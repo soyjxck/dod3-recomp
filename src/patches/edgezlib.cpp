@@ -144,19 +144,29 @@ struct ThreadZStream {
 
 /* A thread's scratch output for a chunk that drops bytes at either end: the
  * storage is kept between calls, and it is not zeroed — the inflate writes
- * every byte it is asked for. */
+ * every byte it is asked for. The destructor frees what the thread kept when
+ * it ends (a worker of AsyncPool's, a transient PPU thread), which the plain
+ * thread_local pointer did not. */
+struct ScratchOut {
+    uint8_t* buf = nullptr;
+    uint32_t cap = 0;
+    ~ScratchOut() { delete[] buf; }
+    uint8_t* get(uint32_t n)
+    {
+        if (cap < n) {
+            uint8_t* p = new (std::nothrow) uint8_t[n];
+            if (!p) return nullptr;
+            delete[] buf;
+            buf = p;
+            cap = n;
+        }
+        return buf;
+    }
+};
 static uint8_t* scratch_out(uint32_t n)
 {
-    thread_local uint8_t* buf;
-    thread_local uint32_t cap;
-    if (cap < n) {
-        uint8_t* p = new (std::nothrow) uint8_t[n];
-        if (!p) return nullptr;
-        delete[] buf;
-        buf = p;
-        cap = n;
-    }
-    return buf;
+    thread_local ScratchOut s;
+    return s.get(n);
 }
 
 /* Inflate the raw deflate stream at `in` into `out` (exactly `total` bytes);

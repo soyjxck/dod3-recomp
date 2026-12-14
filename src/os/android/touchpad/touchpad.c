@@ -39,8 +39,10 @@ static int g_vk_procs_ok = 0;
 static PFN_vkCreateShaderModule p_CreateShaderModule = NULL;
 static PFN_vkDestroyShaderModule p_DestroyShaderModule = NULL;
 static PFN_vkCreatePipelineLayout p_CreatePipelineLayout = NULL;
+static PFN_vkDestroyPipelineLayout p_DestroyPipelineLayout = NULL;
 static PFN_vkCreateGraphicsPipelines p_CreateGraphicsPipelines = NULL;
 static PFN_vkDestroyPipeline p_DestroyPipeline = NULL;
+static PFN_vkDeviceWaitIdle p_DeviceWaitIdle = NULL;
 static PFN_vkCmdBeginRendering p_CmdBeginRendering = NULL;
 static PFN_vkCmdEndRendering p_CmdEndRendering = NULL;
 static PFN_vkCmdBindPipeline p_CmdBindPipeline = NULL;
@@ -133,6 +135,8 @@ typedef struct {
     uint64_t finger_id;
     int target_ctrl; /* -1 = none, -2 = UI, -3 = touch camera, >=0 = ControlItem */
     int slider_row;  /* -1 = none, slider row id when FINGER_DOWN started in slider */
+    int slider_orig_res; /* g_res_idx at slider FINGER_DOWN, to apply RSX_SCALE on release only if changed */
+    int slider_orig_fps; /* g_fps_idx at slider FINGER_DOWN, to apply DOD3_FPS on release only if changed */
     float start_x, start_y;
     float cur_x, cur_y;
     float drag_off_x, drag_off_y;
@@ -180,7 +184,7 @@ static int g_upq_pct = 65;   /* RSX_UPSCALE_QUALITY, a percent of the Resolution
 static int g_sharp_pct = 30; /* RSX_UPSCALE_SHARPNESS, 0 (off) to 100 (the most) */
 static int g_dynres_on = 0;  /* RSX_DYNRES */
 static uint64_t g_exit_armed_until = 0;   /* EXIT TO MENU's first tap: a second before this quits */
-static int g_fps_idx = 0;    /* 0: 30, 1: 60, 2: AUTO, 3: MAX */
+static int g_fps_idx = 1;    /* 0: Adaptive, 1: 30 (Original), 2..331: 31..360, 332: Unlimited */
 static int g_vsync_on = 1;
 static float g_res_scale = 1.0f;   /* RSX_SCALE as a number: the labels count from it */
 
@@ -192,8 +196,8 @@ static float g_res_scale = 1.0f;   /* RSX_SCALE as a number: the labels count fr
 static const char* const RES_ENV[RES_COUNT] = { "0.5", "0.625", "0.75", "1.0",
                                                 "1.5", "2.0",   "3.0",  "4.0" };
 static const char* const RES_LABEL[RES_COUNT] = {
-    "RES: 640X360",  "RES: 800X450",  "RES: 960X540",  "RES: 1280X720",
-    "RES: 1920X1080", "RES: 2560X1440", "RES: 3840X2160", "RES: 5120X2880",
+    "640x360",  "800x450",  "960x540",  "1280x720",
+    "1920x1080", "2560x1440", "3840x2160", "5120x2880",
 };
 /* Match the launcher. SGSR2 stays last so up_count can omit it on other GPUs. */
 static const struct {
@@ -209,8 +213,13 @@ static const struct {
     { "sgsr2", "UPSCALE: SGSR2" },
 };
 enum { UP_MAX = sizeof(UPSCALERS) / sizeof(UPSCALERS[0]) };
-static const char* const FPS_ENV[4] = { "30", "60", "adaptive", "uncapped" };
-static const char* const FPS_LABEL[4] = { "FPS: 30", "FPS: 60", "FPS: AUTO", "FPS: MAX" };
+/* DOD3_FPS: Adaptive, 30 (Original), 31..360, Unlimited (matching Launcher). */
+#define FPS_LOW   30
+#define FPS_HIGH  360
+#define FPS_COUNT (2 + (FPS_HIGH - FPS_LOW) + 1)
+static char g_fps_nums[FPS_HIGH - FPS_LOW + 1][4];
+static const char* FPS_ENV[FPS_COUNT];
+static const char* FPS_LABEL[FPS_COUNT];
 
 /* How many upscalers the drawer cycles: SGSR2 is Qualcomm's and is left out
  * on a device whose GPU is not an Adreno. */
@@ -300,8 +309,26 @@ static void fmt_frac(char* out /* 8 bytes */, int pct)
     tp_put_uint(out, at, (unsigned)(pct % 100));
 }
 
+static void init_fps_tables(void)
+{
+    static int done = 0;
+    if (done) return;
+    FPS_ENV[0] = "adaptive";
+    FPS_LABEL[0] = "Adaptive";
+    for (int n = FPS_LOW; n <= FPS_HIGH; n++) {
+        int i = n - FPS_LOW;
+        tp_put_uint(g_fps_nums[i], 0, (unsigned)n);
+        FPS_ENV[1 + i] = g_fps_nums[i];
+        FPS_LABEL[1 + i] = (n == FPS_LOW) ? "30 (Original)" : g_fps_nums[i];
+    }
+    FPS_ENV[FPS_COUNT - 1] = "uncapped";
+    FPS_LABEL[FPS_COUNT - 1] = "Unlimited";
+    done = 1;
+}
+
 static void sync_env_settings(void)
 {
+    init_fps_tables();
     const char* scale = getenv("RSX_SCALE");
     g_res_idx = 3;   /* 1.0, the title's own 1280x720 */
     if (scale && scale[0]) {
@@ -317,17 +344,18 @@ static void sync_env_settings(void)
     }
 
     const char* fps = getenv("DOD3_FPS");
+    g_fps_idx = 1; /* 30 (Original), when unset */
     if (fps && fps[0]) {
-        if (tp_streq(fps, "60"))
-            g_fps_idx = 1;
-        else if (tp_streq(fps, "adaptive") || tp_streq(fps, "0"))
-            g_fps_idx = 2;
-        else if (tp_streq(fps, "uncapped"))
-            g_fps_idx = 3;
-        else
+        if (tp_streq(fps, "adaptive")) {
             g_fps_idx = 0;
-    } else {
-        g_fps_idx = 0;
+        } else if (tp_streq(fps, "uncapped") || tp_streq(fps, "0")) {
+            g_fps_idx = FPS_COUNT - 1;
+        } else if (fps[0] >= '0' && fps[0] <= '9') {
+            int n = (int)tp_atof(fps);
+            if (n <= FPS_LOW) g_fps_idx = 1;
+            else if (n >= FPS_HIGH) g_fps_idx = FPS_COUNT - 2;
+            else g_fps_idx = 1 + (n - FPS_LOW);
+        }
     }
 
     const char* vs = getenv("RSX_VSYNC");
@@ -566,7 +594,9 @@ static void process_pending_actions(void)
         tp_bridge_apply_res(RES_ENV[ri]);
     }
     if (acts & ACT_APPLY_FPS) {
-        int fi = __atomic_load_n(&g_fps_idx, __ATOMIC_RELAXED) & 3;
+        int fi = __atomic_load_n(&g_fps_idx, __ATOMIC_RELAXED);
+        if (fi < 0) fi = 0;
+        if (fi >= FPS_COUNT) fi = FPS_COUNT - 1;
         tp_bridge_apply_fps(FPS_ENV[fi]);
     }
     if (acts & ACT_APPLY_VSYNC) {
@@ -629,8 +659,10 @@ static int ensure_vk_procs(const rsx_overlay_frame* frame)
     p_CreateShaderModule = (PFN_vkCreateShaderModule)LOAD_VK("vkCreateShaderModule");
     p_DestroyShaderModule = (PFN_vkDestroyShaderModule)LOAD_VK("vkDestroyShaderModule");
     p_CreatePipelineLayout = (PFN_vkCreatePipelineLayout)LOAD_VK("vkCreatePipelineLayout");
+    p_DestroyPipelineLayout = (PFN_vkDestroyPipelineLayout)LOAD_VK("vkDestroyPipelineLayout");
     p_CreateGraphicsPipelines = (PFN_vkCreateGraphicsPipelines)LOAD_VK("vkCreateGraphicsPipelines");
     p_DestroyPipeline = (PFN_vkDestroyPipeline)LOAD_VK("vkDestroyPipeline");
+    p_DeviceWaitIdle = (PFN_vkDeviceWaitIdle)LOAD_VK("vkDeviceWaitIdle");
     p_CmdBeginRendering = (PFN_vkCmdBeginRendering)LOAD_VK("vkCmdBeginRendering");
     if (!p_CmdBeginRendering) p_CmdBeginRendering = (PFN_vkCmdBeginRendering)LOAD_VK("vkCmdBeginRenderingKHR");
     p_CmdEndRendering = (PFN_vkCmdEndRendering)LOAD_VK("vkCmdEndRendering");
@@ -658,10 +690,13 @@ static void ensure_overlay_pipeline(uint32_t fmt)
     if (g_pipeline) {   /* another format's: kept (see g_pipes_kept) */
         int k = 0;
         while (k < TP_PIPES_KEPT && g_pipes_kept[k].pipe && g_pipes_kept[k].fmt != g_pipe_format) k++;
-        if (k < TP_PIPES_KEPT) {
-            g_pipes_kept[k].fmt = g_pipe_format;
-            g_pipes_kept[k].pipe = g_pipeline;
-        }   /* (more formats than that in a run: let go, not destroyed) */
+        if (k >= TP_PIPES_KEPT) {   /* more formats than kept: the oldest goes (a frame in flight may use it) */
+            if (p_DeviceWaitIdle) p_DeviceWaitIdle(g_vk_dev);
+            if (p_DestroyPipeline && g_pipes_kept[0].pipe) p_DestroyPipeline(g_vk_dev, g_pipes_kept[0].pipe, NULL);
+            k = 0;
+        }
+        g_pipes_kept[k].fmt = g_pipe_format;
+        g_pipes_kept[k].pipe = g_pipeline;
         g_pipeline = VK_NULL_HANDLE;
         g_pipe_format = 0;
     }
@@ -800,6 +835,29 @@ static void ensure_overlay_pipeline(uint32_t fmt)
     p_DestroyShaderModule(g_vk_dev, frag_mod, NULL);
 }
 
+/* The pad's Vulkan objects, down before the game's device goes (main.cpp's
+ * exit): the pipeline in use, the ones kept for other formats, the layout.
+ * The GPU is waited for first, as frames in flight may use them. */
+void tp_overlay_vk_release(void)
+{
+    if (!g_vk_dev || !p_DestroyPipeline) return;
+    if (p_DeviceWaitIdle) p_DeviceWaitIdle(g_vk_dev);
+    if (g_pipeline) { p_DestroyPipeline(g_vk_dev, g_pipeline, NULL); g_pipeline = VK_NULL_HANDLE; }
+    for (int k = 0; k < TP_PIPES_KEPT; k++) {
+        if (g_pipes_kept[k].pipe) {
+            p_DestroyPipeline(g_vk_dev, g_pipes_kept[k].pipe, NULL);
+            g_pipes_kept[k].pipe = VK_NULL_HANDLE;
+        }
+        g_pipes_kept[k].fmt = 0;
+    }
+    if (g_pipe_layout && p_DestroyPipelineLayout) {
+        p_DestroyPipelineLayout(g_vk_dev, g_pipe_layout, NULL);
+        g_pipe_layout = VK_NULL_HANDLE;
+    }
+    g_pipe_format = 0;
+    g_pipe_failed_fmt = 0;
+}
+
 /* --- Geometry helpers --- */
 static void get_screen_size(float* sw_out, float* sh_out)
 {
@@ -906,6 +964,8 @@ static void slider_range(int row, float* lo, float* hi)
     if (row == ROW_SCALE) { *lo = 0.60f; *hi = 1.60f; }
     else if (row == ROW_OPACITY) { *lo = 0.25f; *hi = 1.00f; }
     else if (row == ROW_CAM_SENS) { *lo = 0.30f; *hi = 2.50f; }
+    else if (row == ROW_RES) { *lo = 0.0f; *hi = (float)(RES_COUNT - 1); }
+    else if (row == ROW_FPS) { *lo = 0.0f; *hi = (float)(FPS_COUNT - 1); }
     else if (row == ROW_UPQ) { *lo = 30.0f; *hi = 100.0f; }
     else { *lo = 0.0f; *hi = 100.0f; }    /* ROW_SHARP */
 }
@@ -915,6 +975,8 @@ static float slider_get(int row)
     if (row == ROW_SCALE) return g_cfg.global_scale;
     if (row == ROW_OPACITY) return g_cfg.global_alpha;
     if (row == ROW_CAM_SENS) return g_cfg.touch_cam_sens;
+    if (row == ROW_RES) return (float)g_res_idx;
+    if (row == ROW_FPS) return (float)g_fps_idx;
     if (row == ROW_UPQ) return (float)g_upq_pct;
     return (float)g_sharp_pct;
 }
@@ -930,7 +992,18 @@ static void slider_set(int row, float v)
     if (row == ROW_SCALE) g_cfg.global_scale = v;
     else if (row == ROW_OPACITY) g_cfg.global_alpha = v;
     else if (row == ROW_CAM_SENS) g_cfg.touch_cam_sens = v;
-    else if (row == ROW_SHARP) {
+    else if (row == ROW_RES) {
+        int idx = (int)(v + 0.5f);
+        if (idx < 0) idx = 0;
+        if (idx >= RES_COUNT) idx = RES_COUNT - 1;
+        g_res_idx = idx;
+        g_res_scale = tp_atof(RES_ENV[idx]);
+    } else if (row == ROW_FPS) {
+        int idx = (int)(v + 0.5f);
+        if (idx < 0) idx = 0;
+        if (idx >= FPS_COUNT) idx = FPS_COUNT - 1;
+        g_fps_idx = idx;
+    } else if (row == ROW_SHARP) {
         int p = (int)(v + 0.5f);
         p = ((p + 2) / 5) * 5;
         if (p < 0) p = 0;
@@ -947,6 +1020,7 @@ static void slider_set(int row, float v)
 
 static float slider_step(int row)
 {
+    if (row == ROW_RES || row == ROW_FPS) return 1.0f;
     if (row == ROW_UPQ || row == ROW_SHARP) return 5.0f;
     if (row == ROW_CAM_SENS) return 0.15f;
     return 0.08f;
@@ -954,7 +1028,8 @@ static float slider_step(int row)
 
 static int row_is_slider(int row)
 {
-    return row == ROW_SCALE || row == ROW_OPACITY || row == ROW_CAM_SENS || row == ROW_UPQ || row == ROW_SHARP;
+    return row == ROW_SCALE || row == ROW_OPACITY || row == ROW_CAM_SENS || row == ROW_RES || row == ROW_FPS ||
+           row == ROW_UPQ || row == ROW_SHARP;
 }
 
 static void get_drawer_row_rect(int row, float sw, float sh, float* cx, float* cy, float* hw, float* hh)
@@ -1060,10 +1135,17 @@ static void finger_release_locked(FingerState* fs, uint32_t* pending)
     if (g_edit_mode && tc >= 0) { *pending |= ACT_SAVE_CFG; }
     if (fs->slider_row >= 0) {   /* a drawer slider let go: its value saved */
         *pending |= ACT_SAVE_CFG;
-        /* the upscale amount is applied now, not as the finger moved: each
-         * change of it remakes the frame's targets */
-        if (fs->slider_row == ROW_UPQ) *pending |= ACT_APPLY_UPQ;
-        else if (fs->slider_row == ROW_SHARP) *pending |= ACT_APPLY_SHARP;
+        /* the resolution and upscale amounts are applied now, not as the finger
+         * moved: each change of them remakes the frame's targets */
+        if (fs->slider_row == ROW_RES) {
+            if (g_res_idx != fs->slider_orig_res) *pending |= ACT_APPLY_RES;
+        } else if (fs->slider_row == ROW_FPS) {
+            if (g_fps_idx != fs->slider_orig_fps) *pending |= ACT_APPLY_FPS;
+        } else if (fs->slider_row == ROW_UPQ) {
+            *pending |= ACT_APPLY_UPQ;
+        } else if (fs->slider_row == ROW_SHARP) {
+            *pending |= ACT_APPLY_SHARP;
+        }
         fs->slider_row = -1;
     }
     fs->active = 0;
@@ -1229,18 +1311,34 @@ static void handle_touch_event(const SDL_Event* ev)
                         float bmcx, bmcy, bpcx, bpcy, bhw, bhh;
                         get_drawer_step_btns(r, sw, sh, &bmcx, &bmcy, &bpcx, &bpcy, &bhw, &bhh);
                         if (hit_test_rect(px, py, bmcx, bmcy, bhw * 1.15f, bhh * 1.15f, 1)) {
+                            int prev_res = g_res_idx;
+                            int prev_fps = g_fps_idx;
                             slider_set(r, slider_get(r) - slider_step(r));
-                            pending |= r == ROW_UPQ ? ACT_APPLY_UPQ : r == ROW_SHARP ? ACT_APPLY_SHARP : ACT_SAVE_CFG;
+                            pending |= (r == ROW_RES)   ? (g_res_idx != prev_res ? ACT_APPLY_RES : 0u)
+                                     : (r == ROW_FPS)   ? (g_fps_idx != prev_fps ? ACT_APPLY_FPS : 0u)
+                                     : (r == ROW_UPQ)   ? ACT_APPLY_UPQ
+                                     : (r == ROW_SHARP) ? ACT_APPLY_SHARP
+                                                        : ACT_SAVE_CFG;
                         } else if (hit_test_rect(px, py, bpcx, bpcy, bhw * 1.15f, bhh * 1.15f, 1)) {
+                            int prev_res = g_res_idx;
+                            int prev_fps = g_fps_idx;
                             slider_set(r, slider_get(r) + slider_step(r));
-                            pending |= r == ROW_UPQ ? ACT_APPLY_UPQ : r == ROW_SHARP ? ACT_APPLY_SHARP : ACT_SAVE_CFG;
+                            pending |= (r == ROW_RES)   ? (g_res_idx != prev_res ? ACT_APPLY_RES : 0u)
+                                     : (r == ROW_FPS)   ? (g_fps_idx != prev_fps ? ACT_APPLY_FPS : 0u)
+                                     : (r == ROW_UPQ)   ? ACT_APPLY_UPQ
+                                     : (r == ROW_SHARP) ? ACT_APPLY_SHARP
+                                                        : ACT_SAVE_CFG;
                         } else {
                             float sx0, sx1, sy0, sy1;
                             get_drawer_slider_rect(r, sw, sh, &sx0, &sx1, &sy0, &sy1);
                             if ((sx1 - sx0) > 16.0f && px >= sx0 && px <= sx1 && py >= sy0 && py <= sy1) {
                                 fs->slider_row = r;
+                                fs->slider_orig_res = g_res_idx;
+                                fs->slider_orig_fps = g_fps_idx;
                                 update_drawer_slider_from_touch(r, px, sw, sh);
-                                pending |= (r == ROW_UPQ || r == ROW_SHARP) ? 0u : ACT_SAVE_CFG;
+                                pending |= (r == ROW_RES || r == ROW_FPS || r == ROW_UPQ || r == ROW_SHARP)
+                                         ? 0u
+                                         : ACT_SAVE_CFG;
                             }
                         }
                     }
@@ -1256,12 +1354,6 @@ static void handle_touch_event(const SDL_Event* ev)
                 } else if (r == ROW_RSTICK) {
                     g_cfg.show_rstick = !g_cfg.show_rstick;
                     pending |= ACT_SAVE_CFG;
-                } else if (r == ROW_RES) {
-                    g_res_idx = (g_res_idx + 1) % RES_COUNT;
-                    pending |= ACT_APPLY_RES;
-                } else if (r == ROW_FPS) {
-                    g_fps_idx = (g_fps_idx + 1) & 3;
-                    pending |= ACT_APPLY_FPS;
                 } else if (r == ROW_VSYNC) {
                     g_vsync_on = !g_vsync_on;
                     pending |= ACT_APPLY_VSYNC;
@@ -1911,6 +2003,7 @@ int tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
                  * (the Resolution times it), not the fraction the file keeps. */
                 char valbuf[24];
                 const char* lbl = tp_tr("BUTTON SCALE");
+                const char* val_str = valbuf;
                 if (r == ROW_SCALE) {
                     fmt_float_0_xx(valbuf, g_cfg.global_scale);
                 } else if (r == ROW_OPACITY) {
@@ -1921,6 +2014,16 @@ int tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
                     fmt_float_0_xx(valbuf, g_cfg.touch_cam_sens);
                     valbuf[4] = 'x';
                     valbuf[5] = '\0';
+                } else if (r == ROW_RES) {
+                    int ri = g_res_idx;
+                    if (ri < 0 || ri >= RES_COUNT) ri = 3;
+                    lbl = tp_tr("RESOLUTION");
+                    val_str = RES_LABEL[ri];
+                } else if (r == ROW_FPS) {
+                    int fi = g_fps_idx;
+                    if (fi < 0 || fi >= FPS_COUNT) fi = 1;
+                    lbl = tp_tr("FPS");
+                    val_str = (fi == 0 || fi == 1 || fi == FPS_COUNT - 1) ? tp_tr(FPS_LABEL[fi]) : FPS_LABEL[fi];
                 } else if (r == ROW_UPQ) {
                     lbl = tp_tr("UPSCALE");
                     fmt_upq(valbuf);
@@ -1933,12 +2036,12 @@ int tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
                 if (row_disabled) {
                     draw_text(cmd, left_edge, rcy - rhh * 0.36f, char_h * 0.80f, lbl, 0.60f, sw, sh, 0.463f, 0.455f,
                               0.486f);
-                    draw_text_right(cmd, bar_right, rcy - rhh * 0.36f, char_h * 0.80f, valbuf, 0.50f, sw, sh, 0.463f,
+                    draw_text_right(cmd, bar_right, rcy - rhh * 0.36f, char_h * 0.80f, val_str, 0.50f, sw, sh, 0.463f,
                                     0.455f, 0.486f);
                 } else {
                     draw_text(cmd, left_edge, rcy - rhh * 0.36f, char_h * 0.80f, lbl, 0.95f, sw, sh, 0.949f, 0.941f,
                               0.925f);
-                    draw_text_right(cmd, bar_right, rcy - rhh * 0.36f, char_h * 0.80f, valbuf, 0.95f, sw, sh, 0.667f,
+                    draw_text_right(cmd, bar_right, rcy - rhh * 0.36f, char_h * 0.80f, val_str, 0.95f, sw, sh, 0.667f,
                                     0.651f, 0.675f);
                 }
 
@@ -1976,12 +2079,6 @@ int tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
                 draw_text_centered(cmd, rcx, rcy, char_h,
                                    show_rstick ? tp_tr("RIGHT STICK: ON") : tp_tr("RIGHT STICK: OFF"), 0.95f, sw, sh, tc,
                                    tg, tb);
-            } else if (r == ROW_RES) {
-                draw_text_centered(cmd, rcx, rcy, char_h, tp_tr(RES_LABEL[g_res_idx]), 0.95f, sw, sh, 0.949f, 0.941f,
-                                   0.925f);
-            } else if (r == ROW_FPS) {
-                draw_text_centered(cmd, rcx, rcy, char_h, tp_tr(FPS_LABEL[g_fps_idx]), 0.95f, sw, sh, 0.949f, 0.941f,
-                                   0.925f);
             } else if (r == ROW_VSYNC) {
                 float tc = toggle_on ? 0.949f : 0.667f;
                 float tg = toggle_on ? 0.941f : 0.651f;
@@ -2336,18 +2433,9 @@ void tp_layout_save(void) { save_config(); }
  * tp_tr call names). */
 static void tp_mark_labels(void)
 {
-    (void)tp_tr("RES: 640X360");
-    (void)tp_tr("RES: 800X450");
-    (void)tp_tr("RES: 960X540");
-    (void)tp_tr("RES: 1280X720");
-    (void)tp_tr("RES: 1920X1080");
-    (void)tp_tr("RES: 2560X1440");
-    (void)tp_tr("RES: 3840X2160");
-    (void)tp_tr("RES: 5120X2880");
-    (void)tp_tr("FPS: 30");
-    (void)tp_tr("FPS: 60");
-    (void)tp_tr("FPS: AUTO");
-    (void)tp_tr("FPS: MAX");
+    (void)tp_tr("Adaptive");
+    (void)tp_tr("30 (Original)");
+    (void)tp_tr("Unlimited");
     (void)tp_tr("UPSCALE: OFF");
     (void)tp_tr("UPSCALE: FSR 3");
     (void)tp_tr("UPSCALE: BUILT-IN");
@@ -2361,6 +2449,7 @@ static void tp_mark_labels(void)
 void tp_init_android(void)
 {
     if (__atomic_load_n(&g_initialized, __ATOMIC_ACQUIRE)) return;
+    init_fps_tables();
     tp_mark_labels();
 
     if (!g_cfg_loaded) load_config();
