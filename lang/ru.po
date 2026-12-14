@@ -951,6 +951,14 @@ msgid "TOUCH CAM SENS"
 msgstr "ЧУВСТВ. КАМЕРЫ"
 
 #: src/os/android/touchpad/touchpad.c
+msgid "RESOLUTION"
+msgstr "РАЗРЕШЕНИЕ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "FPS"
+msgstr "FPS"
+
+#: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE"
 msgstr "АПСКЕЙЛ"
 
@@ -1078,53 +1086,17 @@ msgstr "Изменить раскладку"
 msgid "Reset Touch Layout"
 msgstr "Сбросить раскладку"
 
-#: src/os/android/touchpad/touchpad.c
-msgid "RES: 640X360"
-msgstr "РАЗР.: 640X360"
+#: src/os/android/touchpad/touchpad.c src/ui/settings_menu.cpp
+msgid "Adaptive"
+msgstr "Адаптивная"
 
-#: src/os/android/touchpad/touchpad.c
-msgid "RES: 800X450"
-msgstr "РАЗР.: 800X450"
+#: src/os/android/touchpad/touchpad.c src/ui/settings_menu.cpp
+msgid "30 (Original)"
+msgstr "30 (оригинал)"
 
-#: src/os/android/touchpad/touchpad.c
-msgid "RES: 960X540"
-msgstr "РАЗР.: 960X540"
-
-#: src/os/android/touchpad/touchpad.c
-msgid "RES: 1280X720"
-msgstr "РАЗР.: 1280X720"
-
-#: src/os/android/touchpad/touchpad.c
-msgid "RES: 1920X1080"
-msgstr "РАЗР.: 1920X1080"
-
-#: src/os/android/touchpad/touchpad.c
-msgid "RES: 2560X1440"
-msgstr "РАЗР.: 2560X1440"
-
-#: src/os/android/touchpad/touchpad.c
-msgid "RES: 3840X2160"
-msgstr "РАЗР.: 3840X2160"
-
-#: src/os/android/touchpad/touchpad.c
-msgid "RES: 5120X2880"
-msgstr "РАЗР.: 5120X2880"
-
-#: src/os/android/touchpad/touchpad.c
-msgid "FPS: 30"
-msgstr "FPS: 30"
-
-#: src/os/android/touchpad/touchpad.c
-msgid "FPS: 60"
-msgstr "FPS: 60"
-
-#: src/os/android/touchpad/touchpad.c
-msgid "FPS: AUTO"
-msgstr "FPS: АВТО"
-
-#: src/os/android/touchpad/touchpad.c
-msgid "FPS: MAX"
-msgstr "FPS: МАКС"
+#: src/os/android/touchpad/touchpad.c src/ui/settings_menu.cpp
+msgid "Unlimited"
+msgstr "Без ограничений"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE: OFF"
@@ -1133,6 +1105,10 @@ msgstr "АПСКЕЙЛ: ВЫКЛ"
 #: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE: FSR 3"
 msgstr "АПСКЕЙЛ: FSR 3"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "UPSCALE: BUILT-IN"
+msgstr "АПСКЕЙЛ: ВСТРОЕННЫЙ"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE: FSR1"
@@ -2867,26 +2843,14 @@ msgid "Do not close the game."
 msgstr "Не закрывайте игру."
 
 #: src/ui/settings_menu.cpp
-msgid "Adaptive"
-msgstr "Адаптивная"
-
-#: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid "Adaptive"
 msgstr "Адаптивная"
 
 #: src/ui/settings_menu.cpp
-msgid "30 (Original)"
-msgstr "30 (оригинал)"
-
-#: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid "30 (Original)"
 msgstr "30 (оригинал)"
-
-#: src/ui/settings_menu.cpp
-msgid "Unlimited"
-msgstr "Без ограничений"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
@@ -4420,3 +4384,27 @@ msgstr "Порт и установленная игра одной папкой 
 #~ msgstr "ПРОЗРАЧНОСТЬ"
 #~ msgid "CAM SENS"
 #~ msgstr "ЧУВСТВ. КАМЕРЫ"
+#~ msgid "RES: 640X360"
+#~ msgstr "РАЗР.: 640X360"
+#~ msgid "RES: 800X450"
+#~ msgstr "РАЗР.: 800X450"
+#~ msgid "RES: 960X540"
+#~ msgstr "РАЗР.: 960X540"
+#~ msgid "RES: 1280X720"
+#~ msgstr "РАЗР.: 1280X720"
+#~ msgid "RES: 1920X1080"
+#~ msgstr "РАЗР.: 1920X1080"
+#~ msgid "RES: 2560X1440"
+#~ msgstr "РАЗР.: 2560X1440"
+#~ msgid "RES: 3840X2160"
+#~ msgstr "РАЗР.: 3840X2160"
+#~ msgid "RES: 5120X2880"
+#~ msgstr "РАЗР.: 5120X2880"
+#~ msgid "FPS: 30"
+#~ msgstr "FPS: 30"
+#~ msgid "FPS: 60"
+#~ msgstr "FPS: 60"
+#~ msgid "FPS: AUTO"
+#~ msgstr "FPS: АВТО"
+#~ msgid "FPS: MAX"
+#~ msgstr "FPS: МАКС"

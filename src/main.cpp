@@ -1171,6 +1171,7 @@ extern "C" int dod3_android_restart_to_launcher(void);   /* src/os/android/devic
      * at its highest clocks after the game (src/os/android/gpu_drivers.cpp) */
     dod3_adpf_shutdown();
     dod3drivers::release_adreno_turbo();
+    tp_overlay_vk_release();   /* the pad's pipelines, before its device goes with the process */
 #endif
     _exit(0);
 #endif

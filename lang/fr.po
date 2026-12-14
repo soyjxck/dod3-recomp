@@ -942,6 +942,14 @@ msgid "TOUCH CAM SENS"
 msgstr "SENS. CAMÉRA TACTILE"
 
 #: src/os/android/touchpad/touchpad.c
+msgid "RESOLUTION"
+msgstr "RÉSOLUTION"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "FPS"
+msgstr "IPS"
+
+#: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE"
 msgstr "AGRANDISSEMENT"
 
@@ -1069,53 +1077,17 @@ msgstr "Modifier la disposition"
 msgid "Reset Touch Layout"
 msgstr "Réinitialiser la disposition tactile"
 
-#: src/os/android/touchpad/touchpad.c
-msgid "RES: 640X360"
-msgstr "RÉS.: 640X360"
+#: src/os/android/touchpad/touchpad.c src/ui/settings_menu.cpp
+msgid "Adaptive"
+msgstr "Adaptatif"
 
-#: src/os/android/touchpad/touchpad.c
-msgid "RES: 800X450"
-msgstr "RÉS.: 800X450"
+#: src/os/android/touchpad/touchpad.c src/ui/settings_menu.cpp
+msgid "30 (Original)"
+msgstr "30 (d'origine)"
 
-#: src/os/android/touchpad/touchpad.c
-msgid "RES: 960X540"
-msgstr "RÉS.: 960X540"
-
-#: src/os/android/touchpad/touchpad.c
-msgid "RES: 1280X720"
-msgstr "RÉS.: 1280X720"
-
-#: src/os/android/touchpad/touchpad.c
-msgid "RES: 1920X1080"
-msgstr "RÉS.: 1920X1080"
-
-#: src/os/android/touchpad/touchpad.c
-msgid "RES: 2560X1440"
-msgstr "RÉS.: 2560X1440"
-
-#: src/os/android/touchpad/touchpad.c
-msgid "RES: 3840X2160"
-msgstr "RÉS.: 3840X2160"
-
-#: src/os/android/touchpad/touchpad.c
-msgid "RES: 5120X2880"
-msgstr "RÉS.: 5120X2880"
-
-#: src/os/android/touchpad/touchpad.c
-msgid "FPS: 30"
-msgstr "FPS: 30"
-
-#: src/os/android/touchpad/touchpad.c
-msgid "FPS: 60"
-msgstr "FPS: 60"
-
-#: src/os/android/touchpad/touchpad.c
-msgid "FPS: AUTO"
-msgstr "FPS: AUTO"
-
-#: src/os/android/touchpad/touchpad.c
-msgid "FPS: MAX"
-msgstr "FPS: MAX"
+#: src/os/android/touchpad/touchpad.c src/ui/settings_menu.cpp
+msgid "Unlimited"
+msgstr "Illimité"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE: OFF"
@@ -1124,6 +1096,10 @@ msgstr "AGRANDISSEMENT: NON"
 #: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE: FSR 3"
 msgstr "AGRANDISSEMENT: FSR 3"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "UPSCALE: BUILT-IN"
+msgstr "AGRANDISSEMENT: INTÉGRÉ"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE: FSR1"
@@ -2851,26 +2827,14 @@ msgid "Do not close the game."
 msgstr "Ne fermez pas le jeu."
 
 #: src/ui/settings_menu.cpp
-msgid "Adaptive"
-msgstr "Adaptatif"
-
-#: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid "Adaptive"
 msgstr "Adaptatif"
 
 #: src/ui/settings_menu.cpp
-msgid "30 (Original)"
-msgstr "30 (d'origine)"
-
-#: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid "30 (Original)"
 msgstr "30 (d'origine)"
-
-#: src/ui/settings_menu.cpp
-msgid "Unlimited"
-msgstr "Illimité"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
@@ -4381,3 +4345,27 @@ msgstr "Le portage et votre jeu installé, en un seul dossier pour une PlayStati
 #~ msgstr "OPACITÉ"
 #~ msgid "CAM SENS"
 #~ msgstr "SENS. CAMÉRA"
+#~ msgid "RES: 640X360"
+#~ msgstr "RÉS.: 640X360"
+#~ msgid "RES: 800X450"
+#~ msgstr "RÉS.: 800X450"
+#~ msgid "RES: 960X540"
+#~ msgstr "RÉS.: 960X540"
+#~ msgid "RES: 1280X720"
+#~ msgstr "RÉS.: 1280X720"
+#~ msgid "RES: 1920X1080"
+#~ msgstr "RÉS.: 1920X1080"
+#~ msgid "RES: 2560X1440"
+#~ msgstr "RÉS.: 2560X1440"
+#~ msgid "RES: 3840X2160"
+#~ msgstr "RÉS.: 3840X2160"
+#~ msgid "RES: 5120X2880"
+#~ msgstr "RÉS.: 5120X2880"
+#~ msgid "FPS: 30"
+#~ msgstr "FPS: 30"
+#~ msgid "FPS: 60"
+#~ msgstr "FPS: 60"
+#~ msgid "FPS: AUTO"
+#~ msgstr "FPS: AUTO"
+#~ msgid "FPS: MAX"
+#~ msgstr "FPS: MAX"
