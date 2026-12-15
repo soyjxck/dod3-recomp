@@ -50,9 +50,7 @@
 #include "patches/hud_aspect.h"
 
 extern "C" void rsx_present_set_content_aspect(float aspect);   /* rsx_draw_engine.h */
-extern "C" int rsx_present_movie_crop_active(void);
-extern "C" float rsx_present_movie_top(void);
-extern "C" float rsx_present_movie_bottom(void);
+extern "C" int rsx_present_movie_band(float* top, float* bottom);
 extern "C" void rsx_canvas_remap_set(uint32_t mark, float k, float x, float y);
 
 namespace {
@@ -274,9 +272,8 @@ void begin(uint32_t canvas)
         /* A movie with its baked bars cut is shown as its picture alone:
          * fit the HUD cleanly inside the visible [top, bottom] band so
          * neither top nor bottom of any HUD element is clipped outside it. */
-        if (rsx_present_movie_crop_active()) {
-            const float top = rsx_present_movie_top();
-            const float bottom = rsx_present_movie_bottom();
+        float top, bottom;
+        if (rsx_present_movie_band(&top, &bottom)) {
             const float mh = bottom - top;
             if (mh > 64.0f && mh < s.bh) {
                 s.k = mh / 720.0f;
@@ -507,9 +504,12 @@ void widen_fullwidth()
      * keeping y and uv untouched. */
     std::vector<size_t> band, strip;
     for (size_t i = 0; i < partials.size(); i++) {
-        if (partials[i].widened) continue;
+        /* Only a left-edge primitive can start a strip. Other pieces can
+         * occur earlier in draw order, especially on mirrored borders. */
+        if (partials[i].widened || fminf(partials[i].hx0, partials[i].hx1) > 0.5f ||
+            fmaxf(partials[i].hx0, partials[i].hx1) <= 0.5f) continue;
         band.clear();
-        for (size_t j = i; j < partials.size(); j++) {
+        for (size_t j = 0; j < partials.size(); j++) {
             if (partials[j].widened) continue;
             if (fabsf(partials[j].hy0 - partials[i].hy0) <= 2.5f &&
                 fabsf(partials[j].hy1 - partials[i].hy1) <= 2.5f) {

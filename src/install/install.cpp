@@ -573,7 +573,7 @@ const uint32_t kUe3Tag = 0x9E2A83C1u;
 
 bool ue3_chunk_stream(const uint8_t* d, size_t len, size_t off, std::vector<uint8_t>* dst, size_t limit)
 {
-    if (off + 16 > len || dod3_be32(d + off) != kUe3Tag) return false;
+    if (off > len || len - off < 16 || dod3_be32(d + off) != kUe3Tag) return false;
     const uint32_t bs = dod3_be32(d + off + 4), usz = dod3_be32(d + off + 12);
     if (bs < 0x1000 || bs > 0x1000000u || usz == 0 || usz > (256u << 20)) return false;
     const size_t nb = ((size_t)usz + bs - 1) / bs;
@@ -581,11 +581,15 @@ bool ue3_chunk_stream(const uint8_t* d, size_t len, size_t off, std::vector<uint
     size_t p = off + 16 + 8 * nb;
     for (size_t i = 0; i < nb; i++) {
         const uint32_t c = dod3_be32(d + off + 16 + 8 * i), u = dod3_be32(d + off + 20 + 8 * i);
-        if (!c || !u || c > len - p) return false;
+        if (!c || c > len - p || u != std::min<size_t>(bs, usz - i * bs)) return false;
         const size_t at = dst->size();
-        dst->resize(at + u);
-        uLongf out = u;
-        if (uncompress(dst->data() + at, &out, d + p, c) != Z_OK || out != u) return false;
+        if (at >= limit) return true;
+        const size_t take = std::min<size_t>(u, limit - at);
+        dst->resize(at + take);
+        uLongf out = (uLongf)take;
+        const int result = uncompress(dst->data() + at, &out, d + p, c);
+        /* A header-only probe can stop inside a compressed block. */
+        if (out != take || (result != Z_OK && !(take < u && result == Z_BUF_ERROR))) return false;
         p += c;
         if (dst->size() >= limit) return true;
     }
@@ -602,7 +606,7 @@ bool ue3_decompress(const std::vector<uint8_t>& raw, std::vector<uint8_t>* out, 
     size_t p = 12;
     if (p + 4 > raw.size()) return false;
     const int32_t fc = (int32_t)dod3_be32(raw.data() + p);
-    const size_t flen = 4 + (size_t)(fc >= 0 ? fc : -2 * fc);
+    const uint64_t flen = 4 + (fc >= 0 ? (int64_t)fc : -2LL * fc);
     if (flen > raw.size() - p) return false;
     p += flen + 32 + 32;
     if (p + 4 > raw.size()) return false;
@@ -647,8 +651,9 @@ bool is_100_script_package(const fs::path& p)
     if (!read_file(p, 128u << 20, &raw) || !ue3_decompress(raw, &u, 4096)) return false;
     if (u.size() < 44 || dod3_be32(u.data()) != kUe3Tag) return false;
     const int32_t fc = (int32_t)dod3_be32(u.data() + 12);
-    const size_t flen = 4 + (size_t)(fc >= 0 ? fc : -2 * fc);
-    const size_t pos = 12 + flen + 4;
+    const uint64_t flen = 4 + (fc >= 0 ? (int64_t)fc : -2LL * fc);
+    if (flen > u.size()) return false;
+    const size_t pos = 12 + (size_t)flen + 4;
     if (pos + 24 > u.size()) return false;
     const uint32_t names = dod3_be32(u.data() + pos), exports = dod3_be32(u.data() + pos + 8);
     return names < 30461 || exports < 53183;
@@ -1690,7 +1695,7 @@ bool install_mod(const fs::path& base, const Source& s, const fs::path& stage,
     }
     const fs::path part = stage / "mod";
     fs::remove_all(part, ec);
-    bool from_non_patch = false;
+    bool routed_script = false;
     if (s.form == ModForm::Zip) {
         std::vector<ZipEntry> es;
         if (!zip_list(s.path, &es, err)) return false;
@@ -1704,8 +1709,8 @@ bool install_mod(const fs::path& base, const Source& s, const fs::path& stage,
                 to = std::string("tree/") + kMoviesDir + "/" + upper(utf8(fs::u8path(e.name).filename()));
             } else {
                 const std::string raw_to = zip_layout(e.name, strip).value_or("");
-                if (raw_to.starts_with("tree/")) from_non_patch = true;
                 to = route_to_patch(base, raw_to);
+                if (to == kScriptPackage) routed_script = true;
             }
             if (!to.empty() &&
                 !zip_extract(s.path, e, part / fs::u8path(to), [&](uint64_t x) { return progress(before + x); }, err))
@@ -1720,8 +1725,9 @@ bool install_mod(const fs::path& base, const Source& s, const fs::path& stage,
         if (!pkg_extract(pkg, part, [&](uint64_t x, uint64_t) { return progress(x); }, err,
                          [&](const std::string& n) {
                              const std::string raw_to = mod_layout(title, n).value_or("");
-                             if (raw_to.starts_with("tree/")) from_non_patch = true;
-                             return route_to_patch(base, raw_to);
+                             const std::string to = route_to_patch(base, raw_to);
+                             if (to == kScriptPackage && raw_to != to) routed_script = true;
+                             return to;
                          }))
             return false;
     }
@@ -1730,7 +1736,7 @@ bool install_mod(const fs::path& base, const Source& s, const fs::path& stage,
     /* Skip overwriting PATCH/SQEX03GAME.XXX when a routed/zipped 1.00 package
      * arrives on a 1.01 install so menu_patch continues to work cleanly. */
     const fs::path mod_script = part / kScriptPackage;
-    if (from_non_patch && fs::exists(mod_script, ec) &&
+    if (routed_script && fs::exists(mod_script, ec) &&
         fs::exists(patch / "SQEX03GAME/COOKEDPS3/SQEX03GAME.XXX", ec) && is_100_script_package(mod_script)) {
         fs::remove(mod_script, ec);
         fs::remove(part / (std::string(kScriptPackage) + ".UNCOMPRESSED_SIZE"), ec);
@@ -1751,6 +1757,17 @@ bool install_mod(const fs::path& base, const Source& s, const fs::path& stage,
                 break;
             }
         }
+    }
+    /* Reject an empty replacement before removing the installed mod. */
+    const bool has_patch = fs::exists(part / "patch", ec), has_tree = fs::exists(part / "tree", ec);
+    if (!has_patch && !has_tree) {
+        *err = dod3::tr("nothing in it to install");
+        return false;
+    }
+    if (has_patch && !installed(base).update) {
+        *err =
+            dod3::trf("{1} goes into the 1.01 update's folder: add the update package too", dod3::tr(s.name.c_str()));
+        return false;
     }
     /* The same mod installed before: its files go first (the update's own
      * put back), so what it replaces now is the game's. One installed before
@@ -1780,16 +1797,6 @@ bool install_mod(const fs::path& base, const Source& s, const fs::path& stage,
             files.push_back(m);
         }
     };
-    const bool has_patch = fs::exists(part / "patch", ec), has_tree = fs::exists(part / "tree", ec);
-    if (!has_patch && !has_tree) {
-        *err = dod3::tr("nothing in it to install");
-        return false;
-    }
-    if (has_patch && !installed(base).update) {
-        *err =
-            dod3::trf("{1} goes into the 1.01 update's folder: add the update package too", dod3::tr(s.name.c_str()));
-        return false;
-    }
     if (listed) {
         if (has_patch) list_files(part / "patch", "patch", patch, modfiles_dir(base) / s.id / "orig");
         if (has_tree) list_files(part / "tree", "tree", mods_dir(base), fs::path());
