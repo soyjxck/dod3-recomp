@@ -118,6 +118,10 @@ msgid "could not put back {1}: {2}"
 msgstr ""
 
 #: src/install/install.cpp
+msgid "nothing in it to install"
+msgstr ""
+
+#: src/install/install.cpp
 msgid "{1} goes into the 1.01 update's folder: add the update package too"
 msgstr ""
 
@@ -161,6 +165,18 @@ msgstr ""
 
 #: src/install/install.cpp
 msgid "Spanish translation: the Japanese voices' movies"
+msgstr ""
+
+#: src/install/install.cpp
+msgid "Russian translation: the game"
+msgstr ""
+
+#: src/install/install.cpp
+msgid "Russian translation: title screen and menus"
+msgstr ""
+
+#: src/install/install.cpp
+msgid "Russian translation: the DLC"
 msgstr ""
 
 #: src/install/install.cpp
@@ -312,7 +328,11 @@ msgid "an unreadable PS3 package"
 msgstr ""
 
 #: src/install/install.cpp
-msgid "a .zip that is not a mod's movies: unpack it and add what is inside"
+msgid "{1} is not a valid Unreal package"
+msgstr ""
+
+#: src/install/install.cpp
+msgid "a .zip that is not a mod: unpack it and add what is inside"
 msgstr ""
 
 #: src/install/install.cpp
@@ -2347,6 +2367,14 @@ msgstr ""
 msgid "Spanish translation (off)"
 msgstr ""
 
+#: src/ui/launcher.cpp
+msgid "Russian translation"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Russian translation (off)"
+msgstr ""
+
 #: src/ui/launcher.cpp src/ui/setup_shared.cpp
 msgid "DLC Undub"
 msgstr ""
@@ -3703,6 +3731,14 @@ msgid "with the Japanese Voice Pack"
 msgstr ""
 
 #: src/ui/setup_shared.cpp
+msgid "Russian Translation"
+msgstr ""
+
+#: src/ui/setup_shared.cpp
+msgid "The whole game in Russian: text, menus, title screen and DLC chapters. Add the translation's game, menu and DLC packages (.pkg) or archives (.zip) with Add Files."
+msgstr ""
+
+#: src/ui/setup_shared.cpp
 msgid "Canzah and Slow · prototype 0.707"
 msgstr ""
 
@@ -3909,7 +3945,7 @@ msgid "The DLC packages (.pkg) you own. No licence files are needed."
 msgstr ""
 
 #: src/ui/wizard.cpp
-msgid "Fan-made additions: the Spanish translation, the DLC Undub, any other mod package."
+msgid "Fan-made additions: the Spanish or Russian translation, the DLC Undub, any other mod package."
 msgstr ""
 
 #: src/ui/wizard.cpp

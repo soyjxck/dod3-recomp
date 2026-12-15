@@ -52,6 +52,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
+#include "kernel/mods.h"
 #include "lang.h"   /* the launcher's language: a translation mod's guess */
 #include "util.h"
 
@@ -69,7 +70,7 @@ const int kChapters = 6;   /* ADDSCENARIO00000 (Zero's) to 00005 (Five's) */
 std::string s_root;                         /* the game tree (PS3_VFS_ROOT): '/', upper case */
 std::string s_data;                         /* a console's game tree for what the game writes, as the host spells it */
 std::string s_mods;                         /* game/mods, as the host spells it */
-std::unordered_set<std::string> s_tree;     /* paths under the game tree that game/mods has: "/GAME/..." */
+std::unordered_map<std::string, std::string> s_tree;   /* upper "/GAME/..." -> host rel "/..." */
 std::string s_undub;                        /* DLC_JPV/UNDUB */
 std::unordered_set<std::string> s_movies;   /* the undub's movies' names */
 std::unordered_set<std::string> s_chapter[kChapters];   /* each chapter's own copies' names */
@@ -78,6 +79,8 @@ std::unordered_map<std::string, std::string> s_mod_dlc;  /* a DLC package's name
 std::atomic<int> s_playing{ -1 };           /* the DLC chapter whose map was read last, else -1 */
 bool s_jpvoice = false;
 bool s_spanish_menus = false;   /* the Spanish translation's menus (ES-DATA) installed and on */
+bool s_russian_menus = false;   /* the Russian translation (RU-GAME / RU-DATA / RU-DLC / cp1251=1) installed and on */
+bool s_russian_cp1251 = false;  /* active mod uses CP1251-in-Latin1 encoding */
 bool s_text_mod = false;        /* another mod that is on brings the game's text (its message packages) */
 fs::path s_menu_po;             /* a mod's catalogue for the port's in-game menus (dod3_menu_language) */
 std::atomic<int> s_logged{ 0 };
@@ -190,28 +193,69 @@ void hook(char* path, size_t cap)
     if (memcmp(up, s_root.data(), rn) != 0 || up[rn] != '/') return;
     const std::string_view rel(up + rn, n - rn);   /* "/GAME/..." */
     if (s_jpvoice && serve_undub(path, cap, rel, rn)) return;
-    if (!s_tree.empty() && s_tree.count(std::string(rel))) {
-        serve(path, cap, s_mods + std::string(path + rn), rel);
-        return;
+    if (!s_tree.empty()) {
+        if (const auto it = s_tree.find(std::string(rel)); it != s_tree.end()) {
+            serve(path, cap, s_mods + it->second, rel);
+            return;
+        }
+        static const std::string_view kPatchPrefix = "/GAME/BLES00000/USRDIR/PATCH/";
+        if (rel.starts_with(kPatchPrefix)) {
+            const std::string sub(rel.substr(kPatchPrefix.size() - 1));   /* "/SQEX03GAME/..." */
+            for (const std::string_view prefix :
+                 { std::string_view("/PS3_GAME/USRDIR"),
+                   std::string_view("/GAME/BLES00000DATA/USRDIR/FIOS-UNREALENGINE3") }) {
+                if (const auto it = s_tree.find(std::string(prefix) + sub); it != s_tree.end()) {
+                    serve(path, cap, s_mods + it->second, rel);
+                    return;
+                }
+            }
+        }
     }
     if (!s_data.empty()) serve_install(path, cap, rel, rn);
 }
 
-/* A mod's list of its files (game/modfiles/<id>.txt: "patch/<path>" a file in
- * the update's folder, a tab and a mark after some): each of those the
- * EBOOT's hash table names gets its own hash there. */
-void table_hashes(const fs::path& list, const fs::path& patch)
+/* A mod's list of its files (game/modfiles/<id>.txt: "patch/<path>" in the
+ * update's folder, "tree/<path>" in game/mods, with a tab and mark after
+ * some): each of those the EBOOT's hash table names (kNamed[]) gets its own
+ * hash there; tree/ files are hashed when not already overridden by patch/. */
+void table_hashes(const fs::path& list, const fs::path& patch, const fs::path& mods,
+                  std::unordered_set<std::string>& patch_hashed, bool tree_pass)
 {
     FILE* f = dod3::open_file(list, "rb");
     if (!f) return;
     char line[1024];
     while (fgets(line, sizeof line, f)) {
-        if (strncmp(line, "patch/", 6) != 0) continue;
         line[strcspn(line, "\t\r\n")] = 0;
         if (strstr(line, "..")) continue;
-        dod3_table_hash_file(patch / fs::u8path(line + 6));
+        if (!tree_pass) {
+            if (strncmp(line, "patch/", 6) != 0) continue;
+            const fs::path file = patch / fs::u8path(line + 6);
+            if (dod3_table_hash_file(file)) patch_hashed.insert(upper_slash(dod3::utf8(file.filename())));
+        } else {
+            if (strncmp(line, "tree/", 5) != 0) continue;
+            const fs::path file = mods / fs::u8path(line + 5);
+            const std::string name = upper_slash(dod3::utf8(file.filename()));
+            if (!patch_hashed.count(name)) dod3_table_hash_file(file);
+        }
     }
     fclose(f);
+}
+
+bool has_cp1251_info(const fs::path& info)
+{
+    FILE* f = dod3::open_file(info, "rb");
+    if (!f) return false;
+    char line[1024];
+    bool cp1251 = false;
+    while (fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\r\n")] = 0;
+        if (strcmp(line, "cp1251=1") == 0) {
+            cp1251 = true;
+            break;
+        }
+    }
+    fclose(f);
+    return cp1251;
 }
 
 /* Does a mod's file list (game/modfiles/<id>.txt) have the game's text: a
@@ -239,6 +283,8 @@ bool brings_text(const fs::path& list)
  * join), bridge 18 keeps the chapters in Japanese. */
 bool dod3_dlc_jpvoice() { return s_jpvoice; }
 
+bool dod3_russian_cp1251() { return s_russian_cp1251; }
+
 /* The language of the port's pages in the game's own menus
  * (src/ui/settings_menu.cpp): the language of the game's text, as far as it
  * is known, for they are drawn among it and in its font --
@@ -247,7 +293,8 @@ bool dod3_dlc_jpvoice() { return s_jpvoice; }
  *      USRDIR/PATCH/DOD3RECOMP/<code>.po in its package (installed into the
  *      update's folder, set aside when the mod is off) says its text is in that
  *      language, and its font has the letters; the file's strings come first;
- *   3. the Spanish translation's menus (ES-DATA) installed and on: "es";
+ *   3. the Spanish translation's menus (ES-DATA) installed and on: "es", or
+ *      the Russian translation (RU-GAME / RU-DATA / RU-DLC / cp1251=1) installed and on: "ru";
  *   4. the game in French (DOD3_LANGUAGE; the console's language): "fr";
  *   5. another mod that is on and brings the game's text (message packages,
  *      ALLMESSAGE* or MISSIONMESSAGE*) without saying its language: the
@@ -284,6 +331,10 @@ std::string dod3_menu_language(fs::path* file, bool* chosen, const char** why)
         *why = "the Spanish translation";
         return "es";
     }
+    if (s_russian_menus) {
+        *why = "the Russian translation";
+        return "ru";
+    }
     if (ps3_sysutil_language() == 2 /* CELL_SYSUTIL_LANG_FRENCH */) {
         *why = "the game in French";
         return "fr";
@@ -312,6 +363,7 @@ void dod3_mods_prepare()
     /* game/mods/installed.txt has a line a mod, "<id>\t..." (src/install/install.cpp);
      * a mod switched off has game/modfiles/<id>.off */
     const fs::path modfiles = root.parent_path() / "modfiles";
+    std::vector<fs::path> active_lists;
     if (FILE* f = dod3::open_file(mods / "installed.txt", "rb")) {
         char line[1024];
         while (fgets(line, sizeof line, f)) {
@@ -320,11 +372,21 @@ void dod3_mods_prepare()
             const std::string id(line, (size_t)(tab - line));
             if (fs::exists(modfiles / fs::u8path(id + ".off"), ec)) continue;
             if (id == "ES-DATA") s_spanish_menus = true;
-            table_hashes(modfiles / fs::u8path(id + ".txt"), root / "game/BLES00000/USRDIR/PATCH");
-            if (!s_text_mod && brings_text(modfiles / fs::u8path(id + ".txt"))) s_text_mod = true;
+            if (id == "RU-GAME" || id == "RU-DATA" || id == "RU-DLC" ||
+                has_cp1251_info(modfiles / fs::u8path(id + ".info"))) {
+                s_russian_menus = true;
+                s_russian_cp1251 = true;
+            }
+            const fs::path list = modfiles / fs::u8path(id + ".txt");
+            active_lists.push_back(list);
+            if (!s_text_mod && brings_text(list)) s_text_mod = true;
         }
         fclose(f);
     }
+    const fs::path patch_dir = root / "game/BLES00000/USRDIR/PATCH";
+    std::unordered_set<std::string> patch_hashed;
+    for (const fs::path& list : active_lists) table_hashes(list, patch_dir, mods, patch_hashed, false);
+    for (const fs::path& list : active_lists) table_hashes(list, patch_dir, mods, patch_hashed, true);
     /* a mod's catalogue for the port's in-game menus: the first, by name */
     std::vector<fs::path> pos;
     for (fs::directory_iterator it(root / "game/BLES00000/USRDIR/PATCH/DOD3RECOMP", ec), end; !ec && it != end;
@@ -341,7 +403,7 @@ void dod3_mods_prepare()
         const std::string rel = dod3::utf8(fs::relative(it->path(), mods, ec));
         if (rel == "installed.txt") continue;
         const std::string key = "/" + upper_slash(rel);
-        s_tree.insert(key);
+        s_tree.emplace(key, "/" + rel);
         if (key.starts_with("/GAME/NPUB31251/USRDIR/DLC/"))
             s_mod_dlc[upper_slash(dod3::utf8(it->path().filename()))] = "/" + rel;
     }

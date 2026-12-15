@@ -416,7 +416,7 @@ struct Wizard : Kit {
                  state_of(!plan.dlc.empty(), !have.dlc.empty(), false));
         if (update_required())
             need_row(tr("Mods"),
-                     tr("Fan-made additions: the Spanish translation, the DLC Undub, any other mod package."),
+                     tr("Fan-made additions: the Spanish or Russian translation, the DLC Undub, any other mod package."),
                      state_of(!plan.mods.empty(), !have.mods.empty(), false));
         if (need_keys())
             need_row(tr("Keys"),
@@ -585,6 +585,7 @@ struct Wizard : Kit {
         adding_line(adding);
         status_lines();
         mod_card(kSpanish);
+        mod_card(kRussian);
         mod_card(kUndub);
         /* others: added, or installed before */
         auto about_lines = [&](const ModInfo& about) {
