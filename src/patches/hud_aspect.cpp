@@ -435,7 +435,7 @@ unsigned widen_triangles(uint32_t b, std::vector<StripPrim>& partials)
     const uint32_t n = vm_read32(b + 0x170), p = vm_read32(b + 0x160);
     if (n < 4 || n > 0x10000u || (n & 3u)) return 0;
     const uint32_t v = p ? p : b + 0xA0;
-    if (p ? !guest_ok(p) : n != 4) return 0;
+    if (p ? (!guest_ok(p) || n > (0xF0000000u - p) / 48u) : n != 4) return 0;
     const uint32_t mat = b + 0x1A0;
     BatchXform xf;
     if (!view_edges(mat, &xf)) return 0;
@@ -460,7 +460,7 @@ unsigned widen_tiles(uint32_t b, std::vector<StripPrim>& partials)
 {
     if (!guest_ok(b)) return 0;
     const uint32_t n = vm_read32(b + 0x64), p = vm_read32(b + 0x60);
-    if (!n || n > 0x10000u || !guest_ok(p)) return 0;
+    if (!n || n > 0x10000u || !guest_ok(p) || n > (0xF0000000u - p) / 36u) return 0;
     const uint32_t mat = b + 0x10;
     BatchXform xf;
     if (!view_edges(mat, &xf)) return 0;
@@ -483,12 +483,12 @@ void widen_fullwidth()
 {
     if (!guest_ok(s.fc)) return;
     const uint32_t data = vm_read32(s.fc + 0x44), n = vm_read32(s.fc + 0x48);
-    if (!n || n > 4096u || !guest_ok(data)) return;
+    if (!n || n > 4096u || !guest_ok(data) || n > (0xF0000000u - data) / 16u) return;
     unsigned tri = 0, tiles = 0, batches = 0;
     std::vector<StripPrim> partials;
     for (uint32_t i = 0; i < n; i++) {
         const uint32_t list = data + i * 16, items = vm_read32(list + 4), cnt = vm_read32(list + 8);
-        if (!cnt || cnt > 0x10000u || !guest_ok(items)) continue;
+        if (!cnt || cnt > 0x10000u || !guest_ok(items) || cnt > (0xF0000000u - items) / 4u) continue;
         for (uint32_t j = 0; j < cnt; j++) {
             const uint32_t item = vm_read32(items + j * 4);
             if (!guest_ok(item)) continue;
@@ -499,18 +499,20 @@ void widen_fullwidth()
             if (got) { batches++; if (vt == kTrianglesVt) tri += got; else tiles += got; }
         }
     }
-    /* Multi-primitive horizontal strips at matching [hy0, hy1] (<= 1.0f
-     * tolerance) whose union spans 0..1280 continuously (e.g. split
-     * [0..640]+[640..1280] or tiled ornamental borders of DrawYesNo):
-     * linearly remap x from [0, 1280] to [l, r], keeping y and uv untouched. */
+    /* Multi-primitive horizontal strips at matching [hy0, hy1] (<= 2.5f
+     * tolerance: end tiles of composite ornamental borders like the title
+     * screen and DrawYesNo differ by ~1 HUD pixel + float rounding) whose
+     * union spans 0..1280 continuously (e.g. split [0..640]+[640..1280] or
+     * tiled ornamental borders): linearly remap x from [0, 1280] to [l, r],
+     * keeping y and uv untouched. */
     std::vector<size_t> band, strip;
     for (size_t i = 0; i < partials.size(); i++) {
         if (partials[i].widened) continue;
         band.clear();
         for (size_t j = i; j < partials.size(); j++) {
             if (partials[j].widened) continue;
-            if (fabsf(partials[j].hy0 - partials[i].hy0) <= 1.0f &&
-                fabsf(partials[j].hy1 - partials[i].hy1) <= 1.0f) {
+            if (fabsf(partials[j].hy0 - partials[i].hy0) <= 2.5f &&
+                fabsf(partials[j].hy1 - partials[i].hy1) <= 2.5f) {
                 band.push_back(j);
             }
         }
