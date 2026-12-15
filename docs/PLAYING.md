@@ -336,7 +336,7 @@ Once the game is installed, it opens on a launcher, over the game's own key
 art (from your copy of the game):
 
 - Play (Enter, or the pad's confirm button, starts it straight away)
-- Mods: the Spanish translation, the DLC Undub and any other mod package
+- Mods: the Spanish and Russian translations, the DLC Undub and other mod packages
   you add, what of them is installed, a switch to turn one off and on
   again, Remove, and Add Files / Add Folder for more (see Mods below)
 - DLC: which of the 20 packs are installed, and Add DLC Packages
@@ -465,7 +465,7 @@ folder above). It explains each setting:
 | RSX_VSYNC | 1 to sync to the display; 0 lets the frame rate exceed its refresh |
 | DOD3_FPS | Frame-rate cap: 60 is tested and recommended, 120 works; any number from 10 up holds that rate (the Settings offer every rate from 30 to 360: 40 or 45 suits a handheld such as the Switch, and above 120 the game's timing is untested); adaptive holds the highest rate from 120 down to 30 that the scene keeps up with; uncapped removes the cap; unset keeps the original 30 |
 | DOD3_FOV | Field of view: 5 to 30 degrees added to the gameplay camera's 65; cutscenes keep their framing. Unset is the original |
-| DOD3_ASPECT | Aspect ratio, your screen's shape: 16:10, 21:9, 32:9, a ratio such as 2.39, or auto (the window's). Wider shows more at the sides in play and cutscenes, 16:10 more above and below; the HUD keeps its 16:9 layout in the middle, and the title, menus and movies are 16:9 in the middle of the screen. A screen of another shape shows it with bars (a 16:9 screen set to 21:9 shows what a 21:9 one would). A wider view is 1280 game pixels wide, so raise RSX_SCALE to keep it sharp. Unset is 16:9 |
+| DOD3_ASPECT | Aspect ratio, your screen's shape: 16:10, 21:9, 32:9, a ratio such as 2.39, or auto (the window's). Wider shows more at the sides in play and cutscenes, 16:10 more above and below. The HUD stays centered while full-width overlays reach the sides. On ultrawide screens, letterboxed movies fill the height where possible, keeping room for subtitles. A screen of another shape shows it with bars (a 16:9 screen set to 21:9 shows what a 21:9 one would). A wider view is 1280 game pixels wide, so raise RSX_SCALE to keep it sharp. Unset is 16:9 |
 | RSX_ANISO | Texture filtering: 1 (original) to 16 (16x anisotropic, the default; on the Switch 2x is) |
 | RSX_AA | fxaa, or msaa2 / msaa4 / msaa8 (MSAA costs a lot at 4K); unset is off |
 | DOD3_SHADOWS | high or ultra (Very High): sharper, more defined shadows (ultra costs a few percent); low or verylow: blurrier, and small or far objects lose their shadows sooner, for a weak GPU; off: no shadows but the baked ones. Unset is the original. At once |
@@ -854,12 +854,15 @@ and English when English is chosen.
 
 ## Mods
 
-The launcher installs mods on its Mods page: two fan-made ones it knows by
-name, and any other that comes as a PS3 package (.pkg) for this game.
-Unzip or unpack what you downloaded first, then add the files with Add
-Files or Add Folder. Your own game files stay as they are: a mod's files
-go to the game/mods folder (and the voice pack's folder, for the DLC
-Undub).
+Use Add Files or Add Folder on the launcher's Mods page. You can add PS3
+packages (.pkg) and .zip archives of game assets directly. Unpack archives
+that contain packages first. The launcher keeps backups of update files
+that a mod replaces.
+
+- Russian translation: add the main game, menu and DLC packages or asset
+  ZIPs you have. The launcher groups recognized parts as RU-GAME, RU-DATA
+  and RU-DLC. The in-game Settings pages use the translation's Cyrillic
+  font while the mod is active.
 
 - The Spanish translation by Traducciones Vacuno (TraduSquare, v1.1, for
   the US release BLUS31197): from its downloads, the
