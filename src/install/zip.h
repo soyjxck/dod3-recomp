@@ -31,4 +31,8 @@ bool zip_list(const std::filesystem::path& zip, std::vector<ZipEntry>* entries, 
 bool zip_extract(const std::filesystem::path& zip, const ZipEntry& e, const std::filesystem::path& dest,
                  const std::function<bool(uint64_t)>& progress, std::string* err);
 
+/* Up to `max_bytes` of `e`'s uncompressed data. */
+bool zip_read_prefix(const std::filesystem::path& zip, const ZipEntry& e, size_t max_bytes,
+                     std::vector<uint8_t>* out, std::string* err);
+
 }  // namespace dod3setup

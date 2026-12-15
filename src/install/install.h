@@ -94,6 +94,7 @@ struct ModInfo {
     bool eboot = false;       /* it carries an EBOOT.BIN, which the port does not use */
     unsigned skipped = 0;     /* its other files the port has no use for, left out */
     bool script = false;      /* it has its own script package (SQEX03GAME.XXX) */
+    bool cp1251 = false;      /* Russian CP1251-in-Latin1 text mod */
 };
 
 struct Source {
