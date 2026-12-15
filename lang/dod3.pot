@@ -172,6 +172,14 @@ msgid "Russian translation: the game"
 msgstr ""
 
 #: src/install/install.cpp
+msgid "Russian translation: title screen and menus"
+msgstr ""
+
+#: src/install/install.cpp
+msgid "Russian translation: the DLC"
+msgstr ""
+
+#: src/install/install.cpp
 msgid "Japanese Voice Pack"
 msgstr ""
 
@@ -3727,11 +3735,7 @@ msgid "Russian Translation"
 msgstr ""
 
 #: src/ui/setup_shared.cpp
-msgid "The game in Russian: text and menus. Add the translation's package (.pkg) or archive (.zip) with Add Files."
-msgstr ""
-
-#: src/ui/setup_shared.cpp
-msgid "Story, mission text and menus"
+msgid "The whole game in Russian: text, menus, title screen and DLC chapters. Add the translation's game, menu and DLC packages (.pkg) or archives (.zip) with Add Files."
 msgstr ""
 
 #: src/ui/setup_shared.cpp

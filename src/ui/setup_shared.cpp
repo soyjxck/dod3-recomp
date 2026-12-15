@@ -128,9 +128,12 @@ const ModGroup kSpanish = { TR_NOOP("Spanish Translation"),
                                 TR_NOOP("with the Japanese Voice Pack") } } };
 const ModGroup kRussian = { TR_NOOP("Russian Translation"),
                             "Alliance \xC2\xB7 The Miracle",
-                            TR_NOOP("The game in Russian: text and menus. Add the translation's package (.pkg) or "
-                                    "archive (.zip) with Add Files."),
-                            { { "RU-GAME", TR_NOOP("Story, mission text and menus"), nullptr } } };
+                            TR_NOOP("The whole game in Russian: text, menus, title screen and DLC chapters. "
+                                    "Add the translation's game, menu and DLC packages (.pkg) or archives (.zip) "
+                                    "with Add Files."),
+                            { { "RU-GAME", TR_NOOP("Story and mission text"), nullptr },
+                              { "RU-DATA", TR_NOOP("Title screen and menus"), nullptr },
+                              { "RU-DLC", TR_NOOP("DLC chapters"), TR_NOOP("with the DLC") } } };
 const ModGroup kUndub = { TR_NOOP("DLC Undub"),
                           TR_NOOP("Canzah and Slow \xC2\xB7 prototype 0.707"),
                           TR_NOOP("Japanese voices for the six DLC chapters, retimed to match. Follows the game's own "

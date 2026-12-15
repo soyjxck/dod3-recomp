@@ -656,7 +656,10 @@ bool is_100_script_package(const fs::path& p)
 
 bool is_cp1251_msg_file(const std::string& upper_name)
 {
-    return upper_name == "ALLMESSAGE_SF.XXX" || upper_name == "MISSIONMESSAGE_SF.XXX" || upper_name == "STARTUP.XXX";
+    if (!upper_name.ends_with(".XXX")) return false;
+    return upper_name.starts_with("ALLMESSAGE_SF") || upper_name.starts_with("MISSIONMESSAGE_SF") ||
+           upper_name == "STARTUP.XXX" || upper_name == "TITLE.XXX" || upper_name.starts_with("HUD_") ||
+           upper_name.starts_with("RESULT_DLC");
 }
 
 bool is_cp1251_letter(uint32_t c) { return (c >= 0xC0 && c <= 0xFF) || c == 0xA8 || c == 0xB8; }
@@ -782,6 +785,51 @@ bool is_ru_marker(const std::string& raw)
         return false;
     };
     return has_tok("RU") || has_tok("RUS") || has_tok("RUSSIAN") || has_tok("ALLIANCE") || has_tok("MIRACLE");
+}
+
+struct RuScan {
+    bool has_main_msg = false;
+    bool has_menu = false;
+    bool has_dlc = false;
+    bool has_non_dlc = false;
+    bool has_text = false;
+};
+
+/* Classify one mapped entry in a mod archive/package for RU-GAME / RU-DATA / RU-DLC. */
+void ru_scan_entry(RuScan* scan, const std::string& raw_path, const std::string& to, bool* is_msg_file,
+                   bool* is_dlc_xxx)
+{
+    std::string u = upper_slash(raw_path);
+    while (u.starts_with("./")) u.erase(0, 2);
+    const size_t sl = u.rfind('/');
+    const std::string leaf = sl == std::string::npos ? u : u.substr(sl + 1);
+    const bool is_toc = leaf == kTocName;
+    const bool in_dlc = u.find("USRDIR/DLC/") != std::string::npos || u.starts_with("DLC/") ||
+                        u.find("/DLC/") != std::string::npos || u.find("ADDSCENARIO") != std::string::npos ||
+                        to.starts_with("tree/game/NPUB31251/USRDIR/DLC/");
+    const bool is_dlc = in_dlc || leaf.starts_with("RESULT_DLC") ||
+                        (leaf.starts_with("HUD_") && leaf.find("DLC") != std::string::npos);
+    const bool is_main_msg = !in_dlc && (leaf.starts_with("ALLMESSAGE_SF") || leaf.starts_with("MISSIONMESSAGE_SF"));
+    const bool is_fios = u.find("USRDIR/FIOS-UNREALENGINE3/") != std::string::npos ||
+                         u.starts_with("FIOS-UNREALENGINE3/") || u.find("/FIOS-UNREALENGINE3/") != std::string::npos;
+    const bool is_menu = !is_dlc && (is_fios || leaf == "TITLE.XXX" || leaf == "STARTUP.XXX" || leaf.starts_with("HUD_"));
+    const bool is_cooked_text =
+        !is_dlc && (leaf == "COALESCED_INT.BIN" || leaf == "SQEX03GAME.XXX" || to.find("/COOKEDPS3/") != std::string::npos);
+    if (is_main_msg) scan->has_main_msg = true;
+    if (is_menu) scan->has_menu = true;
+    if (is_dlc) scan->has_dlc = true;
+    if (!is_toc && !is_dlc) scan->has_non_dlc = true;
+    if (is_main_msg || is_menu || is_dlc || is_cooked_text) scan->has_text = true;
+    *is_msg_file = is_cp1251_msg_file(leaf);
+    *is_dlc_xxx = !*is_msg_file && in_dlc && leaf.ends_with(".XXX");
+}
+
+const char* ru_mod_id(const RuScan& scan)
+{
+    if (scan.has_main_msg) return "RU-GAME";
+    if (scan.has_dlc && !scan.has_non_dlc) return "RU-DLC";
+    if (scan.has_menu) return "RU-DATA";
+    return "RU-GAME";
 }
 
 /* A movie archive's entries: every file a .BIK, in MOVIES/ or at the top. */
@@ -1966,6 +2014,8 @@ const std::vector<DlcInfo>& known_mods()
         { "ES-DLC", TR_NOOP("Spanish translation: the DLC") },
         { "ES-JPV", TR_NOOP("Spanish translation: the Japanese voices' movies") },
         { "RU-GAME", TR_NOOP("Russian translation: the game") },
+        { "RU-DATA", TR_NOOP("Russian translation: title screen and menus") },
+        { "RU-DLC", TR_NOOP("Russian translation: the DLC") },
     };
     return k;
 }
@@ -2156,8 +2206,8 @@ bool identify_mod_pkg(const fs::path& p, const std::string& cid, Source* s, std:
     }
     ModInfo about;
     std::string unused;   /* the first file the port has no use for */
-    bool has_msg = false;
-    std::vector<std::string> msg_entries;
+    RuScan ru;
+    std::vector<std::string> msg_entries, dlc_xxx_entries;
     for (const PkgEntry& e : pkg.entries) {
         if (e.dir) continue;
         const std::optional<std::string> to = mod_layout(title, e.name);
@@ -2171,13 +2221,12 @@ bool identify_mod_pkg(const fs::path& p, const std::string& cid, Source* s, std:
         if (to->empty()) continue;
         s->bytes += e.size;
         about.script |= *to == kScriptPackage || sqex_subpath(*to) == "SQEX03GAME/COOKEDPS3/SQEX03GAME.XXX";
-        const std::string leaf = upper(utf8(fs::u8path(e.name).filename()));
-        if (is_cp1251_msg_file(leaf)) {
-            has_msg = true;
+        bool is_msg = false, is_dlc_xxx = false;
+        ru_scan_entry(&ru, e.name, *to, &is_msg, &is_dlc_xxx);
+        if (is_msg && e.size <= (64u << 20))
             msg_entries.push_back(e.name);
-        } else if (leaf == "COALESCED_INT.BIN" || leaf == "SQEX03GAME.XXX") {
-            has_msg = true;
-        }
+        else if (is_dlc_xxx && e.size <= (32u << 20) && dlc_xxx_entries.size() < 16)
+            dlc_xxx_entries.push_back(e.name);
     }
     if (!s->bytes) {
         if (about.skipped)
@@ -2204,20 +2253,25 @@ bool identify_mod_pkg(const fs::path& p, const std::string& cid, Source* s, std:
     } else {
         const std::string named = pkg_title(pkg);
         bool is_ru = false;
-        for (const std::string& me : msg_entries) {
-            std::vector<uint8_t> raw;
-            std::string why;
-            if (pkg_read_file(pkg, me, &raw, &why) && ue3_has_cp1251(raw)) {
-                is_ru = true;
-                break;
+        auto check_cp1251 = [&](const std::vector<std::string>& entries) {
+            for (const std::string& me : entries) {
+                std::vector<uint8_t> raw;
+                std::string why;
+                if (pkg_read_file(pkg, me, &raw, &why) && ue3_has_cp1251(raw)) {
+                    is_ru = true;
+                    break;
+                }
             }
-        }
-        if (!is_ru && has_msg && (is_ru_marker(cid) || is_ru_marker(named) || is_ru_marker(about.file))) is_ru = true;
+        };
+        check_cp1251(msg_entries);
+        if (!is_ru) check_cp1251(dlc_xxx_entries);
+        if (!is_ru && ru.has_text && (is_ru_marker(cid) || is_ru_marker(named) || is_ru_marker(about.file)))
+            is_ru = true;
         about.cp1251 = is_ru;
         s->about = about;
         if (is_ru) {
-            s->id = "RU-GAME";
-            s->name = mod_name("RU-GAME");
+            s->id = ru_mod_id(ru);
+            s->name = mod_name(s->id);
         } else {
             s->id = "PKG-" + to_hex(pkg.qa, 4);
             s->name = !named.empty() ? named : one_line(source_stem(p), 80);
@@ -2341,8 +2395,8 @@ bool identify_zip(const fs::path& p, Source* s, std::string* err)
     const std::string strip = zip_strip_prefix(es);
     ModInfo about;
     about.file = source_name(p);
-    bool has_msg = false;
-    std::vector<const ZipEntry*> msg_entries;
+    RuScan ru;
+    std::vector<const ZipEntry*> msg_entries, dlc_xxx_entries;
     for (const ZipEntry& e : es) {
         if (e.dir) continue;
         const std::optional<std::string> to = zip_layout(e.name, strip);
@@ -2366,12 +2420,12 @@ bool identify_zip(const fs::path& p, Source* s, std::string* err)
         }
         s->bytes += e.usize;
         about.script |= *to == kScriptPackage || sqex_subpath(*to) == "SQEX03GAME/COOKEDPS3/SQEX03GAME.XXX";
-        if (is_cp1251_msg_file(leaf)) {
-            has_msg = true;
+        bool is_msg = false, is_dlc_xxx = false;
+        ru_scan_entry(&ru, e.name, *to, &is_msg, &is_dlc_xxx);
+        if (is_msg && e.usize <= (64u << 20))
             msg_entries.push_back(&e);
-        } else if (leaf == "COALESCED_INT.BIN" || leaf == "SQEX03GAME.XXX") {
-            has_msg = true;
-        }
+        else if (is_dlc_xxx && e.usize <= (32u << 20) && dlc_xxx_entries.size() < 16)
+            dlc_xxx_entries.push_back(&e);
     }
     if (!s->bytes) {
         *err = dod3::tr("a .zip that is not a mod: unpack it and add what is inside");
@@ -2382,23 +2436,26 @@ bool identify_zip(const fs::path& p, Source* s, std::string* err)
         return false;
     }
     bool is_ru = false;
-    for (const ZipEntry* me : msg_entries) {
-        if (me->usize > (64u << 20)) continue;
-        std::vector<uint8_t> raw;
-        std::string why;
-        if (zip_read_prefix(p, *me, (size_t)me->usize, &raw, &why) && ue3_has_cp1251(raw)) {
-            is_ru = true;
-            break;
+    auto check_cp1251 = [&](const std::vector<const ZipEntry*>& entries) {
+        for (const ZipEntry* me : entries) {
+            std::vector<uint8_t> raw;
+            std::string why;
+            if (zip_read_prefix(p, *me, (size_t)me->usize, &raw, &why) && ue3_has_cp1251(raw)) {
+                is_ru = true;
+                break;
+            }
         }
-    }
-    if (!is_ru && has_msg && (is_ru_marker(about.file) || is_ru_marker(strip))) is_ru = true;
+    };
+    check_cp1251(msg_entries);
+    if (!is_ru) check_cp1251(dlc_xxx_entries);
+    if (!is_ru && ru.has_text && (is_ru_marker(about.file) || is_ru_marker(strip))) is_ru = true;
     about.cp1251 = is_ru;
     s->kind = SourceKind::Mod;
     s->form = ModForm::Zip;
     s->about = about;
     if (is_ru) {
-        s->id = "RU-GAME";
-        s->name = mod_name("RU-GAME");
+        s->id = ru_mod_id(ru);
+        s->name = mod_name(s->id);
     } else {
         s->id = "ZIP-" + upper(source_stem(p));
         s->name = one_line(source_stem(p), 80);

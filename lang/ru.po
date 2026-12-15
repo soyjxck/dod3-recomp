@@ -176,6 +176,14 @@ msgid "Russian translation: the game"
 msgstr "Русский перевод: игра"
 
 #: src/install/install.cpp
+msgid "Russian translation: title screen and menus"
+msgstr "Русский перевод: титульный экран и меню"
+
+#: src/install/install.cpp
+msgid "Russian translation: the DLC"
+msgstr "Русский перевод: DLC"
+
+#: src/install/install.cpp
 msgid "Japanese Voice Pack"
 msgstr "Набор японской озвучки"
 
@@ -3743,12 +3751,8 @@ msgid "Russian Translation"
 msgstr "Русский перевод"
 
 #: src/ui/setup_shared.cpp
-msgid "The game in Russian: text and menus. Add the translation's package (.pkg) or archive (.zip) with Add Files."
-msgstr "Игра на русском: текст и меню. Добавьте пакет (.pkg) или архив (.zip) перевода кнопкой Добавить файлы."
-
-#: src/ui/setup_shared.cpp
-msgid "Story, mission text and menus"
-msgstr "Текст сюжета, миссий и меню"
+msgid "The whole game in Russian: text, menus, title screen and DLC chapters. Add the translation's game, menu and DLC packages (.pkg) or archives (.zip) with Add Files."
+msgstr "Вся игра на русском: текст, меню, титульный экран и главы DLC. Добавьте пакеты (.pkg) или архивы (.zip) игры, меню и DLC перевода кнопкой Добавить файлы."
 
 #: src/ui/setup_shared.cpp
 msgid "Canzah and Slow · prototype 0.707"
@@ -4464,3 +4468,7 @@ msgstr "Порт и установленная игра одной папкой 
 #~ msgstr "это архив .zip, но не с видеороликами мода: распакуйте его и добавьте содержимое"
 #~ msgid "Fan-made additions: the Spanish translation, the DLC Undub, any other mod package."
 #~ msgstr "Фанатские дополнения: испанский перевод, DLC Undub, любой другой пакет мода."
+#~ msgid "The game in Russian: text and menus. Add the translation's package (.pkg) or archive (.zip) with Add Files."
+#~ msgstr "Игра на русском: текст и меню. Добавьте пакет (.pkg) или архив (.zip) перевода кнопкой Добавить файлы."
+#~ msgid "Story, mission text and menus"
+#~ msgstr "Текст сюжета, миссий и меню"

@@ -172,6 +172,14 @@ msgid "Russian translation: the game"
 msgstr "Traduction russe : le jeu"
 
 #: src/install/install.cpp
+msgid "Russian translation: title screen and menus"
+msgstr "Traduction russe : écran titre et menus"
+
+#: src/install/install.cpp
+msgid "Russian translation: the DLC"
+msgstr "Traduction russe : les DLC"
+
+#: src/install/install.cpp
 msgid "Japanese Voice Pack"
 msgstr "Pack de voix japonaises"
 
@@ -3727,12 +3735,8 @@ msgid "Russian Translation"
 msgstr "Traduction russe"
 
 #: src/ui/setup_shared.cpp
-msgid "The game in Russian: text and menus. Add the translation's package (.pkg) or archive (.zip) with Add Files."
-msgstr "Le jeu en russe : textes et menus. Ajoutez le paquet (.pkg) ou l'archive (.zip) de la traduction avec « Ajouter des fichiers »."
-
-#: src/ui/setup_shared.cpp
-msgid "Story, mission text and menus"
-msgstr "Textes de l'histoire, des missions et des menus"
+msgid "The whole game in Russian: text, menus, title screen and DLC chapters. Add the translation's game, menu and DLC packages (.pkg) or archives (.zip) with Add Files."
+msgstr "Tout le jeu en russe : textes, menus, écran titre et chapitres DLC. Ajoutez les paquets (.pkg) ou archives (.zip) du jeu, des menus et des DLC de la traduction avec « Ajouter des fichiers »."
 
 #: src/ui/setup_shared.cpp
 msgid "Canzah and Slow · prototype 0.707"
@@ -4425,3 +4429,7 @@ msgstr "Le portage et votre jeu installé, en un seul dossier pour une PlayStati
 #~ msgstr "un .zip qui ne contient pas les vidéos d'un mod : décompressez-le et ajoutez son contenu"
 #~ msgid "Fan-made additions: the Spanish translation, the DLC Undub, any other mod package."
 #~ msgstr "Des ajouts créés par des fans : la traduction espagnole, le DLC Undub, tout autre paquet de mod."
+#~ msgid "The game in Russian: text and menus. Add the translation's package (.pkg) or archive (.zip) with Add Files."
+#~ msgstr "Le jeu en russe : textes et menus. Ajoutez le paquet (.pkg) ou l'archive (.zip) de la traduction avec « Ajouter des fichiers »."
+#~ msgid "Story, mission text and menus"
+#~ msgstr "Textes de l'histoire, des missions et des menus"
