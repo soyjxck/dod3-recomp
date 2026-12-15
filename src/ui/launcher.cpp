@@ -760,6 +760,8 @@ struct Launcher : Kit {
         std::vector<std::string> parts;
         const std::vector<std::string> es = installed_parts(kSpanish, have);
         if (!es.empty()) parts.push_back(all_on(es) ? tr("Spanish translation") : tr("Spanish translation (off)"));
+        const std::vector<std::string> ru = installed_parts(kRussian, have);
+        if (!ru.empty()) parts.push_back(all_on(ru) ? tr("Russian translation") : tr("Russian translation (off)"));
         if (has_mod(have, "UNDUB")) parts.push_back(tr("DLC Undub"));
         size_t other = 0;
         for (const auto& m : have.mods) other += !known_mod(m.first);
@@ -1281,6 +1283,7 @@ struct Launcher : Kit {
                           ImGuiWindowFlags_NoBackground);
         drag_scroll();
         mod_card(kSpanish);
+        mod_card(kRussian);
         mod_card(kUndub);
         for (const auto& m : have.mods)
             if (!known_mod(m.first)) other_mod_card(m.first, m.second);
@@ -2296,23 +2299,25 @@ struct Launcher : Kit {
                 if (m.first == id) return m.second;
             return std::string();
         };
-        if (const char* sw = getenv("DOD3_LAUNCHER_SWITCH")) {   /* spanish:on | spanish:off | <id>:on | <id>:off */
+        if (const char* sw = getenv("DOD3_LAUNCHER_SWITCH")) {   /* spanish:on | russian:on | <id>:on | ... */
             const std::string s = sw;
             const size_t colon = s.rfind(':');
             const std::string what = s.substr(0, colon), name = name_of(what);
             const bool on = colon != std::string::npos && s.substr(colon + 1) == "on";
             if (what == "spanish")
                 switch_mod(installed_parts(kSpanish, have), kSpanish.title, on);
+            else if (what == "russian")
+                switch_mod(installed_parts(kRussian, have), kRussian.title, on);
             else if (!name.empty())
                 switch_mod({ what }, name, on);
             fprintf(stderr, "[launcher] %s\n", toast.c_str());
             for (const auto& n : card_notes) fprintf(stderr, "[launcher] %s: %s\n", n.first.c_str(), n.second.c_str());
         }
-        if (const char* r = getenv("DOD3_LAUNCHER_REMOVE")) {   /* spanish | undub | <id> */
+        if (const char* r = getenv("DOD3_LAUNCHER_REMOVE")) {   /* spanish | russian | undub | <id> */
             panel = Panel::Mods;
             const std::string name = name_of(r);
-            if (!strcmp(r, "undub") || !strcmp(r, "spanish")) {
-                const ModGroup& g = !strcmp(r, "undub") ? kUndub : kSpanish;
+            if (!strcmp(r, "undub") || !strcmp(r, "spanish") || !strcmp(r, "russian")) {
+                const ModGroup& g = !strcmp(r, "undub") ? kUndub : !strcmp(r, "russian") ? kRussian : kSpanish;
                 start_remove(installed_parts(g, have), g.title);
             } else if (!name.empty()) {
                 start_remove({ r }, name);

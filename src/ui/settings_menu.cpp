@@ -96,6 +96,7 @@
 #include "input/camera.h"    /* bridge 11 to 14: the camera's stick and the mouse */
 #include "input/freecam.h"   /* bridge 20 to 23: the free camera's view */
 #include "input/menu_mouse.h"   /* bridge 35, 36: the menus' cursor, for the mouse; the pages under it */
+#include "kernel/mods.h"         /* dod3_dlc_jpvoice, dod3_russian_cp1251, dod3_menu_language */
 #include "photomode/photomode.h" /* bridge 33: the Select menu's Photo Mode */
 #include "patches/prompts.h"     /* DOD3_PROMPTS: the button prompts' glyphs */
 #include "patches/sysset.h"      /* the Advanced Graphics page's rows */
@@ -122,9 +123,7 @@ extern "C" void rsx_present_set_screen_aspect(float aspect);    /* rsx_draw_engi
 extern "C" float rsx_present_window_aspect(void);
 void dod3_hud_aspect(int phase, uint32_t canvas, bool on);       /* src/patches/hud_aspect.cpp */
 bool dod3_menu_pages();                                           /* src/patches/menu_patch.cpp */
-bool dod3_dlc_jpvoice();                                          /* src/kernel/mods.cpp */
-std::string dod3_menu_language(std::filesystem::path* file, bool* chosen, const char** why);   /* src/kernel/mods.cpp */
-void dod3_quit();                                                 /* src/main.cpp */                                        /* src/kernel/mods.cpp */
+void dod3_quit();                                                 /* src/main.cpp */
 void dod3_fps_reload();             /* main.cpp: DOD3_FPS again */
 void dod3_unfocused_reload();       /* main.cpp: DOD3_UNFOCUSED again */
 extern "C" volatile int g_rsx_display_reload;   /* rsx_draw_engine.c: the renderer re-reads its display settings */
@@ -224,15 +223,28 @@ uint32_t app_realloc(ppu_context* ctx, uint32_t p, uint32_t size)
     return (uint32_t)ctx->gpr[3];
 }
 
-/* UTF-8 to UTF-16 (the Basic Multilingual Plane: all the text here). */
+/* UTF-8 to UTF-16 (the Basic Multilingual Plane: all the text here).
+ * When a CP1251-in-Latin1 Russian mod is active, convert UTF-8 Cyrillic to
+ * CP1251-in-Latin1 while preserving U+2014 (which Font_All supports). */
 std::u16string utf16(const std::string& s)
 {
+    const bool cp1251 = dod3_russian_cp1251();
     std::u16string out;
     for (size_t i = 0; i < s.size();) {
         const unsigned char c = (unsigned char)s[i];
         const int n = c < 0x80 ? 1 : (c >> 5) == 0x6 ? 2 : (c >> 4) == 0xE ? 3 : 1;
         uint32_t u = n == 1 ? c : n == 2 ? (c & 0x1F) : (c & 0x0F);
         for (int k = 1; k < n && i + k < s.size(); k++) u = u << 6 | ((unsigned char)s[i + k] & 0x3F);
+        if (cp1251) {
+            if (u >= 0x0410 && u <= 0x044F)
+                u = u - 0x0410 + 0x00C0;
+            else if (u == 0x0401)
+                u = 0x00A8;
+            else if (u == 0x0451)
+                u = 0x00B8;
+            else if (u == 0x2116)
+                u = 0x00B9;
+        }
         out += (char16_t)u;
         i += n;
     }
@@ -264,6 +276,9 @@ const char* page_text(const char* en) { return dod3::trg(en); }
  * Latin-1, Œ and œ, and General Punctuation's dashes, quotes and ellipsis. */
 bool font_has(uint32_t u)
 {
+    if (dod3_russian_cp1251() &&
+        ((u >= 0x0410 && u <= 0x044F) || u == 0x0401 || u == 0x0451 || u == 0x2116 || u == 0x2014))
+        return true;
     return (u >= 0x20 && u < 0x7F) || (u >= 0xA0 && u <= 0xFF) || u == 0x152 || u == 0x153 ||
            (u >= 0x2010 && u <= 0x2026);
 }
@@ -350,7 +365,48 @@ int speaker_name(ppu_context* ctx, uint32_t fs)
         names = new std::unordered_map<std::u16string, std::string>;
         for (const auto& [en, t] : dod3::game_lines("speaker"))
             if (t != en) names->emplace(utf16(t), en);
-        if (!names->empty()) fprintf(stderr, "[menu] %zu speakers' names from the catalogue\n", names->size());
+        if (!names->empty()) {
+            fprintf(stderr, "[menu] %zu speakers' names from the catalogue\n", names->size());
+        } else if (dod3_russian_cp1251()) {
+            static const struct {
+                const char* ru;
+                const char* en;
+            } kRuSpeakers[] = {
+                { "Нулевая", "Zero" },
+                { "Михаил", "Mikhail" },
+                { "Женщина-солдат", "Female Soldier" },
+                { "Солдат", "Soldier" },
+                { "Окта", "Octa" },
+                { "Сент", "Cent" },
+                { "Дито", "Dito" },
+                { "Декад", "Decadus" },
+                { "Первая", "One" },
+                { "Вторая", "Two" },
+                { "Третья", "Three" },
+                { "Четвёртая", "Four" },
+                { "Пятая", "Five" },
+                { "Майкл", "Michael" },
+                { "Фея", "Fairy" },
+                { "Аккорд", "Accord" },
+                { "Габриэль", "Gabriella" },
+                { "Габриэлла", "Gabriella" },
+                { "Брат Первой", "One's Brother" },
+                { "Гомункул", "Homunculus" },
+                { "Огромные гиганты", "Greater Gigas" },
+                { "Солдат 3", "Soldier 3" },
+                { "Солдат 4", "Soldier 4" },
+                { "Солдат 5", "Soldier 5" },
+                { "Солдат 6", "Soldier 6" },
+                { "Солдат 7", "Soldier 7" },
+                { "Солдат A", "Soldier A" },
+                { "Солдат B", "Soldier B" },
+                { "Солдаты 3/4", "Soldiers 3/4" },
+                { "Солдаты C/D/G", "Soldiers C/D/G" },
+                { "? ? ?\n(Аккорд)", "? ? ?\n(Accord)" },
+            };
+            for (const auto& s : kRuSpeakers) names->emplace(utf16(s.ru), s.en);
+            fprintf(stderr, "[menu] %zu Russian speakers' names\n", names->size());
+        }
     }
     if (!fs || names->empty()) return 0;
     const uint32_t data = vm_read32(fs), num = vm_read32(fs + 4);

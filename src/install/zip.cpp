@@ -188,4 +188,71 @@ bool zip_extract(const fs::path& zip, const ZipEntry& e, const fs::path& dest,
     return true;
 }
 
+bool zip_read_prefix(const fs::path& zip, const ZipEntry& e, size_t max_bytes, std::vector<uint8_t>* out,
+                     std::string* err)
+{
+    out->clear();
+    if (max_bytes == 0 || e.usize == 0) return true;
+    std::string why;
+    const std::unique_ptr<SourceReader> in = source_open(zip, &why);
+    uint8_t lh[kLocalSize];
+    if (!in || !in->read(e.header, lh, sizeof lh) || le32(lh) != kLocalSig) {
+        *err = dod3::trf("cannot read {1} from the archive", e.name);
+        return false;
+    }
+    uint64_t at = e.header + kLocalSize + le16(&lh[26]) + le16(&lh[28]);
+    const size_t want = (size_t)std::min<uint64_t>(max_bytes, e.usize);
+    if (e.method == 0) {
+        if (e.csize < want) {
+            *err = dod3::tr("the archive is cut short");
+            return false;
+        }
+        out->resize(want);
+        if (!in->read(at, out->data(), want)) {
+            *err = dod3::tr("the archive is cut short");
+            return false;
+        }
+        return true;
+    }
+    z_stream z{};
+    if (inflateInit2(&z, -MAX_WBITS) != Z_OK) {
+        *err = dod3::tr("internal error: zlib");
+        return false;
+    }
+    std::unique_ptr<z_stream, void (*)(z_stream*)> zguard(&z, [](z_stream* s) { inflateEnd(s); });
+    std::vector<uint8_t> ibuf(64u << 10), obuf(64u << 10);
+    uint64_t left = e.csize;
+    bool ended = false;
+    while (left > 0 && out->size() < want && !ended) {
+        const size_t n = (size_t)std::min<uint64_t>(ibuf.size(), left);
+        if (!in->read(at, ibuf.data(), n)) {
+            *err = dod3::tr("the archive is cut short");
+            return false;
+        }
+        at += n;
+        left -= n;
+        z.next_in = ibuf.data();
+        z.avail_in = (uInt)n;
+        do {
+            z.next_out = obuf.data();
+            z.avail_out = (uInt)obuf.size();
+            const int r = inflate(&z, Z_NO_FLUSH);
+            if (r == Z_BUF_ERROR) break;
+            if (r != Z_OK && r != Z_STREAM_END) {
+                *err = dod3::trf("{1} in the archive is damaged", e.name);
+                return false;
+            }
+            const size_t got = obuf.size() - z.avail_out;
+            const size_t take = std::min(got, want - out->size());
+            out->insert(out->end(), obuf.data(), obuf.data() + take);
+            ended = r == Z_STREAM_END;
+        } while (!ended && out->size() < want && (z.avail_in > 0 || z.avail_out == 0));
+    }
+    if (out->size() < want) {
+        *err = dod3::trf("{1} in the archive is damaged", e.name);
+        return false;
+    }
+    return true;
+}
+
 }  // namespace dod3setup

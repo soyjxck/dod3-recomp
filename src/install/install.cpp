@@ -9,6 +9,7 @@
 #include "lang.h"
 #include "util.h"
 
+#include <zlib.h>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -350,6 +351,12 @@ std::string upper(std::string s)
     return s;
 }
 
+std::string upper_slash(std::string s)
+{
+    for (char& c : s) c = c == '\\' ? '/' : (char)toupper((unsigned char)c);
+    return s;
+}
+
 const KnownPkg* known_pkg(const Pkg& pkg)
 {
     for (const KnownPkg& k : kKnownPkgs)
@@ -400,6 +407,9 @@ std::optional<std::string> mod_layout(const std::string& title, const std::strin
     if (in("USRDIR/PATCH/")) return "patch/" + rel.substr(sizeof "PATCH/" - 1);
     if (title == "BLUS31197") {
         if (in("USRDIR/FIOS-UNREALENGINE3/")) return "tree/game/BLES00000DATA/" + u;
+        if (in("USRDIR/SQEX03GAME/COOKEDPS3/") || in("USRDIR/SQEX03GAME/COOKEDSOUND/"))
+            return "tree/game/BLES00000DATA/USRDIR/FIOS-UNREALENGINE3/" + rel;
+        if (in("USRDIR/SQEX03GAME/") || in("USRDIR/ENGINE/") || in("USRDIR/BINARIES/")) return "tree/PS3_GAME/" + u;
     } else if (title == "NPUB31251") {
         if (in("USRDIR/DLC/") || in("USRDIR/DLC_JPV/")) return "tree/game/NPUB31251/" + u;
         if (u.ends_with(".EDAT")) return std::nullopt;
@@ -408,6 +418,370 @@ std::optional<std::string> mod_layout(const std::string& title, const std::strin
         if (in("USRDIR/SQEX03GAME/") || in("USRDIR/ENGINE/") || in("USRDIR/BINARIES/")) return "tree/PS3_GAME/" + u;
     }
     return std::nullopt;
+}
+
+/* Where a .zip entry goes for a cooked-asset or movie mod archive: "patch/..."
+ * or "tree/...", "" quietly skipped (root metadata/readme), std::nullopt
+ * unused/unrecognised. */
+bool zip_cooked_ext(const std::string& u)
+{
+    return u.ends_with(".XXX") || u.ends_with(".BIN") || u.ends_with(".TXT") || u.ends_with(".BIK") ||
+           u.ends_with(".UNCOMPRESSED_SIZE") || u.ends_with(".PO");
+}
+
+std::optional<std::string> zip_layout(const std::string& raw_name, const std::string& strip = "")
+{
+    std::string u = upper_slash(raw_name);
+    while (u.starts_with("./")) u.erase(0, 2);
+    if (!strip.empty()) {
+        if (!u.starts_with(strip)) return "";
+        u.erase(0, strip.size());
+    }
+    if (u.empty()) return "";
+    auto in = [&](const char* folder) { return u.starts_with(folder) && u.size() > strlen(folder); };
+    if (u == "EBOOT.BIN" || u == "USRDIR/EBOOT.BIN" || u == "PS3_GAME/USRDIR/EBOOT.BIN" || u.ends_with(".SPRX") ||
+        u.ends_with(".SELF") || u.ends_with(".EDAT"))
+        return std::nullopt;
+    if (in("USRDIR/PATCH/")) {
+        return zip_cooked_ext(u) ? std::optional<std::string>("patch/" + u.substr(sizeof "USRDIR/PATCH/" - 1))
+                                 : std::nullopt;
+    }
+    if (in("PS3_GAME/USRDIR/")) {
+        const std::string sub = u.substr(sizeof "PS3_GAME/" - 1);   /* "USRDIR/..." */
+        if (sub.starts_with("USRDIR/SQEX03GAME/COOKEDPS3/") || sub.starts_with("USRDIR/SQEX03GAME/COOKEDSOUND/")) {
+            return zip_cooked_ext(u) ? std::optional<std::string>("tree/game/BLES00000DATA/USRDIR/FIOS-UNREALENGINE3/" +
+                                                                  sub.substr(sizeof "USRDIR/" - 1))
+                                     : std::nullopt;
+        }
+        if (sub.starts_with("USRDIR/SQEX03GAME/") || sub.starts_with("USRDIR/ENGINE/") ||
+            sub.starts_with("USRDIR/BINARIES/")) {
+            return zip_cooked_ext(u) ? std::optional<std::string>("tree/PS3_GAME/" + sub) : std::nullopt;
+        }
+        return std::nullopt;
+    }
+    if (in("USRDIR/FIOS-UNREALENGINE3/")) {
+        return zip_cooked_ext(u) ? std::optional<std::string>("tree/game/BLES00000DATA/" + u) : std::nullopt;
+    }
+    if (in("USRDIR/DLC/") || in("USRDIR/DLC_JPV/")) {
+        return zip_cooked_ext(u) ? std::optional<std::string>("tree/game/NPUB31251/" + u) : std::nullopt;
+    }
+    if (in("USRDIR/SQEX03GAME/COOKEDPS3/") || in("USRDIR/SQEX03GAME/COOKEDSOUND/")) {
+        return zip_cooked_ext(u) ? std::optional<std::string>("tree/game/BLES00000DATA/USRDIR/FIOS-UNREALENGINE3/" +
+                                                              u.substr(sizeof "USRDIR/" - 1))
+                                 : std::nullopt;
+    }
+    if (in("USRDIR/SQEX03GAME/") || in("USRDIR/ENGINE/") || in("USRDIR/BINARIES/")) {
+        return zip_cooked_ext(u) ? std::optional<std::string>("tree/PS3_GAME/" + u) : std::nullopt;
+    }
+    if (in("SQEX03GAME/COOKEDPS3/") || in("SQEX03GAME/COOKEDSOUND/")) {
+        return zip_cooked_ext(u) ? std::optional<std::string>("tree/game/BLES00000DATA/USRDIR/FIOS-UNREALENGINE3/" + u)
+                                 : std::nullopt;
+    }
+    if (in("SQEX03GAME/")) {
+        return zip_cooked_ext(u) ? std::optional<std::string>("tree/PS3_GAME/USRDIR/" + u) : std::nullopt;
+    }
+    if (in("COOKEDPS3/") || in("COOKEDSOUND/")) {
+        return zip_cooked_ext(u)
+                   ? std::optional<std::string>("tree/game/BLES00000DATA/USRDIR/FIOS-UNREALENGINE3/SQEX03GAME/" + u)
+                   : std::nullopt;
+    }
+    if (in("MOVIES/")) {
+        return u.ends_with(".BIK") ? std::optional<std::string>("tree/PS3_GAME/USRDIR/SQEX03GAME/" + u) : std::nullopt;
+    }
+    if (u.find('/') == std::string::npos) {
+        if (u.ends_with(".BIK")) return "tree/PS3_GAME/USRDIR/SQEX03GAME/MOVIES/" + u;
+        if (u == kTocName) return "tree/PS3_GAME/USRDIR/SQEX03GAME/PS3TOC.TXT";
+        if (u == "PARAM.SFO" || u == "ICON0.PNG" || u == "PIC1.PNG" || u.ends_with(".TXT") || u.ends_with(".MD") ||
+            u.ends_with(".NFO"))
+            return "";
+    }
+    return std::nullopt;
+}
+
+/* If the archive has no mapped entries at root, check whether every non-dir
+ * entry sits inside one common top-level wrapper folder. */
+std::string zip_strip_prefix(const std::vector<ZipEntry>& es)
+{
+    for (const ZipEntry& e : es) {
+        if (e.dir) continue;
+        const std::optional<std::string> to = zip_layout(e.name);
+        if (to && !to->empty()) return "";
+    }
+    std::string common;
+    for (const ZipEntry& e : es) {
+        if (e.dir) continue;
+        std::string u = upper_slash(e.name);
+        while (u.starts_with("./")) u.erase(0, 2);
+        const size_t sl = u.find('/');
+        if (sl == std::string::npos) return "";
+        const std::string p = u.substr(0, sl + 1);
+        if (common.empty())
+            common = p;
+        else if (common != p)
+            return "";
+    }
+    if (common.empty()) return "";
+    for (const ZipEntry& e : es) {
+        if (e.dir) continue;
+        const std::optional<std::string> to = zip_layout(e.name, common);
+        if (to && !to->empty()) return common;
+    }
+    return "";
+}
+
+bool zip_has_mod_assets(const std::vector<ZipEntry>& es)
+{
+    const std::string strip = zip_strip_prefix(es);
+    for (const ZipEntry& e : es) {
+        if (e.dir) continue;
+        const std::optional<std::string> to = zip_layout(e.name, strip);
+        if (to && !to->empty()) return true;
+    }
+    return false;
+}
+
+/* If `layout` is a tree/ path under SQEX03GAME/, return "SQEX03GAME/...". */
+std::string sqex_subpath(const std::string& layout)
+{
+    static const char kData[] = "tree/game/BLES00000DATA/USRDIR/FIOS-UNREALENGINE3/";
+    static const char kDisc[] = "tree/PS3_GAME/USRDIR/";
+    if (layout.starts_with(kData)) {
+        const std::string sub = layout.substr(sizeof kData - 1);
+        if (sub.starts_with("SQEX03GAME/")) return sub;
+    } else if (layout.starts_with(kDisc)) {
+        const std::string sub = layout.substr(sizeof kDisc - 1);
+        if (sub.starts_with("SQEX03GAME/")) return sub;
+    }
+    return "";
+}
+
+/* Route a .zip or non-PATCH .pkg SQEX03GAME/... file to "patch/..." when that
+ * exact relative path already exists in game/disc/game/BLES00000/USRDIR/PATCH/. */
+std::string route_to_patch(const fs::path& base, const std::string& layout)
+{
+    if (base.empty() || !layout.starts_with("tree/")) return layout;
+    const std::string sqex = sqex_subpath(layout);
+    if (sqex.empty()) return layout;
+    std::error_code ec;
+    if (fs::exists(update_dir(base) / "USRDIR/PATCH" / fs::u8path(sqex), ec)) return "patch/" + sqex;
+    return layout;
+}
+
+/* ---- UE3 package inspection (1.00 script check, CP1251 detection) ----------- */
+
+const uint32_t kUe3Tag = 0x9E2A83C1u;
+
+bool ue3_chunk_stream(const uint8_t* d, size_t len, size_t off, std::vector<uint8_t>* dst, size_t limit)
+{
+    if (off + 16 > len || dod3_be32(d + off) != kUe3Tag) return false;
+    const uint32_t bs = dod3_be32(d + off + 4), usz = dod3_be32(d + off + 12);
+    if (bs < 0x1000 || bs > 0x1000000u || usz == 0 || usz > (256u << 20)) return false;
+    const size_t nb = ((size_t)usz + bs - 1) / bs;
+    if (nb > (len - off - 16) / 8) return false;
+    size_t p = off + 16 + 8 * nb;
+    for (size_t i = 0; i < nb; i++) {
+        const uint32_t c = dod3_be32(d + off + 16 + 8 * i), u = dod3_be32(d + off + 20 + 8 * i);
+        if (!c || !u || c > len - p) return false;
+        const size_t at = dst->size();
+        dst->resize(at + u);
+        uLongf out = u;
+        if (uncompress(dst->data() + at, &out, d + p, c) != Z_OK || out != u) return false;
+        p += c;
+        if (dst->size() >= limit) return true;
+    }
+    return true;
+}
+
+bool ue3_decompress(const std::vector<uint8_t>& raw, std::vector<uint8_t>* out, size_t max_out)
+{
+    out->clear();
+    if (raw.size() < 16 || dod3_be32(raw.data()) != kUe3Tag) return false;
+    const uint32_t w1 = dod3_be32(raw.data() + 4);
+    if (w1 >= 0x1000) return ue3_chunk_stream(raw.data(), raw.size(), 0, out, max_out);
+    if ((w1 & 0xFFFFu) != 860) return false;
+    size_t p = 12;
+    if (p + 4 > raw.size()) return false;
+    const int32_t fc = (int32_t)dod3_be32(raw.data() + p);
+    const size_t flen = 4 + (size_t)(fc >= 0 ? fc : -2 * fc);
+    if (flen > raw.size() - p) return false;
+    p += flen + 32 + 32;
+    if (p + 4 > raw.size()) return false;
+    const uint32_t gen_n = dod3_be32(raw.data() + p);
+    p += 4;
+    if (gen_n > 64 || 12 * (size_t)gen_n + 16 > raw.size() - p) return false;
+    p += 12 * (size_t)gen_n + 12;
+    const uint32_t cn = dod3_be32(raw.data() + p);
+    p += 4;
+    if (cn == 0) {
+        const size_t take = std::min(raw.size(), max_out);
+        out->assign(raw.begin(), raw.begin() + take);
+        return true;
+    }
+    if (cn > 4096 || 16 * (size_t)cn > raw.size() - p) return false;
+    struct Chunk {
+        uint32_t uoff, coff;
+    };
+    std::vector<Chunk> chunks(cn);
+    uint32_t first_u = UINT32_MAX;
+    for (uint32_t i = 0; i < cn; i++) {
+        chunks[i].uoff = dod3_be32(raw.data() + p + 16 * i);
+        chunks[i].coff = dod3_be32(raw.data() + p + 16 * i + 8);
+        first_u = std::min(first_u, chunks[i].uoff);
+    }
+    if (first_u > raw.size()) return false;
+    std::sort(chunks.begin(), chunks.end(), [](const Chunk& a, const Chunk& b) { return a.uoff < b.uoff; });
+    const size_t hdr_take = std::min<size_t>(first_u, max_out);
+    out->assign(raw.begin(), raw.begin() + hdr_take);
+    for (const Chunk& ch : chunks) {
+        if (out->size() >= max_out) break;
+        if (!ue3_chunk_stream(raw.data(), raw.size(), ch.coff, out, max_out)) return false;
+    }
+    return true;
+}
+
+/* True if `p` is a 1.00 SQEX03GAME.XXX script package (fewer names/exports
+ * than 1.01's 30461 names / 53183 exports). */
+bool is_100_script_package(const fs::path& p)
+{
+    std::vector<uint8_t> raw, u;
+    if (!read_file(p, 128u << 20, &raw) || !ue3_decompress(raw, &u, 4096)) return false;
+    if (u.size() < 44 || dod3_be32(u.data()) != kUe3Tag) return false;
+    const int32_t fc = (int32_t)dod3_be32(u.data() + 12);
+    const size_t flen = 4 + (size_t)(fc >= 0 ? fc : -2 * fc);
+    const size_t pos = 12 + flen + 4;
+    if (pos + 24 > u.size()) return false;
+    const uint32_t names = dod3_be32(u.data() + pos), exports = dod3_be32(u.data() + pos + 8);
+    return names < 30461 || exports < 53183;
+}
+
+bool is_cp1251_msg_file(const std::string& upper_name)
+{
+    return upper_name == "ALLMESSAGE_SF.XXX" || upper_name == "MISSIONMESSAGE_SF.XXX" || upper_name == "STARTUP.XXX";
+}
+
+bool is_cp1251_letter(uint32_t c) { return (c >= 0xC0 && c <= 0xFF) || c == 0xA8 || c == 0xB8; }
+
+bool is_cp1251_text_char(uint32_t c)
+{
+    return (c >= 0x20 && c < 0x7F) || c == 0x01 || c == 0x02 || c == 0x03 || c == 0x04 || c == 0x05 || c == 0x09 ||
+           c == 0x0A || c == 0x0D || c == 0x97 || c == 0xA8 || c == 0xB8 || c == 0xB9 || (c >= 0xC0 && c <= 0xFF) ||
+           c == 0x2013 || c == 0x2014 || c == 0x2026;
+}
+
+/* Lightweight check for CP1251-in-Latin1 Cyrillic text inside a UE3 package. */
+bool ue3_has_cp1251(const std::vector<uint8_t>& raw)
+{
+    std::vector<uint8_t> u;
+    const std::vector<uint8_t>& buf = ue3_decompress(raw, &u, 64u << 20) ? u : raw;
+    const uint8_t* d = buf.data();
+    const size_t n = buf.size();
+    if (n < 8) return false;
+    size_t fstring_hits = 0, utf16_runs = 0;
+    for (size_t i = 0; i + 6 <= n; i++) {
+        const int32_t len = (int32_t)dod3_be32(d + i);
+        if (len <= -4 && len >= -2048) {
+            const size_t chars = (size_t)(-len);
+            if (i + 4 + chars * 2 <= n && dod3_be16(d + i + 4 + (chars - 1) * 2) == 0) {
+                bool ok = true;
+                size_t run = 0, best_run = 0;
+                uint8_t seen[66] = {};
+                size_t distinct = 0;
+                for (size_t k = 0; k + 1 < chars; k++) {
+                    const uint16_t ch = dod3_be16(d + i + 4 + k * 2);
+                    if (!is_cp1251_text_char(ch)) {
+                        ok = false;
+                        break;
+                    }
+                    if (is_cp1251_letter(ch) && ch != 0xFF) {
+                        run++;
+                        best_run = std::max(best_run, run);
+                        const size_t idx = ch == 0xA8 ? 64 : ch == 0xB8 ? 65 : (ch - 0xC0);
+                        if (!seen[idx]) {
+                            seen[idx] = 1;
+                            distinct++;
+                        }
+                    } else {
+                        run = 0;
+                    }
+                }
+                if (ok && best_run >= 3 && distinct >= 2) {
+                    if (++fstring_hits >= 3) return true;
+                }
+            }
+        } else if (len >= 4 && len <= 4096) {
+            const size_t bytes = (size_t)len;
+            if (i + 4 + bytes <= n && d[i + 4 + bytes - 1] == 0) {
+                bool ok = true;
+                size_t run = 0, best_run = 0;
+                uint8_t seen[66] = {};
+                size_t distinct = 0;
+                for (size_t k = 0; k + 1 < bytes; k++) {
+                    const uint8_t ch = d[i + 4 + k];
+                    if (!is_cp1251_text_char(ch)) {
+                        ok = false;
+                        break;
+                    }
+                    if (is_cp1251_letter(ch) && ch != 0xFF) {
+                        run++;
+                        best_run = std::max(best_run, run);
+                        const size_t idx = ch == 0xA8 ? 64 : ch == 0xB8 ? 65 : (ch - 0xC0);
+                        if (!seen[idx]) {
+                            seen[idx] = 1;
+                            distinct++;
+                        }
+                    } else {
+                        run = 0;
+                    }
+                }
+                if (ok && best_run >= 3 && distinct >= 2) {
+                    if (++fstring_hits >= 3) return true;
+                }
+            }
+        }
+    }
+    /* Fallback: consecutive UTF-16BE CP1251 runs anywhere in the package. */
+    for (int phase = 0; phase < 2; phase++) {
+        size_t run = 0;
+        uint8_t seen[66] = {};
+        size_t distinct = 0;
+        for (size_t i = (size_t)phase; i + 2 <= n; i += 2) {
+            const uint16_t ch = dod3_be16(d + i);
+            if (is_cp1251_letter(ch) && ch != 0xFF) {
+                run++;
+                const size_t idx = ch == 0xA8 ? 64 : ch == 0xB8 ? 65 : (ch - 0xC0);
+                if (!seen[idx]) {
+                    seen[idx] = 1;
+                    distinct++;
+                }
+            } else {
+                if (run >= 4 && distinct >= 3 && ++utf16_runs >= 6) return true;
+                run = 0;
+                distinct = 0;
+                memset(seen, 0, sizeof seen);
+            }
+        }
+        if (run >= 4 && distinct >= 3 && ++utf16_runs >= 6) return true;
+    }
+    return false;
+}
+
+bool is_ru_marker(const std::string& raw)
+{
+    for (size_t i = 0; i + 1 < raw.size(); i++) {
+        const unsigned char c0 = (unsigned char)raw[i], c1 = (unsigned char)raw[i + 1];
+        if ((c0 == 0xD0 || c0 == 0xD1) && c1 >= 0x80 && c1 <= 0xBF) return true;
+    }
+    const std::string u = upper(raw);
+    auto has_tok = [&](const char* tok) {
+        const size_t tl = strlen(tok);
+        for (size_t p = u.find(tok); p != std::string::npos; p = u.find(tok, p + 1)) {
+            const bool left = p == 0 || !isalnum((unsigned char)u[p - 1]);
+            const bool right = p + tl == u.size() || !isalnum((unsigned char)u[p + tl]);
+            if (left && right) return true;
+        }
+        return false;
+    };
+    return has_tok("RU") || has_tok("RUS") || has_tok("RUSSIAN") || has_tok("ALLIANCE") || has_tok("MIRACLE");
 }
 
 /* A movie archive's entries: every file a .BIK, in MOVIES/ or at the top. */
@@ -827,6 +1201,7 @@ bool info_write(const fs::path& base, const std::string& id, const ModInfo& m)
     if (m.eboot) s += "eboot=1\n";
     if (m.skipped) s += "skipped=" + std::to_string(m.skipped) + "\n";
     if (m.script) s += "script=1\n";
+    if (m.cp1251) s += "cp1251=1\n";
     fs::create_directories(modfiles_dir(base), ec);
     return write_file(info_file(base, id), s);
 }
@@ -1219,19 +1594,29 @@ bool remove_mod(const fs::path& base, const std::string& id, std::string* err)
 }
 
 /* The files a mod to install brings, as its list will name them. */
-bool planned_files(const Source& s, std::vector<ModFile>* out, std::string* err)
+bool planned_files(const fs::path& base, const Source& s, std::vector<ModFile>* out, std::string* err)
 {
     if (s.form == ModForm::Zip) {
         std::vector<ZipEntry> es;
         if (!zip_list(s.path, &es, err)) return false;
-        for (const ZipEntry& e : es)
-            if (!e.dir) out->push_back({ "tree", fs::path(kMoviesDir) / upper(utf8(fs::u8path(e.name).filename())) });
+        if (movie_entries(es)) {
+            for (const ZipEntry& e : es)
+                if (!e.dir) out->push_back({ "tree", fs::path(kMoviesDir) / upper(utf8(fs::u8path(e.name).filename())) });
+        } else {
+            const std::string strip = zip_strip_prefix(es);
+            for (const ZipEntry& e : es) {
+                if (e.dir) continue;
+                const std::string to = route_to_patch(base, zip_layout(e.name, strip).value_or(""));
+                const size_t sl = to.find('/');
+                if (sl != std::string::npos) out->push_back({ to.substr(0, sl), fs::u8path(to.substr(sl + 1)) });
+            }
+        }
     } else if (s.form == ModForm::Pkg) {
         Pkg pkg;
         if (!pkg_open(s.path, &pkg, err)) return false;
         const std::string title = cid_title(pkg.content_id);
         for (const PkgEntry& e : pkg.entries) {
-            const std::string to = e.dir ? "" : mod_layout(title, e.name).value_or("");
+            const std::string to = e.dir ? "" : route_to_patch(base, mod_layout(title, e.name).value_or(""));
             const size_t sl = to.find('/');
             if (sl != std::string::npos) out->push_back({ to.substr(0, sl), fs::u8path(to.substr(sl + 1)) });
         }
@@ -1239,8 +1624,8 @@ bool planned_files(const Source& s, std::vector<ModFile>* out, std::string* err)
     return true;
 }
 
-/* A mod: a package's files where mod_layout puts them, a movie archive's
- * movies into game/mods (in place of the disc's), the DLC Undub (above). */
+/* A mod: a package's files where mod_layout puts them, a movie or cooked-asset
+ * archive where zip_layout puts them, the DLC Undub (above). */
 bool install_mod(const fs::path& base, const Source& s, const fs::path& stage,
                  const std::function<bool(uint64_t)>& progress, std::string* err)
 {
@@ -1249,7 +1634,7 @@ bool install_mod(const fs::path& base, const Source& s, const fs::path& stage,
     migrate_tocs(base);
     {   /* before anything is unpacked: a mod that is on has one of its files */
         std::vector<ModFile> brings;
-        if (!planned_files(s, &brings, err)) return false;
+        if (!planned_files(base, s, &brings, err)) return false;
         if (const std::string clash = conflict(base, s.id, s.name, brings); !clash.empty()) {
             *err = clash;
             return false;
@@ -1257,15 +1642,25 @@ bool install_mod(const fs::path& base, const Source& s, const fs::path& stage,
     }
     const fs::path part = stage / "mod";
     fs::remove_all(part, ec);
+    bool from_non_patch = false;
     if (s.form == ModForm::Zip) {
         std::vector<ZipEntry> es;
         if (!zip_list(s.path, &es, err)) return false;
+        const bool movies_only = movie_entries(es);
+        const std::string strip = movies_only ? std::string() : zip_strip_prefix(es);
         uint64_t before = 0;
         for (const ZipEntry& e : es) {
             if (e.dir) continue;
-            const std::string n = upper(utf8(fs::u8path(e.name).filename()));
-            if (!zip_extract(s.path, e, part / "tree" / kMoviesDir / fs::u8path(n),
-                             [&](uint64_t x) { return progress(before + x); }, err))
+            std::string to;
+            if (movies_only) {
+                to = std::string("tree/") + kMoviesDir + "/" + upper(utf8(fs::u8path(e.name).filename()));
+            } else {
+                const std::string raw_to = zip_layout(e.name, strip).value_or("");
+                if (raw_to.starts_with("tree/")) from_non_patch = true;
+                to = route_to_patch(base, raw_to);
+            }
+            if (!to.empty() &&
+                !zip_extract(s.path, e, part / fs::u8path(to), [&](uint64_t x) { return progress(before + x); }, err))
                 return false;
             before += e.csize;
         }
@@ -1275,8 +1670,39 @@ bool install_mod(const fs::path& base, const Source& s, const fs::path& stage,
         if (const KnownPkg* k = known_pkg(pkg)) pkg.expect_sha1 = k->sha1;
         const std::string title = cid_title(pkg.content_id);
         if (!pkg_extract(pkg, part, [&](uint64_t x, uint64_t) { return progress(x); }, err,
-                         [&](const std::string& n) { return mod_layout(title, n).value_or(""); }))
+                         [&](const std::string& n) {
+                             const std::string raw_to = mod_layout(title, n).value_or("");
+                             if (raw_to.starts_with("tree/")) from_non_patch = true;
+                             return route_to_patch(base, raw_to);
+                         }))
             return false;
+    }
+    ModInfo about = s.about;
+    const fs::path patch = mod_root(base, "patch");
+    /* Skip overwriting PATCH/SQEX03GAME.XXX when a routed/zipped 1.00 package
+     * arrives on a 1.01 install so menu_patch continues to work cleanly. */
+    const fs::path mod_script = part / kScriptPackage;
+    if (from_non_patch && fs::exists(mod_script, ec) &&
+        fs::exists(patch / "SQEX03GAME/COOKEDPS3/SQEX03GAME.XXX", ec) && is_100_script_package(mod_script)) {
+        fs::remove(mod_script, ec);
+        fs::remove(part / (std::string(kScriptPackage) + ".UNCOMPRESSED_SIZE"), ec);
+        std::set<fs::path> pdirs;
+        add_dirs(pdirs, part, fs::path(kScriptPackage));
+        pdirs.insert(part / "patch");
+        remove_empty_dirs(pdirs);
+        about.script = false;
+    }
+    /* Inspect unpacked message/startup packages for CP1251 Cyrillic too. */
+    if (!about.cp1251 && s.form != ModForm::Undub) {
+        for (fs::recursive_directory_iterator it(part, ec), end; !ec && it != end; it.increment(ec)) {
+            if (!it->is_regular_file(ec)) continue;
+            if (!is_cp1251_msg_file(upper(utf8(it->path().filename())))) continue;
+            std::vector<uint8_t> raw;
+            if (read_file(it->path(), 128u << 20, &raw) && ue3_has_cp1251(raw)) {
+                about.cp1251 = true;
+                break;
+            }
+        }
     }
     /* The same mod installed before: its files go first (the update's own
      * put back), so what it replaces now is the game's. One installed before
@@ -1306,8 +1732,11 @@ bool install_mod(const fs::path& base, const Source& s, const fs::path& stage,
             files.push_back(m);
         }
     };
-    const fs::path patch = mod_root(base, "patch");
     const bool has_patch = fs::exists(part / "patch", ec), has_tree = fs::exists(part / "tree", ec);
+    if (!has_patch && !has_tree) {
+        *err = dod3::tr("nothing in it to install");
+        return false;
+    }
     if (has_patch && !installed(base).update) {
         *err =
             dod3::trf("{1} goes into the 1.01 update's folder: add the update package too", dod3::tr(s.name.c_str()));
@@ -1333,7 +1762,10 @@ bool install_mod(const fs::path& base, const Source& s, const fs::path& stage,
         where += where.empty() ? "tree" : ",tree";
     }
     fs::remove_all(part, ec);
-    if (s.form == ModForm::Pkg && !s.about.content_id.empty()) info_write(base, s.id, s.about);
+    if ((s.form == ModForm::Pkg || s.form == ModForm::Zip) &&
+        (!about.content_id.empty() || !about.file.empty() || about.cp1251 || about.script || about.eboot ||
+         about.skipped))
+        info_write(base, s.id, about);
     return mods_record(base, { s.id, where, s.name }, err) && compose_tocs(base, err);
 }
 
@@ -1423,7 +1855,7 @@ std::string mod_conflict(const fs::path& base, const Source& mod)
 {
     std::vector<ModFile> files;
     std::string err;
-    if (mod.kind != SourceKind::Mod || !planned_files(mod, &files, &err)) return "";
+    if (mod.kind != SourceKind::Mod || !planned_files(base, mod, &files, &err)) return "";
     return conflict(base, mod.id, mod.name, files);
 }
 
@@ -1446,6 +1878,7 @@ ModInfo mod_info(const fs::path& base, const std::string& id)
         if (k == "eboot") m.eboot = v == "1";
         if (k == "skipped") m.skipped = (unsigned)strtoul(v.c_str(), nullptr, 10);
         if (k == "script") m.script = v == "1";
+        if (k == "cp1251") m.cp1251 = v == "1";
     }
     return m;
 }
@@ -1532,6 +1965,7 @@ const std::vector<DlcInfo>& known_mods()
         { "ES-MOVIES", TR_NOOP("Spanish translation: movies") },
         { "ES-DLC", TR_NOOP("Spanish translation: the DLC") },
         { "ES-JPV", TR_NOOP("Spanish translation: the Japanese voices' movies") },
+        { "RU-GAME", TR_NOOP("Russian translation: the game") },
     };
     return k;
 }
@@ -1722,6 +2156,8 @@ bool identify_mod_pkg(const fs::path& p, const std::string& cid, Source* s, std:
     }
     ModInfo about;
     std::string unused;   /* the first file the port has no use for */
+    bool has_msg = false;
+    std::vector<std::string> msg_entries;
     for (const PkgEntry& e : pkg.entries) {
         if (e.dir) continue;
         const std::optional<std::string> to = mod_layout(title, e.name);
@@ -1734,7 +2170,14 @@ bool identify_mod_pkg(const fs::path& p, const std::string& cid, Source* s, std:
         }
         if (to->empty()) continue;
         s->bytes += e.size;
-        about.script |= *to == kScriptPackage;
+        about.script |= *to == kScriptPackage || sqex_subpath(*to) == "SQEX03GAME/COOKEDPS3/SQEX03GAME.XXX";
+        const std::string leaf = upper(utf8(fs::u8path(e.name).filename()));
+        if (is_cp1251_msg_file(leaf)) {
+            has_msg = true;
+            msg_entries.push_back(e.name);
+        } else if (leaf == "COALESCED_INT.BIN" || leaf == "SQEX03GAME.XXX") {
+            has_msg = true;
+        }
     }
     if (!s->bytes) {
         if (about.skipped)
@@ -1754,14 +2197,31 @@ bool identify_mod_pkg(const fs::path& p, const std::string& cid, Source* s, std:
     s->form = ModForm::Pkg;
     about.content_id = cid;
     about.file = source_name(p);
-    s->about = about;
     if (const KnownPkg* k = known_pkg(pkg)) {
+        s->about = about;
         s->id = k->id;
         s->name = mod_name(k->id);
     } else {
         const std::string named = pkg_title(pkg);
-        s->id = "PKG-" + to_hex(pkg.qa, 4);
-        s->name = !named.empty() ? named : one_line(source_stem(p), 80);
+        bool is_ru = false;
+        for (const std::string& me : msg_entries) {
+            std::vector<uint8_t> raw;
+            std::string why;
+            if (pkg_read_file(pkg, me, &raw, &why) && ue3_has_cp1251(raw)) {
+                is_ru = true;
+                break;
+            }
+        }
+        if (!is_ru && has_msg && (is_ru_marker(cid) || is_ru_marker(named) || is_ru_marker(about.file))) is_ru = true;
+        about.cp1251 = is_ru;
+        s->about = about;
+        if (is_ru) {
+            s->id = "RU-GAME";
+            s->name = mod_name("RU-GAME");
+        } else {
+            s->id = "PKG-" + to_hex(pkg.qa, 4);
+            s->name = !named.empty() ? named : one_line(source_stem(p), 80);
+        }
     }
     return true;
 }
@@ -1846,37 +2306,102 @@ bool identify_pkg(const fs::path& p, Source* s, std::string* err)
     return identify_mod_pkg(p, cid, s, err);
 }
 
-/* A .zip: a mod's movies (the Spanish translation's MOVIES.zip, or others). */
+/* A .zip: a mod's movies (the Spanish translation's MOVIES.zip, or others)
+ * or a cooked-asset mod archive. */
 bool identify_zip(const fs::path& p, Source* s, std::string* err)
 {
     std::vector<ZipEntry> es;
     if (!zip_list(p, &es, err)) return false;
-    if (!movie_entries(es)) {
-        *err = dod3::tr("a .zip that is not a mod's movies: unpack it and add what is inside");
+    if (movie_entries(es)) {
+        if (!update_required()) {
+            *err = dod3::tr("mods are for the 1.01 build");
+            return false;
+        }
+        bool es_movies = true;
+        size_t n = 0;
+        for (const ZipEntry& e : es) {
+            if (e.dir) continue;
+            const std::string name = upper(utf8(fs::u8path(e.name).filename()));
+            es_movies &= std::any_of(std::begin(kEsMovies), std::end(kEsMovies),
+                                     [&](const auto& k) { return name == k.name && e.crc == k.crc; });
+            n++;
+            s->bytes += e.usize;
+        }
+        s->kind = SourceKind::Mod;
+        s->form = ModForm::Zip;
+        if (es_movies && n == std::size(kEsMovies)) {
+            s->id = "ES-MOVIES";
+            s->name = mod_name("ES-MOVIES");
+        } else {
+            s->id = "ZIP-" + upper(source_stem(p));
+            s->name = "Movies " + source_name(p);
+        }
+        return true;
+    }
+    const std::string strip = zip_strip_prefix(es);
+    ModInfo about;
+    about.file = source_name(p);
+    bool has_msg = false;
+    std::vector<const ZipEntry*> msg_entries;
+    for (const ZipEntry& e : es) {
+        if (e.dir) continue;
+        const std::optional<std::string> to = zip_layout(e.name, strip);
+        if (!to) {
+            const std::string u = upper_slash(e.name);
+            if (u.ends_with("/EBOOT.BIN") || u == "EBOOT.BIN")
+                about.eboot = true;
+            else
+                about.skipped++;
+            continue;
+        }
+        if (to->empty()) continue;
+        const std::string leaf = upper(utf8(fs::u8path(e.name).filename()));
+        if (leaf.ends_with(".XXX")) {
+            std::vector<uint8_t> head;
+            if (!zip_read_prefix(p, e, 4, &head, err)) return false;
+            if (head.size() < 4 || dod3_be32(head.data()) != kUe3Tag) {
+                *err = dod3::trf("{1} is not a valid Unreal package", e.name);
+                return false;
+            }
+        }
+        s->bytes += e.usize;
+        about.script |= *to == kScriptPackage || sqex_subpath(*to) == "SQEX03GAME/COOKEDPS3/SQEX03GAME.XXX";
+        if (is_cp1251_msg_file(leaf)) {
+            has_msg = true;
+            msg_entries.push_back(&e);
+        } else if (leaf == "COALESCED_INT.BIN" || leaf == "SQEX03GAME.XXX") {
+            has_msg = true;
+        }
+    }
+    if (!s->bytes) {
+        *err = dod3::tr("a .zip that is not a mod: unpack it and add what is inside");
         return false;
     }
     if (!update_required()) {
         *err = dod3::tr("mods are for the 1.01 build");
         return false;
     }
-    bool es_movies = true;
-    size_t n = 0;
-    for (const ZipEntry& e : es) {
-        if (e.dir) continue;
-        const std::string name = upper(utf8(fs::u8path(e.name).filename()));
-        es_movies &= std::any_of(std::begin(kEsMovies), std::end(kEsMovies),
-                                 [&](const auto& k) { return name == k.name && e.crc == k.crc; });
-        n++;
-        s->bytes += e.usize;
+    bool is_ru = false;
+    for (const ZipEntry* me : msg_entries) {
+        if (me->usize > (64u << 20)) continue;
+        std::vector<uint8_t> raw;
+        std::string why;
+        if (zip_read_prefix(p, *me, (size_t)me->usize, &raw, &why) && ue3_has_cp1251(raw)) {
+            is_ru = true;
+            break;
+        }
     }
+    if (!is_ru && has_msg && (is_ru_marker(about.file) || is_ru_marker(strip))) is_ru = true;
+    about.cp1251 = is_ru;
     s->kind = SourceKind::Mod;
     s->form = ModForm::Zip;
-    if (es_movies && n == std::size(kEsMovies)) {
-        s->id = "ES-MOVIES";
-        s->name = mod_name("ES-MOVIES");
+    s->about = about;
+    if (is_ru) {
+        s->id = "RU-GAME";
+        s->name = mod_name("RU-GAME");
     } else {
         s->id = "ZIP-" + upper(source_stem(p));
-        s->name = "Movies " + source_name(p);
+        s->name = one_line(source_stem(p), 80);
     }
     return true;
 }
@@ -2002,7 +2527,8 @@ SourceKind meant_as(const fs::path& p)
     }
     case 0x504B0304u: {
         std::vector<ZipEntry> es;
-        return zip_list(p, &es, &err) && movie_entries(es) ? SourceKind::Mod : SourceKind::Unknown;
+        return zip_list(p, &es, &err) && (movie_entries(es) || zip_has_mod_assets(es)) ? SourceKind::Mod
+                                                                                        : SourceKind::Unknown;
     }
     case 0x7F454C46u:
     case 0x53434500u: return SourceKind::Unknown;

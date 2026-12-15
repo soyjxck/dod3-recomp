@@ -118,6 +118,10 @@ msgid "could not put back {1}: {2}"
 msgstr "impossible de rétablir {1} : {2}"
 
 #: src/install/install.cpp
+msgid "nothing in it to install"
+msgstr "il ne contient rien à installer"
+
+#: src/install/install.cpp
 msgid "{1} goes into the 1.01 update's folder: add the update package too"
 msgstr "{1} va dans le dossier de la mise à jour 1.01 : ajoutez aussi le paquet de mise à jour"
 
@@ -162,6 +166,10 @@ msgstr "Traduction espagnole : les DLC"
 #: src/install/install.cpp
 msgid "Spanish translation: the Japanese voices' movies"
 msgstr "Traduction espagnole : vidéos des voix japonaises"
+
+#: src/install/install.cpp
+msgid "Russian translation: the game"
+msgstr "Traduction russe : le jeu"
 
 #: src/install/install.cpp
 msgid "Japanese Voice Pack"
@@ -312,8 +320,12 @@ msgid "an unreadable PS3 package"
 msgstr "un paquet PS3 illisible"
 
 #: src/install/install.cpp
-msgid "a .zip that is not a mod's movies: unpack it and add what is inside"
-msgstr "un .zip qui ne contient pas les vidéos d'un mod : décompressez-le et ajoutez son contenu"
+msgid "{1} is not a valid Unreal package"
+msgstr "{1} n'est pas un paquet Unreal valide"
+
+#: src/install/install.cpp
+msgid "a .zip that is not a mod: unpack it and add what is inside"
+msgstr "un .zip qui n'est pas un mod : décompressez-le et ajoutez son contenu"
 
 #: src/install/install.cpp
 msgid "this is the disc's executable (1.00); this build plays 1.01, and makes its executable from the update"
@@ -2347,6 +2359,14 @@ msgstr "Traduction espagnole"
 msgid "Spanish translation (off)"
 msgstr "Traduction espagnole (désactivée)"
 
+#: src/ui/launcher.cpp
+msgid "Russian translation"
+msgstr "Traduction russe"
+
+#: src/ui/launcher.cpp
+msgid "Russian translation (off)"
+msgstr "Traduction russe (désactivée)"
+
 #: src/ui/launcher.cpp src/ui/setup_shared.cpp
 msgid "DLC Undub"
 msgstr "DLC Undub"
@@ -3703,6 +3723,18 @@ msgid "with the Japanese Voice Pack"
 msgstr "avec le Pack de voix japonaises"
 
 #: src/ui/setup_shared.cpp
+msgid "Russian Translation"
+msgstr "Traduction russe"
+
+#: src/ui/setup_shared.cpp
+msgid "The game in Russian: text and menus. Add the translation's package (.pkg) or archive (.zip) with Add Files."
+msgstr "Le jeu en russe : textes et menus. Ajoutez le paquet (.pkg) ou l'archive (.zip) de la traduction avec « Ajouter des fichiers »."
+
+#: src/ui/setup_shared.cpp
+msgid "Story, mission text and menus"
+msgstr "Textes de l'histoire, des missions et des menus"
+
+#: src/ui/setup_shared.cpp
 msgid "Canzah and Slow · prototype 0.707"
 msgstr "Canzah et Slow · prototype 0.707"
 
@@ -3909,8 +3941,8 @@ msgid "The DLC packages (.pkg) you own. No licence files are needed."
 msgstr "Les paquets DLC (.pkg) que vous possédez. Aucun fichier de licence n'est nécessaire."
 
 #: src/ui/wizard.cpp
-msgid "Fan-made additions: the Spanish translation, the DLC Undub, any other mod package."
-msgstr "Des ajouts créés par des fans : la traduction espagnole, le DLC Undub, tout autre paquet de mod."
+msgid "Fan-made additions: the Spanish or Russian translation, the DLC Undub, any other mod package."
+msgstr "Des ajouts créés par des fans : la traduction espagnole ou russe, le DLC Undub, tout autre paquet de mod."
 
 #: src/ui/wizard.cpp
 msgid "Keys"
@@ -4389,3 +4421,7 @@ msgstr "Le portage et votre jeu installé, en un seul dossier pour une PlayStati
 #~ msgstr "FPS: AUTO"
 #~ msgid "FPS: MAX"
 #~ msgstr "FPS: MAX"
+#~ msgid "a .zip that is not a mod's movies: unpack it and add what is inside"
+#~ msgstr "un .zip qui ne contient pas les vidéos d'un mod : décompressez-le et ajoutez son contenu"
+#~ msgid "Fan-made additions: the Spanish translation, the DLC Undub, any other mod package."
+#~ msgstr "Des ajouts créés par des fans : la traduction espagnole, le DLC Undub, tout autre paquet de mod."
