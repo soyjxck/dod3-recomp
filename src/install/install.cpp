@@ -718,7 +718,10 @@ bool ue3_has_cp1251(const std::vector<uint8_t>& raw)
             }
         } else if (len >= 4 && len <= 4096) {
             const size_t bytes = (size_t)len;
-            if (i + 4 + bytes <= n && d[i + 4 + bytes - 1] == 0) {
+            /* Packed HUD textures also contain short, length-prefixed runs
+             * of high bytes. A repeated 0xff tail is not a word ending. */
+            if (i + 4 + bytes <= n && d[i + 4 + bytes - 1] == 0 &&
+                !(d[i + 4 + bytes - 2] == 0xff && d[i + 4 + bytes - 3] == 0xff)) {
                 bool ok = true;
                 size_t run = 0, best_run = 0;
                 uint8_t seen[66] = {};
@@ -741,7 +744,7 @@ bool ue3_has_cp1251(const std::vector<uint8_t>& raw)
                         run = 0;
                     }
                 }
-                if (ok && best_run >= 3 && distinct >= 2) {
+                if (ok && best_run >= 4 && distinct >= 3) {
                     if (++fstring_hits >= 3) return true;
                 }
             }
@@ -1746,18 +1749,8 @@ bool install_mod(const fs::path& base, const Source& s, const fs::path& stage,
         remove_empty_dirs(pdirs);
         about.script = false;
     }
-    /* Inspect unpacked message/startup packages for CP1251 Cyrillic too. */
-    if (!about.cp1251 && s.form != ModForm::Undub) {
-        for (fs::recursive_directory_iterator it(part, ec), end; !ec && it != end; it.increment(ec)) {
-            if (!it->is_regular_file(ec)) continue;
-            if (!is_cp1251_msg_file(upper(utf8(it->path().filename())))) continue;
-            std::vector<uint8_t> raw;
-            if (read_file(it->path(), 128u << 20, &raw) && ue3_has_cp1251(raw)) {
-                about.cp1251 = true;
-                break;
-            }
-        }
-    }
+    /* Identification already checked unknown packages and ZIPs. Keep that
+     * decision: a second scan would also reinterpret known translations. */
     /* Reject an empty replacement before removing the installed mod. */
     const bool has_patch = fs::exists(part / "patch", ec), has_tree = fs::exists(part / "tree", ec);
     if (!has_patch && !has_tree) {
