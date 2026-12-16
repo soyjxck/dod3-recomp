@@ -3400,8 +3400,19 @@ int main(int argc, char** argv)
      * without overwriting explicit user overrides from dod3.ini or the env. */
     if (const char* v = getenv("DOD3_LOW_RAM"); v && *v && v[0] != '0') {
         dod3_setenv("RSX_LOW_VRAM", "1", 0);
-        dod3_setenv("RSX_VK_WARMUP_THREADS", "2", 0);
-        dod3_setenv("RSX_ASYNC_THREADS", "2", 0);
+#ifdef __ANDROID__
+        const long pages = sysconf(_SC_PHYS_PAGES);
+        const long page_sz = sysconf(_SC_PAGESIZE);
+        const unsigned long long ram_mib =
+            (pages > 0 && page_sz > 0)
+                ? ((unsigned long long)pages * (unsigned long long)page_sz) >> 20
+                : 0;
+        const char* threads = (ram_mib > 0 && ram_mib <= 4500ULL) ? "1" : "2";
+#else
+        const char* threads = "2";
+#endif
+        dod3_setenv("RSX_VK_WARMUP_THREADS", threads, 0);
+        dod3_setenv("RSX_ASYNC_THREADS", threads, 0);
     }
 
     if (!alloc_guest_vm()) {

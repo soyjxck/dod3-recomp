@@ -178,7 +178,7 @@ static inline void tp_unlock(volatile int* lk) { __atomic_clear(lk, __ATOMIC_REL
 static inline float tp_fabsf(float x) { return x < 0.0f ? -x : x; }
 
 /* Port settings cycles */
-static int g_res_idx = 3;    /* RSX_SCALE: one of the eight below */
+static int g_res_idx = 4;    /* RSX_SCALE: one of the nine below */
 static int g_up_idx = 0;     /* RSX_UPSCALE: off, FSR 3 (if built), Built-in, FSR 1.0, SGSR2 (where the GPU has it) */
 static int g_upq_pct = 65;   /* RSX_UPSCALE_QUALITY, a percent of the Resolution */
 static int g_sharp_pct = 30; /* RSX_UPSCALE_SHARPNESS, 0 (off) to 100 (the most) */
@@ -191,12 +191,12 @@ static float g_res_scale = 1.0f;   /* RSX_SCALE as a number: the labels count fr
 /* The Resolution row is the game's own size in pixels -- RSX_SCALE of the
  * title's 1280x720, the renderer's "internal resolution" -- not the factor it
  * is set by. The list is the launcher's Resolution row's (the game's own
- * choices included): 640x360 up to 5120x2880. */
-#define RES_COUNT 8
-static const char* const RES_ENV[RES_COUNT] = { "0.5", "0.625", "0.75", "1.0",
-                                                "1.5", "2.0",   "3.0",  "4.0" };
+ * choices included): 480x270 up to 5120x2880. */
+#define RES_COUNT 9
+static const char* const RES_ENV[RES_COUNT] = { "0.375", "0.5", "0.625", "0.75", "1.0",
+                                                "1.5",   "2.0", "3.0",   "4.0" };
 static const char* const RES_LABEL[RES_COUNT] = {
-    "640x360",  "800x450",  "960x540",  "1280x720",
+    "480x270",   "640x360",   "800x450",  "960x540",  "1280x720",
     "1920x1080", "2560x1440", "3840x2160", "5120x2880",
 };
 /* Match the launcher. SGSR2 stays last so up_count can omit it on other GPUs. */
@@ -330,7 +330,7 @@ static void sync_env_settings(void)
 {
     init_fps_tables();
     const char* scale = getenv("RSX_SCALE");
-    g_res_idx = 3;   /* 1.0, the title's own 1280x720 */
+    g_res_idx = 4;   /* 1.0, the title's own 1280x720 */
     if (scale && scale[0]) {
         const float v = tp_atof(scale);
         float best = 1e30f;
@@ -2016,7 +2016,7 @@ int tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
                     valbuf[5] = '\0';
                 } else if (r == ROW_RES) {
                     int ri = g_res_idx;
-                    if (ri < 0 || ri >= RES_COUNT) ri = 3;
+                    if (ri < 0 || ri >= RES_COUNT) ri = 4;
                     lbl = tp_tr("RESOLUTION");
                     val_str = RES_LABEL[ri];
                 } else if (r == ROW_FPS) {

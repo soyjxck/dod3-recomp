@@ -2356,6 +2356,18 @@ msgid "2 (Low RAM)"
 msgstr "2 (RAM faible)"
 
 #: src/ui/launcher.cpp
+msgid "Async Shader Compile Threads"
+msgstr "Threads de compilation asynchrone de shaders"
+
+#: src/ui/launcher.cpp
+msgid "Limits background shader compilation worker threads to reduce CPU contention and RAM usage on weak SoCs."
+msgstr "Limite les threads de compilation de shaders en arrière-plan pour réduire la contention CPU et l'utilisation de la RAM sur les SoC modestes."
+
+#: src/ui/launcher.cpp
+msgid "1 (Weak CPU)"
+msgstr "1 (CPU faible)"
+
+#: src/ui/launcher.cpp
 msgid "Async Vulkan Encoder Thread"
 msgstr "Thread encodeur Vulkan asynchrone"
 
@@ -2462,6 +2474,14 @@ msgstr "Budget de particules (SoC modestes)"
 #: src/ui/launcher.cpp
 msgid "Reduces particle LOD, drops distortion, and downsamples translucency to ease fill-rate pressure on weak GPUs."
 msgstr "Réduit le LOD des particules, supprime la distorsion et sous-échantillonne la translucidité pour soulager les GPU modestes."
+
+#: src/ui/launcher.cpp
+msgid "Disable Post-Processing (Weak GPUs)"
+msgstr "Désactiver le post-traitement (GPU modestes)"
+
+#: src/ui/launcher.cpp
+msgid "Disables bloom, depth of field, motion blur, radial blur, lens flares, fog volumes, and light shafts."
+msgstr "Désactive le bloom, la profondeur de champ, le flou de mouvement, le flou radial, les reflets d'objectif, les volumes de brouillard et les rayons lumineux."
 
 #: src/ui/launcher.cpp
 msgid "Move Forward"

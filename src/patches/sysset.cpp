@@ -733,6 +733,11 @@ void apply_player_settings()
         else if (!strcmp(v, "low") || !strcmp(v, "2"))
             apply_preset("ParticleLODBias=2,DetailMode=0,DropParticleDistortion=1,bAllowDownsampledTranslucency=1");
     }
+    if (const char* v = getenv("DOD3_DISABLE_POSTFX"); v && *v && v[0] != '0') {
+        s_blur_off = true;
+        s_dof_off = true;
+        apply_preset("Bloom=0,DepthOfField=0,MotionBlur=0,AllowRadialBlur=0,LensFlares=0,FogVolumes=0,bAllowLightShafts=0");
+    }
 }
 
 }  // namespace

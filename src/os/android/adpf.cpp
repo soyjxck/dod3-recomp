@@ -201,7 +201,7 @@ void probe_big_cores()
         return;
     }
 
-    if (min_khz >= 2400000UL || (unsigned long long)max_khz * 4 < (unsigned long long)min_khz * 5) {
+    if (min_khz >= 2400000UL || max_khz <= min_khz) {
         fprintf(stderr,
                 "[affinity] skipped: all-big-core or narrow-gap SoC (min %lu kHz, max %lu kHz); leaving affinity unrestricted\n",
                 min_khz, max_khz);
