@@ -1300,7 +1300,7 @@ msgctxt "in-game"
 msgid "Very Low"
 msgstr "Très faible"
 
-#: src/patches/sysset.cpp
+#: src/patches/sysset.cpp src/ui/launcher.cpp
 msgid "Low"
 msgstr "Faible"
 
@@ -1309,7 +1309,7 @@ msgctxt "in-game"
 msgid "Low"
 msgstr "Faible"
 
-#: src/patches/sysset.cpp
+#: src/patches/sysset.cpp src/ui/launcher.cpp
 msgid "Medium"
 msgstr "Moyenne"
 
@@ -2414,6 +2414,54 @@ msgstr "160 ms"
 #: src/ui/launcher.cpp
 msgid "0 ms (Async)"
 msgstr "0 ms (Asynchrone)"
+
+#: src/ui/launcher.cpp
+msgid "Vulkan Dynamic Rendering"
+msgstr "Rendu dynamique Vulkan"
+
+#: src/ui/launcher.cpp
+msgid "Uses VK_KHR_dynamic_rendering instead of VkRenderPass where supported. Disable if a mobile driver glitches."
+msgstr "Utilise VK_KHR_dynamic_rendering au lieu de VkRenderPass si pris en charge. Désactivez si un pilote mobile pose problème."
+
+#: src/ui/launcher.cpp
+msgid "Off (VkRenderPass)"
+msgstr "Désactivé (VkRenderPass)"
+
+#: src/ui/launcher.cpp
+msgid "Max Physics Substeps"
+msgstr "Sous-pas physiques max"
+
+#: src/ui/launcher.cpp
+msgid "Caps UE3 physics substeps per frame to reduce CPU load on weak SoCs during frame drops."
+msgstr "Limite les sous-pas physiques d'UE3 par image pour réduire la charge CPU sur les SoC modestes lors des chutes de FPS."
+
+#: src/ui/launcher.cpp
+msgid "2 (Weak SoCs)"
+msgstr "2 (SoC modestes)"
+
+#: src/ui/launcher.cpp
+msgid "1 (Minimum)"
+msgstr "1 (Minimum)"
+
+#: src/ui/launcher.cpp
+msgid "NPC Distance LOD"
+msgstr "Distance LOD des PNJ"
+
+#: src/ui/launcher.cpp
+msgid "Tightens dynamic NPC LOD switch distances to lower CPU skinning and draw cost in large fights."
+msgstr "Resserre les distances de changement de LOD dynamique des PNJ pour réduire le skinning CPU et les appels de rendu dans les grands combats."
+
+#: src/ui/launcher.cpp
+msgid "Low (Weak SoCs)"
+msgstr "Faible (SoC modestes)"
+
+#: src/ui/launcher.cpp
+msgid "Particle Budget (Weak SoCs)"
+msgstr "Budget de particules (SoC modestes)"
+
+#: src/ui/launcher.cpp
+msgid "Reduces particle LOD, drops distortion, and downsamples translucency to ease fill-rate pressure on weak GPUs."
+msgstr "Réduit le LOD des particules, supprime la distorsion et sous-échantillonne la translucidité pour soulager les GPU modestes."
 
 #: src/ui/launcher.cpp
 msgid "Move Forward"

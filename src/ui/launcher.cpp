@@ -424,6 +424,31 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                        { "80", TR_NOOP("80 ms") },
                        { "160", TR_NOOP("160 ms") },
                        { "0", TR_NOOP("0 ms (Async)") } } });
+    rows.push_back(
+        { .key = "RSX_VK_DYN_RENDER",
+          .label = TR_NOOP("Vulkan Dynamic Rendering"),
+          .desc = TR_NOOP(
+              "Uses VK_KHR_dynamic_rendering instead of VkRenderPass where supported. Disable if a mobile driver glitches."),
+          .choices = { { nullptr, TR_NOOP("Auto") }, { "0", TR_NOOP("Off (VkRenderPass)") }, { "1", TR_NOOP("On") } } });
+    rows.push_back(
+        { .key = "DOD3_PHYSICS_SUBSTEPS",
+          .label = TR_NOOP("Max Physics Substeps"),
+          .desc = TR_NOOP("Caps UE3 physics substeps per frame to reduce CPU load on weak SoCs during frame drops."),
+          .choices = { { nullptr, TR_NOOP("Default") },
+                       { "2", TR_NOOP("2 (Weak SoCs)") },
+                       { "1", TR_NOOP("1 (Minimum)") },
+                       { "3", "3" } } });
+    rows.push_back(
+        { .key = "DOD3_NPC_LOD",
+          .label = TR_NOOP("NPC Distance LOD"),
+          .desc = TR_NOOP("Tightens dynamic NPC LOD switch distances to lower CPU skinning and draw cost in large fights."),
+          .choices = { { nullptr, TR_NOOP("Default") }, { "med", TR_NOOP("Medium") }, { "low", TR_NOOP("Low (Weak SoCs)") } } });
+    rows.push_back(
+        { .key = "DOD3_PARTICLE_CAP",
+          .label = TR_NOOP("Particle Budget (Weak SoCs)"),
+          .desc = TR_NOOP(
+              "Reduces particle LOD, drops distortion, and downsamples translucency to ease fill-rate pressure on weak GPUs."),
+          .choices = { { nullptr, TR_NOOP("Default") }, { "med", TR_NOOP("Medium") }, { "low", TR_NOOP("Low") } } });
 }
 
 /* Each row's tab, in the order it is shown there; a row not listed goes on
@@ -453,6 +478,8 @@ const struct {
     { "RSX_FSR3_WAVE", kExperimental }, { "RSX_FSR3_FP16", kExperimental }, { "RSX_VK_WARMUP_THREADS", kExperimental },
     { "RSX_VK_ENCODER", kExperimental }, { "RSX_VK_NO_BC", kExperimental },
     { "RSX_VK_EDS", kExperimental }, { "RSX_PIPE_WAIT_MS", kExperimental },
+    { "RSX_VK_DYN_RENDER", kExperimental }, { "DOD3_PHYSICS_SUBSTEPS", kExperimental },
+    { "DOD3_NPC_LOD", kExperimental }, { "DOD3_PARTICLE_CAP", kExperimental },
 };
 
 int place_of(const char* key)

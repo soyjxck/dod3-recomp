@@ -1309,7 +1309,7 @@ msgctxt "in-game"
 msgid "Very Low"
 msgstr "Очень низкое"
 
-#: src/patches/sysset.cpp
+#: src/patches/sysset.cpp src/ui/launcher.cpp
 msgid "Low"
 msgstr "Низкое"
 
@@ -1318,7 +1318,7 @@ msgctxt "in-game"
 msgid "Low"
 msgstr "Низкое"
 
-#: src/patches/sysset.cpp
+#: src/patches/sysset.cpp src/ui/launcher.cpp
 msgid "Medium"
 msgstr "Среднее"
 
@@ -2428,6 +2428,54 @@ msgstr "160 мс"
 #: src/ui/launcher.cpp
 msgid "0 ms (Async)"
 msgstr "0 мс (асинхронно)"
+
+#: src/ui/launcher.cpp
+msgid "Vulkan Dynamic Rendering"
+msgstr "Динамический рендеринг Vulkan"
+
+#: src/ui/launcher.cpp
+msgid "Uses VK_KHR_dynamic_rendering instead of VkRenderPass where supported. Disable if a mobile driver glitches."
+msgstr "Использует VK_KHR_dynamic_rendering вместо VkRenderPass, если поддерживается. Отключите при сбоях мобильного драйвера."
+
+#: src/ui/launcher.cpp
+msgid "Off (VkRenderPass)"
+msgstr "Выкл. (VkRenderPass)"
+
+#: src/ui/launcher.cpp
+msgid "Max Physics Substeps"
+msgstr "Макс. подшагов физики"
+
+#: src/ui/launcher.cpp
+msgid "Caps UE3 physics substeps per frame to reduce CPU load on weak SoCs during frame drops."
+msgstr "Ограничивает число подшагов физики UE3 на кадр, снижая нагрузку на CPU на слабых SoC при просадках FPS."
+
+#: src/ui/launcher.cpp
+msgid "2 (Weak SoCs)"
+msgstr "2 (слабые SoC)"
+
+#: src/ui/launcher.cpp
+msgid "1 (Minimum)"
+msgstr "1 (минимум)"
+
+#: src/ui/launcher.cpp
+msgid "NPC Distance LOD"
+msgstr "Дальность LOD для NPC"
+
+#: src/ui/launcher.cpp
+msgid "Tightens dynamic NPC LOD switch distances to lower CPU skinning and draw cost in large fights."
+msgstr "Уменьшает дистанции переключения динамического LOD для NPC, снижая затраты CPU на скиннинг и отрисовку в крупных боях."
+
+#: src/ui/launcher.cpp
+msgid "Low (Weak SoCs)"
+msgstr "Низкое (слабые SoC)"
+
+#: src/ui/launcher.cpp
+msgid "Particle Budget (Weak SoCs)"
+msgstr "Бюджет частиц (слабые SoC)"
+
+#: src/ui/launcher.cpp
+msgid "Reduces particle LOD, drops distortion, and downsamples translucency to ease fill-rate pressure on weak GPUs."
+msgstr "Снижает LOD частиц, отключает искажения и понижает разрешение полупрозрачности для разгрузки слабых GPU."
 
 #: src/ui/launcher.cpp
 msgid "Move Forward"
