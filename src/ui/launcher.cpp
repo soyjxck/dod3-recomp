@@ -32,7 +32,7 @@
  * ImGui's navigation).
  *
  * Tests: DOD3_LAUNCHER_OPEN=mods|dlc|settings[:<n>]|trophies|update|credits opens a panel at start
- * (n: the settings tab, 0 Display to 4 Cheats), DOD3_LAUNCHER_ADD=
+ * (n: the settings tab, 0 Display to 5 Experimental), DOD3_LAUNCHER_ADD=
  * '<file>|<file>' adds files as Add Files would, and DOD3_SETUP_GRAB=<prefix>
  * saves the window as <prefix>_0.ppm once it has settled (the platform's
  * grab); DOD3_LAUNCHER_AUTO=quit then closes it, =install presses Install (or
@@ -109,9 +109,9 @@ std::string join(const std::vector<std::string>& parts)
 
 /* ---- the settings ------------------------------------------------------------ */
 
-enum Tab { kDisplay, kGraphics, kControls, kSystem, kCheats, kTabs };
+enum Tab { kDisplay, kGraphics, kControls, kSystem, kCheats, kExperimental, kTabs };
 const char* const kTabNames[kTabs] = { TR_NOOP("Display"), TR_NOOP("Graphics"), TR_NOOP("Controls"), TR_NOOP("System"),
-                                       TR_NOOP("Cheats") };
+                                       TR_NOOP("Cheats"),  TR_NOOP("Experimental") };
 
 /* The rows only the file has (the in-game pages have the rest). */
 void extra_rows(std::vector<Dod3RowSpec>& rows)
@@ -330,6 +330,50 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
               .desc = TR_NOOP("Ask GitHub for a newer release when this opens; Update, at the bottom, installs it."),
               .choices = { { nullptr, TR_NOOP("On") }, { "0", TR_NOOP("Off") } } });
 #endif
+    /* the Experimental tab: Mali / mobile Vulkan & upscaler compatibility toggles */
+    rows.push_back(
+        { .key = "RSX_LOW_VRAM",
+          .label = TR_NOOP("Low VRAM Mode"),
+          .desc = TR_NOOP(
+              "Uses smaller GPU memory blocks, frees empty blocks, and trims staging and texture caches. Recommended for Mali and 6\xE2\x80\x93"
+              "8 GB RAM devices."),
+          .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
+    rows.push_back(
+        { .key = "RSX_SNAP_INCR",
+          .label = TR_NOOP("Incremental Scene Snapshots"),
+          .desc = TR_NOOP(
+              "Forces incremental snapshot swap on Mali and PowerVR GPUs without conservative rasterization for higher FPS in boss fights."),
+          .choices = { { nullptr, TR_NOOP("Default") },
+                       { "0", TR_NOOP("Off") },
+                       { "2", TR_NOOP("Force (No Conservative Raster)") } } });
+#ifdef __ANDROID__
+    rows.push_back({ .key = "DOD3_ALLOW_SGSR2",
+                     .label = TR_NOOP("Allow SGSR2 on Non-Adreno GPUs"),
+                     .desc = TR_NOOP("Enables Qualcomm SGSR2 upscaling on Mali, Xclipse, and PowerVR GPUs."),
+                     .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
+#endif
+    rows.push_back({ .key = "RSX_FSR3_WAVE",
+                     .label = TR_NOOP("FSR 3 Wave / Subgroup Ops"),
+                     .desc = TR_NOOP("Disable if FSR 3 shows artifacts on Mali Bifrost or Valhall subgroups."),
+                     .choices = { { nullptr, TR_NOOP("Auto") }, { "0", TR_NOOP("Off (Mali Safe)") }, { "1", TR_NOOP("On") } } });
+    rows.push_back({ .key = "RSX_FSR3_FP16",
+                     .label = TR_NOOP("FSR 3 FP16 Precision"),
+                     .desc = TR_NOOP("Forces full 32-bit float precision in FSR 3 passes if 16-bit floats glitch."),
+                     .choices = { { nullptr, TR_NOOP("Auto") }, { "0", TR_NOOP("Off (FP32 Safe)") } } });
+    rows.push_back({ .key = "RSX_VK_WARMUP_THREADS",
+                     .label = TR_NOOP("Shader Warmup Threads"),
+                     .desc = TR_NOOP("Limits parallel shader compilation threads to reduce RAM spikes and stalls on Mali."),
+                     .choices = { { nullptr, TR_NOOP("Auto") }, { "2", TR_NOOP("2 (Low RAM)") }, { "1", "1" }, { "0", TR_NOOP("Off") } } });
+    rows.push_back({ .key = "RSX_VK_ENCODER",
+                     .label = TR_NOOP("Async Vulkan Encoder Thread"),
+                     .desc = TR_NOOP("Disables the background command encoder thread for troubleshooting driver stalls or glitches."),
+                     .choices = { { nullptr, TR_NOOP("On") }, { "0", TR_NOOP("Off (Safe)") } } });
+    rows.push_back(
+        { .key = "RSX_VK_NO_BC",
+          .label = TR_NOOP("Software DXT Texture Decoding"),
+          .desc = TR_NOOP("Forces CPU decoding of BC1\xE2\x80\x93"
+                          "BC3 textures (useful for testing Mali behavior or broken driver DXT)."),
+          .choices = { { nullptr, TR_NOOP("Auto") }, { "1", TR_NOOP("Force CPU") } } });
 }
 
 /* Each row's tab, in the order it is shown there; a row not listed goes on
@@ -353,6 +397,9 @@ const struct {
     { "DOD3_UPDATE_CHECK", kSystem },
     { "DOD3_CHEAT_HEALTH", kCheats }, { "DOD3_CHEAT_INTONER", kCheats }, { "DOD3_CHEAT_ITEMS", kCheats },
     { "DOD3_CHEAT_TIME", kCheats }, { "DOD3_SONG_AUTOPLAY", kCheats },
+    { "RSX_LOW_VRAM", kExperimental }, { "RSX_SNAP_INCR", kExperimental }, { "DOD3_ALLOW_SGSR2", kExperimental },
+    { "RSX_FSR3_WAVE", kExperimental }, { "RSX_FSR3_FP16", kExperimental }, { "RSX_VK_WARMUP_THREADS", kExperimental },
+    { "RSX_VK_ENCODER", kExperimental }, { "RSX_VK_NO_BC", kExperimental },
 };
 
 int place_of(const char* key)
@@ -2091,7 +2138,7 @@ struct Launcher : Kit {
         for (int t = 0; t < kTabs; t++) {
             const char* name = tr(kTabNames[t]);
             const ImVec2 ts = text_size(F.semibold, 14, name);
-            const ImVec2 p(x, body.y), sz(ts.x + px(32), px(36));
+            const ImVec2 p(x, body.y), sz(ts.x + px(20), px(36));
             ImGui::SetCursorScreenPos(p);
             ImGui::PushID(t);
             if (hit("##tab", sz) && cooldown == 0 && capture < 0) tab = t;
@@ -2101,7 +2148,7 @@ struct Launcher : Kit {
                 dl->AddRectFilled(p, p + sz, IM_COL32(255, 255, 255, 30), px(18));
             else if (hot)
                 dl->AddRectFilled(p, p + sz, IM_COL32(255, 255, 255, 12), px(18));
-            dl->AddText(F.semibold, px(14), ImVec2(p.x + px(16), p.y + (sz.y - ts.y) / 2), t == tab ? kText : kDim,
+            dl->AddText(F.semibold, px(14), ImVec2(p.x + px(10), p.y + (sz.y - ts.y) / 2), t == tab ? kText : kDim,
                         name);
             x += sz.x + px(6);
         }

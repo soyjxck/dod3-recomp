@@ -1996,6 +1996,10 @@ msgid "Cheats"
 msgstr "Triche"
 
 #: src/ui/launcher.cpp
+msgid "Experimental"
+msgstr "Expérimental"
+
+#: src/ui/launcher.cpp
 msgid "Window Size"
 msgstr "Taille de la fenêtre"
 
@@ -2238,6 +2242,94 @@ msgstr "Recherche de mises à jour"
 #: src/ui/launcher.cpp
 msgid "Ask GitHub for a newer release when this opens; Update, at the bottom, installs it."
 msgstr "Demande à GitHub s'il existe une version plus récente à l'ouverture du lanceur ; « Mise à jour », en bas, l'installe."
+
+#: src/ui/launcher.cpp
+msgid "Low VRAM Mode"
+msgstr "Mode VRAM faible"
+
+#: src/ui/launcher.cpp
+msgid "Uses smaller GPU memory blocks, frees empty blocks, and trims staging and texture caches. Recommended for Mali and 6–8 GB RAM devices."
+msgstr "Utilise des blocs mémoire GPU plus petits, libère les blocs vides et réduit les caches de transfert et de textures. Recommandé pour Mali et les appareils avec 6–8 Go de RAM."
+
+#: src/ui/launcher.cpp
+msgid "Incremental Scene Snapshots"
+msgstr "Instantanés incrémentiels de scène"
+
+#: src/ui/launcher.cpp
+msgid "Forces incremental snapshot swap on Mali and PowerVR GPUs without conservative rasterization for higher FPS in boss fights."
+msgstr "Force l'échange incrémentiel d'instantanés sur les GPU Mali et PowerVR sans rastérisation conservatrice pour plus de FPS contre les boss."
+
+#: src/ui/launcher.cpp
+msgid "Force (No Conservative Raster)"
+msgstr "Forcer (sans rast. cons.)"
+
+#: src/ui/launcher.cpp
+msgid "Allow SGSR2 on Non-Adreno GPUs"
+msgstr "Autoriser SGSR2 hors Adreno"
+
+#: src/ui/launcher.cpp
+msgid "Enables Qualcomm SGSR2 upscaling on Mali, Xclipse, and PowerVR GPUs."
+msgstr "Active la mise à l'échelle Qualcomm SGSR2 sur les GPU Mali, Xclipse et PowerVR."
+
+#: src/ui/launcher.cpp
+msgid "FSR 3 Wave / Subgroup Ops"
+msgstr "Opérations wave / sous-groupe FSR 3"
+
+#: src/ui/launcher.cpp
+msgid "Disable if FSR 3 shows artifacts on Mali Bifrost or Valhall subgroups."
+msgstr "Désactivez cette option si FSR 3 produit des artefacts sur les sous-groupes Mali Bifrost ou Valhall."
+
+#: src/ui/launcher.cpp
+msgid "Off (Mali Safe)"
+msgstr "Non (sûr Mali)"
+
+#: src/ui/launcher.cpp
+msgid "FSR 3 FP16 Precision"
+msgstr "Précision FP16 de FSR 3"
+
+#: src/ui/launcher.cpp
+msgid "Forces full 32-bit float precision in FSR 3 passes if 16-bit floats glitch."
+msgstr "Force la précision flottante 32 bits complète dans les passes FSR 3 si le 16 bits provoque des bugs."
+
+#: src/ui/launcher.cpp
+msgid "Off (FP32 Safe)"
+msgstr "Non (sûr FP32)"
+
+#: src/ui/launcher.cpp
+msgid "Shader Warmup Threads"
+msgstr "Threads de préparation des shaders"
+
+#: src/ui/launcher.cpp
+msgid "Limits parallel shader compilation threads to reduce RAM spikes and stalls on Mali."
+msgstr "Limite les threads parallèles de compilation de shaders pour réduire les pics de RAM et les saccades sur Mali."
+
+#: src/ui/launcher.cpp
+msgid "2 (Low RAM)"
+msgstr "2 (RAM faible)"
+
+#: src/ui/launcher.cpp
+msgid "Async Vulkan Encoder Thread"
+msgstr "Thread encodeur Vulkan asynchrone"
+
+#: src/ui/launcher.cpp
+msgid "Disables the background command encoder thread for troubleshooting driver stalls or glitches."
+msgstr "Désactive le thread d'encodage de commandes en arrière-plan pour diagnostiquer les blocages ou bugs du pilote."
+
+#: src/ui/launcher.cpp
+msgid "Off (Safe)"
+msgstr "Non (sûr)"
+
+#: src/ui/launcher.cpp
+msgid "Software DXT Texture Decoding"
+msgstr "Décodage logiciel des textures DXT"
+
+#: src/ui/launcher.cpp
+msgid "Forces CPU decoding of BC1–BC3 textures (useful for testing Mali behavior or broken driver DXT)."
+msgstr "Force le décodage CPU des textures BC1–BC3 (utile pour tester Mali ou un pilote DXT défectueux)."
+
+#: src/ui/launcher.cpp
+msgid "Force CPU"
+msgstr "Forcer CPU"
 
 #: src/ui/launcher.cpp
 msgid "Move Forward"
