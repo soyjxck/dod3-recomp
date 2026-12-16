@@ -398,6 +398,13 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                      .label = TR_NOOP("Shader Warmup Threads"),
                      .desc = TR_NOOP("Limits parallel shader compilation threads to reduce RAM spikes and stalls on Mali."),
                      .choices = { { nullptr, TR_NOOP("Auto") }, { "2", TR_NOOP("2 (Low RAM)") }, { "1", "1" }, { "0", TR_NOOP("Off") } } });
+    rows.push_back({ .key = "RSX_ASYNC_THREADS",
+                     .label = TR_NOOP("Async Shader Compile Threads"),
+                     .desc = TR_NOOP("Limits background shader compilation worker threads to reduce CPU contention and RAM usage on weak SoCs."),
+                     .choices = { { nullptr, TR_NOOP("Auto") },
+                                  { "1", TR_NOOP("1 (Weak CPU)") },
+                                  { "2", TR_NOOP("2 (Low RAM)") },
+                                  { "4", "4" } } });
     rows.push_back({ .key = "RSX_VK_ENCODER",
                      .label = TR_NOOP("Async Vulkan Encoder Thread"),
                      .desc = TR_NOOP("Disables the background command encoder thread for troubleshooting driver stalls or glitches."),
@@ -449,6 +456,11 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
           .desc = TR_NOOP(
               "Reduces particle LOD, drops distortion, and downsamples translucency to ease fill-rate pressure on weak GPUs."),
           .choices = { { nullptr, TR_NOOP("Default") }, { "med", TR_NOOP("Medium") }, { "low", TR_NOOP("Low") } } });
+    rows.push_back(
+        { .key = "DOD3_DISABLE_POSTFX",
+          .label = TR_NOOP("Disable Post-Processing (Weak GPUs)"),
+          .desc = TR_NOOP("Disables bloom, depth of field, motion blur, radial blur, lens flares, fog volumes, and light shafts."),
+          .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
 }
 
 /* Each row's tab, in the order it is shown there; a row not listed goes on
@@ -476,10 +488,11 @@ const struct {
     { "DOD3_ALLOW_SGSR2", kExperimental }, { "RSX_SKIP_OCCLUSION", kExperimental }, { "DOD3_CPU_AFFINITY", kExperimental },
     { "DOD3_HALF_RES_ALPHA", kExperimental }, { "DOD3_DROP_DISTORTION", kExperimental }, { "DOD3_LOW_LATENCY", kExperimental },
     { "RSX_FSR3_WAVE", kExperimental }, { "RSX_FSR3_FP16", kExperimental }, { "RSX_VK_WARMUP_THREADS", kExperimental },
+    { "RSX_ASYNC_THREADS", kExperimental },
     { "RSX_VK_ENCODER", kExperimental }, { "RSX_VK_NO_BC", kExperimental },
     { "RSX_VK_EDS", kExperimental }, { "RSX_PIPE_WAIT_MS", kExperimental },
     { "RSX_VK_DYN_RENDER", kExperimental }, { "DOD3_PHYSICS_SUBSTEPS", kExperimental },
-    { "DOD3_NPC_LOD", kExperimental }, { "DOD3_PARTICLE_CAP", kExperimental },
+    { "DOD3_NPC_LOD", kExperimental }, { "DOD3_PARTICLE_CAP", kExperimental }, { "DOD3_DISABLE_POSTFX", kExperimental },
 };
 
 int place_of(const char* key)

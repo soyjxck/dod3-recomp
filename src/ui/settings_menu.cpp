@@ -694,7 +694,8 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
     rows.push_back({ "RSX_SCALE",
                      TRG_NOOP("Resolution"),
                      TRG_NOOP("The resolution the game is drawn at."),
-                     { { "0.5", "640x360" },   /* below the original: for a handheld's GPU (the Switch) */
+                     { { "0.375", "480x270" },
+                       { "0.5", "640x360" },   /* below the original: for a handheld's GPU (the Switch) */
                        { "0.625", "800x450" },
                        { "0.75", "960x540" },
                        { "1", TRG_NOOP("1280x720 (Original)") },
@@ -702,7 +703,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                        { "2", "2560x1440" },
                        { "3", "3840x2160" },
                        { "4", "5120x2880" } },
-                     3,
+                     4,
                      LIVE_DISPLAY,
                      nullptr,
                      PAGE_GRAPHICS });
