@@ -933,8 +933,56 @@ msgstr ""
 msgid "Uninstalling the app deletes the installed game, unless you choose to keep the app's data when Android asks."
 msgstr ""
 
+#: src/os/android/touchpad/touchpad.c src/ui/settings_menu.cpp
+msgid "HDR"
+msgstr ""
+
 #: src/os/android/touchpad/touchpad.c
 msgid "PORT MENU"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "< BACK"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HDR: ON"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HDR: OFF"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "PAPER WHITE"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "PEAK LEVEL"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "CONTRAST"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "SATURATION"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "GAMMA: sRGB"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "GAMMA: 2.2"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HIGHLIGHTS: ON"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HIGHLIGHTS: OFF"
 msgstr ""
 
 #: src/os/android/touchpad/touchpad.c
@@ -1003,6 +1051,14 @@ msgstr ""
 
 #: src/os/android/touchpad/touchpad.c
 msgid "VSYNC: OFF"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HDR: ON >"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HDR: OFF >"
 msgstr ""
 
 #: src/os/android/touchpad/touchpad.c
@@ -1139,6 +1195,18 @@ msgstr ""
 
 #: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE: SGSR2"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HUE: BALANCED"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HUE: FULL"
+msgstr ""
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HUE: AS SDR"
 msgstr ""
 
 #: src/os/android/touchpad/touchpad_bridge.cpp
@@ -3320,10 +3388,6 @@ msgid "The graphics API the game is drawn with."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
-msgid "HDR"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid "HDR"
 msgstr ""
@@ -3437,12 +3501,129 @@ msgid "300 nits"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgid "350 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "350 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
 msgid "400 nits"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid "400 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "450 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "450 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "500 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "500 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "550 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "550 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "600 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "600 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "650 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "650 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "700 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "700 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "750 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "750 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "800 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "800 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "850 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "850 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "900 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "900 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "950 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "950 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "1000 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "1000 nits"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
@@ -3464,30 +3645,12 @@ msgid "The brightest the display shows. Auto: what the display reports."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
-msgid "600 nits"
+msgid "1200 nits"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "600 nits"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgid "800 nits"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "800 nits"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgid "1000 nits"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "1000 nits"
+msgid "1200 nits"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
@@ -3509,12 +3672,93 @@ msgid "2000 nits"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgid "2500 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "2500 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "3000 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "3000 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "3500 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "3500 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
 msgid "4000 nits"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid "4000 nits"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "HDR Contrast"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "HDR Contrast"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Adjusts mid-tone contrast in HDR. Default: 1.00."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adjusts mid-tone contrast in HDR. Default: 1.00."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "HDR Saturation"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "HDR Saturation"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Adjusts colour richness in HDR. Default: 1.00."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adjusts colour richness in HDR. Default: 1.00."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "HDR Gamma"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "HDR Gamma"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Tone curve used to decode the frame: 2.2 power or sRGB."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Tone curve used to decode the frame: 2.2 power or sRGB."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
@@ -3556,6 +3800,24 @@ msgstr ""
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid "As SDR"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "HDR Highlights"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "HDR Highlights"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Expands bright highlights above paper white in HDR."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Expands bright highlights above paper white in HDR."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
