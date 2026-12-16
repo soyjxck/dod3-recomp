@@ -1996,6 +1996,10 @@ msgid "Cheats"
 msgstr ""
 
 #: src/ui/launcher.cpp
+msgid "Experimental"
+msgstr ""
+
+#: src/ui/launcher.cpp
 msgid "Window Size"
 msgstr ""
 
@@ -2237,6 +2241,94 @@ msgstr ""
 
 #: src/ui/launcher.cpp
 msgid "Ask GitHub for a newer release when this opens; Update, at the bottom, installs it."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Low VRAM Mode"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Uses smaller GPU memory blocks, frees empty blocks, and trims staging and texture caches. Recommended for Mali and 6–8 GB RAM devices."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Incremental Scene Snapshots"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Forces incremental snapshot swap on Mali and PowerVR GPUs without conservative rasterization for higher FPS in boss fights."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Force (No Conservative Raster)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Allow SGSR2 on Non-Adreno GPUs"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Enables Qualcomm SGSR2 upscaling on Mali, Xclipse, and PowerVR GPUs."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "FSR 3 Wave / Subgroup Ops"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Disable if FSR 3 shows artifacts on Mali Bifrost or Valhall subgroups."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Off (Mali Safe)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "FSR 3 FP16 Precision"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Forces full 32-bit float precision in FSR 3 passes if 16-bit floats glitch."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Off (FP32 Safe)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Shader Warmup Threads"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Limits parallel shader compilation threads to reduce RAM spikes and stalls on Mali."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "2 (Low RAM)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Async Vulkan Encoder Thread"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Disables the background command encoder thread for troubleshooting driver stalls or glitches."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Off (Safe)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Software DXT Texture Decoding"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Forces CPU decoding of BC1–BC3 textures (useful for testing Mali behavior or broken driver DXT)."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Force CPU"
 msgstr ""
 
 #: src/ui/launcher.cpp

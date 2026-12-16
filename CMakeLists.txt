@@ -341,6 +341,11 @@ if(ANDROID)
     # ps3recomp_runtime's interface would put there.
     add_library(dod3_adrenotools INTERFACE)
     target_link_libraries(dod3_adrenotools INTERFACE "$<LINK_ONLY:adrenotools>")
+    foreach(_hook IN ITEMS hook_impl main_hook file_redirect_hook gsl_alloc_hook)
+        if(TARGET ${_hook})
+            target_link_options(${_hook} PRIVATE -Wl,-z,max-page-size=16384)
+        endif()
+    endforeach()
 endif()
 # (the runtime's public PS3RECOMP_VULKAN_ENGINE_SDL says it built the engine:
 # its option's variables stay in the subdirectory's scope)
@@ -1201,6 +1206,7 @@ if(DOD3_LINUX)
         # log/android: __android_log_print; dod3_adrenotools (above): the
         # custom GPU driver's loader, linked but with no compile flags.
         target_link_libraries(${PROJECT_NAME} PRIVATE log android dod3_adrenotools)
+        target_link_options(${PROJECT_NAME} PRIVATE -Wl,-z,max-page-size=16384)
     endif()
     # No rpath: everything dod3 links is the system's (tools/package_linux.sh
     # checks), and an rpath CMake writes empty entries into searches the

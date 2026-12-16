@@ -660,7 +660,12 @@ bool adreno_gpu()
     return v == 1;
 }
 
-bool sgsr2_supported() { return adreno_gpu(); }
+bool sgsr2_supported()
+{
+    const char* v = getenv("DOD3_ALLOW_SGSR2");
+    if (v && v[0] == '1') return true;
+    return adreno_gpu();
+}
 
 /* The renderer (ps3recomp/libs/video/rsx_draw_engine.c) asks this from C. */
 extern "C" int dod3_android_sgsr2_supported(void) { return sgsr2_supported() ? 1 : 0; }

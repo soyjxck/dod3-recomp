@@ -2010,6 +2010,10 @@ msgid "Cheats"
 msgstr "Читы"
 
 #: src/ui/launcher.cpp
+msgid "Experimental"
+msgstr "Экспериментальные"
+
+#: src/ui/launcher.cpp
 msgid "Window Size"
 msgstr "Размер окна"
 
@@ -2252,6 +2256,94 @@ msgstr "Проверка обновлений"
 #: src/ui/launcher.cpp
 msgid "Ask GitHub for a newer release when this opens; Update, at the bottom, installs it."
 msgstr "При открытии лаунчера проверять на GitHub, не вышел ли новый релиз; установить его можно через Обновление внизу."
+
+#: src/ui/launcher.cpp
+msgid "Low VRAM Mode"
+msgstr "Режим малого объёма VRAM"
+
+#: src/ui/launcher.cpp
+msgid "Uses smaller GPU memory blocks, frees empty blocks, and trims staging and texture caches. Recommended for Mali and 6–8 GB RAM devices."
+msgstr "Использует меньшие блоки памяти GPU, освобождает пустые блоки и урезает кэши буферизации и текстур. Рекомендуется для Mali и устройств с 6–8 ГБ ОЗУ."
+
+#: src/ui/launcher.cpp
+msgid "Incremental Scene Snapshots"
+msgstr "Инкрементные снимки сцены"
+
+#: src/ui/launcher.cpp
+msgid "Forces incremental snapshot swap on Mali and PowerVR GPUs without conservative rasterization for higher FPS in boss fights."
+msgstr "Включает инкрементный обмен снимками на GPU Mali и PowerVR без консервативной растеризации для более высокого FPS в боях с боссами."
+
+#: src/ui/launcher.cpp
+msgid "Force (No Conservative Raster)"
+msgstr "Принудит. (без конс. раст.)"
+
+#: src/ui/launcher.cpp
+msgid "Allow SGSR2 on Non-Adreno GPUs"
+msgstr "Разрешить SGSR2 не на Adreno"
+
+#: src/ui/launcher.cpp
+msgid "Enables Qualcomm SGSR2 upscaling on Mali, Xclipse, and PowerVR GPUs."
+msgstr "Включает масштабирование Qualcomm SGSR2 на GPU Mali, Xclipse и PowerVR."
+
+#: src/ui/launcher.cpp
+msgid "FSR 3 Wave / Subgroup Ops"
+msgstr "Wave / subgroup операции FSR 3"
+
+#: src/ui/launcher.cpp
+msgid "Disable if FSR 3 shows artifacts on Mali Bifrost or Valhall subgroups."
+msgstr "Отключите, если FSR 3 даёт артефакты на подгруппах Mali Bifrost или Valhall."
+
+#: src/ui/launcher.cpp
+msgid "Off (Mali Safe)"
+msgstr "Выкл. (безоп. Mali)"
+
+#: src/ui/launcher.cpp
+msgid "FSR 3 FP16 Precision"
+msgstr "Точность FP16 для FSR 3"
+
+#: src/ui/launcher.cpp
+msgid "Forces full 32-bit float precision in FSR 3 passes if 16-bit floats glitch."
+msgstr "Принудительно использует 32-битную точность в проходах FSR 3 при сбоях 16-битных чисел."
+
+#: src/ui/launcher.cpp
+msgid "Off (FP32 Safe)"
+msgstr "Выкл. (FP32 безоп.)"
+
+#: src/ui/launcher.cpp
+msgid "Shader Warmup Threads"
+msgstr "Потоки прогрева шейдеров"
+
+#: src/ui/launcher.cpp
+msgid "Limits parallel shader compilation threads to reduce RAM spikes and stalls on Mali."
+msgstr "Ограничивает число параллельных потоков компиляции шейдеров для снижения скачков ОЗУ и подвисаний на Mali."
+
+#: src/ui/launcher.cpp
+msgid "2 (Low RAM)"
+msgstr "2 (мало ОЗУ)"
+
+#: src/ui/launcher.cpp
+msgid "Async Vulkan Encoder Thread"
+msgstr "Асинхронный поток кодировщика Vulkan"
+
+#: src/ui/launcher.cpp
+msgid "Disables the background command encoder thread for troubleshooting driver stalls or glitches."
+msgstr "Отключает фоновый поток кодирования команд для диагностики зависаний или сбоев драйвера."
+
+#: src/ui/launcher.cpp
+msgid "Off (Safe)"
+msgstr "Выкл. (безоп.)"
+
+#: src/ui/launcher.cpp
+msgid "Software DXT Texture Decoding"
+msgstr "Программное декодирование DXT"
+
+#: src/ui/launcher.cpp
+msgid "Forces CPU decoding of BC1–BC3 textures (useful for testing Mali behavior or broken driver DXT)."
+msgstr "Принудительно декодирует текстуры BC1–BC3 на CPU (полезно для проверки Mali или при сломанном DXT в драйвере)."
+
+#: src/ui/launcher.cpp
+msgid "Force CPU"
+msgstr "На CPU"
 
 #: src/ui/launcher.cpp
 msgid "Move Forward"
