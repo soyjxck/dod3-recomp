@@ -91,6 +91,7 @@ extern "C" void rsx_draw_engine_present_blank(void);
 #include <sys/prctl.h>                   /* PR_SET_TIMERSLACK */
 #ifdef __ANDROID__
 #include <sys/syscall.h>                 /* SYS_gettid */
+#include <sys/system_properties.h>       /* __system_property_get */
 #endif
 #endif
 #ifdef __APPLE__
@@ -2999,6 +3000,24 @@ int main(int argc, char** argv)
             return 1;
         }
         dod3_linux_log_to_file();
+#ifdef __ANDROID__
+        {
+            char mfr[PROP_VALUE_MAX] = "", model[PROP_VALUE_MAX] = "", soc[PROP_VALUE_MAX] = "",
+                 rel[PROP_VALUE_MAX] = "";
+            __system_property_get("ro.product.manufacturer", mfr);
+            __system_property_get("ro.product.model", model);
+            __system_property_get("ro.soc.model", soc);
+            if (!soc[0]) __system_property_get("ro.hardware", soc);
+            __system_property_get("ro.build.version.release", rel);
+            const long pages = sysconf(_SC_PHYS_PAGES);
+            const long page_sz = sysconf(_SC_PAGESIZE);
+            const unsigned long long ram_mib =
+                (pages > 0 && page_sz > 0) ? ((unsigned long long)pages * (unsigned long long)page_sz) >> 20 : 0ULL;
+            fprintf(stderr, "[android] device: %s %s, SoC: %s, Android %s, RAM: %llu MiB\n",
+                    mfr[0] ? mfr : "unknown", model[0] ? model : "unknown",
+                    soc[0] ? soc : "unknown", rel[0] ? rel : "unknown", ram_mib);
+        }
+#endif
         /* A new install's settings: the release's dod3.default.ini copied to
          * dod3.ini in the data folder (when that is elsewhere,
          * dod3_linux_data_dir has made it already) */
@@ -3286,6 +3305,13 @@ int main(int argc, char** argv)
      * DOD3_MSDSP_FAST=0 keeps the exact form. */
     dod3_setenv("DOD3_MSDSP_FAST", "1", 0);
 #endif
+    /* 6 GB / Low RAM Mode (DOD3_LOW_RAM=1): apply memory-saving defaults
+     * without overwriting explicit user overrides from dod3.ini or the env. */
+    if (const char* v = getenv("DOD3_LOW_RAM"); v && *v && v[0] != '0') {
+        dod3_setenv("RSX_LOW_VRAM", "1", 0);
+        dod3_setenv("RSX_VK_WARMUP_THREADS", "2", 0);
+        dod3_setenv("RSX_ASYNC_THREADS", "2", 0);
+    }
 
     if (!alloc_guest_vm()) {
         fprintf(stderr, "ERROR: could not allocate the guest address space\n");

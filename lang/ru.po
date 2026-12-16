@@ -2258,6 +2258,14 @@ msgid "Ask GitHub for a newer release when this opens; Update, at the bottom, in
 msgstr "При открытии лаунчера проверять на GitHub, не вышел ли новый релиз; установить его можно через Обновление внизу."
 
 #: src/ui/launcher.cpp
+msgid "6 GB / Low RAM Mode"
+msgstr "Режим 6 ГБ / мало ОЗУ"
+
+#: src/ui/launcher.cpp
+msgid "Applies memory-saving defaults (Low VRAM, 2 warmup/async threads, drop particle distortion) for 6 GB RAM devices."
+msgstr "Применяет экономящие память настройки (малый объём VRAM, 2 потока прогрева/сборки, без искажения частиц) для устройств с 6 ГБ ОЗУ."
+
+#: src/ui/launcher.cpp
 msgid "Low VRAM Mode"
 msgstr "Режим малого объёма VRAM"
 
@@ -2284,6 +2292,46 @@ msgstr "Разрешить SGSR2 не на Adreno"
 #: src/ui/launcher.cpp
 msgid "Enables Qualcomm SGSR2 upscaling on Mali, Xclipse, and PowerVR GPUs."
 msgstr "Включает масштабирование Qualcomm SGSR2 на GPU Mali, Xclipse и PowerVR."
+
+#: src/ui/launcher.cpp
+msgid "Skip Occlusion Queries"
+msgstr "Пропуск запросов окклюзии"
+
+#: src/ui/launcher.cpp
+msgid "Skips Vulkan occlusion queries on tile-based mobile GPUs (Mali/PowerVR/Adreno) to avoid render-pass splits and stalls."
+msgstr "Пропускает запросы окклюзии Vulkan на мобильных тайловых GPU (Mali/PowerVR/Adreno), избегая разбиения проходов рендера и зависаний."
+
+#: src/ui/launcher.cpp
+msgid "Big/Prime Core Affinity"
+msgstr "Привязка к производительным ядрам"
+
+#: src/ui/launcher.cpp
+msgid "Pins the main, render, and encoder threads to big and prime CPU cores, keeping them off slow efficiency cores."
+msgstr "Привязывает основной поток, поток рендера и кодировщик к большим и прайм-ядрам CPU, исключая медленные энергоэффективные ядра."
+
+#: src/ui/launcher.cpp
+msgid "Half-Res Translucency (Weak GPUs)"
+msgstr "Полупрозрачность в полразрешения"
+
+#: src/ui/launcher.cpp
+msgid "Renders translucent particle and alpha effects at half resolution to reduce fill-rate load on weak GPUs."
+msgstr "Отрисовывает полупрозрачные частицы и альфа-эффекты в половинном разрешении для снижения нагрузки на слабых GPU."
+
+#: src/ui/launcher.cpp
+msgid "Disable Particle Distortion"
+msgstr "Отключить искажение частиц"
+
+#: src/ui/launcher.cpp
+msgid "Drops particle heat-haze and distortion passes to save GPU time and memory bandwidth."
+msgstr "Пропускает проходы искажения и теплового марева частиц для экономии времени GPU и пропускной способности памяти."
+
+#: src/ui/launcher.cpp
+msgid "Low Latency Mode"
+msgstr "Режим низкой задержки"
+
+#: src/ui/launcher.cpp
+msgid "Disables UE3's one-frame render-thread lag for lower input latency at the cost of some CPU/GPU overlap."
+msgstr "Отключает однокадровую задержку потока рендера UE3 для снижения задержки ввода ценой части перекрытия CPU и GPU."
 
 #: src/ui/launcher.cpp
 msgid "FSR 3 Wave / Subgroup Ops"
@@ -2344,6 +2392,42 @@ msgstr "Принудительно декодирует текстуры BC1–B
 #: src/ui/launcher.cpp
 msgid "Force CPU"
 msgstr "На CPU"
+
+#: src/ui/launcher.cpp
+msgid "Vulkan Extended Dynamic State (EDS)"
+msgstr "Расширенное динамическое состояние Vulkan (EDS)"
+
+#: src/ui/launcher.cpp
+msgid "Uses Vulkan Extended Dynamic State to reduce pipeline variants and hitching. Disable if a mobile driver glitches."
+msgstr "Использует Vulkan Extended Dynamic State для сокращения числа вариантов пайплайнов и фризов. Отключите при сбоях мобильного драйвера."
+
+#: src/ui/launcher.cpp
+msgid "Shader Compile Wait Budget"
+msgstr "Лимит ожидания компиляции шейдеров"
+
+#: src/ui/launcher.cpp
+msgid "Maximum time in milliseconds to wait for an uncached pipeline compile before falling back to async."
+msgstr "Максимальное время ожидания в миллисекундах при компиляции некэшированного пайплайна перед переходом в асинхронный режим."
+
+#: src/ui/launcher.cpp
+msgid "Auto (80 ms)"
+msgstr "Авто (80 мс)"
+
+#: src/ui/launcher.cpp
+msgid "40 ms"
+msgstr "40 мс"
+
+#: src/ui/launcher.cpp
+msgid "80 ms"
+msgstr "80 мс"
+
+#: src/ui/launcher.cpp
+msgid "160 ms"
+msgstr "160 мс"
+
+#: src/ui/launcher.cpp
+msgid "0 ms (Async)"
+msgstr "0 мс (асинхронно)"
 
 #: src/ui/launcher.cpp
 msgid "Move Forward"

@@ -2244,6 +2244,14 @@ msgid "Ask GitHub for a newer release when this opens; Update, at the bottom, in
 msgstr ""
 
 #: src/ui/launcher.cpp
+msgid "6 GB / Low RAM Mode"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Applies memory-saving defaults (Low VRAM, 2 warmup/async threads, drop particle distortion) for 6 GB RAM devices."
+msgstr ""
+
+#: src/ui/launcher.cpp
 msgid "Low VRAM Mode"
 msgstr ""
 
@@ -2269,6 +2277,46 @@ msgstr ""
 
 #: src/ui/launcher.cpp
 msgid "Enables Qualcomm SGSR2 upscaling on Mali, Xclipse, and PowerVR GPUs."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Skip Occlusion Queries"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Skips Vulkan occlusion queries on tile-based mobile GPUs (Mali/PowerVR/Adreno) to avoid render-pass splits and stalls."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Big/Prime Core Affinity"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Pins the main, render, and encoder threads to big and prime CPU cores, keeping them off slow efficiency cores."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Half-Res Translucency (Weak GPUs)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Renders translucent particle and alpha effects at half resolution to reduce fill-rate load on weak GPUs."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Disable Particle Distortion"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Drops particle heat-haze and distortion passes to save GPU time and memory bandwidth."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Low Latency Mode"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Disables UE3's one-frame render-thread lag for lower input latency at the cost of some CPU/GPU overlap."
 msgstr ""
 
 #: src/ui/launcher.cpp
@@ -2329,6 +2377,42 @@ msgstr ""
 
 #: src/ui/launcher.cpp
 msgid "Force CPU"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Vulkan Extended Dynamic State (EDS)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Uses Vulkan Extended Dynamic State to reduce pipeline variants and hitching. Disable if a mobile driver glitches."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Shader Compile Wait Budget"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Maximum time in milliseconds to wait for an uncached pipeline compile before falling back to async."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Auto (80 ms)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "40 ms"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "80 ms"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "160 ms"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "0 ms (Async)"
 msgstr ""
 
 #: src/ui/launcher.cpp

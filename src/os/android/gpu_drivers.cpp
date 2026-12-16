@@ -625,6 +625,12 @@ const std::vector<Repo>& repositories()
           "Turnip for the Adreno 722." },
         { "AlexSanz0902/turnip-sd865-z", "SD865-Z Turnip",
           "Turnip builds for the Snapdragon 865." },
+        { "JimVulkan/mali-panvk", "JimVulkan PanVK (Mali / Immortalis)",
+          "Rootless Mesa PanVK over kbase (/dev/mali0) for ARM Mali & Immortalis GPUs." },
+        { "FristOneRR/FristOneRR-Panvk-Driver", "FristOneRR PanVK (Mali / Dimensity)",
+          "Mesa PanVK driver packages for ARM Mali & MediaTek Dimensity chipsets." },
+        { "whitebelyash/AdrenoToolsDrivers", "Mainline Turnip & Gen8 (whitebelyash)",
+          "Upstream Turnip and Adreno 8xx / Gen8 builds." },
     };
     return repos;
 }
