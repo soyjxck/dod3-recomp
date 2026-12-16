@@ -341,6 +341,9 @@ const struct {
 } kPlaces[] = {
     { "RSX_DISPLAY", kDisplay },    { "RSX_WINDOW", kDisplay },      { "RSX_SCALE", kDisplay },
     { "DOD3_ASPECT", kDisplay },    { "DOD3_FPS", kDisplay },        { "RSX_VSYNC", kDisplay },
+    { "RSX_HDR", kDisplay },        { "RSX_HDR_WHITE", kDisplay },   { "RSX_HDR_PEAK", kDisplay },
+    { "RSX_HDR_CONTRAST", kDisplay }, { "RSX_HDR_SATURATION", kDisplay }, { "RSX_HDR_GAMMA", kDisplay },
+    { "RSX_HDR_HUE", kDisplay },    { "RSX_HDR_HIGHLIGHTS", kDisplay },
     { "RSX_UPSCALE", kDisplay },    { "RSX_UPSCALE_QUALITY", kDisplay }, { "RSX_UPSCALE_SHARPNESS", kDisplay },
     { "RSX_DYNRES", kDisplay },
     { "RSX_DLSS_PRESET", kDisplay },

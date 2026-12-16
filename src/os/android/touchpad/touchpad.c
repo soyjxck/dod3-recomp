@@ -137,6 +137,10 @@ typedef struct {
     int slider_row;  /* -1 = none, slider row id when FINGER_DOWN started in slider */
     int slider_orig_res; /* g_res_idx at slider FINGER_DOWN, to apply RSX_SCALE on release only if changed */
     int slider_orig_fps; /* g_fps_idx at slider FINGER_DOWN, to apply DOD3_FPS on release only if changed */
+    int slider_orig_hdr_white;
+    int slider_orig_hdr_peak;
+    float slider_orig_hdr_contrast;
+    float slider_orig_hdr_sat;
     float start_x, start_y;
     float cur_x, cur_y;
     float drag_off_x, drag_off_y;
@@ -144,6 +148,7 @@ typedef struct {
 
 static FingerState g_fingers[MAX_FINGERS];
 static int g_drawer_open = 0;
+static int g_drawer_page = 0;   /* 0 = main PORT MENU, 1 = HDR subpage */
 static int g_edit_mode = 0;
 static int g_selected_ctrl = -1;
 static int g_is_paused = 0;
@@ -165,7 +170,19 @@ enum {
     ACT_APPLY_DYNRES = 1u << 9,
     ACT_APPLY_SHARP = 1u << 10,
     ACT_QUIT_MENU = 1u << 11,   /* EXIT TO MENU: the app starts again at the launcher */
+    ACT_APPLY_HDR = 1u << 12,
+    ACT_APPLY_HDR_WHITE = 1u << 13,
+    ACT_APPLY_HDR_PEAK = 1u << 14,
+    ACT_APPLY_HDR_CONTRAST = 1u << 15,
+    ACT_APPLY_HDR_SAT = 1u << 16,
+    ACT_APPLY_HDR_GAMMA = 1u << 17,
+    ACT_APPLY_HDR_HUE = 1u << 18,
+    ACT_APPLY_HDR_HL = 1u << 19,
 };
+#define ACT_APPLY_ALL_ENV                                                                                            \
+    (ACT_APPLY_RES | ACT_APPLY_FPS | ACT_APPLY_VSYNC | ACT_APPLY_UPSCALE | ACT_APPLY_UPQ | ACT_APPLY_DYNRES |        \
+     ACT_APPLY_SHARP | ACT_APPLY_HDR | ACT_APPLY_HDR_WHITE | ACT_APPLY_HDR_PEAK | ACT_APPLY_HDR_CONTRAST |           \
+     ACT_APPLY_HDR_SAT | ACT_APPLY_HDR_GAMMA | ACT_APPLY_HDR_HUE | ACT_APPLY_HDR_HL)
 static volatile uint32_t g_pending_actions = 0;
 
 static inline void tp_lock(volatile int* lk)
@@ -187,6 +204,18 @@ static uint64_t g_exit_armed_until = 0;   /* EXIT TO MENU's first tap: a second 
 static int g_fps_idx = 1;    /* 0: Adaptive, 1: 30 (Original), 2..331: 31..360, 332: Unlimited */
 static int g_vsync_on = 1;
 static float g_res_scale = 1.0f;   /* RSX_SCALE as a number: the labels count from it */
+
+/* HDR subpage state (synced from RSX_HDR* env vars) */
+static int g_hdr_on = 0;
+static int g_hdr_white = 200;        /* 100..1000 nits, step 50 */
+static int g_hdr_peak = 1000;        /* 400..4000 nits, step 100 */
+static float g_hdr_contrast = 1.00f; /* 0.70..1.50, step 0.05 */
+static float g_hdr_sat = 1.00f;      /* 0.70..1.50, step 0.05 */
+static int g_hdr_srgb = 0;           /* 0 = 2.2, 1 = sRGB */
+static int g_hdr_hue_idx = 0;        /* 0 = Balanced, 1 = Full, 2 = As SDR */
+static int g_hdr_hl_on = 1;          /* 1 = ON, 0 = OFF */
+static const char* const HDR_HUE_ENV[3] = { NULL, "1", "0" };
+static const char* const HDR_HUE_LABEL[3] = { "HUE: BALANCED", "HUE: FULL", "HUE: AS SDR" };
 
 /* The Resolution row is the game's own size in pixels -- RSX_SCALE of the
  * title's 1280x720, the renderer's "internal resolution" -- not the factor it
@@ -309,6 +338,17 @@ static void fmt_frac(char* out /* 8 bytes */, int pct)
     tp_put_uint(out, at, (unsigned)(pct % 100));
 }
 
+static void fmt_float_0_xx(char* out, float v)
+{
+    if (v < 0.0f) v = 0.0f;
+    int centi = (int)(v * 100.0f + 0.5f);
+    out[0] = (char)('0' + (centi / 100) % 10);
+    out[1] = '.';
+    out[2] = (char)('0' + (centi / 10) % 10);
+    out[3] = (char)('0' + centi % 10);
+    out[4] = '\0';
+}
+
 static void init_fps_tables(void)
 {
     static int done = 0;
@@ -415,6 +455,61 @@ static void sync_env_settings(void)
     { const char* d = getenv("RSX_DYNRES");
       g_dynres_on = d && (d[0] == '1' || d[0] == 'o' || d[0] == 'O' || d[0] == 't' || d[0] == 'T' || d[0] == 'y' ||
                           d[0] == 'Y') ? 1 : 0; }
+
+    { const char* h = getenv("RSX_HDR");
+      g_hdr_on = (h && h[0] && h[0] != '0') ? 1 : 0; }
+
+    { const char* e = getenv("RSX_HDR_WHITE");
+      int w = 200;
+      if (e && e[0] >= '0' && e[0] <= '9') {
+          w = (int)(tp_atof(e) + 0.5f);
+          w = ((w + 25) / 50) * 50;
+          if (w < 100) w = 100;
+          if (w > 1000) w = 1000;
+      }
+      g_hdr_white = w; }
+
+    { const char* e = getenv("RSX_HDR_PEAK");
+      int p = 1000;
+      if (e && e[0] >= '0' && e[0] <= '9') {
+          p = (int)(tp_atof(e) + 0.5f);
+          p = ((p + 50) / 100) * 100;
+          if (p < 400) p = 400;
+          if (p > 4000) p = 4000;
+      }
+      g_hdr_peak = p; }
+
+    { const char* e = getenv("RSX_HDR_CONTRAST");
+      int steps = 20;   /* 1.00 */
+      if (e && ((e[0] >= '0' && e[0] <= '9') || e[0] == '.')) {
+          steps = (int)(tp_atof(e) * 20.0f + 0.5f);
+          if (steps < 14) steps = 14;
+          if (steps > 30) steps = 30;
+      }
+      g_hdr_contrast = (float)steps * 0.05f; }
+
+    { const char* e = getenv("RSX_HDR_SATURATION");
+      int steps = 20;   /* 1.00 */
+      if (e && ((e[0] >= '0' && e[0] <= '9') || e[0] == '.')) {
+          steps = (int)(tp_atof(e) * 20.0f + 0.5f);
+          if (steps < 14) steps = 14;
+          if (steps > 30) steps = 30;
+      }
+      g_hdr_sat = (float)steps * 0.05f; }
+
+    { const char* e = getenv("RSX_HDR_GAMMA");
+      g_hdr_srgb = (e && (tp_streq(e, "srgb") || tp_streq(e, "sRGB") || tp_streq(e, "SRGB"))) ? 1 : 0; }
+
+    { const char* e = getenv("RSX_HDR_HUE");
+      g_hdr_hue_idx = 0;
+      if (e && ((e[0] >= '0' && e[0] <= '9') || e[0] == '.')) {
+          float v = tp_atof(e);
+          if (v >= 0.75f) g_hdr_hue_idx = 1;
+          else if (v <= 0.25f) g_hdr_hue_idx = 2;
+      } }
+
+    { const char* e = getenv("RSX_HDR_HIGHLIGHTS");
+      g_hdr_hl_on = (e && e[0] == '0') ? 0 : 1; }
 }
 
 /* --- Config defaults & persistence --- */
@@ -581,9 +676,7 @@ static void process_pending_actions(void)
     tp_lock(&g_act_lock);
     /* the settings' values as the drawer opens -- not over a Res, FPS or
      * V-Sync tap in the same frame, which they would undo */
-    if ((acts & ACT_SYNC_ENV) &&
-        !(acts & (ACT_APPLY_RES | ACT_APPLY_FPS | ACT_APPLY_VSYNC | ACT_APPLY_UPSCALE | ACT_APPLY_UPQ |
-                  ACT_APPLY_DYNRES | ACT_APPLY_SHARP))) {
+    if ((acts & ACT_SYNC_ENV) && !(acts & ACT_APPLY_ALL_ENV)) {
         sync_env_settings();
     }
     if (want_pause) enter_pause();
@@ -621,6 +714,44 @@ static void process_pending_actions(void)
         char frac[8];
         fmt_frac(frac, __atomic_load_n(&g_sharp_pct, __ATOMIC_RELAXED));
         tp_bridge_apply_sharpness(frac);
+    }
+    if (acts & ACT_APPLY_HDR) {
+        tp_bridge_apply_hdr(__atomic_load_n(&g_hdr_on, __ATOMIC_RELAXED));
+    }
+    if (acts & ACT_APPLY_HDR_WHITE) {
+        char buf[16];
+        tp_put_uint(buf, 0, (unsigned)__atomic_load_n(&g_hdr_white, __ATOMIC_RELAXED));
+        tp_bridge_apply_hdr_white(buf);
+    }
+    if (acts & ACT_APPLY_HDR_PEAK) {
+        char buf[16];
+        tp_put_uint(buf, 0, (unsigned)__atomic_load_n(&g_hdr_peak, __ATOMIC_RELAXED));
+        tp_bridge_apply_hdr_peak(buf);
+    }
+    if (acts & ACT_APPLY_HDR_CONTRAST) {
+        char buf[8];
+        float v = g_hdr_contrast;
+        int centi = (int)(v * 100.0f + 0.5f);
+        fmt_float_0_xx(buf, v);
+        tp_bridge_apply_hdr_contrast(centi == 100 ? NULL : buf);
+    }
+    if (acts & ACT_APPLY_HDR_SAT) {
+        char buf[8];
+        float v = g_hdr_sat;
+        int centi = (int)(v * 100.0f + 0.5f);
+        fmt_float_0_xx(buf, v);
+        tp_bridge_apply_hdr_saturation(centi == 100 ? NULL : buf);
+    }
+    if (acts & ACT_APPLY_HDR_GAMMA) {
+        tp_bridge_apply_hdr_gamma(__atomic_load_n(&g_hdr_srgb, __ATOMIC_RELAXED) ? "srgb" : NULL);
+    }
+    if (acts & ACT_APPLY_HDR_HUE) {
+        int hi = __atomic_load_n(&g_hdr_hue_idx, __ATOMIC_RELAXED);
+        if (hi < 0 || hi > 2) hi = 0;
+        tp_bridge_apply_hdr_hue(HDR_HUE_ENV[hi]);
+    }
+    if (acts & ACT_APPLY_HDR_HL) {
+        tp_bridge_apply_hdr_highlights(__atomic_load_n(&g_hdr_hl_on, __ATOMIC_RELAXED));
     }
     if (acts & ACT_QUIT_MENU) tp_bridge_quit_to_menu();
     if (acts & ACT_SAVE_CFG) {
@@ -950,6 +1081,7 @@ enum {
     ROW_RES,
     ROW_FPS,
     ROW_VSYNC,
+    ROW_HDR_MENU,
     ROW_UPSCALE,
     ROW_UPQ,
     ROW_SHARP,
@@ -957,6 +1089,21 @@ enum {
     ROW_EXIT_MENU,
     DRAWER_ROW_COUNT
 };
+
+/* HDR subpage rows (page 1). Slider helpers map HDR sliders using HROW_ID_BASE + HROW_*. */
+enum {
+    HROW_BACK = 0,
+    HROW_HDR,
+    HROW_WHITE,
+    HROW_PEAK,
+    HROW_CONTRAST,
+    HROW_SATURATION,
+    HROW_GAMMA,
+    HROW_HUE,
+    HROW_HIGHLIGHTS,
+    HROW_COUNT
+};
+#define HROW_ID_BASE 100
 
 /* The rows with a slider: its ends, in the units the row's value is in */
 static void slider_range(int row, float* lo, float* hi)
@@ -967,6 +1114,10 @@ static void slider_range(int row, float* lo, float* hi)
     else if (row == ROW_RES) { *lo = 0.0f; *hi = (float)(RES_COUNT - 1); }
     else if (row == ROW_FPS) { *lo = 0.0f; *hi = (float)(FPS_COUNT - 1); }
     else if (row == ROW_UPQ) { *lo = 30.0f; *hi = 100.0f; }
+    else if (row == HROW_ID_BASE + HROW_WHITE) { *lo = 100.0f; *hi = 1000.0f; }
+    else if (row == HROW_ID_BASE + HROW_PEAK) { *lo = 400.0f; *hi = 4000.0f; }
+    else if (row == HROW_ID_BASE + HROW_CONTRAST) { *lo = 0.70f; *hi = 1.50f; }
+    else if (row == HROW_ID_BASE + HROW_SATURATION) { *lo = 0.70f; *hi = 1.50f; }
     else { *lo = 0.0f; *hi = 100.0f; }    /* ROW_SHARP */
 }
 
@@ -978,6 +1129,10 @@ static float slider_get(int row)
     if (row == ROW_RES) return (float)g_res_idx;
     if (row == ROW_FPS) return (float)g_fps_idx;
     if (row == ROW_UPQ) return (float)g_upq_pct;
+    if (row == HROW_ID_BASE + HROW_WHITE) return (float)g_hdr_white;
+    if (row == HROW_ID_BASE + HROW_PEAK) return (float)g_hdr_peak;
+    if (row == HROW_ID_BASE + HROW_CONTRAST) return g_hdr_contrast;
+    if (row == HROW_ID_BASE + HROW_SATURATION) return g_hdr_sat;
     return (float)g_sharp_pct;
 }
 
@@ -1009,6 +1164,28 @@ static void slider_set(int row, float v)
         if (p < 0) p = 0;
         if (p > 100) p = 100;
         g_sharp_pct = p;
+    } else if (row == HROW_ID_BASE + HROW_WHITE) {
+        int w = (int)(v + 0.5f);
+        w = ((w + 25) / 50) * 50;
+        if (w < 100) w = 100;
+        if (w > 1000) w = 1000;
+        g_hdr_white = w;
+    } else if (row == HROW_ID_BASE + HROW_PEAK) {
+        int p = (int)(v + 0.5f);
+        p = ((p + 50) / 100) * 100;
+        if (p < 400) p = 400;
+        if (p > 4000) p = 4000;
+        g_hdr_peak = p;
+    } else if (row == HROW_ID_BASE + HROW_CONTRAST) {
+        int steps = (int)(v * 20.0f + 0.5f);
+        if (steps < 14) steps = 14;
+        if (steps > 30) steps = 30;
+        g_hdr_contrast = (float)steps * 0.05f;
+    } else if (row == HROW_ID_BASE + HROW_SATURATION) {
+        int steps = (int)(v * 20.0f + 0.5f);
+        if (steps < 14) steps = 14;
+        if (steps > 30) steps = 30;
+        g_hdr_sat = (float)steps * 0.05f;
     } else {
         int p = (int)(v + 0.5f);
         p = ((p + 2) / 5) * 5;
@@ -1023,13 +1200,25 @@ static float slider_step(int row)
     if (row == ROW_RES || row == ROW_FPS) return 1.0f;
     if (row == ROW_UPQ || row == ROW_SHARP) return 5.0f;
     if (row == ROW_CAM_SENS) return 0.15f;
+    if (row == HROW_ID_BASE + HROW_WHITE) return 50.0f;
+    if (row == HROW_ID_BASE + HROW_PEAK) return 100.0f;
+    if (row == HROW_ID_BASE + HROW_CONTRAST || row == HROW_ID_BASE + HROW_SATURATION) return 0.05f;
     return 0.08f;
 }
 
 static int row_is_slider(int row)
 {
     return row == ROW_SCALE || row == ROW_OPACITY || row == ROW_CAM_SENS || row == ROW_RES || row == ROW_FPS ||
-           row == ROW_UPQ || row == ROW_SHARP;
+           row == ROW_UPQ || row == ROW_SHARP || row == HROW_ID_BASE + HROW_WHITE ||
+           row == HROW_ID_BASE + HROW_PEAK || row == HROW_ID_BASE + HROW_CONTRAST ||
+           row == HROW_ID_BASE + HROW_SATURATION;
+}
+
+static int drawer_row_disabled(int row)
+{
+    if (row == ROW_CAM_SENS) return !g_cfg.touch_camera;
+    if (row >= HROW_ID_BASE + HROW_WHITE && row <= HROW_ID_BASE + HROW_HIGHLIGHTS) return !g_hdr_on;
+    return 0;
 }
 
 static void get_drawer_row_rect(int row, float sw, float sh, float* cx, float* cy, float* hw, float* hh)
@@ -1038,9 +1227,15 @@ static void get_drawer_row_rect(int row, float sw, float sh, float* cx, float* c
     float pad_x = dw * 0.06f;
     float top = sh * 0.090f;
     float bot = sh * 0.980f;
-    float step = (bot - top) / (float)DRAWER_ROW_COUNT;
+    int idx = row;
+    float denom = (float)DRAWER_ROW_COUNT;
+    if (row >= HROW_ID_BASE) {
+        idx = row - HROW_ID_BASE;
+        denom = 11.0f;
+    }
+    float step = (bot - top) / denom;
     *cx = dw * 0.50f;
-    *cy = top + ((float)row + 0.50f) * step;
+    *cy = top + ((float)idx + 0.50f) * step;
     *hw = (dw - 2.0f * pad_x) * 0.50f;
     *hh = step * 0.43f;
 }
@@ -1145,6 +1340,14 @@ static void finger_release_locked(FingerState* fs, uint32_t* pending)
             *pending |= ACT_APPLY_UPQ;
         } else if (fs->slider_row == ROW_SHARP) {
             *pending |= ACT_APPLY_SHARP;
+        } else if (fs->slider_row == HROW_ID_BASE + HROW_WHITE) {
+            if (g_hdr_white != fs->slider_orig_hdr_white) *pending |= ACT_APPLY_HDR_WHITE;
+        } else if (fs->slider_row == HROW_ID_BASE + HROW_PEAK) {
+            if (g_hdr_peak != fs->slider_orig_hdr_peak) *pending |= ACT_APPLY_HDR_PEAK;
+        } else if (fs->slider_row == HROW_ID_BASE + HROW_CONTRAST) {
+            if (tp_fabsf(g_hdr_contrast - fs->slider_orig_hdr_contrast) > 0.001f) *pending |= ACT_APPLY_HDR_CONTRAST;
+        } else if (fs->slider_row == HROW_ID_BASE + HROW_SATURATION) {
+            if (tp_fabsf(g_hdr_sat - fs->slider_orig_hdr_sat) > 0.001f) *pending |= ACT_APPLY_HDR_SAT;
         }
         fs->slider_row = -1;
     }
@@ -1246,16 +1449,19 @@ static void handle_touch_event(const SDL_Event* ev)
                 g_edit_mode = 0;
                 g_selected_ctrl = -1;
                 g_drawer_open = 1;
+                g_drawer_page = 0;
                 clear_drawer_sliders_locked();
                 g_exit_armed_until = 0;
                 pending |= ACT_SAVE_CFG;
             } else if (g_drawer_open) {
                 g_drawer_open = 0;
+                g_drawer_page = 0;
                 clear_drawer_sliders_locked();
                 g_exit_armed_until = 0;
                 pending |= ACT_SAVE_CFG | ACT_EXIT_PAUSE;
             } else {
                 g_drawer_open = 1;
+                g_drawer_page = 0;
                 clear_game_touches_locked();
                 clear_drawer_sliders_locked();
                 g_exit_armed_until = 0;
@@ -1273,12 +1479,75 @@ static void handle_touch_event(const SDL_Event* ev)
             if (px > dw) {
                 /* Tapping outside drawer resumes */
                 g_drawer_open = 0;
+                g_drawer_page = 0;
                 clear_drawer_sliders_locked();
                 g_exit_armed_until = 0;
                 pending |= ACT_SAVE_CFG | ACT_EXIT_PAUSE;
                 fs->target_ctrl = -2;
                 tp_unlock(&g_touch_lock);
                 __atomic_fetch_or(&g_pending_actions, pending, __ATOMIC_RELEASE);
+                return;
+            }
+            if (g_drawer_page == 1) {
+                for (int r = 0; r < HROW_COUNT; r++) {
+                    int row_id = HROW_ID_BASE + r;
+                    float rcx, rcy, rhw, rhh;
+                    get_drawer_row_rect(row_id, sw, sh, &rcx, &rcy, &rhw, &rhh);
+                    if (!hit_test_rect(px, py, rcx, rcy, rhw, rhh, 1)) continue;
+
+                    if (r == HROW_BACK) {
+                        g_drawer_page = 0;
+                        clear_drawer_sliders_locked();
+                    } else if (r == HROW_HDR) {
+                        g_hdr_on = !g_hdr_on;
+                        if (!g_hdr_on) clear_drawer_sliders_locked();
+                        pending |= ACT_APPLY_HDR;
+                    } else if (drawer_row_disabled(row_id)) {
+                        /* Disabled while HDR is off */
+                    } else if (row_is_slider(row_id)) {
+                        float bmcx, bmcy, bpcx, bpcy, bhw, bhh;
+                        get_drawer_step_btns(row_id, sw, sh, &bmcx, &bmcy, &bpcx, &bpcy, &bhw, &bhh);
+                        int step_dir = 0;
+                        if (hit_test_rect(px, py, bmcx, bmcy, bhw * 1.15f, bhh * 1.15f, 1)) step_dir = -1;
+                        else if (hit_test_rect(px, py, bpcx, bpcy, bhw * 1.15f, bhh * 1.15f, 1)) step_dir = 1;
+
+                        if (step_dir != 0) {
+                            int prev_w = g_hdr_white, prev_p = g_hdr_peak;
+                            float prev_c = g_hdr_contrast, prev_s = g_hdr_sat;
+                            slider_set(row_id, slider_get(row_id) + (float)step_dir * slider_step(row_id));
+                            if (r == HROW_WHITE && g_hdr_white != prev_w) pending |= ACT_APPLY_HDR_WHITE;
+                            else if (r == HROW_PEAK && g_hdr_peak != prev_p) pending |= ACT_APPLY_HDR_PEAK;
+                            else if (r == HROW_CONTRAST && tp_fabsf(g_hdr_contrast - prev_c) > 0.001f)
+                                pending |= ACT_APPLY_HDR_CONTRAST;
+                            else if (r == HROW_SATURATION && tp_fabsf(g_hdr_sat - prev_s) > 0.001f)
+                                pending |= ACT_APPLY_HDR_SAT;
+                        } else {
+                            float sx0, sx1, sy0, sy1;
+                            get_drawer_slider_rect(row_id, sw, sh, &sx0, &sx1, &sy0, &sy1);
+                            if ((sx1 - sx0) > 16.0f && px >= sx0 && px <= sx1 && py >= sy0 && py <= sy1) {
+                                fs->slider_row = row_id;
+                                fs->slider_orig_hdr_white = g_hdr_white;
+                                fs->slider_orig_hdr_peak = g_hdr_peak;
+                                fs->slider_orig_hdr_contrast = g_hdr_contrast;
+                                fs->slider_orig_hdr_sat = g_hdr_sat;
+                                update_drawer_slider_from_touch(row_id, px, sw, sh);
+                            }
+                        }
+                    } else if (r == HROW_GAMMA) {
+                        g_hdr_srgb = !g_hdr_srgb;
+                        pending |= ACT_APPLY_HDR_GAMMA;
+                    } else if (r == HROW_HUE) {
+                        g_hdr_hue_idx = (g_hdr_hue_idx + 1) % 3;
+                        pending |= ACT_APPLY_HDR_HUE;
+                    } else if (r == HROW_HIGHLIGHTS) {
+                        g_hdr_hl_on = !g_hdr_hl_on;
+                        pending |= ACT_APPLY_HDR_HL;
+                    }
+                    break;
+                }
+                fs->target_ctrl = -2;
+                tp_unlock(&g_touch_lock);
+                if (pending) __atomic_fetch_or(&g_pending_actions, pending, __ATOMIC_RELEASE);
                 return;
             }
             for (int r = 0; r < DRAWER_ROW_COUNT; r++) {
@@ -1288,6 +1557,7 @@ static void handle_touch_event(const SDL_Event* ev)
 
                 if (r == ROW_RESUME) {
                     g_drawer_open = 0;
+                    g_drawer_page = 0;
                     clear_drawer_sliders_locked();
                     g_exit_armed_until = 0;
                     pending |= ACT_SAVE_CFG | ACT_EXIT_PAUSE;
@@ -1296,6 +1566,7 @@ static void handle_touch_event(const SDL_Event* ev)
                     pending |= ACT_SAVE_CFG;
                 } else if (r == ROW_EDIT) {
                     g_drawer_open = 0;
+                    g_drawer_page = 0;
                     clear_drawer_sliders_locked();
                     g_exit_armed_until = 0;
                     g_edit_mode = 1;
@@ -1357,6 +1628,10 @@ static void handle_touch_event(const SDL_Event* ev)
                 } else if (r == ROW_VSYNC) {
                     g_vsync_on = !g_vsync_on;
                     pending |= ACT_APPLY_VSYNC;
+                } else if (r == ROW_HDR_MENU) {
+                    g_drawer_page = 1;
+                    clear_drawer_sliders_locked();
+                    g_exit_armed_until = 0;
                 } else if (r == ROW_EXIT_MENU) {
                     /* Two taps: the game may be far from its last save. */
                     const uint64_t now = SDL_GetTicks();
@@ -1366,6 +1641,7 @@ static void handle_touch_event(const SDL_Event* ev)
                          * run on (not stay paused) for the save in progress
                          * to finish before the process ends. */
                         g_drawer_open = 0;
+                        g_drawer_page = 0;
                         pending |= ACT_QUIT_MENU;
                     } else {
                         g_exit_armed_until = now + 4000;
@@ -1499,7 +1775,7 @@ static void handle_touch_event(const SDL_Event* ev)
                 } else if (!g_edit_mode && g_drawer_open) {
                     /* Only respond to a finger whose FINGER_DOWN started inside this slider while drawer_open == 1 */
                     if (fs->target_ctrl == -2 && row_is_slider(fs->slider_row) &&
-                        !(fs->slider_row == ROW_CAM_SENS && !g_cfg.touch_camera)) {
+                        !drawer_row_disabled(fs->slider_row)) {
                         update_drawer_slider_from_touch(fs->slider_row, px, sw, sh);
                     }
                 } else if (!g_edit_mode && !g_drawer_open) {
@@ -1751,17 +2027,6 @@ static void draw_text_right(VkCommandBuffer cmd, float x_right, float cy, float 
     draw_text(cmd, x_right - (float)n * char_h * (6.0f / 7.0f), cy, char_h, str, alpha, sw, sh, r, g, b);
 }
 
-static void fmt_float_0_xx(char* out, float v)
-{
-    if (v < 0.0f) v = 0.0f;
-    int centi = (int)(v * 100.0f + 0.5f);
-    out[0] = (char)('0' + (centi / 100) % 10);
-    out[1] = '.';
-    out[2] = (char)('0' + (centi / 10) % 10);
-    out[3] = (char)('0' + centi % 10);
-    out[4] = '\0';
-}
-
 /* --- Drawn by the in-game layer's frame (src/ui/overlay_vulkan.cpp) --- */
 int tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
 {
@@ -1802,6 +2067,7 @@ int tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
     float lx = g_lx, ly = g_ly;
     float rx = g_rx, ry = g_ry;
     int drawer_open = g_drawer_open;
+    int drawer_page = g_drawer_page;
     int edit_mode = g_edit_mode;
     int selected_ctrl = g_selected_ctrl;
     uint8_t show_overlay = g_cfg.show_overlay;
@@ -1905,201 +2171,345 @@ int tp_overlay_draw(const rsx_overlay_frame* frame, int over_layer)
         if (char_h > max_ch_w) char_h = max_ch_w;
 
         /* Header: crisp kText + subtle hairline divider + kAccentHi crimson accent bar */
-        draw_text_centered(cmd, dw * 0.5f, sh * 0.045f, char_h * 1.18f, tp_tr("PORT MENU"), 0.96f, sw, sh, 0.949f,
-                           0.941f, 0.925f);
+        draw_text_centered(cmd, dw * 0.5f, sh * 0.045f, char_h * 1.18f,
+                           drawer_page == 1 ? tp_tr("HDR") : tp_tr("PORT MENU"), 0.96f, sw, sh, 0.949f, 0.941f,
+                           0.925f);
         draw_elem(cmd, dw * 0.5f, sh * 0.078f, (dw - 2.0f * pad_x) * 0.5f, 0.75f * u, 1.0f, 0.0f, 0.24f, 0.0f, 0.0f,
                   0.0f, sw, sh, 1.0f, 1.0f, 1.0f, 0.0f);
         draw_elem(cmd, dw * 0.5f, sh * 0.078f, 24.0f * u, 1.4f * u, 1.0f, 0.0f, 2.25f, 0.0f, 1.4f * u, 0.0f, sw, sh,
                   0.871f, 0.196f, 0.251f, 0.0f);
 
-        for (int r = 0; r < DRAWER_ROW_COUNT; r++) {
-            float rcx, rcy, rhw, rhh;
-            get_drawer_row_rect(r, sw, sh, &rcx, &rcy, &rhw, &rhh);
+        if (drawer_page == 1) {
+            for (int r = 0; r < HROW_COUNT; r++) {
+                int row_id = HROW_ID_BASE + r;
+                float rcx, rcy, rhw, rhh;
+                get_drawer_row_rect(row_id, sw, sh, &rcx, &rcy, &rhw, &rhh);
 
-            const int exit_armed =
-                r == ROW_EXIT_MENU && g_exit_armed_until && SDL_GetTicks() < g_exit_armed_until;
-            const int row_disabled = (r == ROW_CAM_SENS && !touch_camera);
-            const int is_toggle = (r == ROW_CONTROLS || r == ROW_TOUCH_CAM || r == ROW_RSTICK ||
-                                   r == ROW_VSYNC || r == ROW_DYNRES);
-            const int toggle_on = (r == ROW_CONTROLS)  ? (show_overlay != 0)
-                                : (r == ROW_TOUCH_CAM) ? (touch_camera != 0)
-                                : (r == ROW_RSTICK)    ? (show_rstick != 0)
-                                : (r == ROW_VSYNC)     ? (g_vsync_on != 0)
-                                : (r == ROW_DYNRES)    ? (g_dynres_on != 0)
-                                                       : 0;
+                const int row_disabled = drawer_row_disabled(row_id);
+                const int is_toggle = (r == HROW_HDR || r == HROW_HIGHLIGHTS);
+                const int toggle_on = (r == HROW_HDR) ? (g_hdr_on != 0) : (r == HROW_HIGHLIGHTS) ? (g_hdr_hl_on != 0) : 0;
 
-            float br = 0.090f, bg = 0.090f, bb = 0.115f;
-            float row_alpha = row_disabled ? 1.05f : 1.80f;
-            float brd_px = 1.0f * u;
-            float brd_alpha = row_disabled ? 0.03f : 0.06f;
-
-            if (r == ROW_RESUME) {
-                /* Primary crimson Main button (kAccent / kAccentHi) */
-                br = 0.871f;
-                bg = 0.196f;
-                bb = 0.251f;
-                row_alpha = 2.20f;
-                brd_alpha = 0.16f;
-            } else if (r == ROW_EXIT_MENU && exit_armed) {
-                /* Danger kErr highlight when armed */
-                br = 0.925f;
-                bg = 0.361f;
-                bb = 0.376f;
-                row_alpha = 1.35f;
-                brd_px = 1.4f * u;
-                brd_alpha = 0.62f;
-            } else if (is_toggle && toggle_on) {
-                brd_alpha = 0.11f;
-            }
-
-            draw_elem(cmd, rcx, rcy, rhw, rhh, 1.0f, 0.0f, row_alpha, 0.0f, 10.0f * u, brd_px, sw, sh, br, bg, bb,
-                      brd_alpha);
-
-            if (is_toggle) {
-                float ind_x = rcx - rhw + 10.0f * u;
-                if (toggle_on) {
-                    draw_elem(cmd, ind_x, rcy, 2.5f * u, rhh * 0.46f, 1.0f, 0.0f, 2.25f, 0.0f, 2.5f * u, 0.0f, sw, sh,
-                              0.871f, 0.196f, 0.251f, 0.0f);
-                } else {
-                    draw_elem(cmd, ind_x, rcy, 2.0f * u, rhh * 0.36f, 1.0f, 0.0f, 0.90f, 0.0f, 2.0f * u, 0.0f, sw, sh,
-                              0.20f, 0.20f, 0.24f, 0.0f);
-                }
-            }
-
-            if (r == ROW_RESUME) {
-                draw_text_centered(cmd, rcx, rcy, char_h, tp_tr("RESUME"), 0.98f, sw, sh, 0.949f, 0.941f, 0.925f);
-            } else if (r == ROW_CONTROLS) {
-                float tc = toggle_on ? 0.949f : 0.667f;
-                float tg = toggle_on ? 0.941f : 0.651f;
-                float tb = toggle_on ? 0.925f : 0.675f;
-                draw_text_centered(cmd, rcx, rcy, char_h,
-                                   show_overlay ? tp_tr("ON-SCREEN CONTROLS: ON") : tp_tr("ON-SCREEN CONTROLS: OFF"),
-                                   0.95f, sw, sh, tc, tg, tb);
-            } else if (r == ROW_EDIT) {
-                draw_text_centered(cmd, rcx, rcy, char_h, tp_tr("EDIT LAYOUT"), 0.95f, sw, sh, 0.949f, 0.941f, 0.925f);
-            } else if (r == ROW_TOUCH_CAM) {
-                float tc = toggle_on ? 0.949f : 0.667f;
-                float tg = toggle_on ? 0.941f : 0.651f;
-                float tb = toggle_on ? 0.925f : 0.675f;
-                draw_text_centered(cmd, rcx, rcy, char_h,
-                                   touch_camera ? tp_tr("TOUCH CAMERA: ON") : tp_tr("TOUCH CAMERA: OFF"), 0.95f, sw, sh,
-                                   tc, tg, tb);
-            } else if (row_is_slider(r)) {
-                float bmcx, bmcy, bpcx, bpcy, bhw, bhh;
-                get_drawer_step_btns(r, sw, sh, &bmcx, &bmcy, &bpcx, &bpcy, &bhw, &bhh);
-
-                float left_edge, bar_right, sy0, sy1;
-                get_drawer_slider_rect(r, sw, sh, &left_edge, &bar_right, &sy0, &sy1);
-                (void)sy0;
-                (void)sy1;
-                float bar_w = bar_right - left_edge;
-                float lo, hi;
-                slider_range(r, &lo, &hi);
-                float norm = (slider_get(r) - lo) / (hi - lo);
-                if (norm < 0.0f) norm = 0.0f;
-                if (norm > 1.0f) norm = 1.0f;
-
-                /* The amount's value is the percent and the size it means
-                 * (the Resolution times it), not the fraction the file keeps. */
-                char valbuf[24];
-                const char* lbl = tp_tr("BUTTON SCALE");
-                const char* val_str = valbuf;
-                if (r == ROW_SCALE) {
-                    fmt_float_0_xx(valbuf, g_cfg.global_scale);
-                } else if (r == ROW_OPACITY) {
-                    lbl = tp_tr("BUTTON OPACITY");
-                    fmt_float_0_xx(valbuf, g_cfg.global_alpha);
-                } else if (r == ROW_CAM_SENS) {
-                    lbl = tp_tr("TOUCH CAM SENS");
-                    fmt_float_0_xx(valbuf, g_cfg.touch_cam_sens);
-                    valbuf[4] = 'x';
-                    valbuf[5] = '\0';
-                } else if (r == ROW_RES) {
-                    int ri = g_res_idx;
-                    if (ri < 0 || ri >= RES_COUNT) ri = 3;
-                    lbl = tp_tr("RESOLUTION");
-                    val_str = RES_LABEL[ri];
-                } else if (r == ROW_FPS) {
-                    int fi = g_fps_idx;
-                    if (fi < 0 || fi >= FPS_COUNT) fi = 1;
-                    lbl = tp_tr("FPS");
-                    val_str = (fi == 0 || fi == 1 || fi == FPS_COUNT - 1) ? tp_tr(FPS_LABEL[fi]) : FPS_LABEL[fi];
-                } else if (r == ROW_UPQ) {
-                    lbl = tp_tr("UPSCALE");
-                    fmt_upq(valbuf);
-                } else {
-                    lbl = tp_tr("SHARPNESS");
-                    int at = tp_put_uint(valbuf, 0, (unsigned)g_sharp_pct);
-                    valbuf[at++] = '%';
-                    valbuf[at] = 0;
-                }
-                if (row_disabled) {
-                    draw_text(cmd, left_edge, rcy - rhh * 0.36f, char_h * 0.80f, lbl, 0.60f, sw, sh, 0.463f, 0.455f,
-                              0.486f);
-                    draw_text_right(cmd, bar_right, rcy - rhh * 0.36f, char_h * 0.80f, val_str, 0.50f, sw, sh, 0.463f,
-                                    0.455f, 0.486f);
-                } else {
-                    draw_text(cmd, left_edge, rcy - rhh * 0.36f, char_h * 0.80f, lbl, 0.95f, sw, sh, 0.949f, 0.941f,
-                              0.925f);
-                    draw_text_right(cmd, bar_right, rcy - rhh * 0.36f, char_h * 0.80f, val_str, 0.95f, sw, sh, 0.667f,
-                                    0.651f, 0.675f);
+                float br = 0.090f, bg = 0.090f, bb = 0.115f;
+                float row_alpha = row_disabled ? 1.05f : 1.80f;
+                float brd_px = 1.0f * u;
+                float brd_alpha = row_disabled ? 0.03f : 0.06f;
+                if (is_toggle && toggle_on && !row_disabled) {
+                    brd_alpha = 0.11f;
                 }
 
-                /* Progress bar track + crimson kAccentHi fill (dimmed when disabled) */
-                if (bar_w > 16.0f) {
-                    float bar_y = rcy + rhh * 0.40f;
-                    float bar_hh = 4.5f * u;
-                    draw_elem(cmd, left_edge + bar_w * 0.5f, bar_y, bar_w * 0.5f, bar_hh, 1.0f, 0.0f,
-                              row_disabled ? 0.80f : 1.65f, 0.0f, bar_hh, 0.0f, sw, sh, 0.03f, 0.03f, 0.04f, 0.0f);
-                    float fw = bar_w * norm;
-                    if (fw > 4.0f) {
-                        if (row_disabled) {
-                            draw_elem(cmd, left_edge + fw * 0.5f, bar_y, fw * 0.5f, bar_hh, 1.0f, 0.0f, 0.85f, 0.0f,
-                                      bar_hh, 0.0f, sw, sh, 0.36f, 0.35f, 0.38f, 0.0f);
-                        } else {
-                            draw_elem(cmd, left_edge + fw * 0.5f, bar_y, fw * 0.5f, bar_hh, 1.0f, 0.0f, 2.25f, 0.0f,
-                                      bar_hh, 0.0f, sw, sh, 0.871f, 0.196f, 0.251f, 0.0f);
-                        }
+                draw_elem(cmd, rcx, rcy, rhw, rhh, 1.0f, 0.0f, row_alpha, 0.0f, 10.0f * u, brd_px, sw, sh, br, bg, bb,
+                          brd_alpha);
+
+                if (is_toggle) {
+                    float ind_x = rcx - rhw + 10.0f * u;
+                    if (toggle_on && !row_disabled) {
+                        draw_elem(cmd, ind_x, rcy, 2.5f * u, rhh * 0.46f, 1.0f, 0.0f, 2.25f, 0.0f, 2.5f * u, 0.0f, sw,
+                                  sh, 0.871f, 0.196f, 0.251f, 0.0f);
+                    } else {
+                        draw_elem(cmd, ind_x, rcy, 2.0f * u, rhh * 0.36f, 1.0f, 0.0f, row_disabled ? 0.45f : 0.90f,
+                                  0.0f, 2.0f * u, 0.0f, sw, sh, 0.20f, 0.20f, 0.24f, 0.0f);
                     }
                 }
 
-                /* - and + stepper pills */
-                float pill_a = row_disabled ? 0.32f : 0.92f;
-                float pill_ba = row_disabled ? 0.05f : 0.18f;
-                float pill_rgb = row_disabled ? 0.09f : 0.11f;
-                float pill_b = row_disabled ? 0.11f : 0.14f;
-                draw_elem(cmd, bmcx, bmcy, bhw, bhh, 1.0f, 20.0f, pill_a, 0.0f, 9.0f * u, 1.0f * u, sw, sh, pill_rgb,
-                          pill_rgb, pill_b, pill_ba);
-                draw_elem(cmd, bpcx, bpcy, bhw, bhh, 1.0f, 19.0f, pill_a, 0.0f, 9.0f * u, 1.0f * u, sw, sh, pill_rgb,
-                          pill_rgb, pill_b, pill_ba);
-            } else if (r == ROW_RSTICK) {
-                float tc = toggle_on ? 0.949f : 0.667f;
-                float tg = toggle_on ? 0.941f : 0.651f;
-                float tb = toggle_on ? 0.925f : 0.675f;
-                draw_text_centered(cmd, rcx, rcy, char_h,
-                                   show_rstick ? tp_tr("RIGHT STICK: ON") : tp_tr("RIGHT STICK: OFF"), 0.95f, sw, sh, tc,
-                                   tg, tb);
-            } else if (r == ROW_VSYNC) {
-                float tc = toggle_on ? 0.949f : 0.667f;
-                float tg = toggle_on ? 0.941f : 0.651f;
-                float tb = toggle_on ? 0.925f : 0.675f;
-                draw_text_centered(cmd, rcx, rcy, char_h, g_vsync_on ? tp_tr("VSYNC: ON") : tp_tr("VSYNC: OFF"), 0.95f,
-                                   sw, sh, tc, tg, tb);
-            } else if (r == ROW_UPSCALE) {
-                const int upn = up_count();
-                if (g_up_idx < 0 || g_up_idx >= upn) g_up_idx = 0;
-                draw_text_centered(cmd, rcx, rcy, char_h, tp_tr(UPSCALERS[g_up_idx].label), 0.95f, sw, sh, 0.949f, 0.941f,
-                                   0.925f);
-            } else if (r == ROW_DYNRES) {
-                float tc = toggle_on ? 0.949f : 0.667f;
-                float tg = toggle_on ? 0.941f : 0.651f;
-                float tb = toggle_on ? 0.925f : 0.675f;
-                draw_text_centered(cmd, rcx, rcy, char_h, g_dynres_on ? tp_tr("DYN RES: ON") : tp_tr("DYN RES: OFF"),
-                                   0.95f, sw, sh, tc, tg, tb);
-            } else if (r == ROW_EXIT_MENU) {
-                draw_text_centered(cmd, rcx, rcy, char_h,
-                                   exit_armed ? tp_tr("CONFIRM EXIT") : tp_tr("EXIT TO MENU"), 0.96f, sw, sh, 0.949f,
-                                   0.941f, 0.925f);
+                if (r == HROW_BACK) {
+                    draw_text_centered(cmd, rcx, rcy, char_h, tp_tr("< BACK"), 0.96f, sw, sh, 0.949f, 0.941f, 0.925f);
+                } else if (r == HROW_HDR) {
+                    float tc = toggle_on ? 0.949f : 0.667f;
+                    float tg = toggle_on ? 0.941f : 0.651f;
+                    float tb = toggle_on ? 0.925f : 0.675f;
+                    draw_text_centered(cmd, rcx, rcy, char_h, g_hdr_on ? tp_tr("HDR: ON") : tp_tr("HDR: OFF"), 0.95f,
+                                       sw, sh, tc, tg, tb);
+                } else if (row_is_slider(row_id)) {
+                    float bmcx, bmcy, bpcx, bpcy, bhw, bhh;
+                    get_drawer_step_btns(row_id, sw, sh, &bmcx, &bmcy, &bpcx, &bpcy, &bhw, &bhh);
+
+                    float left_edge, bar_right, sy0, sy1;
+                    get_drawer_slider_rect(row_id, sw, sh, &left_edge, &bar_right, &sy0, &sy1);
+                    (void)sy0;
+                    (void)sy1;
+                    float bar_w = bar_right - left_edge;
+                    float lo, hi;
+                    slider_range(row_id, &lo, &hi);
+                    float norm = (slider_get(row_id) - lo) / (hi - lo);
+                    if (norm < 0.0f) norm = 0.0f;
+                    if (norm > 1.0f) norm = 1.0f;
+
+                    char valbuf[24];
+                    const char* lbl = "";
+                    if (r == HROW_WHITE) {
+                        lbl = tp_tr("PAPER WHITE");
+                        int at = tp_put_uint(valbuf, 0, (unsigned)g_hdr_white);
+                        memcpy(valbuf + at, " nits", 6);
+                    } else if (r == HROW_PEAK) {
+                        lbl = tp_tr("PEAK LEVEL");
+                        int at = tp_put_uint(valbuf, 0, (unsigned)g_hdr_peak);
+                        memcpy(valbuf + at, " nits", 6);
+                    } else if (r == HROW_CONTRAST) {
+                        lbl = tp_tr("CONTRAST");
+                        fmt_float_0_xx(valbuf, g_hdr_contrast);
+                    } else {
+                        lbl = tp_tr("SATURATION");
+                        fmt_float_0_xx(valbuf, g_hdr_sat);
+                    }
+
+                    if (row_disabled) {
+                        draw_text(cmd, left_edge, rcy - rhh * 0.36f, char_h * 0.80f, lbl, 0.60f, sw, sh, 0.463f,
+                                  0.455f, 0.486f);
+                        draw_text_right(cmd, bar_right, rcy - rhh * 0.36f, char_h * 0.80f, valbuf, 0.50f, sw, sh,
+                                        0.463f, 0.455f, 0.486f);
+                    } else {
+                        draw_text(cmd, left_edge, rcy - rhh * 0.36f, char_h * 0.80f, lbl, 0.95f, sw, sh, 0.949f,
+                                  0.941f, 0.925f);
+                        draw_text_right(cmd, bar_right, rcy - rhh * 0.36f, char_h * 0.80f, valbuf, 0.95f, sw, sh,
+                                        0.667f, 0.651f, 0.675f);
+                    }
+
+                    if (bar_w > 16.0f) {
+                        float bar_y = rcy + rhh * 0.40f;
+                        float bar_hh = 4.5f * u;
+                        draw_elem(cmd, left_edge + bar_w * 0.5f, bar_y, bar_w * 0.5f, bar_hh, 1.0f, 0.0f,
+                                  row_disabled ? 0.80f : 1.65f, 0.0f, bar_hh, 0.0f, sw, sh, 0.03f, 0.03f, 0.04f,
+                                  0.0f);
+                        float fw = bar_w * norm;
+                        if (fw > 4.0f) {
+                            if (row_disabled) {
+                                draw_elem(cmd, left_edge + fw * 0.5f, bar_y, fw * 0.5f, bar_hh, 1.0f, 0.0f, 0.85f,
+                                          0.0f, bar_hh, 0.0f, sw, sh, 0.36f, 0.35f, 0.38f, 0.0f);
+                            } else {
+                                draw_elem(cmd, left_edge + fw * 0.5f, bar_y, fw * 0.5f, bar_hh, 1.0f, 0.0f, 2.25f,
+                                          0.0f, bar_hh, 0.0f, sw, sh, 0.871f, 0.196f, 0.251f, 0.0f);
+                            }
+                        }
+                    }
+
+                    float pill_a = row_disabled ? 0.32f : 0.92f;
+                    float pill_ba = row_disabled ? 0.05f : 0.18f;
+                    float pill_rgb = row_disabled ? 0.09f : 0.11f;
+                    float pill_b = row_disabled ? 0.11f : 0.14f;
+                    draw_elem(cmd, bmcx, bmcy, bhw, bhh, 1.0f, 20.0f, pill_a, 0.0f, 9.0f * u, 1.0f * u, sw, sh,
+                              pill_rgb, pill_rgb, pill_b, pill_ba);
+                    draw_elem(cmd, bpcx, bpcy, bhw, bhh, 1.0f, 19.0f, pill_a, 0.0f, 9.0f * u, 1.0f * u, sw, sh,
+                              pill_rgb, pill_rgb, pill_b, pill_ba);
+                } else if (r == HROW_GAMMA) {
+                    float tc = row_disabled ? 0.463f : 0.949f;
+                    float tg = row_disabled ? 0.455f : 0.941f;
+                    float tb = row_disabled ? 0.486f : 0.925f;
+                    draw_text_centered(cmd, rcx, rcy, char_h,
+                                       g_hdr_srgb ? tp_tr("GAMMA: sRGB") : tp_tr("GAMMA: 2.2"),
+                                       row_disabled ? 0.55f : 0.95f, sw, sh, tc, tg, tb);
+                } else if (r == HROW_HUE) {
+                    int hi = g_hdr_hue_idx;
+                    if (hi < 0 || hi > 2) hi = 0;
+                    float tc = row_disabled ? 0.463f : 0.949f;
+                    float tg = row_disabled ? 0.455f : 0.941f;
+                    float tb = row_disabled ? 0.486f : 0.925f;
+                    draw_text_centered(cmd, rcx, rcy, char_h, tp_tr(HDR_HUE_LABEL[hi]),
+                                       row_disabled ? 0.55f : 0.95f, sw, sh, tc, tg, tb);
+                } else if (r == HROW_HIGHLIGHTS) {
+                    float tc = row_disabled ? 0.463f : (toggle_on ? 0.949f : 0.667f);
+                    float tg = row_disabled ? 0.455f : (toggle_on ? 0.941f : 0.651f);
+                    float tb = row_disabled ? 0.486f : (toggle_on ? 0.925f : 0.675f);
+                    draw_text_centered(cmd, rcx, rcy, char_h,
+                                       g_hdr_hl_on ? tp_tr("HIGHLIGHTS: ON") : tp_tr("HIGHLIGHTS: OFF"),
+                                       row_disabled ? 0.55f : 0.95f, sw, sh, tc, tg, tb);
+                }
+            }
+        } else {
+            for (int r = 0; r < DRAWER_ROW_COUNT; r++) {
+                float rcx, rcy, rhw, rhh;
+                get_drawer_row_rect(r, sw, sh, &rcx, &rcy, &rhw, &rhh);
+
+                const int exit_armed =
+                    r == ROW_EXIT_MENU && g_exit_armed_until && SDL_GetTicks() < g_exit_armed_until;
+                const int row_disabled = (r == ROW_CAM_SENS && !touch_camera);
+                const int is_toggle = (r == ROW_CONTROLS || r == ROW_TOUCH_CAM || r == ROW_RSTICK ||
+                                       r == ROW_VSYNC || r == ROW_DYNRES);
+                const int toggle_on = (r == ROW_CONTROLS)  ? (show_overlay != 0)
+                                    : (r == ROW_TOUCH_CAM) ? (touch_camera != 0)
+                                    : (r == ROW_RSTICK)    ? (show_rstick != 0)
+                                    : (r == ROW_VSYNC)     ? (g_vsync_on != 0)
+                                    : (r == ROW_DYNRES)    ? (g_dynres_on != 0)
+                                                           : 0;
+
+                float br = 0.090f, bg = 0.090f, bb = 0.115f;
+                float row_alpha = row_disabled ? 1.05f : 1.80f;
+                float brd_px = 1.0f * u;
+                float brd_alpha = row_disabled ? 0.03f : 0.06f;
+
+                if (r == ROW_RESUME) {
+                    /* Primary crimson Main button (kAccent / kAccentHi) */
+                    br = 0.871f;
+                    bg = 0.196f;
+                    bb = 0.251f;
+                    row_alpha = 2.20f;
+                    brd_alpha = 0.16f;
+                } else if (r == ROW_EXIT_MENU && exit_armed) {
+                    /* Danger kErr highlight when armed */
+                    br = 0.925f;
+                    bg = 0.361f;
+                    bb = 0.376f;
+                    row_alpha = 1.35f;
+                    brd_px = 1.4f * u;
+                    brd_alpha = 0.62f;
+                } else if (is_toggle && toggle_on) {
+                    brd_alpha = 0.11f;
+                }
+
+                draw_elem(cmd, rcx, rcy, rhw, rhh, 1.0f, 0.0f, row_alpha, 0.0f, 10.0f * u, brd_px, sw, sh, br, bg, bb,
+                          brd_alpha);
+
+                if (is_toggle) {
+                    float ind_x = rcx - rhw + 10.0f * u;
+                    if (toggle_on) {
+                        draw_elem(cmd, ind_x, rcy, 2.5f * u, rhh * 0.46f, 1.0f, 0.0f, 2.25f, 0.0f, 2.5f * u, 0.0f, sw,
+                                  sh, 0.871f, 0.196f, 0.251f, 0.0f);
+                    } else {
+                        draw_elem(cmd, ind_x, rcy, 2.0f * u, rhh * 0.36f, 1.0f, 0.0f, 0.90f, 0.0f, 2.0f * u, 0.0f, sw,
+                                  sh, 0.20f, 0.20f, 0.24f, 0.0f);
+                    }
+                }
+
+                if (r == ROW_RESUME) {
+                    draw_text_centered(cmd, rcx, rcy, char_h, tp_tr("RESUME"), 0.98f, sw, sh, 0.949f, 0.941f, 0.925f);
+                } else if (r == ROW_CONTROLS) {
+                    float tc = toggle_on ? 0.949f : 0.667f;
+                    float tg = toggle_on ? 0.941f : 0.651f;
+                    float tb = toggle_on ? 0.925f : 0.675f;
+                    draw_text_centered(cmd, rcx, rcy, char_h,
+                                       show_overlay ? tp_tr("ON-SCREEN CONTROLS: ON") : tp_tr("ON-SCREEN CONTROLS: OFF"),
+                                       0.95f, sw, sh, tc, tg, tb);
+                } else if (r == ROW_EDIT) {
+                    draw_text_centered(cmd, rcx, rcy, char_h, tp_tr("EDIT LAYOUT"), 0.95f, sw, sh, 0.949f, 0.941f,
+                                       0.925f);
+                } else if (r == ROW_TOUCH_CAM) {
+                    float tc = toggle_on ? 0.949f : 0.667f;
+                    float tg = toggle_on ? 0.941f : 0.651f;
+                    float tb = toggle_on ? 0.925f : 0.675f;
+                    draw_text_centered(cmd, rcx, rcy, char_h,
+                                       touch_camera ? tp_tr("TOUCH CAMERA: ON") : tp_tr("TOUCH CAMERA: OFF"), 0.95f,
+                                       sw, sh, tc, tg, tb);
+                } else if (row_is_slider(r)) {
+                    float bmcx, bmcy, bpcx, bpcy, bhw, bhh;
+                    get_drawer_step_btns(r, sw, sh, &bmcx, &bmcy, &bpcx, &bpcy, &bhw, &bhh);
+
+                    float left_edge, bar_right, sy0, sy1;
+                    get_drawer_slider_rect(r, sw, sh, &left_edge, &bar_right, &sy0, &sy1);
+                    (void)sy0;
+                    (void)sy1;
+                    float bar_w = bar_right - left_edge;
+                    float lo, hi;
+                    slider_range(r, &lo, &hi);
+                    float norm = (slider_get(r) - lo) / (hi - lo);
+                    if (norm < 0.0f) norm = 0.0f;
+                    if (norm > 1.0f) norm = 1.0f;
+
+                    /* The amount's value is the percent and the size it means
+                     * (the Resolution times it), not the fraction the file keeps. */
+                    char valbuf[24];
+                    const char* lbl = tp_tr("BUTTON SCALE");
+                    const char* val_str = valbuf;
+                    if (r == ROW_SCALE) {
+                        fmt_float_0_xx(valbuf, g_cfg.global_scale);
+                    } else if (r == ROW_OPACITY) {
+                        lbl = tp_tr("BUTTON OPACITY");
+                        fmt_float_0_xx(valbuf, g_cfg.global_alpha);
+                    } else if (r == ROW_CAM_SENS) {
+                        lbl = tp_tr("TOUCH CAM SENS");
+                        fmt_float_0_xx(valbuf, g_cfg.touch_cam_sens);
+                        valbuf[4] = 'x';
+                        valbuf[5] = '\0';
+                    } else if (r == ROW_RES) {
+                        int ri = g_res_idx;
+                        if (ri < 0 || ri >= RES_COUNT) ri = 3;
+                        lbl = tp_tr("RESOLUTION");
+                        val_str = RES_LABEL[ri];
+                    } else if (r == ROW_FPS) {
+                        int fi = g_fps_idx;
+                        if (fi < 0 || fi >= FPS_COUNT) fi = 1;
+                        lbl = tp_tr("FPS");
+                        val_str = (fi == 0 || fi == 1 || fi == FPS_COUNT - 1) ? tp_tr(FPS_LABEL[fi]) : FPS_LABEL[fi];
+                    } else if (r == ROW_UPQ) {
+                        lbl = tp_tr("UPSCALE");
+                        fmt_upq(valbuf);
+                    } else {
+                        lbl = tp_tr("SHARPNESS");
+                        int at = tp_put_uint(valbuf, 0, (unsigned)g_sharp_pct);
+                        valbuf[at++] = '%';
+                        valbuf[at] = 0;
+                    }
+                    if (row_disabled) {
+                        draw_text(cmd, left_edge, rcy - rhh * 0.36f, char_h * 0.80f, lbl, 0.60f, sw, sh, 0.463f,
+                                  0.455f, 0.486f);
+                        draw_text_right(cmd, bar_right, rcy - rhh * 0.36f, char_h * 0.80f, val_str, 0.50f, sw, sh,
+                                        0.463f, 0.455f, 0.486f);
+                    } else {
+                        draw_text(cmd, left_edge, rcy - rhh * 0.36f, char_h * 0.80f, lbl, 0.95f, sw, sh, 0.949f,
+                                  0.941f, 0.925f);
+                        draw_text_right(cmd, bar_right, rcy - rhh * 0.36f, char_h * 0.80f, val_str, 0.95f, sw, sh,
+                                        0.667f, 0.651f, 0.675f);
+                    }
+
+                    /* Progress bar track + crimson kAccentHi fill (dimmed when disabled) */
+                    if (bar_w > 16.0f) {
+                        float bar_y = rcy + rhh * 0.40f;
+                        float bar_hh = 4.5f * u;
+                        draw_elem(cmd, left_edge + bar_w * 0.5f, bar_y, bar_w * 0.5f, bar_hh, 1.0f, 0.0f,
+                                  row_disabled ? 0.80f : 1.65f, 0.0f, bar_hh, 0.0f, sw, sh, 0.03f, 0.03f, 0.04f,
+                                  0.0f);
+                        float fw = bar_w * norm;
+                        if (fw > 4.0f) {
+                            if (row_disabled) {
+                                draw_elem(cmd, left_edge + fw * 0.5f, bar_y, fw * 0.5f, bar_hh, 1.0f, 0.0f, 0.85f,
+                                          0.0f, bar_hh, 0.0f, sw, sh, 0.36f, 0.35f, 0.38f, 0.0f);
+                            } else {
+                                draw_elem(cmd, left_edge + fw * 0.5f, bar_y, fw * 0.5f, bar_hh, 1.0f, 0.0f, 2.25f,
+                                          0.0f, bar_hh, 0.0f, sw, sh, 0.871f, 0.196f, 0.251f, 0.0f);
+                            }
+                        }
+                    }
+
+                    /* - and + stepper pills */
+                    float pill_a = row_disabled ? 0.32f : 0.92f;
+                    float pill_ba = row_disabled ? 0.05f : 0.18f;
+                    float pill_rgb = row_disabled ? 0.09f : 0.11f;
+                    float pill_b = row_disabled ? 0.11f : 0.14f;
+                    draw_elem(cmd, bmcx, bmcy, bhw, bhh, 1.0f, 20.0f, pill_a, 0.0f, 9.0f * u, 1.0f * u, sw, sh,
+                              pill_rgb, pill_rgb, pill_b, pill_ba);
+                    draw_elem(cmd, bpcx, bpcy, bhw, bhh, 1.0f, 19.0f, pill_a, 0.0f, 9.0f * u, 1.0f * u, sw, sh,
+                              pill_rgb, pill_rgb, pill_b, pill_ba);
+                } else if (r == ROW_RSTICK) {
+                    float tc = toggle_on ? 0.949f : 0.667f;
+                    float tg = toggle_on ? 0.941f : 0.651f;
+                    float tb = toggle_on ? 0.925f : 0.675f;
+                    draw_text_centered(cmd, rcx, rcy, char_h,
+                                       show_rstick ? tp_tr("RIGHT STICK: ON") : tp_tr("RIGHT STICK: OFF"), 0.95f, sw,
+                                       sh, tc, tg, tb);
+                } else if (r == ROW_VSYNC) {
+                    float tc = toggle_on ? 0.949f : 0.667f;
+                    float tg = toggle_on ? 0.941f : 0.651f;
+                    float tb = toggle_on ? 0.925f : 0.675f;
+                    draw_text_centered(cmd, rcx, rcy, char_h, g_vsync_on ? tp_tr("VSYNC: ON") : tp_tr("VSYNC: OFF"),
+                                       0.95f, sw, sh, tc, tg, tb);
+                } else if (r == ROW_HDR_MENU) {
+                    draw_text_centered(cmd, rcx, rcy, char_h,
+                                       g_hdr_on ? tp_tr("HDR: ON >") : tp_tr("HDR: OFF >"), 0.95f, sw, sh, 0.949f,
+                                       0.941f, 0.925f);
+                } else if (r == ROW_UPSCALE) {
+                    const int upn = up_count();
+                    if (g_up_idx < 0 || g_up_idx >= upn) g_up_idx = 0;
+                    draw_text_centered(cmd, rcx, rcy, char_h, tp_tr(UPSCALERS[g_up_idx].label), 0.95f, sw, sh, 0.949f,
+                                       0.941f, 0.925f);
+                } else if (r == ROW_DYNRES) {
+                    float tc = toggle_on ? 0.949f : 0.667f;
+                    float tg = toggle_on ? 0.941f : 0.651f;
+                    float tb = toggle_on ? 0.925f : 0.675f;
+                    draw_text_centered(cmd, rcx, rcy, char_h, g_dynres_on ? tp_tr("DYN RES: ON") : tp_tr("DYN RES: OFF"),
+                                       0.95f, sw, sh, tc, tg, tb);
+                } else if (r == ROW_EXIT_MENU) {
+                    draw_text_centered(cmd, rcx, rcy, char_h,
+                                       exit_armed ? tp_tr("CONFIRM EXIT") : tp_tr("EXIT TO MENU"), 0.96f, sw, sh,
+                                       0.949f, 0.941f, 0.925f);
+                }
             }
         }
     }
@@ -2441,6 +2851,9 @@ static void tp_mark_labels(void)
     (void)tp_tr("UPSCALE: BUILT-IN");
     (void)tp_tr("UPSCALE: FSR1");
     (void)tp_tr("UPSCALE: SGSR2");
+    (void)tp_tr("HUE: BALANCED");
+    (void)tp_tr("HUE: FULL");
+    (void)tp_tr("HUE: AS SDR");
 }
 
 /* --- Entry Point called from dod3_overlay_vulkan_install() on Android: the

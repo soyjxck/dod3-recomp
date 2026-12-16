@@ -78,6 +78,15 @@ void tp_bridge_apply_upscale(const char* val);
 void tp_bridge_apply_upq(const char* frac);
 void tp_bridge_apply_sharpness(const char* frac);
 void tp_bridge_apply_dynres(int on);
+/* Live HDR tuning (each updates env, sets g_rsx_display_reload, and writes dod3.ini). */
+void tp_bridge_apply_hdr(int on);
+void tp_bridge_apply_hdr_white(const char* val);
+void tp_bridge_apply_hdr_peak(const char* val);
+void tp_bridge_apply_hdr_contrast(const char* val);
+void tp_bridge_apply_hdr_saturation(const char* val);
+void tp_bridge_apply_hdr_gamma(const char* val);
+void tp_bridge_apply_hdr_hue(const char* val);
+void tp_bridge_apply_hdr_highlights(int on);
 /* EXIT TO MENU: the game ends, and the app opens the port's launcher again
  * (main.cpp restarts the process: the guest cannot be unloaded). */
 void tp_bridge_quit_to_menu(void);

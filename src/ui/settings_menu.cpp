@@ -455,8 +455,9 @@ const struct {
     { "DOD3_ASPECT", OLD_ADVANCED },   { "DOD3_SHADOWS", OLD_ADVANCED },       { "DOD3_MOTION_BLUR", OLD_ADVANCED },
     { "DOD3_POSTFX", OLD_ADVANCED },   { "DOD3_DOF", OLD_ADVANCED },           { "DOD3_DRAW_DISTANCE", OLD_ADVANCED },
     { "DOD3_TREE_LOD", OLD_ADVANCED }, { "RSX_BACKEND", OLD_SYSTEM },          { "DOD3_SCREEN_BLOOD", OLD_SYSTEM },
-    { "RSX_HDR", OLD_PICTURE },        { "RSX_HDR_WHITE", OLD_PICTURE },       { "RSX_HDR_PEAK", OLD_PICTURE },
-    { "RSX_HDR_HUE", OLD_PICTURE },    { "DOD3_POSTFX_QUALITY", OLD_PICTURE },
+    { "RSX_HDR", OLD_PICTURE },            { "RSX_HDR_WHITE", OLD_PICTURE },      { "RSX_HDR_PEAK", OLD_PICTURE },
+    { "RSX_HDR_CONTRAST", OLD_PICTURE },   { "RSX_HDR_SATURATION", OLD_PICTURE }, { "RSX_HDR_GAMMA", OLD_PICTURE },
+    { "RSX_HDR_HUE", OLD_PICTURE },        { "RSX_HDR_HIGHLIGHTS", OLD_PICTURE }, { "DOD3_POSTFX_QUALITY", OLD_PICTURE },
 };
 const char* const kQuitKey = "DOD3_QUIT";   /* that Quit Game row: a name only, never in dod3.ini */
 const size_t kOldRows = 7;                  /* their pages' rows, at most */
@@ -968,7 +969,7 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
     /* HDR: on Visual Settings. The Vulkan renderer (Linux, the consoles)
      * gives an HDR picture where the display's swap chain offers scRGB or
      * HDR10 (rsx_vulkan_engine.c); the log names what it offers when not. */
-#if defined(_WIN32) || defined(__APPLE__) || (defined(__linux__) && !defined(__ANDROID__)) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
+#if defined(_WIN32) || defined(__APPLE__) || defined(__linux__) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
     rows.push_back({ "RSX_HDR",
                      TRG_NOOP("HDR"),
 #ifdef __APPLE__
@@ -1000,16 +1001,30 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                        { "200", TRG_NOOP("200 nits") },
                        { "250", TRG_NOOP("250 nits") },
                        { "300", TRG_NOOP("300 nits") },
-                       { "400", TRG_NOOP("400 nits") } },
+                       { "350", TRG_NOOP("350 nits") },
+                       { "400", TRG_NOOP("400 nits") },
+                       { "450", TRG_NOOP("450 nits") },
+                       { "500", TRG_NOOP("500 nits") },
+                       { "550", TRG_NOOP("550 nits") },
+                       { "600", TRG_NOOP("600 nits") },
+                       { "650", TRG_NOOP("650 nits") },
+                       { "700", TRG_NOOP("700 nits") },
+                       { "750", TRG_NOOP("750 nits") },
+                       { "800", TRG_NOOP("800 nits") },
+                       { "850", TRG_NOOP("850 nits") },
+                       { "900", TRG_NOOP("900 nits") },
+                       { "950", TRG_NOOP("950 nits") },
+                       { "1000", TRG_NOOP("1000 nits") } },
                      0,
                      LIVE_DISPLAY,
                      nullptr,
-                     PAGE_VISUAL });
+                     PAGE_VISUAL,
+                     true });
 #endif
-#if defined(_WIN32) || defined(__APPLE__) || (defined(__linux__) && !defined(__ANDROID__)) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
+#if defined(_WIN32) || defined(__APPLE__) || defined(__linux__) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)
     /* The peak the highlights roll off toward (Direct3D 12, Vulkan and Metal:
      * rsx_metal_backend.m's RSX_HDR_PEAK, in nits, the EDR headroom's when
-     * Auto); then how much of their own colour they keep. */
+     * Auto); then contrast, saturation, gamma, highlight colour and highlights. */
     rows.push_back({ "RSX_HDR_PEAK",
                      TRG_NOOP("HDR Peak Brightness"),
                      TRG_NOOP("The brightest the display shows. Auto: what the display reports."),
@@ -1018,9 +1033,66 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                        { "600", TRG_NOOP("600 nits") },
                        { "800", TRG_NOOP("800 nits") },
                        { "1000", TRG_NOOP("1000 nits") },
+                       { "1200", TRG_NOOP("1200 nits") },
                        { "1500", TRG_NOOP("1500 nits") },
                        { "2000", TRG_NOOP("2000 nits") },
+                       { "2500", TRG_NOOP("2500 nits") },
+                       { "3000", TRG_NOOP("3000 nits") },
+                       { "3500", TRG_NOOP("3500 nits") },
                        { "4000", TRG_NOOP("4000 nits") } },
+                     0,
+                     LIVE_DISPLAY,
+                     nullptr,
+                     PAGE_VISUAL,
+                     true });
+    rows.push_back({ "RSX_HDR_CONTRAST",
+                     TRG_NOOP("HDR Contrast"),
+                     TRG_NOOP("Adjusts mid-tone contrast in HDR. Default: 1.00."),
+                     { { "0.70", "0.70" },
+                       { "0.75", "0.75" },
+                       { "0.80", "0.80" },
+                       { "0.85", "0.85" },
+                       { "0.90", "0.90" },
+                       { "0.95", "0.95" },
+                       { NULL, TRG_NOOP("Default") },
+                       { "1.05", "1.05" },
+                       { "1.10", "1.10" },
+                       { "1.15", "1.15" },
+                       { "1.20", "1.20" },
+                       { "1.25", "1.25" },
+                       { "1.30", "1.30" },
+                       { "1.35", "1.35" },
+                       { "1.40", "1.40" },
+                       { "1.50", "1.50" } },
+                     6,
+                     LIVE_DISPLAY,
+                     nullptr,
+                     PAGE_VISUAL,
+                     true });
+    rows.push_back({ "RSX_HDR_SATURATION",
+                     TRG_NOOP("HDR Saturation"),
+                     TRG_NOOP("Adjusts colour richness in HDR. Default: 1.00."),
+                     { { "0.70", "0.70" },
+                       { "0.80", "0.80" },
+                       { "0.90", "0.90" },
+                       { NULL, TRG_NOOP("Default") },
+                       { "1.05", "1.05" },
+                       { "1.10", "1.10" },
+                       { "1.15", "1.15" },
+                       { "1.20", "1.20" },
+                       { "1.25", "1.25" },
+                       { "1.30", "1.30" },
+                       { "1.40", "1.40" },
+                       { "1.50", "1.50" } },
+                     3,
+                     LIVE_DISPLAY,
+                     nullptr,
+                     PAGE_VISUAL,
+                     true });
+    rows.push_back({ "RSX_HDR_GAMMA",
+                     TRG_NOOP("HDR Gamma"),
+                     TRG_NOOP("Tone curve used to decode the frame: 2.2 power or sRGB."),
+                     { { NULL, "2.2" }, { "srgb", "sRGB" } },
                      0,
                      LIVE_DISPLAY,
                      nullptr,
@@ -1029,6 +1101,14 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      TRG_NOOP("HDR Highlight Colour"),
                      TRG_NOOP("How much colour the brightest light, such as fire, keeps."),
                      { { NULL, TRG_NOOP("Balanced") }, { "1", TRG_NOOP("Full") }, { "0", TRG_NOOP("As SDR") } },
+                     0,
+                     LIVE_DISPLAY,
+                     nullptr,
+                     PAGE_VISUAL });
+    rows.push_back({ "RSX_HDR_HIGHLIGHTS",
+                     TRG_NOOP("HDR Highlights"),
+                     TRG_NOOP("Expands bright highlights above paper white in HDR."),
+                     { { NULL, TRG_NOOP("On") }, { "0", TRG_NOOP("Off") } },
                      0,
                      LIVE_DISPLAY,
                      nullptr,
@@ -1223,7 +1303,9 @@ void apply(int page)
             }
             if (!strcmp(r.key, "RSX_DISPLAY") || !strcmp(r.key, "RSX_VSYNC") || !strcmp(r.key, "RSX_SCALE") ||
                 !strcmp(r.key, "RSX_HDR") || !strcmp(r.key, "RSX_HDR_WHITE") ||
-                !strcmp(r.key, "RSX_HDR_PEAK") || !strcmp(r.key, "RSX_HDR_HUE"))
+                !strcmp(r.key, "RSX_HDR_PEAK") || !strcmp(r.key, "RSX_HDR_CONTRAST") ||
+                !strcmp(r.key, "RSX_HDR_SATURATION") || !strcmp(r.key, "RSX_HDR_GAMMA") ||
+                !strcmp(r.key, "RSX_HDR_HUE") || !strcmp(r.key, "RSX_HDR_HIGHLIGHTS"))
                 display = true;
             if (!strcmp(r.key, "RSX_UPSCALE") || !strcmp(r.key, "RSX_UPSCALE_QUALITY") ||
                 !strcmp(r.key, "RSX_UPSCALE_SHARPNESS")) {

@@ -216,9 +216,19 @@ bool layer_frame(const rsx_overlay_frame* f)
         dod3_overlay_vulkan_failed();
         return false;
     }
-    /* its pipeline is made for the first format: a swap chain made again in
-     * another one (HDR switched on or off) is not drawn on */
-    if ((VkFormat)f->format != g.format) return false;
+    /* Swap chain format changed (HDR toggled on or off): rebuild ImGui's
+     * main pipeline for the new attachment format so side-menu text and
+     * overlays keep rendering immediately. */
+    if ((VkFormat)f->format != g.format) {
+        g.format = (VkFormat)f->format;
+        ImGui_ImplVulkan_PipelineInfo pi{};
+        pi.MSAASamples = VK_SAMPLE_COUNT_1_BIT;
+        pi.PipelineRenderingCreateInfo = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO_KHR };
+        pi.PipelineRenderingCreateInfo.colorAttachmentCount = 1;
+        pi.PipelineRenderingCreateInfo.pColorAttachmentFormats = &g.format;
+        ImGui_ImplVulkan_CreateMainPipeline(&pi);
+        fprintf(stderr, "[overlay] recreated Vulkan pipeline for format %u\n", f->format);
+    }
     dod3_overlay_vulkan_compose(f, vk_new_frame, nullptr);
     VkRenderingAttachmentInfo ca{ VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
     ca.imageView = (VkImageView)(uintptr_t)f->target;
