@@ -1300,7 +1300,7 @@ msgctxt "in-game"
 msgid "Very Low"
 msgstr ""
 
-#: src/patches/sysset.cpp
+#: src/patches/sysset.cpp src/ui/launcher.cpp
 msgid "Low"
 msgstr ""
 
@@ -1309,7 +1309,7 @@ msgctxt "in-game"
 msgid "Low"
 msgstr ""
 
-#: src/patches/sysset.cpp
+#: src/patches/sysset.cpp src/ui/launcher.cpp
 msgid "Medium"
 msgstr ""
 
@@ -2413,6 +2413,54 @@ msgstr ""
 
 #: src/ui/launcher.cpp
 msgid "0 ms (Async)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Vulkan Dynamic Rendering"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Uses VK_KHR_dynamic_rendering instead of VkRenderPass where supported. Disable if a mobile driver glitches."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Off (VkRenderPass)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Max Physics Substeps"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Caps UE3 physics substeps per frame to reduce CPU load on weak SoCs during frame drops."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "2 (Weak SoCs)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "1 (Minimum)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "NPC Distance LOD"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Tightens dynamic NPC LOD switch distances to lower CPU skinning and draw cost in large fights."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Low (Weak SoCs)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Particle Budget (Weak SoCs)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Reduces particle LOD, drops distortion, and downsamples translucency to ease fill-rate pressure on weak GPUs."
 msgstr ""
 
 #: src/ui/launcher.cpp

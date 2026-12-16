@@ -43,6 +43,7 @@
 
 #include "ps3emu/vm_watch.h"
 #include "ppu_recomp.h"                  /* the lifter's: ppu_context and the function table */
+#include "ppu_vm_page.h"                 /* g_ppu_vm_page, PPU_VM_PAGE_RD */
 #include "cpu/eboot.h"              /* the EBOOT version's addresses */
 #include "apu/mp3_standin.h"        /* our flashMP3.pic (tools/make_spu_overlays.py standin) */
 #include "input/freecam.h"              /* the free camera (F5) */
@@ -1333,10 +1334,100 @@ static double fps_adaptive_rate(double work)
     return kRates[cur];
 }
 
+#ifdef __ANDROID__
+static inline bool vm_page_readable(uint32_t addr, uint32_t len)
+{
+    if (!addr || addr + len < addr) return false;
+    for (uint32_t p = addr >> 16; p <= (addr + len - 1u) >> 16; p++)
+        if (!(__atomic_load_n(&g_ppu_vm_page[p], __ATOMIC_RELAXED) & PPU_VM_PAGE_RD)) return false;
+    return true;
+}
+
+/* Weak-SoC CPU/skinning clamp (Android): caps AWorldInfo.MaxPhysicsSubsteps
+ * (wi + 0x574) and ASqex03GameInfo dynamic NPC LOD distances (gi + 0x2B9C..0x2BAC)
+ * when DOD3_PHYSICS_SUBSTEPS / DOD3_NPC_LOD (or DOD3_LOW_RAM=1) request it. */
+static void dod3_clamp_physics_substeps(void)
+{
+    const char* lr = getenv("DOD3_LOW_RAM");
+    const bool low_ram = lr && strcmp(lr, "1") == 0;
+
+    int substeps_cap = 0;
+    if (const char* v = getenv("DOD3_PHYSICS_SUBSTEPS"); v && *v) {
+        const int n = atoi(v);
+        if (n >= 1 && n <= 5) substeps_cap = n;
+    } else if (low_ram) {
+        substeps_cap = 2;
+    }
+
+    int npc_lod = 0;
+    if (const char* v = getenv("DOD3_NPC_LOD"); v && *v) {
+        if (!strcmp(v, "med") || !strcmp(v, "1")) npc_lod = 1;
+        else if (!strcmp(v, "low") || !strcmp(v, "2")) npc_lod = 2;
+    } else if (low_ram) {
+        npc_lod = 2;
+    }
+
+    if (!substeps_cap && !npc_lod) return;
+
+    if (!vm_page_readable(DOD3_A_GWORLD, 4)) return;
+    const uint32_t world = vm_read32(DOD3_A_GWORLD);
+    if (!world || !vm_page_readable(world + 0x50u, 4)) return;
+    const uint32_t level = vm_read32(world + 0x50u);
+    if (!level || !vm_page_readable(level + 0x3Cu, 4)) return;
+    const uint32_t actors = vm_read32(level + 0x3Cu);
+    if (!actors || !vm_page_readable(actors, 4)) return;
+    const uint32_t wi = vm_read32(actors);
+    if (!wi) return;
+
+    if (substeps_cap > 0 && vm_page_readable(wi + 0x574u, 4)) {
+        const uint32_t cur = vm_read32(wi + 0x574u);
+        if (cur > (uint32_t)substeps_cap && cur <= 16u)
+            vm_write32(wi + 0x574u, (uint32_t)substeps_cap);
+    }
+
+    if (npc_lod > 0 && vm_page_readable(wi + 0x434u, 4)) {
+        const uint32_t gi = vm_read32(wi + 0x434u);
+        if (gi && vm_page_readable(gi + 0x2B9Cu, 0x14u)) {
+            const float d1 = npc_lod == 1 ? 1500.0f : 800.0f;
+            const float d2 = npc_lod == 1 ? 3000.0f : 1600.0f;
+            const float c1 = npc_lod == 1 ? 1000.0f : 500.0f;
+            const float c2 = npc_lod == 1 ? 2000.0f : 1000.0f;
+            const int32_t thr = npc_lod == 1 ? 8 : 4;
+            const struct {
+                uint32_t off;
+                float cap;
+            } dists[] = {
+                { 0x2B9Cu, d1 },
+                { 0x2BA0u, d2 },
+                { 0x2BA4u, c1 },
+                { 0x2BA8u, c2 },
+            };
+            for (const auto& d : dists) {
+                const uint32_t raw = vm_read32(gi + d.off);
+                float cur;
+                memcpy(&cur, &raw, 4);
+                if (cur > d.cap && cur <= 100000.0f) {
+                    uint32_t bits;
+                    memcpy(&bits, &d.cap, 4);
+                    vm_write32(gi + d.off, bits);
+                }
+            }
+            const int32_t cur_thr = (int32_t)vm_read32(gi + 0x2BACu);
+            if (cur_thr > thr && cur_thr <= 256)
+                vm_write32(gi + 0x2BACu, (uint32_t)thr);
+        }
+    }
+}
+#endif
+
 /* The replacement GetMaxTickRate: f1 = the lock, 0 for none; the title's
  * own (0x00424460, a leaf) when there is no lock. */
 static void fps_get_max_tick_rate(ppu_context* ctx)
 {
+#ifdef __ANDROID__
+    static uint32_t s_clamp_tick = 0;
+    if ((s_clamp_tick++ % 30u) == 0u) dod3_clamp_physics_substeps();
+#endif
     if (s_fps_lock < 0) {
         DOD3_FN_GET_MAX_TICK_RATE(ctx);
         return;

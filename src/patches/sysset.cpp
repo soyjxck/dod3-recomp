@@ -727,6 +727,12 @@ void apply_player_settings()
     }
     if (const char* v = getenv("DOD3_LOW_LATENCY"); v && *v && v[0] != '0')
         apply_preset("OneFrameThreadLag=0");
+    if (const char* v = getenv("DOD3_PARTICLE_CAP"); v && *v) {
+        if (!strcmp(v, "med") || !strcmp(v, "1"))
+            apply_preset("ParticleLODBias=1,DropParticleDistortion=1");
+        else if (!strcmp(v, "low") || !strcmp(v, "2"))
+            apply_preset("ParticleLODBias=2,DetailMode=0,DropParticleDistortion=1,bAllowDownsampledTranslucency=1");
+    }
 }
 
 }  // namespace
