@@ -2244,6 +2244,14 @@ msgid "Ask GitHub for a newer release when this opens; Update, at the bottom, in
 msgstr "Consulta en GitHub si hay una versión más reciente al abrir el lanzador; Actualizar, abajo, la instala."
 
 #: src/ui/launcher.cpp
+msgid "6 GB / Low RAM Mode"
+msgstr "Modo 6 GB / poca RAM"
+
+#: src/ui/launcher.cpp
+msgid "Applies memory-saving defaults (Low VRAM, 2 warmup/async threads, drop particle distortion) for 6 GB RAM devices."
+msgstr "Aplica ajustes de ahorro de memoria (VRAM baja, 2 hilos de preparación/asíncronos y sin distorsión de partículas) para dispositivos con 6 GB de RAM."
+
+#: src/ui/launcher.cpp
 msgid "Low VRAM Mode"
 msgstr "Modo de VRAM baja"
 
@@ -2270,6 +2278,46 @@ msgstr "Permitir SGSR2 en GPUs no Adreno"
 #: src/ui/launcher.cpp
 msgid "Enables Qualcomm SGSR2 upscaling on Mali, Xclipse, and PowerVR GPUs."
 msgstr "Activa el escalado Qualcomm SGSR2 en GPUs Mali, Xclipse y PowerVR."
+
+#: src/ui/launcher.cpp
+msgid "Skip Occlusion Queries"
+msgstr "Omitir consultas de oclusión"
+
+#: src/ui/launcher.cpp
+msgid "Skips Vulkan occlusion queries on tile-based mobile GPUs (Mali/PowerVR/Adreno) to avoid render-pass splits and stalls."
+msgstr "Omite las consultas de oclusión de Vulkan en GPUs móviles basadas en tiles (Mali/PowerVR/Adreno) para evitar divisiones de pase y bloqueos."
+
+#: src/ui/launcher.cpp
+msgid "Big/Prime Core Affinity"
+msgstr "Afinidad a núcleos grandes/prime"
+
+#: src/ui/launcher.cpp
+msgid "Pins the main, render, and encoder threads to big and prime CPU cores, keeping them off slow efficiency cores."
+msgstr "Fija los hilos principal, de renderizado y del codificador a los núcleos grandes y prime de la CPU, evitando los núcleos de eficiencia lentos."
+
+#: src/ui/launcher.cpp
+msgid "Half-Res Translucency (Weak GPUs)"
+msgstr "Translucidez a media res. (GPU débiles)"
+
+#: src/ui/launcher.cpp
+msgid "Renders translucent particle and alpha effects at half resolution to reduce fill-rate load on weak GPUs."
+msgstr "Renderiza los efectos de partículas y alfa translúcidos a media resolución para reducir la carga de relleno en GPU débiles."
+
+#: src/ui/launcher.cpp
+msgid "Disable Particle Distortion"
+msgstr "Desactivar distorsión de partículas"
+
+#: src/ui/launcher.cpp
+msgid "Drops particle heat-haze and distortion passes to save GPU time and memory bandwidth."
+msgstr "Omite las pasadas de distorsión y calima de partículas para ahorrar tiempo de GPU y ancho de banda de memoria."
+
+#: src/ui/launcher.cpp
+msgid "Low Latency Mode"
+msgstr "Modo de baja latencia"
+
+#: src/ui/launcher.cpp
+msgid "Disables UE3's one-frame render-thread lag for lower input latency at the cost of some CPU/GPU overlap."
+msgstr "Desactiva el retardo de un fotograma del hilo de renderizado de UE3 para reducir la latencia de entrada a costa de algo de solapamiento CPU/GPU."
 
 #: src/ui/launcher.cpp
 msgid "FSR 3 Wave / Subgroup Ops"
@@ -2330,6 +2378,42 @@ msgstr "Fuerza la decodificación en CPU de texturas BC1–BC3 (útil para proba
 #: src/ui/launcher.cpp
 msgid "Force CPU"
 msgstr "Forzar CPU"
+
+#: src/ui/launcher.cpp
+msgid "Vulkan Extended Dynamic State (EDS)"
+msgstr "Estado dinámico extendido de Vulkan (EDS)"
+
+#: src/ui/launcher.cpp
+msgid "Uses Vulkan Extended Dynamic State to reduce pipeline variants and hitching. Disable if a mobile driver glitches."
+msgstr "Usa Vulkan Extended Dynamic State para reducir variantes de pipelines y tirones. Desactívalo si un controlador móvil falla."
+
+#: src/ui/launcher.cpp
+msgid "Shader Compile Wait Budget"
+msgstr "Límite de espera al compilar shaders"
+
+#: src/ui/launcher.cpp
+msgid "Maximum time in milliseconds to wait for an uncached pipeline compile before falling back to async."
+msgstr "Tiempo máximo en milisegundos de espera por la compilación de un pipeline no cacheado antes de pasar a modo asíncrono."
+
+#: src/ui/launcher.cpp
+msgid "Auto (80 ms)"
+msgstr "Auto (80 ms)"
+
+#: src/ui/launcher.cpp
+msgid "40 ms"
+msgstr "40 ms"
+
+#: src/ui/launcher.cpp
+msgid "80 ms"
+msgstr "80 ms"
+
+#: src/ui/launcher.cpp
+msgid "160 ms"
+msgstr "160 ms"
+
+#: src/ui/launcher.cpp
+msgid "0 ms (Async)"
+msgstr "0 ms (Asíncrono)"
 
 #: src/ui/launcher.cpp
 msgid "Move Forward"

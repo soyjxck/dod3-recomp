@@ -332,6 +332,12 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
 #endif
     /* the Experimental tab: Mali / mobile Vulkan & upscaler compatibility toggles */
     rows.push_back(
+        { .key = "DOD3_LOW_RAM",
+          .label = TR_NOOP("6 GB / Low RAM Mode"),
+          .desc = TR_NOOP(
+              "Applies memory-saving defaults (Low VRAM, 2 warmup/async threads, drop particle distortion) for 6 GB RAM devices."),
+          .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
+    rows.push_back(
         { .key = "RSX_LOW_VRAM",
           .label = TR_NOOP("Low VRAM Mode"),
           .desc = TR_NOOP(
@@ -351,7 +357,35 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                      .label = TR_NOOP("Allow SGSR2 on Non-Adreno GPUs"),
                      .desc = TR_NOOP("Enables Qualcomm SGSR2 upscaling on Mali, Xclipse, and PowerVR GPUs."),
                      .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
+    rows.push_back({ .key = "RSX_SKIP_OCCLUSION",
+                     .label = TR_NOOP("Skip Occlusion Queries"),
+                     .desc = TR_NOOP(
+                         "Skips Vulkan occlusion queries on tile-based mobile GPUs (Mali/PowerVR/Adreno) to avoid render-pass splits and stalls."),
+                     .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
+    rows.push_back({ .key = "DOD3_CPU_AFFINITY",
+                     .label = TR_NOOP("Big/Prime Core Affinity"),
+                     .desc = TR_NOOP(
+                         "Pins the main, render, and encoder threads to big and prime CPU cores, keeping them off slow efficiency cores."),
+                     .choices = { { nullptr, TR_NOOP("Auto") }, { "0", TR_NOOP("Off") } } });
 #endif
+    rows.push_back(
+        { .key = "DOD3_HALF_RES_ALPHA",
+          .label = TR_NOOP("Half-Res Translucency (Weak GPUs)"),
+          .desc = TR_NOOP(
+              "Renders translucent particle and alpha effects at half resolution to reduce fill-rate load on weak GPUs."),
+          .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
+    rows.push_back(
+        { .key = "DOD3_DROP_DISTORTION",
+          .label = TR_NOOP("Disable Particle Distortion"),
+          .desc = TR_NOOP(
+              "Drops particle heat-haze and distortion passes to save GPU time and memory bandwidth."),
+          .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
+    rows.push_back(
+        { .key = "DOD3_LOW_LATENCY",
+          .label = TR_NOOP("Low Latency Mode"),
+          .desc = TR_NOOP(
+              "Disables UE3's one-frame render-thread lag for lower input latency at the cost of some CPU/GPU overlap."),
+          .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
     rows.push_back({ .key = "RSX_FSR3_WAVE",
                      .label = TR_NOOP("FSR 3 Wave / Subgroup Ops"),
                      .desc = TR_NOOP("Disable if FSR 3 shows artifacts on Mali Bifrost or Valhall subgroups."),
@@ -374,6 +408,22 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
           .desc = TR_NOOP("Forces CPU decoding of BC1\xE2\x80\x93"
                           "BC3 textures (useful for testing Mali behavior or broken driver DXT)."),
           .choices = { { nullptr, TR_NOOP("Auto") }, { "1", TR_NOOP("Force CPU") } } });
+    rows.push_back(
+        { .key = "RSX_VK_EDS",
+          .label = TR_NOOP("Vulkan Extended Dynamic State (EDS)"),
+          .desc = TR_NOOP(
+              "Uses Vulkan Extended Dynamic State to reduce pipeline variants and hitching. Disable if a mobile driver glitches."),
+          .choices = { { nullptr, TR_NOOP("Auto") }, { "1", TR_NOOP("On") }, { "0", TR_NOOP("Off") } } });
+    rows.push_back(
+        { .key = "RSX_PIPE_WAIT_MS",
+          .label = TR_NOOP("Shader Compile Wait Budget"),
+          .desc = TR_NOOP(
+              "Maximum time in milliseconds to wait for an uncached pipeline compile before falling back to async."),
+          .choices = { { nullptr, TR_NOOP("Auto (80 ms)") },
+                       { "40", TR_NOOP("40 ms") },
+                       { "80", TR_NOOP("80 ms") },
+                       { "160", TR_NOOP("160 ms") },
+                       { "0", TR_NOOP("0 ms (Async)") } } });
 }
 
 /* Each row's tab, in the order it is shown there; a row not listed goes on
@@ -397,9 +447,12 @@ const struct {
     { "DOD3_UPDATE_CHECK", kSystem },
     { "DOD3_CHEAT_HEALTH", kCheats }, { "DOD3_CHEAT_INTONER", kCheats }, { "DOD3_CHEAT_ITEMS", kCheats },
     { "DOD3_CHEAT_TIME", kCheats }, { "DOD3_SONG_AUTOPLAY", kCheats },
-    { "RSX_LOW_VRAM", kExperimental }, { "RSX_SNAP_INCR", kExperimental }, { "DOD3_ALLOW_SGSR2", kExperimental },
+    { "DOD3_LOW_RAM", kExperimental }, { "RSX_LOW_VRAM", kExperimental }, { "RSX_SNAP_INCR", kExperimental },
+    { "DOD3_ALLOW_SGSR2", kExperimental }, { "RSX_SKIP_OCCLUSION", kExperimental }, { "DOD3_CPU_AFFINITY", kExperimental },
+    { "DOD3_HALF_RES_ALPHA", kExperimental }, { "DOD3_DROP_DISTORTION", kExperimental }, { "DOD3_LOW_LATENCY", kExperimental },
     { "RSX_FSR3_WAVE", kExperimental }, { "RSX_FSR3_FP16", kExperimental }, { "RSX_VK_WARMUP_THREADS", kExperimental },
     { "RSX_VK_ENCODER", kExperimental }, { "RSX_VK_NO_BC", kExperimental },
+    { "RSX_VK_EDS", kExperimental }, { "RSX_PIPE_WAIT_MS", kExperimental },
 };
 
 int place_of(const char* key)

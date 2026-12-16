@@ -714,6 +714,19 @@ void apply_player_settings()
     if (const char* v = getenv("DOD3_COMBO_COUNTER")) set_combo_counter(v);
     if (const char* v = getenv("DOD3_DRAW_DISTANCE")) set_draw_distance(v);
     if (const char* v = getenv("DOD3_TREE_LOD")) set_tree_lod(v);
+    if (const char* v = getenv("DOD3_HALF_RES_ALPHA"); v && *v && v[0] != '0')
+        apply_preset("bAllowDownsampledTranslucency=1");
+    {
+        const char* v = getenv("DOD3_DROP_DISTORTION");
+        const char* lr = getenv("DOD3_LOW_RAM");
+        const bool drop_on = v && *v && v[0] != '0';
+        const bool drop_off = v && v[0] == '0';
+        const bool low_ram = lr && *lr && lr[0] != '0';
+        if (drop_on || (low_ram && !drop_off))
+            apply_preset("DropParticleDistortion=1");
+    }
+    if (const char* v = getenv("DOD3_LOW_LATENCY"); v && *v && v[0] != '0')
+        apply_preset("OneFrameThreadLag=0");
 }
 
 }  // namespace
