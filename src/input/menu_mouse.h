@@ -57,7 +57,8 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys);
  * (Enter, Esc) are Cross and Circle, and the prompts show them. Any thread. */
 bool dod3_menu_mouse_in_menu();
 /* ... and it is not one that shows the buttons' uses in play: the prompts
- * may show the menu keys for Cross and Circle. Any thread. */
+ * may show the menu keys for Cross and Circle. A change of menu draws no
+ * cursor for a moment; the menu keys hold across that. Any thread. */
 bool dod3_menu_mouse_menu_glyphs();
 /* DOD3_MOUSE_FILE is set: a test's pointer counts while the window is not in
  * front (the keys' poll goes on for it). */
