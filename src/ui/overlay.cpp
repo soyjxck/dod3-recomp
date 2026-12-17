@@ -726,6 +726,15 @@ bool overlay_wants(Wants* w)
     w->dialog = !g_bar_only && dialog_pending();
     w->shaders = dod3_warmup_bar_wanted();
     if (w->shaders) dod3_kbm_bar_poll();   /* Esc to skip, also before the game reads its pad */
+    /* The judge stops when the song does. This frame's time is what takes
+     * the lane down; the note's own clock has stopped with the judge. */
+    {
+        static auto song_at = std::chrono::steady_clock::now();
+        const auto song_now = std::chrono::steady_clock::now();
+        float song_dt = std::chrono::duration<float>(song_now - song_at).count();
+        song_at = song_now;
+        dod3_song_prompt_advance(std::clamp(song_dt, 0.0f, 0.25f));
+    }
     w->song = !g_bar_only && dod3_song_prompt_notes(nullptr, 0) > 0;
     if (!w->toast && !w->photo && !g_perf && !w->dialog && !w->shaders && !w->song
 #ifdef __ANDROID__
