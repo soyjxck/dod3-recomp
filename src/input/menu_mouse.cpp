@@ -103,6 +103,10 @@ enum { kAxisNone = 0, kAxisVertical = 1, kAxisHorizontal = 2, kPlayGlyphs = 4 };
 
 const uint64_t kMenuRecent = 200000;   /* us: a cursor drawn this lately means a menu is up */
 const uint64_t kPlayRecent = 200000;   /* us: the camera's stick handed over this lately means play */
+/* A change of menu draws no cursor for longer than that, and the prompt bar
+ * stays. The prompts ask every 250ms, so the gap swapped in the play keys
+ * (Space, E) for Enter and Esc. The menu keys hold this long past the cursor. */
+const uint64_t kGlyphHold = 1000000;
 const uint64_t kShownAfterMove = 2500000;   /* us: outside a menu, the pointer shows this long after a move */
 const uint64_t kFresh = 80000;         /* us: a cursor drawn this lately is still the menu's */
 const float kHalfHeight = 18.0f;       /* half an entry's height: the menus' rows are 36 apart */
@@ -172,6 +176,7 @@ uint64_t s_side_next;      /* not before then (the list slides after each) */
 int s_next_id, s_next_axis;   /* bridge 35's, for the next cursor */
 std::atomic<bool> s_in_menu{ false };
 std::atomic<bool> s_menu_glyphs{ false };   /* in a menu whose prompts may be the menu keys */
+uint64_t s_glyph_until;                    /* those prompts, held past the cursor across a change of menu */
 
 /* The menus whose selection the port sets itself (bridges 39 to 43), by
  * their numbers. */
@@ -597,6 +602,19 @@ void set_mode(int m)
     if (s_log) fprintf(stderr, "[menu mouse] %s\n", m == 0 ? "play: the mouse is the camera's" : m == 1 ? "a menu" : "no menu");
 }
 
+/* The prompts' menu keys. `cursor_menu`: a cursor drawn lately, and not the
+ * controller settings (that page shows the play keys). A change of menu is
+ * neither that nor play, and the bar still says Confirm and Back, so the
+ * menu keys hold. Play, or that page, drops them at once. */
+bool glyph_hold(bool cursor_menu, bool play, bool play_page, uint64_t now, uint64_t& hold_until)
+{
+    if (cursor_menu)
+        hold_until = now + kGlyphHold;
+    else if (play || play_page)
+        hold_until = 0;
+    return cursor_menu || (hold_until != 0 && now < hold_until);
+}
+
 }  // namespace
 
 void dod3_menu_mouse_menu(int id, int axis)
@@ -891,7 +909,9 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys)
         }
     }
     s_in_menu.store(menu, std::memory_order_relaxed);
-    s_menu_glyphs.store(menu && !c.play_glyphs, std::memory_order_relaxed);
+    const bool cursor_menu = menu && !c.play_glyphs;
+    s_menu_glyphs.store(glyph_hold(cursor_menu, play, menu && c.play_glyphs, now, s_glyph_until),
+                        std::memory_order_relaxed);
     s_mode_was = s_mode;
     set_mode(play ? 0 : menu ? 1 : 2);
     out.play = play;

@@ -54,9 +54,9 @@ const char* dod3_kbm_solo_key(Dod3Bind b, Dod3Bind other);
 /* The key that presses L3 and R3 at once: KEY_INTONER's first, else the
  * first bound to both; NULL when none is. */
 const char* dod3_kbm_intoner_key();
-/* A menu with the game's cursor is on screen and the keyboard's menu keys
- * (KEY_MENU_CONFIRM, KEY_MENU_BACK) are Cross and Circle there: the prompts
- * show those. */
+/* A menu with the game's cursor is on screen, or was a moment ago while the
+ * menus change: the prompts show the menu keys (KEY_MENU_CONFIRM,
+ * KEY_MENU_BACK) for Cross and Circle. Not on the controller settings page. */
 bool dod3_kbm_menu_keys();
 /* The first key bound to b that is not the mouse's (in a menu the mouse's
  * buttons and wheel are the menus' own), else the first; NULL when none is. */
