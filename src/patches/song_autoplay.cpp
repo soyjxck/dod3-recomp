@@ -23,9 +23,13 @@
  * button pressed: with it, 235 notes pressed on their time, 235 hits, the
  * song to its end and the ending after it; without it, Game Over a few
  * seconds into the song.
+ *
+ * The same wrap feeds the lane (patches/song_prompt.cpp) when that is on,
+ * and then it does not press for the player. It is installed if either is.
  */
 #include "cpu/ppu.h"
 #include "cpu/eboot.h"   /* the EBOOT version's addresses */
+#include "patches/song_prompt.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -51,9 +55,33 @@ bool song_log()
     return on != 0;
 }
 
+bool song_autoplay()
+{
+    static int on = -1;
+    if (on < 0) {
+        const char* e = getenv("DOD3_SONG_AUTOPLAY");
+        on = e && atoi(e) == 1;
+    }
+    return on != 0;
+}
+
+void remember_note(uint32_t note, float song, float hit, ppu_context* ctx)
+{
+    if (!note) return;
+    dod3_song_prompt_touch(note, song, hit, 0, 0, (int)ctx->gpr[3]);
+}
+
 void hook_song_judge(ppu_context* ctx)
 {
     const uint32_t note = (uint32_t)ctx->gpr[3];
+    const float song = (float)ctx->fpr[2];
+    const float hit = note ? guest_float(note + 0x50u) : 0;
+    if (!song_autoplay()) {
+        DOD3_FN_SONG_JUDGE(ctx);
+        dod3_drain(ctx);
+        remember_note(note, song, hit, ctx);
+        return;
+    }
     /* The pad as the judge finds it (note +0x54, +0x410, +0x598); without
      * one it returns before asking. */
     const uint32_t owner = note ? vm_read32(note + 0x54u) : 0;
@@ -63,6 +91,7 @@ void hook_song_judge(ppu_context* ctx)
         if (song_log()) fprintf(stderr, "[song] note %08X judged without a pad\n", note);
         DOD3_FN_SONG_JUDGE(ctx);
         dod3_drain(ctx);
+        remember_note(note, song, hit, ctx);
         return;
     }
     /* The time the judge keeps at +0x58 before it asks: f2 as a single. */
@@ -87,6 +116,7 @@ void hook_song_judge(ppu_context* ctx)
     if (song_log() && (due || calls == 1 || calls % 1024 == 0))
         fprintf(stderr, "[song] judge call %u, note %08X%s: judged %u (1 late, 2 a hit)\n", calls, note,
                 due ? " pressed on its time" : "", (unsigned)ctx->gpr[3]);
+    remember_note(note, song, hit, ctx);
 }
 
 }  // namespace
@@ -98,8 +128,9 @@ void dod3_song_autoplay_install()
 {
 #ifdef DOD3_FN_SONG_JUDGE
     const char* e = getenv("DOD3_SONG_AUTOPLAY");
-    if (!e || atoi(e) != 1) return;
+    const int play = e && atoi(e) == 1;
+    if (!play && !dod3_song_prompts_wanted()) return;
     ppu_register_function(DOD3_A_SONG_JUDGE, hook_song_judge);
-    fprintf(stderr, "[song] auto-play: branch D's final song presses every note on its time\n");
+    if (play) fprintf(stderr, "[song] auto-play: branch D's final song presses every note on its time\n");
 #endif
 }

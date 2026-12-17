@@ -228,6 +228,7 @@ static std::string runtime_path(const std::string& utf8)
 void dod3_settings_menu_install();  /* src/ui/settings_menu.cpp: the Graphics Settings page */
 void dod3_hud_aspect_install();     /* src/patches/hud_aspect.cpp */
 extern "C" void rsx_view_constants_set(int first, int translation);   /* ps3recomp rsx_draw_engine.h */
+void dod3_song_prompt_install();    /* src/patches/song_prompt.cpp */
 void dod3_song_autoplay_install();  /* src/patches/song_autoplay.cpp */
 void dod3_cheats_install();         /* src/patches/cheats.cpp */
 void dod3_dragon_cursor_install();  /* src/patches/dragon_cursor.cpp */
@@ -3500,7 +3501,8 @@ int main(int argc, char** argv)
      * Unreal Engine 3's view-projection matrix is vertex constants 0-3, and the
      * translation it adds to a world position first is constant 5. */
     rsx_view_constants_set(0, 5);
-    dod3_song_autoplay_install();   /* branch D's final song, if DOD3_SONG_AUTOPLAY=1 */
+    dod3_song_prompt_install();     /* branch D's final song: notes on a lane */
+    dod3_song_autoplay_install();   /* the same song played for you, if DOD3_SONG_AUTOPLAY=1 */
     dod3_achievements_start();      /* RecompLauncher's achievements, when it started the game (RL_SESSION) */
     dod3_cheats_install();          /* the launcher's Cheats tab (DOD3_CHEAT_*) */
     dod3_dragon_cursor_install();   /* the mouse moves the dragon's shooting cursor */
