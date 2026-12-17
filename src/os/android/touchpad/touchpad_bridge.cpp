@@ -53,6 +53,14 @@ void save_key(const char* key, const char* value)
                     { std::make_pair(std::string(key), value && *value ? value : nullptr) });
 }
 
+void apply_hdr_env(const char* key, const char* val)
+{
+    if (val && *val) setenv(key, val, 1);
+    else unsetenv(key);
+    g_rsx_display_reload = 1;
+    save_key(key, val);
+}
+
 ImFont* pick_font(const dod3setup::look::Kit* k, int font_id)
 {
     if (!k) return nullptr;
@@ -190,6 +198,22 @@ void tp_bridge_apply_fps(const char* val)
     dod3_fps_reload();
     save_key("DOD3_FPS", val);
 }
+
+void tp_bridge_apply_hdr(int on) { apply_hdr_env("RSX_HDR", on ? "1" : NULL); }
+
+void tp_bridge_apply_hdr_white(const char* val) { apply_hdr_env("RSX_HDR_WHITE", val); }
+
+void tp_bridge_apply_hdr_peak(const char* val) { apply_hdr_env("RSX_HDR_PEAK", val); }
+
+void tp_bridge_apply_hdr_contrast(const char* val) { apply_hdr_env("RSX_HDR_CONTRAST", val); }
+
+void tp_bridge_apply_hdr_saturation(const char* val) { apply_hdr_env("RSX_HDR_SATURATION", val); }
+
+void tp_bridge_apply_hdr_gamma(const char* val) { apply_hdr_env("RSX_HDR_GAMMA", val); }
+
+void tp_bridge_apply_hdr_hue(const char* val) { apply_hdr_env("RSX_HDR_HUE", val); }
+
+void tp_bridge_apply_hdr_highlights(int on) { apply_hdr_env("RSX_HDR_HIGHLIGHTS", on ? NULL : "0"); }
 
 void tp_bridge_set_paused(int paused) { g_tp_paused.store(paused ? 1 : 0, std::memory_order_release); }
 

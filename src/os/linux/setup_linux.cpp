@@ -35,6 +35,7 @@
 #include <limits.h>
 #ifdef __ANDROID__
 #include <android/log.h>
+#include <filesystem>
 #include <fstream>
 #include <sys/stat.h>
 #include <vector>
@@ -172,6 +173,11 @@ const std::string& android_data_dir()
     copy_asset("dod3.ini", dir + "/dod3.ini");
     copy_asset("gamecontrollerdb.txt", dir + "/gamecontrollerdb.txt");
     copy_asset("photomode_logo.png", dir + "/photomode_logo.png");   /* the photo mode's placeholder, the player's to replace */
+    {
+        std::error_code ec;
+        std::filesystem::create_directories(dir + "/shaders/override", ec);
+    }
+    copy_asset("shaders/override/a3e8d0b0476b7c09.hlsl", dir + "/shaders/override/a3e8d0b0476b7c09.hlsl");
     ship_spirv_cache(dir);
     __android_log_print(ANDROID_LOG_INFO, "dod3", "data folder: %s", dir.c_str());
     return dir;
