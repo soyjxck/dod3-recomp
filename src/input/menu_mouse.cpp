@@ -171,7 +171,7 @@ int s_side_queue;          /* the wheel's notches on a page's list, not pressed 
 uint64_t s_side_next;      /* not before then (the list slides after each) */
 int s_next_id, s_next_axis;   /* bridge 35's, for the next cursor */
 std::atomic<bool> s_in_menu{ false };
-std::atomic<bool> s_menu_glyphs{ false };   /* in a menu whose prompts may be the menu keys */
+std::atomic<bool> s_menu_glyphs{ false };   /* prompts show the menu keys, held across a menu change */
 
 /* The menus whose selection the port sets itself (bridges 39 to 43), by
  * their numbers. */
@@ -891,7 +891,14 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys)
         }
     }
     s_in_menu.store(menu, std::memory_order_relaxed);
-    s_menu_glyphs.store(menu && !c.play_glyphs, std::memory_order_relaxed);
+    /* The cursor is not drawn while one menu gives way to the next, for longer
+     * than a cursor still counts as a menu. The prompts were following that
+     * gap back to the play keys (Space, E) and then to the menu keys (Enter,
+     * Esc) again, so the bar flashed and the log switched between keyboard and
+     * keyboard (menu). They keep the menu keys through the gap. */
+    const bool glyphs =
+        dod3_menu_prompt_glyphs(s_menu_glyphs.load(std::memory_order_relaxed), play, menu, c.play_glyphs);
+    s_menu_glyphs.store(glyphs, std::memory_order_relaxed);
     s_mode_was = s_mode;
     set_mode(play ? 0 : menu ? 1 : 2);
     out.play = play;
