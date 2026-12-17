@@ -54,11 +54,38 @@ struct Dod3MenuMouse {
  * cursor or gives it back. Not while the free camera has the input. */
 Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys);
 /* A menu with the game's cursor was drawn lately: the keyboard's menu keys
- * (Enter, Esc) are Cross and Circle, and the prompts show them. Any thread. */
+ * (Enter, Esc) are Cross and Circle. Any thread. */
 bool dod3_menu_mouse_in_menu();
-/* ... and it is not one that shows the buttons' uses in play: the prompts
- * may show the menu keys for Cross and Circle. Any thread. */
+/* The prompts may show the menu keys for Cross and Circle: a menu cursor
+ * was drawn lately and it is not one that shows the buttons' uses in play,
+ * or a transition has taken that cursor off screen for a moment (the next
+ * menu's has not been drawn yet). Any thread. */
 bool dod3_menu_mouse_menu_glyphs();
+
+/* How long the menu keys' prompts survive after the cursor goes, waiting
+ * for the next menu. A transition draws no cursor for longer than a menu
+ * counts as up. */
+constexpr uint64_t kMenuGlyphHoldUs = 2000000;
+
+/* The prompt bar's menu keys. `cursor_menu`: a menu cursor was drawn lately.
+ * `play_glyphs`: that menu shows the buttons' uses in play. `play`: the
+ * pawn's control is the player's. `rest_page`: a pause page (or the rhythm
+ * game's) is on screen at rest, with no menu cursor -- its prompts are the
+ * play keys. `hold_until` is when a gap between menus stops counting,
+ * updated here. */
+inline bool dod3_menu_prompt_glyphs(bool cursor_menu, bool play_glyphs, bool play, bool rest_page, uint64_t now,
+                                    uint64_t* hold_until)
+{
+    if (cursor_menu && !play_glyphs) {
+        *hold_until = now + kMenuGlyphHoldUs;
+        return true;
+    }
+    if (play || rest_page || (cursor_menu && play_glyphs)) {
+        *hold_until = 0;
+        return false;
+    }
+    return *hold_until > now;
+}
 /* DOD3_MOUSE_FILE is set: a test's pointer counts while the window is not in
  * front (the keys' poll goes on for it). */
 bool dod3_menu_mouse_testing();
