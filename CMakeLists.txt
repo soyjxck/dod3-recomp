@@ -341,6 +341,11 @@ if(ANDROID)
     # ps3recomp_runtime's interface would put there.
     add_library(dod3_adrenotools INTERFACE)
     target_link_libraries(dod3_adrenotools INTERFACE "$<LINK_ONLY:adrenotools>")
+    foreach(_hook IN ITEMS hook_impl main_hook file_redirect_hook gsl_alloc_hook)
+        if(TARGET ${_hook})
+            target_link_options(${_hook} PRIVATE -Wl,-z,max-page-size=16384)
+        endif()
+    endforeach()
 endif()
 # (the runtime's public PS3RECOMP_VULKAN_ENGINE_SDL says it built the engine:
 # its option's variables stay in the subdirectory's scope)
@@ -1201,6 +1206,11 @@ if(DOD3_LINUX)
         # log/android: __android_log_print; dod3_adrenotools (above): the
         # custom GPU driver's loader, linked but with no compile flags.
         target_link_libraries(${PROJECT_NAME} PRIVATE log android dod3_adrenotools)
+        target_compile_options(${PROJECT_NAME} PRIVATE
+            -march=armv8-a
+            -fvisibility=hidden
+            $<$<COMPILE_LANGUAGE:CXX>:-fvisibility-inlines-hidden>)
+        target_link_options(${PROJECT_NAME} PRIVATE -Wl,-z,max-page-size=16384 -Wl,-Bsymbolic)
     endif()
     # No rpath: everything dod3 links is the system's (tools/package_linux.sh
     # checks), and an rpath CMake writes empty entries into searches the
@@ -1425,7 +1435,7 @@ else()
     # driver links the profile runtime). generate, then run the game (it
     # writes LLVM_PROFILE_FILE every 30 s and on exit), then
     # llvm-profdata merge -o lifted.profdata *.profraw, then use:<profdata>.
-    if(DOD3_LINUX)
+    if(DOD3_LINUX OR ANDROID)
         set(DOD3_PGO "" CACHE STRING "Profile-guided optimisation of the lifted code: generate, or use:<profdata>")
         if(DOD3_PGO STREQUAL "generate")
             list(APPEND _recomp_opts "-fprofile-generate")

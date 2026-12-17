@@ -35,6 +35,7 @@ fetch KhronosGroup/SPIRV-Headers   "$SRC/glslang/External/spirv-tools/external/s
 common=(-G Ninja -DCMAKE_BUILD_TYPE=Release
         -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake"
         -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM="android-$API" -DANDROID_STL=c++_shared
+        -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON
         -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_PREFIX_PATH="$PREFIX"
         -DCMAKE_FIND_ROOT_PATH="$PREFIX"
         -DCMAKE_C_FLAGS="-ffile-prefix-map=$SRC=." -DCMAKE_CXX_FLAGS="-ffile-prefix-map=$SRC=.")

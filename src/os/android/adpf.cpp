@@ -8,6 +8,7 @@
 #include "os/android/adpf.h"
 
 #include <dlfcn.h>
+#include <sched.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -165,30 +166,122 @@ int set_threads_with_prune_locked()
     return rc;
 }
 
+std::once_flag s_core_probe_once;
+cpu_set_t s_big_mask;
+unsigned long long s_big_mask_bits = 0;
+int s_big_count = 0;
+unsigned long s_min_khz = 0;
+unsigned long s_max_khz = 0;
+bool s_has_big_mask = false;
+
+void probe_big_cores()
+{
+    unsigned long khz[32] = {};
+    int valid = 0;
+    unsigned long min_khz = 0;
+    unsigned long max_khz = 0;
+
+    for (int i = 0; i < 32; i++) {
+        char path[96];
+        snprintf(path, sizeof path, "/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_max_freq", i);
+        FILE* f = fopen(path, "r");
+        if (!f) continue;
+        unsigned long v = 0;
+        const int ok = fscanf(f, "%lu", &v);
+        fclose(f);
+        if (ok != 1 || v == 0) continue;
+        khz[i] = v;
+        if (valid == 0 || v < min_khz) min_khz = v;
+        if (v > max_khz) max_khz = v;
+        valid++;
+    }
+
+    if (valid < 2) {
+        fprintf(stderr, "[affinity] skipped: only %d cpufreq cores probed; leaving affinity unrestricted\n", valid);
+        return;
+    }
+
+    if (min_khz >= 2400000UL || max_khz <= min_khz) {
+        fprintf(stderr,
+                "[affinity] skipped: all-big-core or narrow-gap SoC (min %lu kHz, max %lu kHz); leaving affinity unrestricted\n",
+                min_khz, max_khz);
+        return;
+    }
+
+    int big_count = 0;
+    cpu_set_t mask;
+    CPU_ZERO(&mask);
+    unsigned long long bits = 0;
+    for (int i = 0; i < 32; i++) {
+        if (khz[i] > min_khz) {
+            CPU_SET(i, &mask);
+            bits |= (1ULL << i);
+            big_count++;
+        }
+    }
+
+    if (big_count < 3) {
+        fprintf(stderr,
+                "[affinity] skipped: only %d big/prime cores (>%lu kHz, max %lu kHz); leaving affinity unrestricted\n",
+                big_count, min_khz, max_khz);
+        return;
+    }
+
+    s_big_mask = mask;
+    s_big_mask_bits = bits;
+    s_big_count = big_count;
+    s_min_khz = min_khz;
+    s_max_khz = max_khz;
+    s_has_big_mask = true;
+}
+
 }  // namespace
+
+extern "C" void dod3_android_pin_big_cores(const char* role)
+{
+    const char* e = getenv("DOD3_CPU_AFFINITY");
+    if (e && (strcmp(e, "0") == 0 || strcasecmp(e, "off") == 0)) return;
+
+    std::call_once(s_core_probe_once, probe_big_cores);
+    if (!s_has_big_mask) return;
+
+    const int tid = (int)syscall(SYS_gettid);
+    if (sched_setaffinity(0, sizeof(s_big_mask), &s_big_mask) == 0) {
+        fprintf(stderr, "[affinity] pinned %s (tid %d) to %d big/prime cores (mask 0x%llx, >%lu kHz, max %lu kHz)\n",
+                role && *role ? role : "thread", tid, s_big_count, s_big_mask_bits, s_min_khz, s_max_khz);
+    }
+}
 
 extern "C" void dod3_adpf_register_thread(int32_t tid)
 {
     if (tid <= 0) return;
 
-    std::lock_guard<std::mutex> lk(s_mu);
-    if (s_shutdown) return;
+    bool is_new = false;
+    {
+        std::lock_guard<std::mutex> lk(s_mu);
+        if (s_shutdown) return;
 
-    for (int i = 0; i < s_num_tids; i++) {
-        if (s_tids[i] == tid) return;
-    }
-    if (s_num_tids >= kMaxTids) {
-        prune_dead_tids_locked();
-        if (s_num_tids >= kMaxTids) return;
-    }
-
-    s_tids[s_num_tids++] = tid;
-
-    if (s_session && s_api.setThreads) {
-        const int rc = set_threads_with_prune_locked();
-        if (rc != 0) {
-            fprintf(stderr, "[adpf] setThreads failed (%d) with %d threads\n", rc, s_num_tids);
+        for (int i = 0; i < s_num_tids; i++) {
+            if (s_tids[i] == tid) return;
         }
+        if (s_num_tids >= kMaxTids) {
+            prune_dead_tids_locked();
+            if (s_num_tids >= kMaxTids) return;
+        }
+
+        s_tids[s_num_tids++] = tid;
+        is_new = true;
+
+        if (s_session && s_api.setThreads) {
+            const int rc = set_threads_with_prune_locked();
+            if (rc != 0) {
+                fprintf(stderr, "[adpf] setThreads failed (%d) with %d threads\n", rc, s_num_tids);
+            }
+        }
+    }
+
+    if (is_new && tid == (int32_t)syscall(SYS_gettid)) {
+        dod3_android_pin_big_cores("game-thread");
     }
 }
 
