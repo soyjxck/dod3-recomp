@@ -171,7 +171,8 @@ int s_side_queue;          /* the wheel's notches on a page's list, not pressed 
 uint64_t s_side_next;      /* not before then (the list slides after each) */
 int s_next_id, s_next_axis;   /* bridge 35's, for the next cursor */
 std::atomic<bool> s_in_menu{ false };
-std::atomic<bool> s_menu_glyphs{ false };   /* in a menu whose prompts may be the menu keys */
+std::atomic<bool> s_menu_glyphs{ false };   /* the prompts show the menu keys */
+uint64_t s_glyph_hold = 0;             /* those prompts stay until then across a transition */
 
 /* The menus whose selection the port sets itself (bridges 39 to 43), by
  * their numbers. */
@@ -890,8 +891,16 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys)
             if (p.t && now - p.t < kMenuRecent && fabsf(p.x) < 1.0f && fabsf(p.y) < 1.0f) page = kPageOf[k];
         }
     }
+    /* The prompt bar. The cursor is not drawn through a transition (the
+     * Database's pages, and the others) for longer than a menu counts as
+     * up, which was dropping the bar to the play keys and back, and the
+     * log with it. The menu keys stay across that gap. They end when play
+     * starts, on a page that shows the buttons' uses in play, and on a
+     * pause page that has come to rest with no cursor of its own. */
+    const bool rest_page = pages && page >= 0;
+    const bool glyphs = dod3_menu_prompt_glyphs(menu, c.play_glyphs, play, rest_page, now, &s_glyph_hold);
     s_in_menu.store(menu, std::memory_order_relaxed);
-    s_menu_glyphs.store(menu && !c.play_glyphs, std::memory_order_relaxed);
+    s_menu_glyphs.store(glyphs, std::memory_order_relaxed);
     s_mode_was = s_mode;
     set_mode(play ? 0 : menu ? 1 : 2);
     out.play = play;
