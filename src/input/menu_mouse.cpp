@@ -103,6 +103,7 @@ enum { kAxisNone = 0, kAxisVertical = 1, kAxisHorizontal = 2, kPlayGlyphs = 4 };
 
 const uint64_t kMenuRecent = 200000;   /* us: a cursor drawn this lately means a menu is up */
 const uint64_t kPlayRecent = 200000;   /* us: the camera's stick handed over this lately means play */
+const uint64_t kMenuGlyphHold = 1000000; /* us: menu-key prompts linger this long after the cursor goes */
 const uint64_t kShownAfterMove = 2500000;   /* us: outside a menu, the pointer shows this long after a move */
 const uint64_t kFresh = 80000;         /* us: a cursor drawn this lately is still the menu's */
 const float kHalfHeight = 18.0f;       /* half an entry's height: the menus' rows are 36 apart */
@@ -226,6 +227,7 @@ int s_wheel_queue;           /* notches not pressed yet: + up, - down */
 int s_mode = -1;             /* 0 play, 1 menu, 2 other */
 int s_mode_was = -1;         /* at the poll before */
 int s_id_was = -1;
+uint64_t s_menu_glyph_at = 0; /* a cursor last asked for the menu-key prompts; 0 never */
 
 /* One press of a D-pad direction or of Cross: down for two polls and 20 ms
  * at least (the game reads the pad once a frame), then up as long; a move's
@@ -891,7 +893,11 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys)
         }
     }
     s_in_menu.store(menu, std::memory_order_relaxed);
-    s_menu_glyphs.store(menu && !c.play_glyphs, std::memory_order_relaxed);
+    /* The help bar outlives the cursor: a change of menu draws none for a
+     * moment, and the prompts would otherwise flip to the play keys (Space,
+     * E) and back. Which keys actually confirm is still `menu`, above. */
+    s_menu_glyphs.store(dod3_menu_glyph_keys(menu, c.play_glyphs, play, now, kMenuGlyphHold, &s_menu_glyph_at),
+                        std::memory_order_relaxed);
     s_mode_was = s_mode;
     set_mode(play ? 0 : menu ? 1 : 2);
     out.play = play;

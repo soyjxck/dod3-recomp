@@ -54,11 +54,28 @@ struct Dod3MenuMouse {
  * cursor or gives it back. Not while the free camera has the input. */
 Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys);
 /* A menu with the game's cursor was drawn lately: the keyboard's menu keys
- * (Enter, Esc) are Cross and Circle, and the prompts show them. Any thread. */
+ * (Enter, Esc) are Cross and Circle. Any thread. */
 bool dod3_menu_mouse_in_menu();
-/* ... and it is not one that shows the buttons' uses in play: the prompts
- * may show the menu keys for Cross and Circle. Any thread. */
+/* The prompts may show those menu keys for Cross and Circle. True in such a
+ * menu, and for a short gap in which no cursor is drawn (a change of menu),
+ * so the bar does not flash the play keys. False on a page that shows the
+ * buttons' uses in play, and in play. Any thread. */
 bool dod3_menu_mouse_menu_glyphs();
+/* That choice, as a pure function of this poll. `menu`: a cursor was drawn
+ * lately. `play_glyphs`: that menu shows the buttons' uses in play. `play`:
+ * the camera's stick is the game's. `hold`: how long the menu keys linger
+ * after the cursor. `at`: when a cursor last asked for them (0: never);
+ * updated here. Play forgets `at`, so a later gap is not still the menu's. */
+inline bool dod3_menu_glyph_keys(bool menu, bool play_glyphs, bool play, uint64_t now, uint64_t hold, uint64_t* at)
+{
+    if (play) {
+        *at = 0;
+        return false;
+    }
+    if (menu && !play_glyphs) *at = now;
+    if (menu && play_glyphs) return false;
+    return *at != 0 && now - *at < hold;
+}
 /* DOD3_MOUSE_FILE is set: a test's pointer counts while the window is not in
  * front (the keys' poll goes on for it). */
 bool dod3_menu_mouse_testing();
