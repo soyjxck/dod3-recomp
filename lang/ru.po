@@ -942,9 +942,57 @@ msgstr "Не убирайте это приложение с экрана до �
 msgid "Uninstalling the app deletes the installed game, unless you choose to keep the app's data when Android asks."
 msgstr "Удаление приложения удаляет установленную игру, если только вы не решите сохранить данные приложения, когда Android спросит."
 
+#: src/os/android/touchpad/touchpad.c src/ui/settings_menu.cpp
+msgid "HDR"
+msgstr "HDR"
+
 #: src/os/android/touchpad/touchpad.c
 msgid "PORT MENU"
 msgstr "МЕНЮ ПОРТА"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "< BACK"
+msgstr "< НАЗАД"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HDR: ON"
+msgstr "HDR: ВКЛ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HDR: OFF"
+msgstr "HDR: ВЫКЛ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "PAPER WHITE"
+msgstr "БЕЛЫЙ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "PEAK LEVEL"
+msgstr "ПИКОВАЯ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "CONTRAST"
+msgstr "КОНТРАСТ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "SATURATION"
+msgstr "НАСЫЩ."
+
+#: src/os/android/touchpad/touchpad.c
+msgid "GAMMA: sRGB"
+msgstr "ГАММА: sRGB"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "GAMMA: 2.2"
+msgstr "ГАММА: 2.2"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HIGHLIGHTS: ON"
+msgstr "БЛИКИ: ВКЛ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HIGHLIGHTS: OFF"
+msgstr "БЛИКИ: ВЫКЛ"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "RESUME"
@@ -1013,6 +1061,14 @@ msgstr "V-SYNC: ВКЛ"
 #: src/os/android/touchpad/touchpad.c
 msgid "VSYNC: OFF"
 msgstr "V-SYNC: ВЫКЛ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HDR: ON >"
+msgstr "HDR: ВКЛ >"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HDR: OFF >"
+msgstr "HDR: ВЫКЛ >"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "DYN RES: ON"
@@ -1149,6 +1205,18 @@ msgstr "АПСКЕЙЛ: FSR1"
 #: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE: SGSR2"
 msgstr "АПСКЕЙЛ: SGSR2"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HUE: BALANCED"
+msgstr "ОТТЕНОК: БАЛАНС"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HUE: FULL"
+msgstr "ОТТЕНОК: ПОЛНЫЙ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HUE: AS SDR"
+msgstr "ОТТЕНОК: КАК SDR"
 
 #: src/os/android/touchpad/touchpad_bridge.cpp
 msgid "On-Screen Layout"
@@ -3580,10 +3648,6 @@ msgid "The graphics API the game is drawn with."
 msgstr "Графический API, которым отрисовывается игра."
 
 #: src/ui/settings_menu.cpp
-msgid "HDR"
-msgstr "HDR"
-
-#: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid "HDR"
 msgstr "HDR"
@@ -3697,6 +3761,15 @@ msgid "300 nits"
 msgstr "300 нит"
 
 #: src/ui/settings_menu.cpp
+msgid "350 nits"
+msgstr "350 нит"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "350 nits"
+msgstr "350 нит"
+
+#: src/ui/settings_menu.cpp
 msgid "400 nits"
 msgstr "400 нит"
 
@@ -3704,6 +3777,114 @@ msgstr "400 нит"
 msgctxt "in-game"
 msgid "400 nits"
 msgstr "400 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "450 nits"
+msgstr "450 нит"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "450 nits"
+msgstr "450 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "500 nits"
+msgstr "500 нит"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "500 nits"
+msgstr "500 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "550 nits"
+msgstr "550 нит"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "550 nits"
+msgstr "550 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "600 nits"
+msgstr "600 нит"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "600 nits"
+msgstr "600 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "650 nits"
+msgstr "650 нит"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "650 nits"
+msgstr "650 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "700 nits"
+msgstr "700 нит"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "700 nits"
+msgstr "700 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "750 nits"
+msgstr "750 нит"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "750 nits"
+msgstr "750 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "800 nits"
+msgstr "800 нит"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "800 nits"
+msgstr "800 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "850 nits"
+msgstr "850 нит"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "850 nits"
+msgstr "850 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "900 nits"
+msgstr "900 нит"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "900 nits"
+msgstr "900 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "950 nits"
+msgstr "950 нит"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "950 nits"
+msgstr "950 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "1000 nits"
+msgstr "1000 нит"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "1000 nits"
+msgstr "1000 нит"
 
 #: src/ui/settings_menu.cpp
 msgid "HDR Peak Brightness"
@@ -3724,31 +3905,13 @@ msgid "The brightest the display shows. Auto: what the display reports."
 msgstr "Максимальная яркость экрана. Авто: значение, которое сообщает сам экран."
 
 #: src/ui/settings_menu.cpp
-msgid "600 nits"
-msgstr "600 нит"
+msgid "1200 nits"
+msgstr "1200 нит"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "600 nits"
-msgstr "600 нит"
-
-#: src/ui/settings_menu.cpp
-msgid "800 nits"
-msgstr "800 нит"
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "800 nits"
-msgstr "800 нит"
-
-#: src/ui/settings_menu.cpp
-msgid "1000 nits"
-msgstr "1000 нит"
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "1000 nits"
-msgstr "1000 нит"
+msgid "1200 nits"
+msgstr "1200 нит"
 
 #: src/ui/settings_menu.cpp
 msgid "1500 nits"
@@ -3769,6 +3932,33 @@ msgid "2000 nits"
 msgstr "2000 нит"
 
 #: src/ui/settings_menu.cpp
+msgid "2500 nits"
+msgstr "2500 нит"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "2500 nits"
+msgstr "2500 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "3000 nits"
+msgstr "3000 нит"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "3000 nits"
+msgstr "3000 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "3500 nits"
+msgstr "3500 нит"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "3500 nits"
+msgstr "3500 нит"
+
+#: src/ui/settings_menu.cpp
 msgid "4000 nits"
 msgstr "4000 нит"
 
@@ -3776,6 +3966,60 @@ msgstr "4000 нит"
 msgctxt "in-game"
 msgid "4000 nits"
 msgstr "4000 нит"
+
+#: src/ui/settings_menu.cpp
+msgid "HDR Contrast"
+msgstr "Контрастность HDR"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "HDR Contrast"
+msgstr "Контрастность HDR"
+
+#: src/ui/settings_menu.cpp
+msgid "Adjusts mid-tone contrast in HDR. Default: 1.00."
+msgstr "Настраивает контрастность полутонов в HDR. По умолчанию: 1.00."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adjusts mid-tone contrast in HDR. Default: 1.00."
+msgstr "Настраивает контрастность полутонов в HDR. По умолчанию: 1.00."
+
+#: src/ui/settings_menu.cpp
+msgid "HDR Saturation"
+msgstr "Насыщенность HDR"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "HDR Saturation"
+msgstr "Насыщенность HDR"
+
+#: src/ui/settings_menu.cpp
+msgid "Adjusts colour richness in HDR. Default: 1.00."
+msgstr "Настраивает насыщенность цветов в HDR. По умолчанию: 1.00."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adjusts colour richness in HDR. Default: 1.00."
+msgstr "Настраивает насыщенность цветов в HDR. По умолчанию: 1.00."
+
+#: src/ui/settings_menu.cpp
+msgid "HDR Gamma"
+msgstr "Гамма HDR"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "HDR Gamma"
+msgstr "Гамма HDR"
+
+#: src/ui/settings_menu.cpp
+msgid "Tone curve used to decode the frame: 2.2 power or sRGB."
+msgstr "Кривая тонов для декодирования кадра: степень 2.2 или sRGB."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Tone curve used to decode the frame: 2.2 power or sRGB."
+msgstr "Кривая тонов для декодирования кадра: степень 2.2 или sRGB."
 
 #: src/ui/settings_menu.cpp
 msgid "HDR Highlight Colour"
@@ -3817,6 +4061,24 @@ msgstr "Как в SDR"
 msgctxt "in-game"
 msgid "As SDR"
 msgstr "Как в SDR"
+
+#: src/ui/settings_menu.cpp
+msgid "HDR Highlights"
+msgstr "Блики HDR"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "HDR Highlights"
+msgstr "Блики HDR"
+
+#: src/ui/settings_menu.cpp
+msgid "Expands bright highlights above paper white in HDR."
+msgstr "Расширяет яркие блики выше уровня белого в HDR."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Expands bright highlights above paper white in HDR."
+msgstr "Расширяет яркие блики выше уровня белого в HDR."
 
 #: src/ui/settings_menu.cpp
 msgid "Post-Processing Quality"
