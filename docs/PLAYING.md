@@ -585,11 +585,13 @@ Keep the renderer on Direct3D 12 (Renderer in the launcher's Settings, or
 
 With Vulkan, install ReShade with its Vulkan option instead, and make sure
 there is no `dxgi.dll` beside `dod3.exe`. `dod3.exe` also loads Direct3D,
-so ReShade's setup suggests its DirectX option. A Vulkan run loads Windows'
-own `dxgi.dll` and leaves the file beside the game unloaded: the AMD driver
-calls whichever `dxgi.dll` the process already has, and ReShade's DirectX
-proxy closed the game with an access violation (issue #44). When that proxy
-is already loaded, the run uses Direct3D 12 instead. The game's ReShade mode
+so ReShade's setup suggests its DirectX option. A Vulkan run, including a
+normal start whose `dod3.ini` says vulkan, loads Windows' own `dxgi.dll`
+before the launcher opens its window and leaves the file beside the game
+unloaded: the AMD driver calls whichever `dxgi.dll` the process already
+has, and ReShade's DirectX proxy closed the game with an access violation
+(issue #44). When that proxy is already loaded, the run uses Direct3D 12
+instead. The game's ReShade mode
 below is for Direct3D 12 only. ReShade's Vulkan layer itself works with the
 game (tried on an NVIDIA card), and its depth effects
 need two settings there that ReShade does not make by itself: in Add-ons >
@@ -1050,10 +1052,12 @@ folder.
 - In HDR the brighter highlights come from the next start after HDR is
   switched on in the game.
 - ReShade installed for DirectX (`dxgi.dll` beside the game) stays unloaded
-  on a Vulkan run. The AMD driver calls the process's `dxgi.dll`, and that
-  proxy closed the game with an access violation (issue #44). When the proxy
-  is already loaded, the run uses Direct3D 12. Use Direct3D 12 with ReShade,
-  or ReShade's Vulkan option for Vulkan (see ReShade).
+  on a Vulkan run. `dod3.ini`'s vulkan is applied before the launcher's
+  window, so a normal start stays on Vulkan. The AMD driver calls the
+  process's `dxgi.dll`, and that proxy closed the game with an access
+  violation (issue #44). When the proxy is already loaded, the run uses
+  Direct3D 12. Use Direct3D 12 with ReShade, or ReShade's Vulkan option for
+  Vulkan (see ReShade).
 - At an aspect ratio other than 16:9 (21:9, 32:9, 16:10) the HUD keeps its
   16:9 layout in the middle of the screen, and some of it can still be out
   of place: the pause screen's frosted background stays 16:9, and not every

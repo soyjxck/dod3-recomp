@@ -13,6 +13,12 @@
  * there is the file beside the game. If a proxy is already mapped, Vulkan
  * does not start. dxgi.dll and d3d12.dll are delay-loaded (CMakeLists.txt)
  * so the loader has not already chosen the file beside the game.
+ *
+ * main.cpp does this before the launcher's Direct3D 12 window. RSX_BACKEND
+ * in the environment wins; when that variable is unset, dod3.ini's value is
+ * the one that counts. The launcher writes the file and does not set the
+ * variable, and it opens the window before the file is copied into the
+ * environment.
  */
 #ifndef DOD3_DXGI_PIN_H
 #define DOD3_DXGI_PIN_H
@@ -26,6 +32,9 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 /* Build "<dir>\dxgi.dll" into out. A trailing slash on dir is dropped.
  * 0 when it does not fit. */
@@ -121,6 +130,80 @@ static int dod3_pin_system_dxgi(void)
         if (!pinned || dod3_foreign_dxgi()) return -1;
     }
     return beside ? 1 : 0;
+}
+
+/* 1 when this run is Vulkan. A value already in the environment wins over
+ * dod3.ini, including an empty one: load_settings_file leaves a variable the
+ * process already has. The comparison ignores case. */
+static int dod3_vulkan_backend_selected(const char* env_backend, const char* ini_backend)
+{
+    const char* b = env_backend ? env_backend : ini_backend;
+    return b && b[0] && _stricmp(b, "vulkan") == 0;
+}
+
+/* Copy RSX_BACKEND from a dod3.ini into out. The same lines dod3::ini_read
+ * keeps: # and ; comments, trimmed ends, an inline comment ends the value,
+ * an empty value is unset, and the first value stays. 1 when the key is set
+ * and fits in out. */
+static int dod3_ini_read_rsx_backend(FILE* f, char* out, size_t cap)
+{
+    char* all;
+    size_t len = 0, ncap = 4096, at;
+    int found = 0;
+    if (!f || !out || cap < 2) return 0;
+    out[0] = 0;
+    all = (char*)malloc(ncap);
+    if (!all) return 0;
+    for (;;) {
+        const size_t n = fread(all + len, 1, ncap - len - 1, f);
+        len += n;
+        if (n == 0) break;
+        if (len + 1 >= ncap) {
+            char* grown;
+            ncap *= 2;
+            grown = (char*)realloc(all, ncap);
+            if (!grown) {
+                free(all);
+                return 0;
+            }
+            all = grown;
+        }
+    }
+    all[len] = 0;
+    for (at = 0; at < len && !found;) {
+        size_t e = at, a, b, eq, ks, ke, vs, ve, cmt;
+        while (e < len && all[e] != '\n') e++;
+        b = e;
+        if (b > at && all[b - 1] == '\r') b--;
+        a = at;
+        while (a < b && (all[a] == ' ' || all[a] == '\t')) a++;
+        while (b > a && (all[b - 1] == ' ' || all[b - 1] == '\t')) b--;
+        at = e + 1;
+        if (a >= b || all[a] == '#' || all[a] == ';') continue;
+        for (eq = a; eq < b && all[eq] != '='; eq++) {}
+        if (eq >= b) continue;
+        ks = a;
+        ke = eq;
+        while (ks < ke && (all[ks] == ' ' || all[ks] == '\t')) ks++;
+        while (ke > ks && (all[ke - 1] == ' ' || all[ke - 1] == '\t')) ke--;
+        if (ke - ks != 11 || memcmp(all + ks, "RSX_BACKEND", 11) != 0) continue;
+        vs = eq + 1;
+        cmt = vs;
+        while (cmt < b && all[cmt] != '#' && all[cmt] != ';') cmt++;
+        ve = cmt;
+        while (vs < ve && (all[vs] == ' ' || all[vs] == '\t')) vs++;
+        while (ve > vs && (all[ve - 1] == ' ' || all[ve - 1] == '\t')) ve--;
+        if (vs >= ve) continue;
+        if (ve - vs >= cap) {
+            free(all);
+            return 0;
+        }
+        memcpy(out, all + vs, ve - vs);
+        out[ve - vs] = 0;
+        found = 1;
+    }
+    free(all);
+    return found;
 }
 
 #endif /* _WIN32 */
