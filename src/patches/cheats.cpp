@@ -30,7 +30,10 @@
  *       called through GNatives) is wrapped as well: where the variable it
  *       counted down is one of those counts (the VM's GProperty is its
  *       property, GPropAddr where it is), the one is put back, before the
- *       script looks whether any is left. The upgrade's gold is paid as ever.
+ *       script looks whether any is left. The native script interpreter runs
+ *       that `i--` itself (decomp's op_count) and does not call the wrapped
+ *       function, so with it the same check runs before the lower count is
+ *       stored (dod3_undo_int_decrement). The upgrade's gold is paid as ever.
  *   DOD3_CHEAT_TIME=1     a mission's time limit stands still: its tick
  *       (func_009F3ED8), which takes the frame's time from the limit at +0xD4
  *       and uses it for nothing else, gets 0 -- the code nopped that fsubs.
@@ -167,6 +170,18 @@ void hook_time_limit_tick(ppu_context* ctx)
 }
 
 }  // namespace
+
+#if defined(DOD3_DECOMP)
+extern "C" int (*dod3_undo_int_decrement)(uint32_t prop, uint32_t at);
+/* The native interpreter's i-- asks this before it stores. 1: leave the count. */
+extern "C" int dod3_cheat_keep_material(uint32_t prop, uint32_t at)
+{
+    if (!material_count(prop) || !readable(at, 4)) return 0;
+    if (cheat_log())
+        fprintf(stderr, "[cheat] upgrade material at %08X: none taken, %d left\n", at, (int)vm_read32(at));
+    return 1;
+}
+#endif
 #endif
 
 extern "C" void ppu_register_function(uint64_t addr, void (*fn)(ppu_context*));
@@ -195,6 +210,10 @@ void dod3_cheats_install()
     if (s_full || cheat_log()) ppu_register_function(DOD3_A_GAUGE_SET, hook_gauge_set);
     if (items) ppu_register_function(DOD3_A_ITEM_REMOVE, hook_item_remove);
     if (items) ppu_register_function(DOD3_A_INT_POST_DECREMENT, hook_int_post_decrement);
+#ifdef DOD3_DECOMP
+    /* The native interpreter's own i-- (it never enters the wrapped native). */
+    dod3_undo_int_decrement = items ? dod3_cheat_keep_material : nullptr;
+#endif
     if (time) ppu_register_function(DOD3_A_TIME_LIMIT_TICK, hook_time_limit_tick);
     if (s_full || items || time)
         fprintf(stderr, "[cheat] on:%s%s%s%s\n", (s_full >> kHealth & 1) ? " health" : "",
