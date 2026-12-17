@@ -12,6 +12,7 @@
 #include <cfloat>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 using namespace dod3setup::look;
 
@@ -190,6 +191,16 @@ bool dod3_warmup_bar_wanted()
     return true;
 }
 
+/* The title is held at boot (DOD3_SHADER_WAIT unset). mission also asks the
+ * warm-up to take the cores, but the game is running, so the bar stays the
+ * small one and Escape can skip it. */
+static bool boot_holds_for_shaders()
+{
+    if (!rsx_warmup_blocking()) return false;
+    const char* e = getenv("DOD3_SHADER_WAIT");
+    return !(e && std::strcmp(e, "mission") == 0);
+}
+
 /* The title waits for the warm-up (DOD3_SHADER_WAIT, src/main.cpp): the bar
  * is all there is on the screen, a panel in its middle, with a line that
  * says the game starts after it; nothing skips it. */
@@ -230,7 +241,7 @@ void dod3_warmup_bar_draw(const Fonts& F, float W, float H)
     const float a = g_alpha;
     if (g_phase == kShowing) g_drawn_at.store(dod3_now_us(), std::memory_order_relaxed);
     follow();
-    if (rsx_warmup_blocking()) {
+    if (boot_holds_for_shaders()) {
         draw_held(F, W, H, a);
         return;
     }
@@ -301,8 +312,8 @@ bool dod3_warmup_bar_finished() { return !enabled() || g_phase == kDone; }
 
 bool dod3_warmup_bar_escape()
 {
-    /* the title waiting for it (DOD3_SHADER_WAIT): nothing skips it */
-    if (!enabled() || g_skipped.load() || rsx_warmup_blocking()) return false;
+    /* the title waiting at boot (DOD3_SHADER_WAIT): nothing skips it */
+    if (!enabled() || g_skipped.load() || boot_holds_for_shaders()) return false;
     const uint64_t at = g_drawn_at.load(std::memory_order_relaxed);
     if (!at || dod3_now_us() - at > 250000) return false;   /* not on the screen */
     rsx_warmup_state st;

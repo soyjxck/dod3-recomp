@@ -471,7 +471,7 @@ const char* const kGraphicsOrder[] = {
     "DOD3_TEXTURES",
     "DOD3_SHADOWS",    "DOD3_DRAW_DISTANCE", "DOD3_TREE_LOD",    "DOD3_CHARACTER_LOD",  "DOD3_EFFECTS",
     "DOD3_DECALS",     "DOD3_POSTFX_QUALITY", "DOD3_MOTION_BLUR", "DOD3_DOF",           "DOD3_POSTFX",
-    "RSX_BACKEND",
+    "DOD3_SHADER_WAIT", "RSX_BACKEND",
 };
 
 std::vector<Row> s_rows;            /* every page's */
@@ -1119,6 +1119,19 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      TRG_NOOP("Post-Processing Quality"),
                      TRG_NOOP("High: depth of field and bloom drawn smoothly above 720p."),
                      { { NULL, TRG_NOOP("Original") }, { "high", TRG_NOOP("High") } },
+                     0,
+                     false,
+                     nullptr,
+                     PAGE_GRAPHICS });
+    /* The warm-up's pace is chosen before the renderer starts (src/main.cpp),
+     * so this row takes effect at the next start. Unset is the full pass at
+     * start, which is what the game has done since 0.8.6. */
+    rows.push_back({ "DOD3_SHADER_WAIT",
+                     TRG_NOOP("Shader Pre-Cache"),
+                     TRG_NOOP("Compile shaders before play, so a mission does not hitch."),
+                     { { NULL, TRG_NOOP("At Startup") },
+                       { "mission", TRG_NOOP("Before Missions") },
+                       { "0", TRG_NOOP("Off") } },
                      0,
                      false,
                      nullptr,
