@@ -56,9 +56,20 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys);
 /* A menu with the game's cursor was drawn lately: the keyboard's menu keys
  * (Enter, Esc) are Cross and Circle, and the prompts show them. Any thread. */
 bool dod3_menu_mouse_in_menu();
-/* ... and it is not one that shows the buttons' uses in play: the prompts
- * may show the menu keys for Cross and Circle. Any thread. */
+/* The prompts may show the menu keys for Cross and Circle. A menu with the
+ * game's cursor does, unless it shows the buttons' uses in play. They stay
+ * so while one menu gives way to the next (the cursor is not drawn in that
+ * gap), until play or such a menu. Any thread. */
 bool dod3_menu_mouse_menu_glyphs();
+/* Whether those prompts show the menu keys. `held` is what they showed. A
+ * menu shows them, and they stay through a gap with no cursor. Play, and a
+ * menu that shows the buttons' uses in play, leave them. */
+inline bool dod3_menu_prompt_glyphs(bool held, bool play, bool menu, bool play_glyphs)
+{
+    if (play || (menu && play_glyphs)) return false;
+    if (menu) return true;
+    return held;
+}
 /* DOD3_MOUSE_FILE is set: a test's pointer counts while the window is not in
  * front (the keys' poll goes on for it). */
 bool dod3_menu_mouse_testing();
