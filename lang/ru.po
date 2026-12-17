@@ -333,7 +333,7 @@ msgstr "нечитаемый пакет PS3"
 
 #: src/install/install.cpp
 msgid "{1} is not a valid Unreal package"
-msgstr "{1} не является корректным пакетом Unreal"
+msgstr "{1} не является корректным файлом Unreal"
 
 #: src/install/install.cpp
 msgid "a .zip that is not a mod: unpack it and add what is inside"
@@ -804,7 +804,7 @@ msgstr "Установка"
 
 #: src/install/update.cpp
 msgid "Android could not install the update. Try again."
-msgstr "Android не удалось установить обновление. Повторите попытку."
+msgstr "Не удалось установить обновление через Android. Повторите попытку."
 
 #: src/install/update.cpp
 msgid "Updates are installed this way on Windows only."
@@ -1040,7 +1040,7 @@ msgstr "FPS"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE"
-msgstr "АПСКЕЙЛ"
+msgstr "МАСШТАБ"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "SHARPNESS"
@@ -1124,7 +1124,7 @@ msgstr "Экранные кнопки"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "Show virtual gamepad overlay during gameplay."
-msgstr "Показывать экранный геймпад во время игры."
+msgstr "Показывать экранные кнопки во время игры."
 
 #: src/os/android/touchpad/touchpad.c
 msgid "Touch Camera"
@@ -1156,7 +1156,7 @@ msgstr "Прозрачность кнопок"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "Transparency of the virtual gamepad."
-msgstr "Прозрачность экранного геймпада."
+msgstr "Прозрачность экранных кнопок."
 
 #: src/os/android/touchpad/touchpad.c
 msgid "Touch Camera Sensitivity"
@@ -1188,23 +1188,23 @@ msgstr "Без ограничений"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE: OFF"
-msgstr "АПСКЕЙЛ: ВЫКЛ"
+msgstr "МАСШТАБ: ВЫКЛ"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE: FSR 3"
-msgstr "АПСКЕЙЛ: FSR 3"
+msgstr "МАСШТАБ: FSR 3"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE: BUILT-IN"
-msgstr "АПСКЕЙЛ: ВСТРОЕННЫЙ"
+msgstr "МАСШТАБ: ВСТРОЕННЫЙ"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE: FSR1"
-msgstr "АПСКЕЙЛ: FSR1"
+msgstr "МАСШТАБ: FSR1"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "UPSCALE: SGSR2"
-msgstr "АПСКЕЙЛ: SGSR2"
+msgstr "МАСШТАБ: SGSR2"
 
 #: src/os/android/touchpad/touchpad.c
 msgid "HUE: BALANCED"
@@ -1220,11 +1220,11 @@ msgstr "ОТТЕНОК: КАК SDR"
 
 #: src/os/android/touchpad/touchpad_bridge.cpp
 msgid "On-Screen Layout"
-msgstr "Раскладка экранного геймпада"
+msgstr "Раскладка экранных кнопок"
 
 #: src/os/android/touchpad/touchpad_bridge.cpp
 msgid "Drag a control to move it. Tap one to select it."
-msgstr "Перетащите элемент, чтобы переместить его. Коснитесь, чтобы выбрать."
+msgstr "Перетащите элемент на нужное место. Коснитесь его, чтобы выбрать."
 
 #: src/os/android/touchpad/touchpad_bridge.cpp
 msgid "Selected"
@@ -1302,12 +1302,12 @@ msgstr "Диск {1}"
 #: src/patches/sysset.cpp
 msgctxt "Quality Preset value"
 msgid "Custom"
-msgstr "Свой"
+msgstr "Пользовательское"
 
 #: src/patches/sysset.cpp
 msgctxt "in-game: Quality Preset value"
 msgid "Custom"
-msgstr "Свой"
+msgstr "Своё"
 
 #. the Resolution row's value when it is none of the row's choices, {1} the value (1600x900). Word it to go with your name for the row (in some languages the word agrees with it).
 #: src/patches/sysset.cpp
@@ -1344,7 +1344,7 @@ msgstr "Другое"
 
 #: src/patches/sysset.cpp
 msgid "Custom"
-msgstr "Своё"
+msgstr "Другое"
 
 #: src/patches/sysset.cpp
 msgid "Custom ({1})"
@@ -1361,12 +1361,12 @@ msgstr "Пресет качества"
 
 #: src/patches/sysset.cpp
 msgid "Sets the detail rows below at once. Changing one shows Custom."
-msgstr "Задаёт сразу настройки детализации ниже. Если изменить одну, здесь будет: Свой."
+msgstr "Задаёт сразу настройки детализации ниже. Если изменить одну, здесь будет: Пользовательское."
 
 #: src/patches/sysset.cpp
 msgctxt "in-game"
 msgid "Sets the detail rows below at once. Changing one shows Custom."
-msgstr "Задаёт сразу настройки детализации ниже. Если изменить одну, здесь будет: Свой."
+msgstr "Задаёт сразу настройки детализации ниже. Если изменить одну, здесь будет: Своё."
 
 #: src/patches/sysset.cpp
 msgid "Very Low"
@@ -1442,12 +1442,12 @@ msgstr "Качество теней"
 
 #: src/patches/sysset.cpp
 msgid "How sharp shadows are, and how many objects cast one."
-msgstr "Чёткость теней и сколько объектов их отбрасывают."
+msgstr "Насколько чёткие тени и сколько объектов их отбрасывают."
 
 #: src/patches/sysset.cpp
 msgctxt "in-game"
 msgid "How sharp shadows are, and how many objects cast one."
-msgstr "Чёткость теней и сколько объектов их отбрасывают."
+msgstr "Насколько чёткие тени и сколько объектов их отбрасывают."
 
 #: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
 msgid "Off"
@@ -1469,12 +1469,12 @@ msgstr "Качество текстур"
 
 #: src/patches/sysset.cpp
 msgid "Lower is softer and lighter on memory. From the next area."
-msgstr "Ниже — мягче и меньше памяти. Со следующей зоны."
+msgstr "Чем ниже значение, тем мягче картинка и меньше расход памяти. Действует со следующей локации."
 
 #: src/patches/sysset.cpp
 msgctxt "in-game"
 msgid "Lower is softer and lighter on memory. From the next area."
-msgstr "Ниже — мягче и меньше памяти. Со следующей зоны."
+msgstr "Чем ниже значение, тем мягче картинка и меньше расход памяти. Действует со следующей локации."
 
 #: src/patches/sysset.cpp
 msgid "Character Detail"
@@ -1487,12 +1487,12 @@ msgstr "Детализация персонажей"
 
 #: src/patches/sysset.cpp
 msgid "Simpler character models, sooner, where the game has them."
-msgstr "Упрощённые модели персонажей раньше, где они есть в игре."
+msgstr "Упрощённые модели персонажей включаются раньше там, где они есть в игре."
 
 #: src/patches/sysset.cpp
 msgctxt "in-game"
 msgid "Simpler character models, sooner, where the game has them."
-msgstr "Упрощённые модели персонажей раньше, где они есть в игре."
+msgstr "Упрощённые модели персонажей включаются раньше там, где они есть в игре."
 
 #: src/patches/sysset.cpp
 msgid "Effects Detail"
@@ -1505,12 +1505,12 @@ msgstr "Детализация эффектов"
 
 #: src/patches/sysset.cpp
 msgid "Fewer particles and small details. From the next area."
-msgstr "Меньше частиц и мелких деталей. Со следующей зоны."
+msgstr "Меньше частиц и мелких деталей. Действует со следующей локации."
 
 #: src/patches/sysset.cpp
 msgctxt "in-game"
 msgid "Fewer particles and small details. From the next area."
-msgstr "Меньше частиц и мелких деталей. Со следующей зоны."
+msgstr "Меньше частиц и мелких деталей. Действует со следующей локации."
 
 #: src/patches/sysset.cpp
 msgid "Decals"
@@ -1523,12 +1523,12 @@ msgstr "Декали"
 
 #: src/patches/sysset.cpp
 msgid "Marks such as blood on the ground and walls. From the next area."
-msgstr "Следы вроде крови на земле и стенах. Со следующей зоны."
+msgstr "Следы вроде крови на земле и стенах. Действует со следующей локации."
 
 #: src/patches/sysset.cpp
 msgctxt "in-game"
 msgid "Marks such as blood on the ground and walls. From the next area."
-msgstr "Следы вроде крови на земле и стенах. Со следующей зоны."
+msgstr "Следы вроде крови на земле и стенах. Действует со следующей локации."
 
 #: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
 msgid "On"
@@ -2171,11 +2171,11 @@ msgstr "Ультрапроизводительность"
 
 #: src/ui/launcher.cpp
 msgid "Upscaling Sharpness"
-msgstr "Резкость апскейлинга"
+msgstr "Резкость масштабирования"
 
 #: src/ui/launcher.cpp
 msgid "How much an upscaled picture is sharpened."
-msgstr "Насколько повышается резкость после апскейлинга."
+msgstr "Насколько повышается резкость после масштабирования."
 
 #: src/ui/launcher.cpp src/ui/settings_menu.cpp
 msgid "Default"
@@ -2195,7 +2195,7 @@ msgstr "Множитель генерации кадров"
 
 #: src/ui/launcher.cpp
 msgid "DLSS: frames shown for each drawn. Auto follows the display's refresh rate."
-msgstr "DLSS: кадров на каждый кадр игры. Авто — по частоте экрана."
+msgstr "DLSS: кадров на каждый кадр игры. Авто: по частоте экрана."
 
 #: src/ui/launcher.cpp
 msgid "NVIDIA Reflex"
@@ -3107,7 +3107,7 @@ msgstr "Показать пакеты"
 
 #: src/ui/launcher.cpp
 msgid "No .zip packages in the latest releases."
-msgstr "В последних выпусках нет .zip-пакетов."
+msgstr "В последних релизах нет .zip-пакетов."
 
 #: src/ui/launcher.cpp
 msgid "KEYBOARD"
@@ -3265,21 +3265,21 @@ msgstr "Встроенное"
 
 #: src/ui/settings_menu.cpp
 msgid "Upscale Amount"
-msgstr "Процент апскейла"
+msgstr "Процент масштабирования"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid "Upscale Amount"
-msgstr "Процент апскейла"
+msgstr "Процент масштабирования"
 
 #: src/ui/settings_menu.cpp
 msgid "How much of the Resolution the scene is drawn at, with an upscaler on."
-msgstr "Какую долю разрешения занимает сцена при включённом апскейле."
+msgstr "Какую долю разрешения занимает сцена при включённом масштабировании."
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid "How much of the Resolution the scene is drawn at, with an upscaler on."
-msgstr "Какую долю разрешения занимает сцена при включённом апскейле."
+msgstr "Какую долю разрешения занимает сцена при включённом масштабировании."
 
 #: src/ui/settings_menu.cpp
 msgid "Sharpness"
@@ -3292,12 +3292,12 @@ msgstr "Резкость"
 
 #: src/ui/settings_menu.cpp
 msgid "Sharpens an upscaled picture. 0% is off, 100% the most."
-msgstr "Повышает резкость апскейленного изображения. 0% — выкл., 100% — максимум."
+msgstr "Повышает резкость масштабированного изображения. 0%: выкл., 100%: максимум."
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid "Sharpens an upscaled picture. 0% is off, 100% the most."
-msgstr "Повышает резкость апскейленного изображения. 0% — выкл., 100% — максимум."
+msgstr "Повышает резкость масштабированного изображения. 0%: выкл., 100%: максимум."
 
 #: src/ui/settings_menu.cpp
 msgid "Dynamic Resolution"
@@ -3310,12 +3310,12 @@ msgstr "Динамическое разрешение"
 
 #: src/ui/settings_menu.cpp
 msgid "Lowers the scene's size to hold the Frame Rate. No upscaler runs with it."
-msgstr "Понижает размер сцены, чтобы удержать частоту кадров. Апскейлер с ним не работает."
+msgstr "Понижает размер сцены, чтобы удержать частоту кадров. Масштабирование с ним не работает."
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid "Lowers the scene's size to hold the Frame Rate. No upscaler runs with it."
-msgstr "Понижает размер сцены, чтобы удержать частоту кадров. Апскейлер с ним не работает."
+msgstr "Понижает размер сцены, чтобы удержать частоту кадров. Масштабирование с ним не работает."
 
 #: src/ui/settings_menu.cpp
 msgid "Display Mode"
@@ -3672,12 +3672,12 @@ msgstr "На экране с включённым в Windows HDR. Direct3D 12."
 
 #: src/ui/settings_menu.cpp
 msgid "On a display with HDR on, where the system gives the game HDR output."
-msgstr "На экране с включённым HDR, если система даёт игре вывод в HDR."
+msgstr "На экране с включённым HDR, если система выводит игру в HDR."
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid "On a display with HDR on, where the system gives the game HDR output."
-msgstr "На экране с включённым HDR, если система даёт игре вывод в HDR."
+msgstr "На экране с включённым HDR, если система выводит игру в HDR."
 
 #: src/ui/settings_menu.cpp
 msgid "HDR Brightness"
@@ -4258,7 +4258,7 @@ msgstr "Русский перевод"
 
 #: src/ui/setup_shared.cpp
 msgid "The whole game in Russian: text, menus, title screen and DLC chapters. Add the translation's game, menu and DLC packages (.pkg) or archives (.zip) with Add Files."
-msgstr "Вся игра на русском: текст, меню, титульный экран и главы DLC. Добавьте пакеты (.pkg) или архивы (.zip) игры, меню и DLC перевода кнопкой Добавить файлы."
+msgstr "Вся игра на русском: текст, меню, титульный экран и главы DLC. Добавьте кнопкой Добавить файлы пакеты (.pkg) или архивы (.zip) перевода: игру, меню и DLC."
 
 #: src/ui/setup_shared.cpp
 msgid "Canzah and Slow · prototype 0.707"
