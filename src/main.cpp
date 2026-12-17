@@ -74,6 +74,7 @@ extern "C" void rsx_draw_engine_present_blank(void);
 #include "win32_compat.h"
 
 #ifdef _WIN32
+#include "src/os/win32/dxgi_pin.h"   /* Vulkan: Windows' dxgi.dll, not a proxy beside the game */
 #include <intrin.h>
 #include <immintrin.h>
 #include <io.h>
@@ -2712,6 +2713,33 @@ static void load_settings_file()
 }
 
 #ifdef _WIN32
+/* RSX_BACKEND=vulkan: map Windows' dxgi.dll before the renderer, and before
+ * the launcher's Direct3D 12 window when the environment already asked for
+ * Vulkan. A proxy already mapped (ReShade's DirectX dxgi.dll) is what the
+ * AMD driver calls; that access violation is issue #44, so the run uses
+ * Direct3D 12 instead. Once per process. */
+static void pin_vulkan_dxgi(void)
+{
+    static int done = 0;
+    const char* b = getenv("RSX_BACKEND");
+    int dxgi;
+    if (done || !b || _stricmp(b, "vulkan")) return;
+    done = 1;
+    dxgi = dod3_pin_system_dxgi();
+    if (dxgi < 0) {
+        fprintf(stderr, "[RSX vulkan] the dxgi.dll already loaded is not Windows' own "
+                        "(ReShade installed for DirectX, or another proxy). The AMD driver calls it and the "
+                        "process closes with an access violation, so this run uses D3D12. For Vulkan, install "
+                        "ReShade's Vulkan layer and remove the dxgi.dll beside the game.\n");
+        dod3_setenv("RSX_BACKEND", "d3d12", 1);
+    } else if (dxgi > 0) {
+        fprintf(stderr, "[RSX vulkan] a dxgi.dll beside the game was left unloaded; Windows' own is used. "
+                        "ReShade's DirectX install crashes Vulkan on an AMD card. Its Vulkan layer does not use that file.\n");
+    }
+}
+#endif
+
+#ifdef _WIN32
 extern "C" int dod3_setup_win(const wchar_t* base_dir, int force);   /* src/os/win32/setup_win.cpp */
 
 /* dod3.exe is linked as a windowed program (CMakeLists.txt, DOD3_CONSOLE), so
@@ -3050,6 +3078,7 @@ int main(int argc, char** argv)
         SetCurrentDirectoryW(dir);
         settings_from_defaults();
         init_ui_language();
+        pin_vulkan_dxgi();   /* before the launcher's Direct3D 12 window can map a proxy dxgi.dll */
         if (dod3_setup_win(dir, force_setup ? 1 : 0) != 0) return 1;
 #elif defined(__APPLE__)
         /* Not the app's folder -- a signed .app is read-only, and a
@@ -3140,6 +3169,9 @@ int main(int argc, char** argv)
     }
     dod3_boot_mark("the setup's checks done");
     load_settings_file();
+#ifdef _WIN32
+    pin_vulkan_dxgi();   /* RSX_BACKEND from dod3.ini as well as the environment */
+#endif
     /* the game's menus' language falls back on the launcher's, and their
      * translations are looked for beside the executable: started with an ELF
      * (no launcher), that is found now */
