@@ -928,6 +928,16 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      true,
                      [](const char*) { dod3_prompts_poll(true); },
                      PAGE_SYSTEM });
+#ifdef DOD3_FN_SONG_JUDGE
+    rows.push_back({ "DOD3_SONG_PROMPTS",
+                     TRG_NOOP("Final Song Prompts"),
+                     TRG_NOOP("Each note of branch D's final song moves to a line. Press as it arrives."),
+                     { { NULL, TRG_NOOP("On") }, { "0", TRG_NOOP("Off") } },
+                     0,
+                     true,
+                     nullptr,
+                     PAGE_SYSTEM });
+#endif
 #if !defined(PS3RECOMP_HOST_CONSOLE) && !defined(__ANDROID__)   /* no mouse (none tried on Android) */
     rows.push_back({ "DOD3_MOUSE_SENS",
                      TRG_NOOP("Mouse Sensitivity"),

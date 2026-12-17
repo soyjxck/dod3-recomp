@@ -3500,7 +3500,7 @@ int main(int argc, char** argv)
      * Unreal Engine 3's view-projection matrix is vertex constants 0-3, and the
      * translation it adds to a world position first is constant 5. */
     rsx_view_constants_set(0, 5);
-    dod3_song_autoplay_install();   /* branch D's final song, if DOD3_SONG_AUTOPLAY=1 */
+    dod3_song_autoplay_install();   /* branch D's final song: its prompts, and auto-play if DOD3_SONG_AUTOPLAY=1 */
     dod3_achievements_start();      /* RecompLauncher's achievements, when it started the game (RL_SESSION) */
     dod3_cheats_install();          /* the launcher's Cheats tab (DOD3_CHEAT_*) */
     dod3_dragon_cursor_install();   /* the mouse moves the dragon's shooting cursor */

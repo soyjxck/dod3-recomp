@@ -1083,6 +1083,31 @@ void hook_get_message_data(ppu_context* ctx)
 
 #endif /* DOD3_FN_MESSAGE_GET_STRING */
 
+/* The large Cross (sprite 25), the one a line uses for a press. The menu
+ * set's keys are the menu's, so a song takes the play set. */
+bool copy_play_glyph(std::vector<uint8_t>& rgba, int& w, int& h)
+{
+    std::lock_guard<std::mutex> lk(s_mu);
+    int set = s_set.load(std::memory_order_relaxed);
+    if (set == kOriginal) return false;
+    if (set == kKeyboardMenu) set = kKeyboard;
+    const std::vector<uint8_t>* m = atlas_master(set);
+    if (!m) return false;
+    const int sprite = 25;
+    const auto& s = kSprite[sprite];
+    w = s.cw * (int)kMasterScale;
+    h = s.ch * (int)kMasterScale;
+    if (w <= 0 || h <= 0) return false;
+    const uint32_t mw = kAtlasW * kMasterScale;
+    const uint32_t mh = kAtlasH * kMasterScale;
+    if ((uint32_t)(s.cx * (int)kMasterScale + w) > mw || (uint32_t)(s.cy * (int)kMasterScale + h) > mh) return false;
+    rgba.resize((size_t)w * (size_t)h * 4);
+    const int ox = s.cx * (int)kMasterScale, oy = s.cy * (int)kMasterScale;
+    for (int y = 0; y < h; y++)
+        memcpy(&rgba[(size_t)y * (size_t)w * 4], &(*m)[((size_t)(oy + y) * mw + (size_t)ox) * 4], (size_t)w * 4);
+    return true;
+}
+
 } // namespace
 
 void dod3_prompts_poll(bool now)
@@ -1117,6 +1142,11 @@ void dod3_prompts_poll(bool now)
 bool dod3_png_rgba(const uint8_t* png, size_t n, std::vector<uint8_t>& out, uint32_t& w, uint32_t& h,
                    std::string* tiles)
 { return png_rgba(png, n, out, w, h, tiles); }
+
+bool dod3_prompts_play_glyph(std::vector<uint8_t>& rgba, int& w, int& h)
+{
+    return copy_play_glyph(rgba, w, h);
+}
 
 void dod3_prompts_install()
 {
