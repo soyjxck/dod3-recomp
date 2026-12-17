@@ -230,6 +230,7 @@ void dod3_hud_aspect_install();     /* src/patches/hud_aspect.cpp */
 extern "C" void rsx_view_constants_set(int first, int translation);   /* ps3recomp rsx_draw_engine.h */
 void dod3_song_autoplay_install();  /* src/patches/song_autoplay.cpp */
 void dod3_cheats_install();         /* src/patches/cheats.cpp */
+void dod3_cheat_items_pump();       /* point the script's i-- at that wrap, once GNatives is filled */
 void dod3_dragon_cursor_install();  /* src/patches/dragon_cursor.cpp */
 void dod3_pawn_step_install();      /* src/patches/pawn_step.cpp */
 void dod3_projectile_expiry_install(); /* src/patches/projectile_expiry.cpp */
@@ -407,6 +408,7 @@ static void dynres_tick(void)
 static void present_guest_frame(void)
 {
     trace(4, 0, 0);
+    dod3_cheat_items_pump();   /* no-op unless Infinite Items is still arming */
     dynres_tick();
     rsx_backend_present();
 #ifdef __ANDROID__
