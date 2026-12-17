@@ -13,7 +13,8 @@
  *   Settings  dod3.ini: the in-game Settings pages' rows (src/ui/settings_menu.cpp,
  *             one list for both), a few that are only in the file (window size,
  *             mouse camera, camera speed, this launcher), the keyboard's keys
- *             and the cheats (src/patches/cheats.cpp, song_autoplay.cpp).
+ *             and the cheats (src/patches/cheats.cpp, song_autoplay.cpp,
+ *             song_prompts.cpp).
  *             A change is saved at once, the file's comments kept (ui/ini.h).
  *   Trophies  the disc's trophy list with what this install has earned
  *             (ui/trophies.h)
@@ -316,6 +317,10 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
                      .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
 #endif
 #ifdef DOD3_FN_SONG_JUDGE
+    rows.push_back({ .key = "DOD3_SONG_PROMPTS",
+                     .label = TR_NOOP("Final Song Prompts"),
+                     .desc = TR_NOOP("Branch D's final song draws each note down to a line, on the note's own time. Any of the song's buttons still counts."),
+                     .choices = { { nullptr, TR_NOOP("On") }, { "0", TR_NOOP("Off") } } });
     rows.push_back({ .key = "DOD3_SONG_AUTOPLAY",
                      .label = TR_NOOP("Final Song Auto-Play"),
                      .desc = TR_NOOP("Branch D's final song presses every note for you, on its time."),
@@ -486,7 +491,7 @@ const struct {
     { "DOD3_TROPHY_POPUPS", kSystem }, { "DOD3_LAUNCHER", kSystem },
     { "DOD3_UPDATE_CHECK", kSystem },
     { "DOD3_CHEAT_HEALTH", kCheats }, { "DOD3_CHEAT_INTONER", kCheats }, { "DOD3_CHEAT_ITEMS", kCheats },
-    { "DOD3_CHEAT_TIME", kCheats }, { "DOD3_SONG_AUTOPLAY", kCheats },
+    { "DOD3_CHEAT_TIME", kCheats }, { "DOD3_SONG_PROMPTS", kCheats }, { "DOD3_SONG_AUTOPLAY", kCheats },
     { "DOD3_LOW_RAM", kExperimental }, { "RSX_LOW_VRAM", kExperimental }, { "RSX_SNAP_INCR", kExperimental },
     { "DOD3_ALLOW_SGSR2", kExperimental }, { "RSX_SKIP_OCCLUSION", kExperimental }, { "DOD3_CPU_AFFINITY", kExperimental },
     { "DOD3_HALF_RES_ALPHA", kExperimental }, { "DOD3_DROP_DISTORTION", kExperimental }, { "DOD3_LOW_LATENCY", kExperimental },
