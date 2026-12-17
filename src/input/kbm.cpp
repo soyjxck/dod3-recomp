@@ -24,9 +24,12 @@
  *                                                   (the right stick)
  *   KEY_INTONER    V                  L3 and R3 at once: Intoner Mode
  *   KEY_MENU_CONFIRM Enter            KEY_MENU_BACK Esc
- *                  Cross and Circle while a menu with the game's cursor is
- *                  on screen (input/menu_mouse.cpp); there these keys are
- *                  nothing else (Enter and Esc are Start in play)
+ *                  Cross and Circle while the prompt bar shows the menu keys
+ *                  (input/menu_mouse.cpp), including the moment a menu
+ *                  changes and draws no cursor; there these keys are
+ *                  nothing else (Enter and Esc are Start in play, and on
+ *                  the controller settings, the pause pages, a tutorial
+ *                  and an item window)
  *
  * Keys: A-Z, 0-9, F1-F12, Space, Enter, Tab, Esc, Backspace, Shift, Ctrl,
  * Alt, LShift RShift LCtrl RCtrl LAlt RAlt, Up Down Left Right, Insert
@@ -510,7 +513,7 @@ bool mouse_button(int vk)
 }
 
 /* This poll: the mouse's buttons and wheel are the menus' (not in play), and
- * the menu keys are Cross and Circle (a menu with the game's cursor is up). */
+ * the menu keys are Cross and Circle while the prompt bar shows them. */
 bool s_menu_mouse, s_menu_keys;
 
 bool menu_key(int vk)
@@ -586,10 +589,13 @@ int host_input(void*, int focused, CellPadHostInput* out)
     /* the menus' mouse: its presses, and whether the mouse is the camera's and
      * its buttons the bindings' (play) */
     const Dod3MenuMouse mm = dod3_menu_mouse_poll(s_focused, s_keys_held || cellPad_host_kind(0) != 0);
-    if (s_menu_keys != mm.menu || s_menu_mouse != !mm.play)
-        hold_over(s_menu_keys != mm.menu, s_menu_mouse != !mm.play);
+    /* The same interval as the prompt bar. While it says Enter and Esc, those
+     * keys are Cross and Circle; play and the controller settings clear both. */
+    const bool menu_keys = dod3_menu_mouse_menu_glyphs();
+    if (s_menu_keys != menu_keys || s_menu_mouse != !mm.play)
+        hold_over(s_menu_keys != menu_keys, s_menu_mouse != !mm.play);
     s_menu_mouse = !mm.play;
-    s_menu_keys = mm.menu;
+    s_menu_keys = menu_keys;
     /* the wheel: the photo panel's while it has the cursor, the menus' out of
      * play, nobody's out of focus (taken above) */
     const int wheel = !focused || dod3_freecam_cursor_free() || !mm.play ? 0 : rsx_host_mouse_take_wheel();

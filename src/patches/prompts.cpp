@@ -29,7 +29,8 @@
  * Square and Triangle (Z, T): it is shown while a menu with the
  * game's cursor is up (input/menu_mouse.cpp), and across a change of menu
  * that draws none for a moment, but not on a page that shows
- * the buttons' uses in play (the controller settings). With the port's
+ * the buttons' uses in play (the controller settings), nor on a pause
+ * page, a tutorial or an item window. With the port's
  * keyboard off (DOD3_KEYBOARD=0) there are no bindings to draw, and the
  * game's own art stays.
  *

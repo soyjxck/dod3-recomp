@@ -602,19 +602,6 @@ void set_mode(int m)
     if (s_log) fprintf(stderr, "[menu mouse] %s\n", m == 0 ? "play: the mouse is the camera's" : m == 1 ? "a menu" : "no menu");
 }
 
-/* The prompts' menu keys. `cursor_menu`: a cursor drawn lately, and not the
- * controller settings (that page shows the play keys). A change of menu is
- * neither that nor play, and the bar still says Confirm and Back, so the
- * menu keys hold. Play, or that page, drops them at once. */
-bool glyph_hold(bool cursor_menu, bool play, bool play_page, uint64_t now, uint64_t& hold_until)
-{
-    if (cursor_menu)
-        hold_until = now + kGlyphHold;
-    else if (play || play_page)
-        hold_until = 0;
-    return cursor_menu || (hold_until != 0 && now < hold_until);
-}
-
 }  // namespace
 
 void dod3_menu_mouse_menu(int id, int axis)
@@ -889,28 +876,44 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys)
     }
     const uint64_t now = dod3_now_us();
     Cursor c;
+    bool frame_play = false;   /* this frame's cursor is the controller settings, committed or not */
     {
         std::lock_guard<std::mutex> lk(s_mu);
         c = s_cur;
+        frame_play = (s_frame_has && s_frame_cur.play_glyphs) || (s_next_axis & kPlayGlyphs) != 0;
     }
     const bool menu = c.t && now - c.t < kMenuRecent;
     const uint64_t cam = dod3_camera_frame_time(), open_at = s_open_at.load(std::memory_order_relaxed);
     const bool open = open_at && now - open_at < kMenuRecent;   /* the pause screen shows something */
     const bool play = cam && now - cam < kPlayRecent && !menu && !open;
-    /* the pause menu (or the rhythm game's) with no cursor of the game's: the page at rest, -1 none (sliding) */
+    /* the pause menu (or the rhythm game's) with no cursor of the game's: the page at rest, -1 none (sliding).
+     * A page drawn lately is that screen either way: its keys are the play keys. */
     const int kind = s_open_kind.load(std::memory_order_relaxed);
     const bool pages = open && !menu && (kind == 1 || kind == 5);
     int page = -1;
+    bool pause_drawn = false;
     if (pages) {
         std::lock_guard<std::mutex> lk(s_mu);
         for (int k = 0; k < 3; k++) {
             const PausePage& p = s_page[k];
-            if (p.t && now - p.t < kMenuRecent && fabsf(p.x) < 1.0f && fabsf(p.y) < 1.0f) page = kPageOf[k];
+            if (!(p.t && now - p.t < kMenuRecent)) continue;
+            pause_drawn = true;
+            if (fabsf(p.x) < 1.0f && fabsf(p.y) < 1.0f) page = kPageOf[k];
         }
     }
     s_in_menu.store(menu, std::memory_order_relaxed);
+    /* Enter and Esc, for the bar and for the keys, across a change of menu.
+     * The controller settings drops them when its cursor is the one stored,
+     * or this frame is drawing it, even if that cursor is older than
+     * kMenuRecent: a gap on that page does not keep the previous menu's
+     * hold. A pause page drops them too, and a tutorial (kind 2), an item
+     * window (kind 3) or the rhythm game's pause (kind 5). play stays false
+     * on those, because they refresh s_open_at, and their keys are Space
+     * and E. A change of menu is none of these, so the hold stands. */
     const bool cursor_menu = menu && !c.play_glyphs;
-    s_menu_glyphs.store(glyph_hold(cursor_menu, play, menu && c.play_glyphs, now, s_glyph_until),
+    const bool play_page = c.play_glyphs || frame_play;
+    const bool play_screen = pause_drawn || (open && !menu && (kind == 2 || kind == 3 || kind == 5));
+    s_menu_glyphs.store(dod3_menu_glyph_hold(cursor_menu, play, play_page, play_screen, now, kGlyphHold, &s_glyph_until),
                         std::memory_order_relaxed);
     s_mode_was = s_mode;
     set_mode(play ? 0 : menu ? 1 : 2);

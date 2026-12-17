@@ -56,7 +56,9 @@ const char* dod3_kbm_solo_key(Dod3Bind b, Dod3Bind other);
 const char* dod3_kbm_intoner_key();
 /* A menu with the game's cursor is on screen, or was a moment ago while the
  * menus change: the prompts show the menu keys (KEY_MENU_CONFIRM,
- * KEY_MENU_BACK) for Cross and Circle. Not on the controller settings page. */
+ * KEY_MENU_BACK) for Cross and Circle, and those keys are Cross and Circle.
+ * Not on the controller settings page, a pause page, a tutorial or an item
+ * window: those keep the play keys. */
 bool dod3_kbm_menu_keys();
 /* The first key bound to b that is not the mouse's (in a menu the mouse's
  * buttons and wheel are the menus' own), else the first; NULL when none is. */
