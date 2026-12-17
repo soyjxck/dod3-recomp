@@ -26,6 +26,7 @@
  */
 #include "cpu/ppu.h"
 #include "cpu/eboot.h"   /* the EBOOT version's addresses */
+#include "patches/song_prompts.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -51,42 +52,70 @@ bool song_log()
     return on != 0;
 }
 
+bool song_autoplay()
+{
+    static int on = -1;
+    if (on < 0) {
+        const char* e = getenv("DOD3_SONG_AUTOPLAY");
+        on = (e && atoi(e) == 1) ? 1 : 0;
+    }
+    return on != 0;
+}
+
+/* The countdown and the late time, read before the judge writes them. */
+void note_before(uint32_t note, float* countdown, float* hit)
+{
+    *countdown = 0;
+    *hit = 0;
+    if (!note || !dod3_song_prompts_enabled()) return;
+    *countdown = guest_float(note + 0x60u);
+    const int32_t bias = (int32_t)vm_read32(note + 0x40u);
+    *hit = guest_float(note + 0x50u) + 0.5f * (float)bias;
+}
+
 void hook_song_judge(ppu_context* ctx)
 {
     const uint32_t note = (uint32_t)ctx->gpr[3];
+    const float song = (float)ctx->fpr[2];
+    float countdown = 0, hit = 0;
+    note_before(note, &countdown, &hit);
+    const bool play = song_autoplay();
     /* The pad as the judge finds it (note +0x54, +0x410, +0x598); without
      * one it returns before asking. */
     const uint32_t owner = note ? vm_read32(note + 0x54u) : 0;
     const uint32_t input = owner ? vm_read32(owner + 0x410u) : 0;
     const uint32_t pad = input ? vm_read32(input + 0x598u) : 0;
-    if (!pad) {
-        if (song_log()) fprintf(stderr, "[song] note %08X judged without a pad\n", note);
+    bool due = false;
+    if (!play || !pad) {
+        if (play && song_log()) fprintf(stderr, "[song] note %08X judged without a pad\n", note);
         DOD3_FN_SONG_JUDGE(ctx);
         dod3_drain(ctx);
-        return;
+    } else {
+        /* The time the judge keeps at +0x58 before it asks: f2 as a single. */
+        due = !((float)ctx->fpr[2] < guest_float(note + 0x50u));
+        uint8_t was[8][2];
+        for (int i = 0; i < 8; i++) {
+            const uint32_t b = kButtons[i];
+            was[i][0] = vm_read8(pad + 0x260u + b);
+            was[i][1] = vm_read8(pad + 0x278u + b);
+            vm_write8(pad + 0x260u + b, due && i == 0 ? 1 : 0);
+            vm_write8(pad + 0x278u + b, 0);
+        }
+        DOD3_FN_SONG_JUDGE(ctx);
+        dod3_drain(ctx);
+        for (int i = 0; i < 8; i++) {
+            const uint32_t b = kButtons[i];
+            vm_write8(pad + 0x260u + b, was[i][0]);
+            vm_write8(pad + 0x278u + b, was[i][1]);
+        }
+        static unsigned calls;
+        calls++;
+        if (song_log() && (due || calls == 1 || calls % 1024 == 0))
+            fprintf(stderr, "[song] judge call %u, note %08X%s: judged %u (1 late, 2 a hit)\n", calls, note,
+                    due ? " pressed on its time" : "", (unsigned)ctx->gpr[3]);
     }
-    /* The time the judge keeps at +0x58 before it asks: f2 as a single. */
-    const bool due = !((float)ctx->fpr[2] < guest_float(note + 0x50u));
-    uint8_t was[8][2];
-    for (int i = 0; i < 8; i++) {
-        const uint32_t b = kButtons[i];
-        was[i][0] = vm_read8(pad + 0x260u + b);
-        was[i][1] = vm_read8(pad + 0x278u + b);
-        vm_write8(pad + 0x260u + b, due && i == 0 ? 1 : 0);
-        vm_write8(pad + 0x278u + b, 0);
-    }
-    DOD3_FN_SONG_JUDGE(ctx);
-    dod3_drain(ctx);
-    for (int i = 0; i < 8; i++) {
-        const uint32_t b = kButtons[i];
-        vm_write8(pad + 0x260u + b, was[i][0]);
-        vm_write8(pad + 0x278u + b, was[i][1]);
-    }
-    static unsigned calls;
-    calls++;
-    if (song_log() && (due || calls == 1 || calls % 1024 == 0))
-        fprintf(stderr, "[song] judge call %u, note %08X%s: judged %u (1 late, 2 a hit)\n", calls, note,
-                due ? " pressed on its time" : "", (unsigned)ctx->gpr[3]);
+    if (dod3_song_prompts_enabled())
+        dod3_song_prompts_observe(note, song, countdown, hit, (int)ctx->gpr[3]);
 }
 
 }  // namespace
@@ -97,9 +126,12 @@ extern "C" void ppu_register_function(uint64_t addr, void (*fn)(ppu_context*));
 void dod3_song_autoplay_install()
 {
 #ifdef DOD3_FN_SONG_JUDGE
-    const char* e = getenv("DOD3_SONG_AUTOPLAY");
-    if (!e || atoi(e) != 1) return;
+    const bool play = song_autoplay();
+    const bool prompts = dod3_song_prompts_enabled();
+    if (!play && !prompts) return;
     ppu_register_function(DOD3_A_SONG_JUDGE, hook_song_judge);
-    fprintf(stderr, "[song] auto-play: branch D's final song presses every note on its time\n");
+    if (play) fprintf(stderr, "[song] auto-play: branch D's final song presses every note on its time\n");
+    if (prompts)
+        fprintf(stderr, "[song] prompts: the notes of branch D's final song come down a lane onto their buttons\n");
 #endif
 }
