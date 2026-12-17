@@ -49,8 +49,7 @@
 #define DOD3_FN_TREE_CREATE_PROXY      func_00817FD4 /* USpeedTreeComponent::CreateSceneProxy (patches/sysset.cpp) */
 #define DOD3_FN_CANVAS_PROJECT         func_00643480 /* UCanvas::execProject (patches/hud_aspect.cpp) */
 #define DOD3_FN_HUD_CALC_TRANSFORM     func_009DEAB8 /* ASqex03GameHUD::CalcTransformPosition (patches/hud_aspect.cpp) */
-#define DOD3_FN_SONG_JUDGE             func_0091D8F0 /* the note judge of branch D's final song (patches/song_autoplay.cpp) */
-#define DOD3_FN_SONG_PLACE             func_0091DBE0 /* that note drawn on its way to the hit (patches/song_prompt.cpp) */
+#define DOD3_FN_SONG_JUDGE             func_0091D8F0 /* the note judge of branch D's final song (patches/song_autoplay.cpp, patches/song_prompt.cpp) */
 #define DOD3_FN_SET_DEPTH_OF_FIELD     func_00A54554 /* the title's own switches of FSystemSettings (patches/sysset.cpp) */
 #define DOD3_FN_SET_MOTION_BLUR        func_00A54578
 #define DOD3_FN_FLIP_DEPTH_OF_FIELD    func_00A54720
@@ -111,7 +110,6 @@
 #define DOD3_A_CANVAS_PROJECT       0x00643480u
 #define DOD3_A_HUD_CALC_TRANSFORM   0x009DEAB8u
 #define DOD3_A_SONG_JUDGE           0x0091D8F0u
-#define DOD3_A_SONG_PLACE           0x0091DBE0u
 #define DOD3_A_SET_DEPTH_OF_FIELD   0x00A54554u
 #define DOD3_A_SET_MOTION_BLUR      0x00A54578u
 #define DOD3_A_FLIP_DEPTH_OF_FIELD  0x00A54720u

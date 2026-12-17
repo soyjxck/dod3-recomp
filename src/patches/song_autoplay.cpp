@@ -25,7 +25,8 @@
  * seconds into the song.
  *
  * The same wrap feeds the lane (patches/song_prompt.cpp) when that is on,
- * and then it does not press for the player. It is installed if either is.
+ * from the note's hit, owner and song time. Presses happen with auto-play.
+ * The wrap is installed if either is on.
  */
 #include "cpu/ppu.h"
 #include "cpu/eboot.h"   /* the EBOOT version's addresses */
@@ -65,37 +66,38 @@ bool song_autoplay()
     return on != 0;
 }
 
-void remember_note(uint32_t note, float song, float hit, ppu_context* ctx)
+void remember_note(uint32_t note, ppu_context* ctx)
 {
     if (!note) return;
-    dod3_song_prompt_touch(note, song, hit, 0, 0, (int)ctx->gpr[3]);
+    dod3_song_prompt_from_words(note, vm_read32(note + kSongNoteHit), vm_read32(note + kSongNoteOwner),
+                                vm_read32(note + kSongNoteSong), (int)ctx->gpr[3]);
 }
 
 void hook_song_judge(ppu_context* ctx)
 {
     const uint32_t note = (uint32_t)ctx->gpr[3];
-    const float song = (float)ctx->fpr[2];
-    const float hit = note ? guest_float(note + 0x50u) : 0;
     if (!song_autoplay()) {
         DOD3_FN_SONG_JUDGE(ctx);
         dod3_drain(ctx);
-        remember_note(note, song, hit, ctx);
+        remember_note(note, ctx);
         return;
     }
     /* The pad as the judge finds it (note +0x54, +0x410, +0x598); without
      * one it returns before asking. */
-    const uint32_t owner = note ? vm_read32(note + 0x54u) : 0;
+    const float hit = note ? guest_float(note + kSongNoteHit) : 0;
+    const uint32_t owner = note ? vm_read32(note + kSongNoteOwner) : 0;
     const uint32_t input = owner ? vm_read32(owner + 0x410u) : 0;
     const uint32_t pad = input ? vm_read32(input + 0x598u) : 0;
     if (!pad) {
         if (song_log()) fprintf(stderr, "[song] note %08X judged without a pad\n", note);
         DOD3_FN_SONG_JUDGE(ctx);
         dod3_drain(ctx);
-        remember_note(note, song, hit, ctx);
+        remember_note(note, ctx);
         return;
     }
-    /* The time the judge keeps at +0x58 before it asks: f2 as a single. */
-    const bool due = !((float)ctx->fpr[2] < guest_float(note + 0x50u));
+    /* fcmpu cr0, f2, f1 at 0x0091DA38: f2 the song's time, f1 the hit.
+     * The judge keeps that time at +0x58. */
+    const bool due = !((float)ctx->fpr[2] < hit);
     uint8_t was[8][2];
     for (int i = 0; i < 8; i++) {
         const uint32_t b = kButtons[i];
@@ -116,7 +118,7 @@ void hook_song_judge(ppu_context* ctx)
     if (song_log() && (due || calls == 1 || calls % 1024 == 0))
         fprintf(stderr, "[song] judge call %u, note %08X%s: judged %u (1 late, 2 a hit)\n", calls, note,
                 due ? " pressed on its time" : "", (unsigned)ctx->gpr[3]);
-    remember_note(note, song, hit, ctx);
+    remember_note(note, ctx);
 }
 
 }  // namespace
@@ -127,6 +129,7 @@ extern "C" void ppu_register_function(uint64_t addr, void (*fn)(ppu_context*));
 void dod3_song_autoplay_install()
 {
 #ifdef DOD3_FN_SONG_JUDGE
+    static_assert(DOD3_A_SONG_JUDGE == kSongPromptHook, "the lane hooks the judge this tree links");
     const char* e = getenv("DOD3_SONG_AUTOPLAY");
     const int play = e && atoi(e) == 1;
     if (!play && !dod3_song_prompts_wanted()) return;
