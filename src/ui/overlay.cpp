@@ -37,6 +37,8 @@
 #include "os/android/touchpad/touchpad_bridge.h"   /* the drawer's text, in the port's fonts */
 #endif
 #include "ui/warmup_bar.h"
+#include "patches/song_prompt_layout.h" /* the final song's timing marks */
+#include "patches/song_prompts.h"
 #include "rsx_draw_engine.h"   /* rsx_overlay_set */
 #include "util.h"
 
@@ -653,7 +655,7 @@ std::atomic<uint64_t> g_live_at{ 0 };   /* the last frame the layer could have d
  * frame; with nothing showing, nothing waiting and no read-out, false: no
  * frame of ours at all (photo mode told it is idle). */
 struct Wants {
-    bool photo = false, toast = false, dialog = false, shaders = false;
+    bool photo = false, toast = false, dialog = false, shaders = false, song = false;
 #ifdef __ANDROID__
     bool pad = false;   /* the drawer's text, which the on-screen pad queued */
 #endif
@@ -679,7 +681,8 @@ bool overlay_wants(Wants* w)
     w->dialog = !g_bar_only && dialog_pending();
     w->shaders = dod3_warmup_bar_wanted();
     if (w->shaders) dod3_kbm_bar_poll();   /* Esc to skip, also before the game reads its pad */
-    if (!w->toast && !w->photo && !g_perf && !w->dialog && !w->shaders
+    w->song = !g_bar_only && !g_failed && dod3_song_prompts_showing();
+    if (!w->toast && !w->photo && !g_perf && !w->dialog && !w->shaders && !w->song
 #ifdef __ANDROID__
         && !w->pad
 #endif
@@ -690,6 +693,64 @@ bool overlay_wants(Wants* w)
         return false;
     }
     return true;
+}
+
+/* Branch D's final song: a ring down a lane onto the buttons the note takes,
+ * in the prompt atlas's colours. The ring meets the row as the window opens. */
+void draw_song(ImDrawList* dl, float W, float H)
+{
+    Dod3SongMark mark[40];
+    const int n = dod3_song_prompts_marks(W, H, mark, 40);
+    auto col = [](int r, int g, int b, float a) {
+        int ia = (int)(a * 255.0f + 0.5f);
+        if (ia < 0) ia = 0;
+        if (ia > 255) ia = 255;
+        return IM_COL32(r, g, b, ia);
+    };
+    const char* shoulder[] = { "L1", "R1", "L2", "R2" };
+    for (int i = 0; i < n; i++) {
+        const Dod3SongMark& m = mark[i];
+        if (m.kind != kSongMarkDisc) continue;
+        const ImVec2 c(m.x, m.y);
+        dl->AddCircleFilled(c, m.r, col(28, 30, 34, m.alpha), 20);
+        dl->AddCircle(c, m.r, col(150, 154, 160, m.alpha), 20, m.r * 0.12f);
+        const float s = m.r * 0.46f;
+        ImU32 ink = col(226, 230, 238, m.alpha);
+        if (m.glyph == 0) ink = col(240, 96, 88, m.alpha);
+        else if (m.glyph == 1) ink = col(124, 160, 228, m.alpha);
+        else if (m.glyph == 2) ink = col(64, 208, 190, m.alpha);
+        else if (m.glyph == 3) ink = col(232, 124, 190, m.alpha);
+        if (m.glyph == 0) dl->AddCircle(c, s * 0.72f, ink, 16, m.r * 0.12f);
+        else if (m.glyph == 1) {
+            dl->AddLine(ImVec2(c.x - s, c.y - s), ImVec2(c.x + s, c.y + s), ink, m.r * 0.14f);
+            dl->AddLine(ImVec2(c.x - s, c.y + s), ImVec2(c.x + s, c.y - s), ink, m.r * 0.14f);
+        } else if (m.glyph == 2) {
+            dl->AddLine(ImVec2(c.x, c.y - s), ImVec2(c.x - s, c.y + s * 0.7f), ink, m.r * 0.12f);
+            dl->AddLine(ImVec2(c.x - s, c.y + s * 0.7f), ImVec2(c.x + s, c.y + s * 0.7f), ink, m.r * 0.12f);
+            dl->AddLine(ImVec2(c.x + s, c.y + s * 0.7f), ImVec2(c.x, c.y - s), ink, m.r * 0.12f);
+        } else if (m.glyph == 3) {
+            dl->AddRect(ImVec2(c.x - s * 0.75f, c.y - s * 0.75f), ImVec2(c.x + s * 0.75f, c.y + s * 0.75f), ink, 0, 0, m.r * 0.12f);
+        } else if (m.glyph >= 4 && m.glyph <= 7 && g_fonts.semibold) {
+            const char* t = shoulder[m.glyph - 4];
+            const float fs = m.r * 0.85f;
+            const ImVec2 ts = g_fonts.semibold->CalcTextSizeA(fs, FLT_MAX, 0, t);
+            dl->AddText(g_fonts.semibold, fs, ImVec2(c.x - ts.x * 0.5f, c.y - ts.y * 0.5f), ink, t);
+        }
+    }
+    for (int i = 0; i < n; i++) {
+        const Dod3SongMark& m = mark[i];
+        if (m.kind == kSongMarkLine)
+            dl->AddLine(ImVec2(m.x - m.r, m.y), ImVec2(m.x + m.r, m.y), col(226, 230, 238, 0.85f), H * 0.0025f);
+    }
+    for (int i = 0; i < n; i++) {
+        const Dod3SongMark& m = mark[i];
+        if (m.kind != kSongMarkRing) continue;
+        ImU32 ink = col(92, 222, 200, m.alpha);
+        if (m.glyph == 1) ink = col(240, 120, 112, m.alpha);
+        else if (m.glyph == 2) ink = col(186, 240, 214, m.alpha);
+        dl->AddCircle(ImVec2(m.x, m.y), m.r, ink, 28, m.r * 0.14f);
+        dl->AddCircleFilled(ImVec2(m.x, m.y), m.r * 0.28f, ink, 16);
+    }
 }
 
 /* The frame's ImGui, from its clock to ImGui::Render: the renderer's own
@@ -731,6 +792,7 @@ void overlay_compose(const rsx_overlay_frame* f, const Wants& w, void (*new_fram
     dod3_photomode_ui_draw_background(ImGui::GetBackgroundDrawList(), io.DisplaySize.x, io.DisplaySize.y);
 #endif
     if (g_perf) draw_perf(ImGui::GetForegroundDrawList(), io.DisplaySize.y);
+    if (w.song) draw_song(ImGui::GetForegroundDrawList(), io.DisplaySize.x, io.DisplaySize.y);
     /* the start's "Preparing shaders" under the rest */
     if (w.shaders) dod3_warmup_bar_draw(g_fonts, io.DisplaySize.x, io.DisplaySize.y);
     /* the game's dialog over the game, a pop-up over it */
