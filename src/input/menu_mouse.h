@@ -58,26 +58,76 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys);
 bool dod3_menu_mouse_in_menu();
 /* ... and it is not one that shows the buttons' uses in play: the prompts
  * may show the menu keys for Cross and Circle. Any thread. A change of menu
- * draws no cursor for a moment; the keys stay through that (below). */
+ * draws no cursor for a moment; the keys stay through that (below). Play
+ * ends them, and the pause screen keeps them while it is open. */
 bool dod3_menu_mouse_menu_glyphs();
 
 /* us. The mouse treats a cursor as gone after 200ms, and the prompt set is
  * sampled on its own 250ms poll, so a menu change was read as play (Space
  * and E) until the next menu drew. The menu keys stay this long after the
- * cursor stops, and drop at once when play has the camera or the menu on
- * screen shows the buttons' uses in play. */
+ * cursor stops. */
 const uint64_t kDod3PromptGlyphHold = 1500000;
 
-/* `menu`: a cursor was drawn within the mouse's window. `play_glyphs`: that
- * cursor's menu shows the buttons' uses in play (only meaningful while
- * `menu` is set; a stale flag from an earlier cursor is not). `play`: the
- * camera has the mouse. `gap_us`: how long since a menu's cursor last kept
- * the keys (a value past the hold: never, or long enough ago). */
-inline bool dod3_menu_prompt_glyphs(bool menu, bool play_glyphs, bool play, uint64_t gap_us)
+/* Between polls. `menu_at`: when a cursor that is not the controller
+ * settings, or the pause screen, last kept the menu keys (`menu`: that
+ * time was written). `depart_at`: when that settings page last refreshed
+ * the hold, so leaving it is not an expired gap (`depart`: written).
+ * `controller`: that page drew the last cursor. A written time may be 0.
+ * The poll's thread. */
+struct Dod3PromptGlyphHold {
+    uint64_t menu_at = 0;
+    uint64_t depart_at = 0;
+    bool menu = false;
+    bool depart = false;
+    bool controller = false;
+};
+
+/* One poll of the prompt keys, the call dod3_menu_mouse_poll makes. True:
+ * Enter and Esc. `menu`: a cursor was drawn within the mouse's window.
+ * `play_glyphs`: that cursor is the controller settings page. `play`: the
+ * camera has the mouse. `open`: the pause screen is showing something.
+ * `now` is the poll's clock; `hold` is its memory, updated here.
+ *
+ * Play clears that memory. The camera also stops in a cutscene, on a
+ * loading screen, and whenever SendOrder does not run for the mouse's
+ * window, and the next poll must not put the menu atlas back. The
+ * controller settings page shows the play keys while its cursor is up, and
+ * through a gap that is still inside an earlier menu's hold: the 200ms
+ * window was already too short, and a stale play-glyph flag must not leave
+ * Enter and Esc on that page. The page refreshes the departure time, so
+ * once that earlier hold has ended the next page is the menu keys instead
+ * of a flash of Space and E. An open pause screen keeps the menu keys
+ * however long the last cursor was, including its root and the combo and
+ * item pages, which draw no cursor. */
+inline bool dod3_menu_prompt_glyphs(bool menu, bool play_glyphs, bool play, bool open, uint64_t now,
+                                    Dod3PromptGlyphHold* hold)
 {
-    if (play || (menu && play_glyphs)) return false;
-    if (menu) return true;
-    return gap_us < kDod3PromptGlyphHold;
+    const auto fresh = [&](uint64_t at, bool written) {
+        return written && now >= at && now - at < kDod3PromptGlyphHold;
+    };
+    if (play) {
+        hold->menu_at = 0;
+        hold->depart_at = 0;
+        hold->menu = false;
+        hold->depart = false;
+        hold->controller = false;
+        return false;
+    }
+    if (menu && play_glyphs) {
+        hold->depart_at = now;
+        hold->depart = true;
+        hold->controller = true;
+        return false;
+    }
+    if (menu || open) {
+        hold->menu_at = now;
+        hold->menu = true;
+        hold->controller = false;
+        return true;
+    }
+    if (hold->controller && fresh(hold->menu_at, hold->menu)) return false;
+    if (hold->controller && fresh(hold->depart_at, hold->depart)) return true;
+    return fresh(hold->menu_at, hold->menu);
 }
 /* DOD3_MOUSE_FILE is set: a test's pointer counts while the window is not in
  * front (the keys' poll goes on for it). */

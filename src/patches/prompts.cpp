@@ -28,8 +28,10 @@
  * (Enter, Esc) for Cross and Circle, and keys rather than mouse buttons for
  * Square and Triangle (Z, T): it is shown while a menu with the
  * game's cursor is up (input/menu_mouse.cpp), and through a change of menu
- * that draws no cursor for a moment, but not on a page that shows
- * the buttons' uses in play (the controller settings). With the port's
+ * that draws no cursor for a moment. Play ends that, and the pause screen
+ * keeps it while open. Not on the controller settings page, which shows
+ * the play keys through its own gap and refreshes the hold so the next
+ * page does not flash them. With the port's
  * keyboard off (DOD3_KEYBOARD=0) there are no bindings to draw, and the
  * game's own art stays.
  *

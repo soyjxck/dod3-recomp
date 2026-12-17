@@ -955,8 +955,11 @@ words. While a menu with the game's cursor is on screen a second keyboard
 atlas is shown, with the menu keys (Enter, Esc) for Cross and Circle. A
 change of menu hides that cursor for longer than the mouse's window; the
 menu atlas stays through the gap, so the bar does not flash the play keys.
-Not on the controller settings page, nor in the pictures, which show what
-the buttons do in play.
+Play ends that hold, so a cutscene or a quiet camera does not bring it
+back. The pause screen keeps it while open. The controller settings page
+shows the play keys, including through a gap still inside an earlier menu's
+hold, and leaving once that hold has ended does not flash them. The
+pictures show what the buttons do in play.
 `DOD3_PROMPTS_TEXT=0` leaves the text alone; `DOD3_PROMPTS_LOG=1` prints
 each texture answered and each line changed.
 
