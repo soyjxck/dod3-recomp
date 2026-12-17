@@ -5,6 +5,7 @@
 #include "ui/overlay.h"
 #include "photomode/photomode.h"
 #include "kernel/achievements.h"
+#include "patches/song_prompt.h"
 
 #include "trophy_host.h"     /* ps3recomp: the unlocks, as the game makes them */
 #include "msgdialog_host.h"  /* ps3recomp: the message dialogs the game opens */
@@ -323,6 +324,52 @@ void perf_frame(float ms)
     g_ms = n ? sum / (float)n : 0;
     g_fps = g_ms > 0 ? 1000.0f / g_ms : 0;
     g_worst = worst;
+}
+
+/* Branch D's final song: notes travel to the line and meet it when the press counts. */
+void draw_song_prompts(ImDrawList* dl, float W, float H)
+{
+    Dod3SongPrompt notes[24];
+    const int n = dod3_song_prompt_notes(notes, 24);
+    if (n <= 0) return;
+    const float s = H / 720.0f;
+    auto px = [s](float v) { return v * s; };
+    const float lane_w = px(460), lane_h = px(22);
+    const float x1 = (W + lane_w) * 0.5f;
+    const float x0 = x1 - lane_w;
+    const float y0 = H * 0.78f;
+    const float y1 = y0 + lane_h;
+    dl->AddRectFilled(ImVec2(x0, y0), ImVec2(x1, y1), IM_COL32(13, 13, 17, 210), px(8));
+    dl->AddRect(ImVec2(x0, y0), ImVec2(x1, y1), IM_COL32(255, 255, 255, 28), px(8));
+    const float hit_x = x1 - px(18);
+    const float span = hit_x - (x0 + px(14));
+    const float cy = (y0 + y1) * 0.5f;
+    for (int t = 1; t <= 3; t++) {
+        const float x = hit_x - span * ((float)t / 4.0f);
+        dl->AddLine(ImVec2(x, y0 + px(5)), ImVec2(x, y1 - px(5)), IM_COL32(255, 255, 255, 28), std::max(1.0f, px(1)));
+    }
+    bool due = false;
+    for (int i = n - 1; i >= 0; i--) {
+        float travel = notes[i].travel;
+        if (travel < 0.0f) travel = 0.0f;
+        if (travel > 1.0f) travel = 1.0f;
+        const float x = hit_x - span * travel;
+        ImU32 col = kText;
+        float r = px(7);
+        if (notes[i].state == 2) col = kOk;
+        else if (notes[i].state == 1) col = kErr;
+        else if (travel < 0.08f) {
+            col = kAccentHi;
+            r = px(9);
+            due = true;
+        }
+        dl->AddCircleFilled(ImVec2(x, cy), r, col);
+    }
+    dl->AddLine(ImVec2(hit_x, y0 + px(3)), ImVec2(hit_x, y1 - px(3)), due ? kAccentHi : kText, std::max(1.0f, px(2)));
+    const char* label = "Press";
+    const float fs = px(13);
+    const ImVec2 ts = g_fonts.semibold->CalcTextSizeA(fs, FLT_MAX, 0, label);
+    dl->AddText(g_fonts.semibold, fs, ImVec2(std::floor(hit_x - ts.x * 0.5f), std::floor(y0 - ts.y - px(4))), kText, label);
 }
 
 void draw_perf(ImDrawList* dl, float H)
@@ -653,7 +700,7 @@ std::atomic<uint64_t> g_live_at{ 0 };   /* the last frame the layer could have d
  * frame; with nothing showing, nothing waiting and no read-out, false: no
  * frame of ours at all (photo mode told it is idle). */
 struct Wants {
-    bool photo = false, toast = false, dialog = false, shaders = false;
+    bool photo = false, toast = false, dialog = false, shaders = false, song = false;
 #ifdef __ANDROID__
     bool pad = false;   /* the drawer's text, which the on-screen pad queued */
 #endif
@@ -679,7 +726,8 @@ bool overlay_wants(Wants* w)
     w->dialog = !g_bar_only && dialog_pending();
     w->shaders = dod3_warmup_bar_wanted();
     if (w->shaders) dod3_kbm_bar_poll();   /* Esc to skip, also before the game reads its pad */
-    if (!w->toast && !w->photo && !g_perf && !w->dialog && !w->shaders
+    w->song = !g_bar_only && dod3_song_prompt_notes(nullptr, 0) > 0;
+    if (!w->toast && !w->photo && !g_perf && !w->dialog && !w->shaders && !w->song
 #ifdef __ANDROID__
         && !w->pad
 #endif
@@ -731,6 +779,7 @@ void overlay_compose(const rsx_overlay_frame* f, const Wants& w, void (*new_fram
     dod3_photomode_ui_draw_background(ImGui::GetBackgroundDrawList(), io.DisplaySize.x, io.DisplaySize.y);
 #endif
     if (g_perf) draw_perf(ImGui::GetForegroundDrawList(), io.DisplaySize.y);
+    if (w.song) draw_song_prompts(ImGui::GetForegroundDrawList(), io.DisplaySize.x, io.DisplaySize.y);
     /* the start's "Preparing shaders" under the rest */
     if (w.shaders) dod3_warmup_bar_draw(g_fonts, io.DisplaySize.x, io.DisplaySize.y);
     /* the game's dialog over the game, a pop-up over it */
