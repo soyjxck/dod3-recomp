@@ -50,7 +50,7 @@
 #include "patches/hud_aspect.h"
 
 extern "C" void rsx_present_set_content_aspect(float aspect);   /* rsx_draw_engine.h */
-extern "C" int rsx_present_movie_band(float* top, float* bottom);
+extern "C" int rsx_present_movie_active(void);
 extern "C" void rsx_canvas_remap_set(uint32_t mark, float k, float x, float y);
 
 namespace {
@@ -266,23 +266,18 @@ void begin(uint32_t canvas)
     s.bw = (float)w;
     s.bh = (float)h;
     if (ar > hd) {   /* wider: the HUD as tall as the view, in its middle */
-        s.k = s.bh / 720.0f;
-        s.ox = bx + (s.bw - 1280.0f * s.k) / 2;
-        s.oy = by;
-        /* A movie with its baked bars cut is shown as its picture alone:
-         * fit the HUD cleanly inside the visible [top, bottom] band so
-         * neither top nor bottom of any HUD element is clipped outside it. */
-        float top, bottom;
-        if (rsx_present_movie_band(&top, &bottom)) {
-            const float mh = bottom - top;
-            if (mh > 64.0f && mh < s.bh) {
-                s.k = mh / 720.0f;
-                s.oy = top;
-                s.ox = s.bx + (s.bw - 1280.0f * s.k) * 0.5f;
-            } else if (mh > 64.0f) {
-                if (s.oy < top) s.oy = top;
-                if (s.oy + s.bh > bottom) s.oy = bottom - s.bh;
-            }
+        if (rsx_present_movie_active()) {
+            s.k = 1.0f;
+            s.ox = 0.0f;
+            s.oy = 0.0f;
+            s.bx = 0.0f;
+            s.by = 0.0f;
+            s.bw = 1280.0f;
+            s.bh = 720.0f;
+        } else {
+            s.k = s.bh / 720.0f;
+            s.ox = bx + (s.bw - 1280.0f * s.k) / 2;
+            s.oy = by;
         }
     } else {         /* narrower: as wide */
         s.k = s.bw / 1280.0f;
