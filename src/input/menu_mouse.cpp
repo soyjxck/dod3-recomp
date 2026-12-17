@@ -171,7 +171,8 @@ int s_side_queue;          /* the wheel's notches on a page's list, not pressed 
 uint64_t s_side_next;      /* not before then (the list slides after each) */
 int s_next_id, s_next_axis;   /* bridge 35's, for the next cursor */
 std::atomic<bool> s_in_menu{ false };
-std::atomic<bool> s_menu_glyphs{ false };   /* in a menu whose prompts may be the menu keys */
+std::atomic<bool> s_menu_glyphs{ false };   /* the prompts show the menu keys (Enter, Esc) */
+bool s_prompt_held = false;   /* a menu asked for them, and play has not since */
 
 /* The menus whose selection the port sets itself (bridges 39 to 43), by
  * their numbers. */
@@ -891,7 +892,11 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys)
         }
     }
     s_in_menu.store(menu, std::memory_order_relaxed);
-    s_menu_glyphs.store(menu && !c.play_glyphs, std::memory_order_relaxed);
+    /* A submenu change draws no cursor long enough for `menu` to drop. That
+     * gap is not play, so the prompts keep the menu keys instead of flashing
+     * the play keys (Space, E) for a poll and back. */
+    s_menu_glyphs.store(dod3_menu_prompt_keys(menu, c.play_glyphs, play, &s_prompt_held),
+                        std::memory_order_relaxed);
     s_mode_was = s_mode;
     set_mode(play ? 0 : menu ? 1 : 2);
     out.play = play;
