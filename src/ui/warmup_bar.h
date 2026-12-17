@@ -56,9 +56,9 @@ float dod3_warmup_bar_alpha();
 /* Is the bar over for good: shown and faded out, or the warm-up was over
  * before it was worth a bar, or none registered in the first 10 s of
  * frames (a backend without a list), or DOD3_SHADER_BAR=0? Then
- * dod3_warmup_bar_wanted says no for the rest of the process -- the
- * warm-up runs once, at the renderer's start; a new size does not start it
- * again -- and a layer may stop asking. */
+ * dod3_warmup_bar_wanted says no until a mission's precache holds the load
+ * (patches/shader_precache.h), which shows the centre panel again. A layer
+ * may stop asking once this says yes. */
 bool dod3_warmup_bar_finished();
 
 /* The keyboard's Escape went down (src/input/kbm.cpp): true when the bar is

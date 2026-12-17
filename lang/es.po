@@ -4065,6 +4065,51 @@ msgid "Expands bright highlights above paper white in HDR."
 msgstr "Expande las luces altas brillantes por encima del blanco en HDR."
 
 #: src/ui/settings_menu.cpp
+msgid "Shader Precache"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Shader Precache"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Builds shaders ahead of play, so a mission does not hitch."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Builds shaders ahead of play, so a mission does not hitch."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Start and missions"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Start and missions"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "On start"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "On start"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Before missions"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Before missions"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
 msgid "Post-Processing Quality"
 msgstr "Calidad del posprocesado"
 
@@ -4405,6 +4450,10 @@ msgstr "."
 #: src/ui/warmup_bar.cpp
 msgid "Preparing shaders"
 msgstr "Preparando shaders"
+
+#: src/ui/warmup_bar.cpp
+msgid "The mission starts when they are ready."
+msgstr ""
 
 #: src/ui/warmup_bar.cpp
 msgid "The game starts when they are ready."

@@ -548,7 +548,16 @@ flowchart TD
   `[shaders] ready after <s>` in `dod3.log` give the wait. A warm start
   (the driver's cache, or the saved pipeline cache, already holding them)
   waits about half a second and shows no bar. `DOD3_SHADER_WAIT=0` is the
-  warm-up beside the title, as before.
+  warm-up beside the title, as before. `DOD3_SHADER_PRECACHE` (unset is
+  `both`; Settings > Graphics > Shader Precache) is that wait together with
+  another at the end of each mission's load (`src/patches/shader_precache.cpp`,
+  from the frame limiter's sleep once the level has held still): the warm-up
+  if it is still going, and any pipeline a draw has queued that a worker has
+  not finished (`rsx_draw_engine_shader_pending`). The frame clock keeps
+  presenting the loading screen and the bar is the centre panel, which Esc
+  does not skip. `start` is the start only, `mission` skips the start and
+  waits on the loading screen, `off` is the background warm-up. A set
+  `DOD3_SHADER_WAIT` still decides the start on its own.
 - **Linux** ships the translations instead: a release's `cache/spirv` holds
   the SPIR-V of every pipeline of the guest list, made by the build released
   (`tools/spirv_cache_linux.sh`, below). A file there is keyed on the HLSL
