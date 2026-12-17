@@ -1300,7 +1300,7 @@ msgctxt "in-game"
 msgid "Very Low"
 msgstr ""
 
-#: src/patches/sysset.cpp
+#: src/patches/sysset.cpp src/ui/launcher.cpp
 msgid "Low"
 msgstr ""
 
@@ -1309,7 +1309,7 @@ msgctxt "in-game"
 msgid "Low"
 msgstr ""
 
-#: src/patches/sysset.cpp
+#: src/patches/sysset.cpp src/ui/launcher.cpp
 msgid "Medium"
 msgstr ""
 
@@ -1996,6 +1996,10 @@ msgid "Cheats"
 msgstr ""
 
 #: src/ui/launcher.cpp
+msgid "Experimental"
+msgstr ""
+
+#: src/ui/launcher.cpp
 msgid "Window Size"
 msgstr ""
 
@@ -2237,6 +2241,246 @@ msgstr ""
 
 #: src/ui/launcher.cpp
 msgid "Ask GitHub for a newer release when this opens; Update, at the bottom, installs it."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "6 GB / Low RAM Mode"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Applies memory-saving defaults (Low VRAM, 2 warmup/async threads, drop particle distortion) for 6 GB RAM devices."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Low VRAM Mode"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Uses smaller GPU memory blocks, frees empty blocks, and trims staging and texture caches. Recommended for Mali and 6–8 GB RAM devices."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Incremental Scene Snapshots"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Forces incremental snapshot swap on Mali and PowerVR GPUs without conservative rasterization for higher FPS in boss fights."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Force (No Conservative Raster)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Allow SGSR2 on Non-Adreno GPUs"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Enables Qualcomm SGSR2 upscaling on Mali, Xclipse, and PowerVR GPUs."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Skip Occlusion Queries"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Skips Vulkan occlusion queries on tile-based mobile GPUs (Mali/PowerVR/Adreno) to avoid render-pass splits and stalls."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Big/Prime Core Affinity"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Pins the main, render, and encoder threads to big and prime CPU cores, keeping them off slow efficiency cores."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Half-Res Translucency (Weak GPUs)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Renders translucent particle and alpha effects at half resolution to reduce fill-rate load on weak GPUs."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Disable Particle Distortion"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Drops particle heat-haze and distortion passes to save GPU time and memory bandwidth."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Low Latency Mode"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Disables UE3's one-frame render-thread lag for lower input latency at the cost of some CPU/GPU overlap."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "FSR 3 Wave / Subgroup Ops"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Disable if FSR 3 shows artifacts on Mali Bifrost or Valhall subgroups."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Off (Mali Safe)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "FSR 3 FP16 Precision"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Forces full 32-bit float precision in FSR 3 passes if 16-bit floats glitch."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Off (FP32 Safe)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Shader Warmup Threads"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Limits parallel shader compilation threads to reduce RAM spikes and stalls on Mali."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "2 (Low RAM)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Async Shader Compile Threads"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Limits background shader compilation worker threads to reduce CPU contention and RAM usage on weak SoCs."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "1 (Weak CPU)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Async Vulkan Encoder Thread"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Disables the background command encoder thread for troubleshooting driver stalls or glitches."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Off (Safe)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Software DXT Texture Decoding"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Forces CPU decoding of BC1–BC3 textures (useful for testing Mali behavior or broken driver DXT)."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Force CPU"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Vulkan Extended Dynamic State (EDS)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Uses Vulkan Extended Dynamic State to reduce pipeline variants and hitching. Disable if a mobile driver glitches."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Shader Compile Wait Budget"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Maximum time in milliseconds to wait for an uncached pipeline compile before falling back to async."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Auto (80 ms)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "40 ms"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "80 ms"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "160 ms"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "0 ms (Async)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Vulkan Dynamic Rendering"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Uses VK_KHR_dynamic_rendering instead of VkRenderPass where supported. Disable if a mobile driver glitches."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Off (VkRenderPass)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Max Physics Substeps"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Caps UE3 physics substeps per frame to reduce CPU load on weak SoCs during frame drops."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "2 (Weak SoCs)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "1 (Minimum)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "NPC Distance LOD"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Tightens dynamic NPC LOD switch distances to lower CPU skinning and draw cost in large fights."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Low (Weak SoCs)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Particle Budget (Weak SoCs)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Reduces particle LOD, drops distortion, and downsamples translucency to ease fill-rate pressure on weak GPUs."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Disable Post-Processing (Weak GPUs)"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Disables bloom, depth of field, motion blur, radial blur, lens flares, fog volumes, and light shafts."
 msgstr ""
 
 #: src/ui/launcher.cpp

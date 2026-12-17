@@ -32,7 +32,7 @@
  * ImGui's navigation).
  *
  * Tests: DOD3_LAUNCHER_OPEN=mods|dlc|settings[:<n>]|trophies|update|credits opens a panel at start
- * (n: the settings tab, 0 Display to 4 Cheats), DOD3_LAUNCHER_ADD=
+ * (n: the settings tab, 0 Display to 5 Experimental), DOD3_LAUNCHER_ADD=
  * '<file>|<file>' adds files as Add Files would, and DOD3_SETUP_GRAB=<prefix>
  * saves the window as <prefix>_0.ppm once it has settled (the platform's
  * grab); DOD3_LAUNCHER_AUTO=quit then closes it, =install presses Install (or
@@ -109,9 +109,9 @@ std::string join(const std::vector<std::string>& parts)
 
 /* ---- the settings ------------------------------------------------------------ */
 
-enum Tab { kDisplay, kGraphics, kControls, kSystem, kCheats, kTabs };
+enum Tab { kDisplay, kGraphics, kControls, kSystem, kCheats, kExperimental, kTabs };
 const char* const kTabNames[kTabs] = { TR_NOOP("Display"), TR_NOOP("Graphics"), TR_NOOP("Controls"), TR_NOOP("System"),
-                                       TR_NOOP("Cheats") };
+                                       TR_NOOP("Cheats"),  TR_NOOP("Experimental") };
 
 /* The rows only the file has (the in-game pages have the rest). */
 void extra_rows(std::vector<Dod3RowSpec>& rows)
@@ -330,6 +330,137 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
               .desc = TR_NOOP("Ask GitHub for a newer release when this opens; Update, at the bottom, installs it."),
               .choices = { { nullptr, TR_NOOP("On") }, { "0", TR_NOOP("Off") } } });
 #endif
+    /* the Experimental tab: Mali / mobile Vulkan & upscaler compatibility toggles */
+    rows.push_back(
+        { .key = "DOD3_LOW_RAM",
+          .label = TR_NOOP("6 GB / Low RAM Mode"),
+          .desc = TR_NOOP(
+              "Applies memory-saving defaults (Low VRAM, 2 warmup/async threads, drop particle distortion) for 6 GB RAM devices."),
+          .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
+    rows.push_back(
+        { .key = "RSX_LOW_VRAM",
+          .label = TR_NOOP("Low VRAM Mode"),
+          .desc = TR_NOOP(
+              "Uses smaller GPU memory blocks, frees empty blocks, and trims staging and texture caches. Recommended for Mali and 6\xE2\x80\x93"
+              "8 GB RAM devices."),
+          .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
+    rows.push_back(
+        { .key = "RSX_SNAP_INCR",
+          .label = TR_NOOP("Incremental Scene Snapshots"),
+          .desc = TR_NOOP(
+              "Forces incremental snapshot swap on Mali and PowerVR GPUs without conservative rasterization for higher FPS in boss fights."),
+          .choices = { { nullptr, TR_NOOP("Default") },
+                       { "0", TR_NOOP("Off") },
+                       { "2", TR_NOOP("Force (No Conservative Raster)") } } });
+#ifdef __ANDROID__
+    rows.push_back({ .key = "DOD3_ALLOW_SGSR2",
+                     .label = TR_NOOP("Allow SGSR2 on Non-Adreno GPUs"),
+                     .desc = TR_NOOP("Enables Qualcomm SGSR2 upscaling on Mali, Xclipse, and PowerVR GPUs."),
+                     .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
+    rows.push_back({ .key = "RSX_SKIP_OCCLUSION",
+                     .label = TR_NOOP("Skip Occlusion Queries"),
+                     .desc = TR_NOOP(
+                         "Skips Vulkan occlusion queries on tile-based mobile GPUs (Mali/PowerVR/Adreno) to avoid render-pass splits and stalls."),
+                     .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
+    rows.push_back({ .key = "DOD3_CPU_AFFINITY",
+                     .label = TR_NOOP("Big/Prime Core Affinity"),
+                     .desc = TR_NOOP(
+                         "Pins the main, render, and encoder threads to big and prime CPU cores, keeping them off slow efficiency cores."),
+                     .choices = { { nullptr, TR_NOOP("Auto") }, { "0", TR_NOOP("Off") } } });
+#endif
+    rows.push_back(
+        { .key = "DOD3_HALF_RES_ALPHA",
+          .label = TR_NOOP("Half-Res Translucency (Weak GPUs)"),
+          .desc = TR_NOOP(
+              "Renders translucent particle and alpha effects at half resolution to reduce fill-rate load on weak GPUs."),
+          .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
+    rows.push_back(
+        { .key = "DOD3_DROP_DISTORTION",
+          .label = TR_NOOP("Disable Particle Distortion"),
+          .desc = TR_NOOP(
+              "Drops particle heat-haze and distortion passes to save GPU time and memory bandwidth."),
+          .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
+    rows.push_back(
+        { .key = "DOD3_LOW_LATENCY",
+          .label = TR_NOOP("Low Latency Mode"),
+          .desc = TR_NOOP(
+              "Disables UE3's one-frame render-thread lag for lower input latency at the cost of some CPU/GPU overlap."),
+          .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
+    rows.push_back({ .key = "RSX_FSR3_WAVE",
+                     .label = TR_NOOP("FSR 3 Wave / Subgroup Ops"),
+                     .desc = TR_NOOP("Disable if FSR 3 shows artifacts on Mali Bifrost or Valhall subgroups."),
+                     .choices = { { nullptr, TR_NOOP("Auto") }, { "0", TR_NOOP("Off (Mali Safe)") }, { "1", TR_NOOP("On") } } });
+    rows.push_back({ .key = "RSX_FSR3_FP16",
+                     .label = TR_NOOP("FSR 3 FP16 Precision"),
+                     .desc = TR_NOOP("Forces full 32-bit float precision in FSR 3 passes if 16-bit floats glitch."),
+                     .choices = { { nullptr, TR_NOOP("Auto") }, { "0", TR_NOOP("Off (FP32 Safe)") } } });
+    rows.push_back({ .key = "RSX_VK_WARMUP_THREADS",
+                     .label = TR_NOOP("Shader Warmup Threads"),
+                     .desc = TR_NOOP("Limits parallel shader compilation threads to reduce RAM spikes and stalls on Mali."),
+                     .choices = { { nullptr, TR_NOOP("Auto") }, { "2", TR_NOOP("2 (Low RAM)") }, { "1", "1" }, { "0", TR_NOOP("Off") } } });
+    rows.push_back({ .key = "RSX_ASYNC_THREADS",
+                     .label = TR_NOOP("Async Shader Compile Threads"),
+                     .desc = TR_NOOP("Limits background shader compilation worker threads to reduce CPU contention and RAM usage on weak SoCs."),
+                     .choices = { { nullptr, TR_NOOP("Auto") },
+                                  { "1", TR_NOOP("1 (Weak CPU)") },
+                                  { "2", TR_NOOP("2 (Low RAM)") },
+                                  { "4", "4" } } });
+    rows.push_back({ .key = "RSX_VK_ENCODER",
+                     .label = TR_NOOP("Async Vulkan Encoder Thread"),
+                     .desc = TR_NOOP("Disables the background command encoder thread for troubleshooting driver stalls or glitches."),
+                     .choices = { { nullptr, TR_NOOP("On") }, { "0", TR_NOOP("Off (Safe)") } } });
+    rows.push_back(
+        { .key = "RSX_VK_NO_BC",
+          .label = TR_NOOP("Software DXT Texture Decoding"),
+          .desc = TR_NOOP("Forces CPU decoding of BC1\xE2\x80\x93"
+                          "BC3 textures (useful for testing Mali behavior or broken driver DXT)."),
+          .choices = { { nullptr, TR_NOOP("Auto") }, { "1", TR_NOOP("Force CPU") } } });
+    rows.push_back(
+        { .key = "RSX_VK_EDS",
+          .label = TR_NOOP("Vulkan Extended Dynamic State (EDS)"),
+          .desc = TR_NOOP(
+              "Uses Vulkan Extended Dynamic State to reduce pipeline variants and hitching. Disable if a mobile driver glitches."),
+          .choices = { { nullptr, TR_NOOP("Auto") }, { "1", TR_NOOP("On") }, { "0", TR_NOOP("Off") } } });
+    rows.push_back(
+        { .key = "RSX_PIPE_WAIT_MS",
+          .label = TR_NOOP("Shader Compile Wait Budget"),
+          .desc = TR_NOOP(
+              "Maximum time in milliseconds to wait for an uncached pipeline compile before falling back to async."),
+          .choices = { { nullptr, TR_NOOP("Auto (80 ms)") },
+                       { "40", TR_NOOP("40 ms") },
+                       { "80", TR_NOOP("80 ms") },
+                       { "160", TR_NOOP("160 ms") },
+                       { "0", TR_NOOP("0 ms (Async)") } } });
+    rows.push_back(
+        { .key = "RSX_VK_DYN_RENDER",
+          .label = TR_NOOP("Vulkan Dynamic Rendering"),
+          .desc = TR_NOOP(
+              "Uses VK_KHR_dynamic_rendering instead of VkRenderPass where supported. Disable if a mobile driver glitches."),
+          .choices = { { nullptr, TR_NOOP("Auto") }, { "0", TR_NOOP("Off (VkRenderPass)") }, { "1", TR_NOOP("On") } } });
+    rows.push_back(
+        { .key = "DOD3_PHYSICS_SUBSTEPS",
+          .label = TR_NOOP("Max Physics Substeps"),
+          .desc = TR_NOOP("Caps UE3 physics substeps per frame to reduce CPU load on weak SoCs during frame drops."),
+          .choices = { { nullptr, TR_NOOP("Default") },
+                       { "2", TR_NOOP("2 (Weak SoCs)") },
+                       { "1", TR_NOOP("1 (Minimum)") },
+                       { "3", "3" } } });
+    rows.push_back(
+        { .key = "DOD3_NPC_LOD",
+          .label = TR_NOOP("NPC Distance LOD"),
+          .desc = TR_NOOP("Tightens dynamic NPC LOD switch distances to lower CPU skinning and draw cost in large fights."),
+          .choices = { { nullptr, TR_NOOP("Default") }, { "med", TR_NOOP("Medium") }, { "low", TR_NOOP("Low (Weak SoCs)") } } });
+    rows.push_back(
+        { .key = "DOD3_PARTICLE_CAP",
+          .label = TR_NOOP("Particle Budget (Weak SoCs)"),
+          .desc = TR_NOOP(
+              "Reduces particle LOD, drops distortion, and downsamples translucency to ease fill-rate pressure on weak GPUs."),
+          .choices = { { nullptr, TR_NOOP("Default") }, { "med", TR_NOOP("Medium") }, { "low", TR_NOOP("Low") } } });
+    rows.push_back(
+        { .key = "DOD3_DISABLE_POSTFX",
+          .label = TR_NOOP("Disable Post-Processing (Weak GPUs)"),
+          .desc = TR_NOOP("Disables bloom, depth of field, motion blur, radial blur, lens flares, fog volumes, and light shafts."),
+          .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
 }
 
 /* Each row's tab, in the order it is shown there; a row not listed goes on
@@ -353,6 +484,15 @@ const struct {
     { "DOD3_UPDATE_CHECK", kSystem },
     { "DOD3_CHEAT_HEALTH", kCheats }, { "DOD3_CHEAT_INTONER", kCheats }, { "DOD3_CHEAT_ITEMS", kCheats },
     { "DOD3_CHEAT_TIME", kCheats }, { "DOD3_SONG_AUTOPLAY", kCheats },
+    { "DOD3_LOW_RAM", kExperimental }, { "RSX_LOW_VRAM", kExperimental }, { "RSX_SNAP_INCR", kExperimental },
+    { "DOD3_ALLOW_SGSR2", kExperimental }, { "RSX_SKIP_OCCLUSION", kExperimental }, { "DOD3_CPU_AFFINITY", kExperimental },
+    { "DOD3_HALF_RES_ALPHA", kExperimental }, { "DOD3_DROP_DISTORTION", kExperimental }, { "DOD3_LOW_LATENCY", kExperimental },
+    { "RSX_FSR3_WAVE", kExperimental }, { "RSX_FSR3_FP16", kExperimental }, { "RSX_VK_WARMUP_THREADS", kExperimental },
+    { "RSX_ASYNC_THREADS", kExperimental },
+    { "RSX_VK_ENCODER", kExperimental }, { "RSX_VK_NO_BC", kExperimental },
+    { "RSX_VK_EDS", kExperimental }, { "RSX_PIPE_WAIT_MS", kExperimental },
+    { "RSX_VK_DYN_RENDER", kExperimental }, { "DOD3_PHYSICS_SUBSTEPS", kExperimental },
+    { "DOD3_NPC_LOD", kExperimental }, { "DOD3_PARTICLE_CAP", kExperimental }, { "DOD3_DISABLE_POSTFX", kExperimental },
 };
 
 int place_of(const char* key)
@@ -2091,7 +2231,7 @@ struct Launcher : Kit {
         for (int t = 0; t < kTabs; t++) {
             const char* name = tr(kTabNames[t]);
             const ImVec2 ts = text_size(F.semibold, 14, name);
-            const ImVec2 p(x, body.y), sz(ts.x + px(32), px(36));
+            const ImVec2 p(x, body.y), sz(ts.x + px(20), px(36));
             ImGui::SetCursorScreenPos(p);
             ImGui::PushID(t);
             if (hit("##tab", sz) && cooldown == 0 && capture < 0) tab = t;
@@ -2101,7 +2241,7 @@ struct Launcher : Kit {
                 dl->AddRectFilled(p, p + sz, IM_COL32(255, 255, 255, 30), px(18));
             else if (hot)
                 dl->AddRectFilled(p, p + sz, IM_COL32(255, 255, 255, 12), px(18));
-            dl->AddText(F.semibold, px(14), ImVec2(p.x + px(16), p.y + (sz.y - ts.y) / 2), t == tab ? kText : kDim,
+            dl->AddText(F.semibold, px(14), ImVec2(p.x + px(10), p.y + (sz.y - ts.y) / 2), t == tab ? kText : kDim,
                         name);
             x += sz.x + px(6);
         }
