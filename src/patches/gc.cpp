@@ -14,6 +14,7 @@
  */
 #include "cpu/ppu.h"
 #include "cpu/eboot.h"   /* the EBOOT version's addresses */
+#include "patches/shader_precache.h"   /* before a mission, once the load has settled */
 #include "util.h"
 #include <chrono>
 #include <stdio.h>
@@ -228,6 +229,7 @@ static void limiter_usleep_pre(ppu_context* ctx, uint64_t* usec)
     s_limiter_frame = g_rsx_engine_frame;
     gc_in_limiter(ctx, usec);
     dod3_load_in_limiter(ctx, usec);
+    dod3_shader_precache_tick();
 }
 
 void DOD3_FN_COLLECT_GARBAGE(ppu_context* ctx)

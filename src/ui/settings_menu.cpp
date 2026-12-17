@@ -471,6 +471,7 @@ const char* const kGraphicsOrder[] = {
     "DOD3_TEXTURES",
     "DOD3_SHADOWS",    "DOD3_DRAW_DISTANCE", "DOD3_TREE_LOD",    "DOD3_CHARACTER_LOD",  "DOD3_EFFECTS",
     "DOD3_DECALS",     "DOD3_POSTFX_QUALITY", "DOD3_MOTION_BLUR", "DOD3_DOF",           "DOD3_POSTFX",
+    "DOD3_SHADER_PRECACHE",
     "RSX_BACKEND",
 };
 
@@ -1115,6 +1116,17 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      nullptr,
                      PAGE_VISUAL });
 #endif
+    rows.push_back({ "DOD3_SHADER_PRECACHE",
+                     TRG_NOOP("Shader Precache"),
+                     TRG_NOOP("Builds shaders ahead of play, so a mission does not hitch."),
+                     { { NULL, TRG_NOOP("Start and missions") },
+                       { "start", TRG_NOOP("On start") },
+                       { "mission", TRG_NOOP("Before missions") },
+                       { "off", TRG_NOOP("Off") } },
+                     0,
+                     false,
+                     nullptr,
+                     PAGE_GRAPHICS });
     rows.push_back({ "DOD3_POSTFX_QUALITY",
                      TRG_NOOP("Post-Processing Quality"),
                      TRG_NOOP("High: depth of field and bloom drawn smoothly above 720p."),

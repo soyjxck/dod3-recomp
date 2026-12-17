@@ -60,6 +60,7 @@
 #include "ui/ini.h"                    /* dod3.ini */
 #include "ui/overlay.h"                /* the in-game layer: the trophy pop-ups */
 #include "rsx_warmup.h"                /* ps3recomp: the renderer's warm-up (DOD3_SHADER_WAIT) */
+#include "patches/shader_precache.h"   /* DOD3_SHADER_PRECACHE: before each mission, and at start */
 extern "C" void rsx_draw_engine_present_blank(void);
 #include "kernel/achievements.h"       /* RecompLauncher's achievements */
 #ifdef __ANDROID__
@@ -958,21 +959,19 @@ extern "C" int rsx_metal_backend_window_focused(void);   /* the app active and t
 /* Linux: rsx_vulkan_engine_window_focused (rsx_vulkan_engine.h): the SDL window has the keyboard. */
 static bool s_window_up;   /* the backend opened its window */
 
-/* The title waits for its shaders (wait_for_shaders). DOD3_SHADER_WAIT
- * (dod3.ini; default 1): the title starts only once the renderer has built
- * the shipped list of pipelines (the warm-up, ps3recomp rsx_warmup.h) and
- * saved what it built where the next start finds it, as Dolphin's "Compile
- * Shaders Before Starting" and RPCS3's shader-cache load at boot do, while
- * the window shows the "Preparing shaders" bar; a pipeline the title needs
- * is then never built in play. 0: the warm-up runs beside the title, under
- * its threads, and what it has not built yet is built when first drawn. */
+/* The title waits for its shaders at start (wait_for_shaders) when the
+ * precache says so. DOD3_SHADER_PRECACHE (dod3.ini; unset is both): both and
+ * start build the shipped list before the game starts; mission and off do
+ * not. DOD3_SHADER_WAIT, when it is set, still decides this on its own.
+ * The wait is the full precache: the renderer builds the list (ps3recomp
+ * rsx_warmup.h) and saves what it built where the next start finds it, as
+ * Dolphin's "Compile Shaders Before Starting" and RPCS3's shader-cache load
+ * at boot do, while the window shows the "Preparing shaders" bar. Before
+ * each mission, patches/shader_precache.cpp waits again if anything is
+ * still being built. */
 static bool shader_wait_on()
 {
-    static const bool on = [] {
-        const char* e = getenv("DOD3_SHADER_WAIT");
-        return !(e && e[0] == '0');
-    }();
-    return on;
+    return dod3_shader_precache_at_start() != 0;
 }
 static std::atomic<int> s_rsx_started{ 0 };       /* the renderer's start: 0 going on, 1 up, -1 failed */
 static std::atomic<bool> s_guest_held{ false };   /* the title held at its start: the frame clock shows a black frame */
@@ -2096,7 +2095,7 @@ static DWORD WINAPI frame_clock(LPVOID)
     }
     if (getenv("DOD3_PROF") || s_trace) g_rsx_hitch_hook = hitch_to_profiler;
     uint64_t next_tick = dod3_now_us();
-    uint64_t last_pump = 0, last_boot_present = 0;
+    uint64_t last_pump = 0, last_boot_present = 0, last_precache_present = 0;
 
     for (;;) {
         /* DOD3_UNFOCUSED=pause, out of focus (or Android touch menu open): only the window is served. */
@@ -2255,6 +2254,12 @@ static DWORD WINAPI frame_clock(LPVOID)
             if (fc != last_flip) {
                 present_guest_frame();
                 last_flip = fc;
+            } else if (dod3_shader_precache_holding() && pump_now - last_precache_present >= 16000) {
+                /* a mission's load held for shaders: keep drawing the bar over
+                 * the loading screen, which is not flipping while the game
+                 * thread waits */
+                last_precache_present = pump_now;
+                rsx_draw_engine_present_last();
             } else if (fc == 0 && pump_now - last_boot_present >= 16000) {
                 last_boot_present = pump_now;
                 /* the title held for its shaders has made no display buffer

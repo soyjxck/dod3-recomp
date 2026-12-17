@@ -3,9 +3,11 @@
 #include "ui/look.h"
 #include "input/kbm.h"
 #include "lang.h"
+#include "patches/shader_precache.h"   /* a mission's wait draws the centre panel again */
 #include "util.h"
 
 #include "rsx_warmup.h"   /* ps3recomp: the renderer's warm-up */
+extern "C" int rsx_draw_engine_shader_pending(void);
 
 #include <algorithm>
 #include <atomic>
@@ -110,8 +112,25 @@ void trace(double now)
 
 bool dod3_warmup_bar_wanted()
 {
-    if (!enabled() || g_phase == kDone) return false;
+    if (!enabled()) return false;
     const double now = seconds();
+    /* A mission's load is held for shaders (patches/shader_precache.cpp). The
+     * start's bar may already have faded; this one is the centre panel until
+     * the wait ends. */
+    if (dod3_shader_precache_holding()) {
+        if (!rsx_warmup_progress(&g_st) || !g_st.running) {
+            const int pending = rsx_draw_engine_shader_pending();
+            g_st.total = pending > 0 ? (uint32_t)pending : 1u;
+            g_st.built = 0;
+            g_st.failed = 0;
+            g_st.running = 1;
+        }
+        if (g_phase != kShowing) g_shown = now;
+        g_phase = kShowing;
+        g_alpha = 1.0f;
+        return true;
+    }
+    if (g_phase == kDone) return false;
     const bool have = rsx_warmup_progress(&g_st) != 0;
     if (g_first < 0) g_first = now;
     switch (g_phase) {
@@ -205,8 +224,9 @@ static void draw_held(const Fonts& F, float W, float H, float a)
     const std::string title =
         fit_line(F.semibold, title_fs, dod3::tr("Preparing shaders"), w - pad_x * 2 - cs.x - px(12));
     const ImVec2 ts = F.semibold->CalcTextSizeA(title_fs, FLT_MAX, 0, title.c_str());
-    const std::string note = fit_line(F.regular, note_fs, dod3::tr("The game starts when they are ready."),
-                                      w - pad_x * 2);
+    const char* note_en = dod3_shader_precache_holding() ? dod3::tr("The mission starts when they are ready.")
+                                                         : dod3::tr("The game starts when they are ready.");
+    const std::string note = fit_line(F.regular, note_fs, note_en, w - pad_x * 2);
     const ImVec2 ns = F.regular->CalcTextSizeA(note_fs, FLT_MAX, 0, note.c_str());
     const float line_h = std::max(ts.y, cs.y);
     const float h = pad_y + line_h + px(10) + bar_h + px(10) + ns.y + pad_y;
@@ -230,7 +250,7 @@ void dod3_warmup_bar_draw(const Fonts& F, float W, float H)
     const float a = g_alpha;
     if (g_phase == kShowing) g_drawn_at.store(dod3_now_us(), std::memory_order_relaxed);
     follow();
-    if (rsx_warmup_blocking()) {
+    if (rsx_warmup_blocking() || dod3_shader_precache_holding()) {
         draw_held(F, W, H, a);
         return;
     }
@@ -297,12 +317,15 @@ float dod3_warmup_bar_fraction() { return g_st.total ? (float)done_of(g_st) / (f
 
 float dod3_warmup_bar_alpha() { return g_phase == kShowing || g_phase == kEnding ? g_alpha : 0.0f; }
 
-bool dod3_warmup_bar_finished() { return !enabled() || g_phase == kDone; }
+bool dod3_warmup_bar_finished()
+{
+    return !enabled() || (g_phase == kDone && !dod3_shader_precache_holding());
+}
 
 bool dod3_warmup_bar_escape()
 {
-    /* the title waiting for it (DOD3_SHADER_WAIT): nothing skips it */
-    if (!enabled() || g_skipped.load() || rsx_warmup_blocking()) return false;
+    /* the title waiting for it (DOD3_SHADER_WAIT), or a mission's load: nothing skips it */
+    if (!enabled() || g_skipped.load() || rsx_warmup_blocking() || dod3_shader_precache_holding()) return false;
     const uint64_t at = g_drawn_at.load(std::memory_order_relaxed);
     if (!at || dod3_now_us() - at > 250000) return false;   /* not on the screen */
     rsx_warmup_state st;
