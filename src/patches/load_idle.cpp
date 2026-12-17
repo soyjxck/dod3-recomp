@@ -34,6 +34,7 @@
  */
 #include "cpu/ppu.h"
 #include "cpu/eboot.h"   /* the EBOOT version's addresses */
+#include "patches/shader_precache.h"   /* DOD3_SHADER_WAIT=mission: hold when a load's packages are in */
 #include "util.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -82,6 +83,11 @@ static volatile uint64_t s_limiter_us, s_limiter_calls;
 
 void dod3_load_in_limiter(ppu_context* ctx, uint64_t* usec)
 {
+#if defined(DOD3_A_GOBJ_ASYNC_PACKAGES)
+    dod3_shader_precache_on_frame(g_rsx_frame_draws, vm_read32(DOD3_A_GOBJ_ASYNC_PACKAGES + 4));
+#else
+    dod3_shader_precache_on_frame(g_rsx_frame_draws, 0);
+#endif
 #if defined(DOD3_FN_PROCESS_ASYNC_LOADING) && defined(DOD3_A_GOBJ_ASYNC_PACKAGES)
     static int mode = -1, log = 0;
     if (mode < 0) {

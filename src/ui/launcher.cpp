@@ -58,6 +58,7 @@
 #include "ui/trophies.h"       /* the Trophies panel */
 #include "install/install.h"
 #include "patches/sysset.h"    /* Dod3RowSpec, dod3_setting_rows */
+#include "patches/shader_precache.h"   /* DOD3_SHADER_WAIT: 1 and startup are At startup */
 #include "cpu/eboot.h"         /* what this EBOOT's build can patch */
 #include "lang.h"              /* tr: the text in the player's language */
 #include "util.h"
@@ -1758,6 +1759,17 @@ struct Launcher : Kit {
             }
             if (c && !strcmp(c, v)) return (int)i;
             if (c && !strcmp(r.key, "RSX_SCALE") && atof(c) == atof(v)) return (int)i;
+        }
+        /* the same aliases the in-game page reads (settings_menu.cpp) */
+        if (!strcmp(r.key, "DOD3_SHADER_WAIT") && v && *v) {
+            const char* canon = dod3_shader_precache_canon(v);
+            for (size_t i = 0; i < r.choices.size(); i++) {
+                const char* c = r.choices[i].first;
+                if (!canon) {
+                    if (!c) return (int)i;
+                } else if (c && !strcmp(c, canon))
+                    return (int)i;
+            }
         }
         if (!v || !*v) return r.def;
         if (other) *other = v;

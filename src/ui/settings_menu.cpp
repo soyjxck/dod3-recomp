@@ -100,6 +100,7 @@
 #include "photomode/photomode.h" /* bridge 33: the Select menu's Photo Mode */
 #include "patches/prompts.h"     /* DOD3_PROMPTS: the button prompts' glyphs */
 #include "patches/sysset.h"      /* the Advanced Graphics page's rows */
+#include "patches/shader_precache.h"   /* DOD3_SHADER_WAIT: 1 and startup are At startup */
 #include "lang.h"                /* TR_NOOP: the rows' text, for the launcher's translations */
 #include "ui/ini.h"             /* dod3.ini, edited in place */
 #include "util.h"
@@ -471,6 +472,7 @@ const char* const kGraphicsOrder[] = {
     "DOD3_TEXTURES",
     "DOD3_SHADOWS",    "DOD3_DRAW_DISTANCE", "DOD3_TREE_LOD",    "DOD3_CHARACTER_LOD",  "DOD3_EFFECTS",
     "DOD3_DECALS",     "DOD3_POSTFX_QUALITY", "DOD3_MOTION_BLUR", "DOD3_DOF",           "DOD3_POSTFX",
+    "DOD3_SHADER_WAIT",
     "RSX_BACKEND",
 };
 
@@ -603,6 +605,18 @@ int find_choice(const Row& r, const char* v)
     if (v && *v && r.choices.size() == 2 && !r.choices[0].value && r.choices[1].value) {
         const char* other = r.choices[1].value;
         if ((!strcmp(other, "1") && v[0] == '0') || (!strcmp(other, "0") && !strcmp(v, "1"))) return 0;
+    }
+    /* DOD3_SHADER_WAIT=1, startup or on is At startup, the same as the key
+     * unset; off is Off. Written that way before the row existed. */
+    if (!strcmp(r.key, "DOD3_SHADER_WAIT") && v && *v) {
+        const char* canon = dod3_shader_precache_canon(v);
+        for (size_t i = 0; i < r.choices.size(); i++) {
+            const char* c = r.choices[i].value;
+            if (!canon) {
+                if (!c) return (int)i;
+            } else if (c && !strcmp(c, canon))
+                return (int)i;
+        }
     }
     return -1;
 }
@@ -1119,6 +1133,19 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      TRG_NOOP("Post-Processing Quality"),
                      TRG_NOOP("High: depth of field and bloom drawn smoothly above 720p."),
                      { { NULL, TRG_NOOP("Original") }, { "high", TRG_NOOP("High") } },
+                     0,
+                     false,
+                     nullptr,
+                     PAGE_GRAPHICS });
+    /* At the end of the list: an earlier version's pages (kOld) take the
+     * rows in the order they are made, and this one is new. At startup is
+     * the key unset, which is what a dod3.ini from before the row did. */
+    rows.push_back({ "DOD3_SHADER_WAIT",
+                     TRG_NOOP("Shader Precache"),
+                     TRG_NOOP("Compiles shaders ahead of play so a mission does not hitch."),
+                     { { NULL, TRG_NOOP("At startup") },
+                       { "mission", TRG_NOOP("Before each mission") },
+                       { "0", TRG_NOOP("Off") } },
                      0,
                      false,
                      nullptr,

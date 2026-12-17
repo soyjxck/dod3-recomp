@@ -14,6 +14,7 @@
  */
 #include "cpu/ppu.h"
 #include "cpu/eboot.h"   /* the EBOOT version's addresses */
+#include "patches/shader_precache.h"   /* DOD3_SHADER_WAIT=mission: hold when a load's packages are in */
 #include "util.h"
 #include <chrono>
 #include <stdio.h>
@@ -27,6 +28,7 @@ extern "C" void win_prof_slow_frame_async(uint64_t start_us, uint64_t end_us, do
 #endif
 
 extern "C" uint32_t g_rsx_engine_frame;   /* rsx_draw_engine.c: the present count */
+extern "C" volatile unsigned g_rsx_frame_draws;   /* and the draws of the last frame presented */
 
 static double now_ms(void)
 {
@@ -234,6 +236,11 @@ void DOD3_FN_COLLECT_GARBAGE(ppu_context* ctx)
 {
     const uint32_t caller = (uint32_t)ctx->lr;
     g_lv2_usleep_pre = limiter_usleep_pre;               /* from the first collection (boot) on */
+    /* Nearly every frame, capped or not: a mission's shader wait belongs here,
+     * not only in the limiter's sleep. */
+#if defined(DOD3_A_GOBJ_ASYNC_PACKAGES)
+    dod3_shader_precache_on_frame(g_rsx_frame_draws, vm_read32(DOD3_A_GOBJ_ASYNC_PACKAGES + 4));
+#endif
     if (gc_defer() && !s_in_deferred) {
         /* Only while the limiter is sleeping (a frame cap, frames within it):
          * uncapped, or over budget, there is no sleep to put it in. */

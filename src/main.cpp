@@ -51,6 +51,7 @@
 #include "input/kbm.h"                  /* the keyboard and mouse as the pad */
 #include "patches/prompts.h"            /* the button prompts in the pad's own glyphs */
 #include "patches/sysset.h"             /* the engine's graphics switches */
+#include "patches/shader_precache.h"    /* DOD3_SHADER_WAIT: at start-up, or before a mission */
 #include "util.h"
 #include "lang.h"                      /* the launcher's and the setup's language */
 #include "app_version.h"              /* generated: the port's version label */
@@ -959,23 +960,24 @@ extern "C" int rsx_metal_backend_window_focused(void);   /* the app active and t
 static bool s_window_up;   /* the backend opened its window */
 
 /* The title waits for its shaders (wait_for_shaders). DOD3_SHADER_WAIT
- * (dod3.ini; default 1): the title starts only once the renderer has built
- * the shipped list of pipelines (the warm-up, ps3recomp rsx_warmup.h) and
- * saved what it built where the next start finds it, as Dolphin's "Compile
- * Shaders Before Starting" and RPCS3's shader-cache load at boot do, while
- * the window shows the "Preparing shaders" bar; a pipeline the title needs
- * is then never built in play. 0: the warm-up runs beside the title, under
- * its threads, and what it has not built yet is built when first drawn. */
+ * (dod3.ini; the Graphics page's Shader Precache; default: at start-up):
+ * the title starts only once the renderer has built the shipped list of
+ * pipelines (the warm-up, ps3recomp rsx_warmup.h) and saved what it built
+ * where the next start finds it, as Dolphin's "Compile Shaders Before
+ * Starting" and RPCS3's shader-cache load at boot do, while the window
+ * shows the "Preparing shaders" bar; a pipeline the title needs is then
+ * never built in play. 0: the warm-up runs beside the title, under its
+ * threads, and what it has not built yet is built when first drawn.
+ * mission: the title starts, and a load holds play the same way once its
+ * packages are in (src/patches/shader_precache.cpp). */
 static bool shader_wait_on()
 {
-    static const bool on = [] {
-        const char* e = getenv("DOD3_SHADER_WAIT");
-        return !(e && e[0] == '0');
-    }();
-    return on;
+    return dod3_shader_precache_boot_mode() == DOD3_SHADER_PRECACHE_STARTUP;
 }
+
 static std::atomic<int> s_rsx_started{ 0 };       /* the renderer's start: 0 going on, 1 up, -1 failed */
 static std::atomic<bool> s_guest_held{ false };   /* the title held at its start: the frame clock shows a black frame */
+void dod3_guest_hold(int on) { s_guest_held.store(on != 0, std::memory_order_release); }
 
 #ifdef __ANDROID__
 static std::atomic<uint64_t> s_adpf_last_present_ns{ 0 };
@@ -2035,7 +2037,9 @@ static DWORD WINAPI frame_clock(LPVOID)
     if (!title || !*title) title = "ps3recomp";
 
     dod3_boot_mark("the renderer's start");
-    rsx_warmup_set_blocking(shader_wait_on() ? 1 : 0);   /* the backend's warm-up: on more threads, then saved */
+    /* start-up's wait builds on more threads. mission leaves the warm-up
+     * under the game, and a load holds play once its packages are in. */
+    rsx_warmup_set_blocking(shader_wait_on() ? 1 : 0);
     int rsx_ok = (rsx_backend_init(WINDOW_WIDTH, WINDOW_HEIGHT, title) == 0);
     dod3_boot_mark("the renderer up");
     s_window_up = rsx_ok != 0;
@@ -2255,11 +2259,14 @@ static DWORD WINAPI frame_clock(LPVOID)
             if (fc != last_flip) {
                 present_guest_frame();
                 last_flip = fc;
-            } else if (fc == 0 && pump_now - last_boot_present >= 16000) {
+            } else if (pump_now - last_boot_present >= 16000 &&
+                       (fc == 0 || s_guest_held.load(std::memory_order_acquire))) {
                 last_boot_present = pump_now;
                 /* the title held for its shaders has made no display buffer
-                 * yet: a black frame, for the bar drawn over it */
-                if (s_guest_held.load(std::memory_order_acquire)) rsx_draw_engine_present_blank();
+                 * yet: a black frame, for the bar drawn over it. A mission
+                 * held later keeps the loading frame and presents it again
+                 * so the bar moves. */
+                if (fc == 0 && s_guest_held.load(std::memory_order_acquire)) rsx_draw_engine_present_blank();
                 else rsx_backend_present();
             }
         }
