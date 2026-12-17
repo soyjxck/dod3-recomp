@@ -27,7 +27,8 @@
  * bound to both is Intoner Mode). A second keyboard atlas has the menu keys
  * (Enter, Esc) for Cross and Circle, and keys rather than mouse buttons for
  * Square and Triangle (Z, T): it is shown while a menu with the
- * game's cursor is up (input/menu_mouse.cpp), but not on a page that shows
+ * game's cursor is up (input/menu_mouse.cpp), and through a change of menu
+ * that draws no cursor for a moment, but not on a page that shows
  * the buttons' uses in play (the controller settings). With the port's
  * keyboard off (DOD3_KEYBOARD=0) there are no bindings to draw, and the
  * game's own art stays.

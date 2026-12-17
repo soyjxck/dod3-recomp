@@ -952,9 +952,11 @@ On the keyboard L3 and R3 show the key that presses that one alone (the
 default V presses both: Intoner Mode, its own binding `KEY_INTONER`), and a
 line that says to press L3 and R3 together names that one key instead, in
 words. While a menu with the game's cursor is on screen a second keyboard
-atlas is shown, with the menu keys (Enter, Esc) for Cross and Circle; not on
-the controller settings page, nor in the pictures, which show what the
-buttons do in play.
+atlas is shown, with the menu keys (Enter, Esc) for Cross and Circle. A
+change of menu hides that cursor for longer than the mouse's window; the
+menu atlas stays through the gap, so the bar does not flash the play keys.
+Not on the controller settings page, nor in the pictures, which show what
+the buttons do in play.
 `DOD3_PROMPTS_TEXT=0` leaves the text alone; `DOD3_PROMPTS_LOG=1` prints
 each texture answered and each line changed.
 

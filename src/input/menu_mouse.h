@@ -57,8 +57,28 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys);
  * (Enter, Esc) are Cross and Circle, and the prompts show them. Any thread. */
 bool dod3_menu_mouse_in_menu();
 /* ... and it is not one that shows the buttons' uses in play: the prompts
- * may show the menu keys for Cross and Circle. Any thread. */
+ * may show the menu keys for Cross and Circle. Any thread. A change of menu
+ * draws no cursor for a moment; the keys stay through that (below). */
 bool dod3_menu_mouse_menu_glyphs();
+
+/* us. The mouse treats a cursor as gone after 200ms, and the prompt set is
+ * sampled on its own 250ms poll, so a menu change was read as play (Space
+ * and E) until the next menu drew. The menu keys stay this long after the
+ * cursor stops, and drop at once when play has the camera or the menu on
+ * screen shows the buttons' uses in play. */
+const uint64_t kDod3PromptGlyphHold = 1500000;
+
+/* `menu`: a cursor was drawn within the mouse's window. `play_glyphs`: that
+ * cursor's menu shows the buttons' uses in play (only meaningful while
+ * `menu` is set; a stale flag from an earlier cursor is not). `play`: the
+ * camera has the mouse. `gap_us`: how long since a menu's cursor last kept
+ * the keys (a value past the hold: never, or long enough ago). */
+inline bool dod3_menu_prompt_glyphs(bool menu, bool play_glyphs, bool play, uint64_t gap_us)
+{
+    if (play || (menu && play_glyphs)) return false;
+    if (menu) return true;
+    return gap_us < kDod3PromptGlyphHold;
+}
 /* DOD3_MOUSE_FILE is set: a test's pointer counts while the window is not in
  * front (the keys' poll goes on for it). */
 bool dod3_menu_mouse_testing();
