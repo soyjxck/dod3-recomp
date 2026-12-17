@@ -58,8 +58,26 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys);
 bool dod3_menu_mouse_in_menu();
 /* ... and it is not one that shows the buttons' uses in play: the prompts
  * may show the menu keys for Cross and Circle. A change of menu draws no
- * cursor for a moment; the menu keys hold across that. Any thread. */
+ * cursor for a moment; the menu keys hold across that, and the key routing
+ * follows the same interval. Any thread. */
 bool dod3_menu_mouse_menu_glyphs();
+
+/* That interval. `cursor_menu`: a cursor drawn lately, and not the controller
+ * settings. `play`: the camera's stick is the player's. `play_page`: the
+ * controller settings, whose cursor need not still be inside the short
+ * window that counts as a menu. `play_screen`: a pause page, a tutorial or
+ * an item window, where the keys are the play keys. A change of menu is
+ * none of those, so the menu keys hold. `hold_for` is how long; `hold_until`
+ * is when the hold runs out (0: none) and is brought up to date. */
+inline bool dod3_menu_glyph_hold(bool cursor_menu, bool play, bool play_page, bool play_screen, uint64_t now,
+                                 uint64_t hold_for, uint64_t* hold_until)
+{
+    if (play || play_page || play_screen)
+        *hold_until = 0;
+    else if (cursor_menu)
+        *hold_until = now + hold_for;
+    return *hold_until != 0 && now < *hold_until;
+}
 /* DOD3_MOUSE_FILE is set: a test's pointer counts while the window is not in
  * front (the keys' poll goes on for it). */
 bool dod3_menu_mouse_testing();
