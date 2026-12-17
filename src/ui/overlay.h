@@ -29,6 +29,11 @@
  * second's presents), =full adds the frame time, the longest of the last 180
  * frames and their graph (the line is 16.7 ms).
  *
+ * And, during branch D's final song, a prompt for each note
+ * (src/patches/song_prompts.cpp): the button prompts' glyph, or a white
+ * disc when the game's own art is left as it is, travelling to a line.
+ * DOD3_SONG_PROMPTS=0 leaves it out. The song's own timing is unchanged.
+ *
  * And the "Preparing shaders" bar at the bottom left while the renderer
  * builds its pipeline list at start-up (ui/warmup_bar.h; DOD3_SHADER_BAR=0
  * leaves it out).

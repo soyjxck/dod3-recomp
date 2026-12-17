@@ -38,6 +38,8 @@
 #endif
 #include "ui/warmup_bar.h"
 #include "rsx_draw_engine.h"   /* rsx_overlay_set */
+#include "patches/prompts.h"      /* the final song's note, in the button prompts' glyph */
+#include "patches/song_prompts.h" /* branch D's final song: each note on its way to a line */
 #include "util.h"
 
 #include <algorithm>
@@ -369,6 +371,61 @@ void draw_perf(ImDrawList* dl, float H)
     }
 }
 
+/* Branch D's final song. The note is the button prompts' glyph, or the
+ * game's own white disc when that art is left as it is. On the line is the
+ * moment a press counts; the lane does not move that moment. */
+ImTextureData* song_glyph()
+{
+    static ImTextureData* tex;
+    static bool gave_up;
+    if (tex || gave_up) return tex;
+    std::vector<uint8_t> px;
+    int w = 0, h = 0;
+    if (!dod3_prompts_play_glyph(px, w, h) || w <= 0 || h <= 0 || px.size() != (size_t)w * (size_t)h * 4) {
+        /* The set may still be the game's own, or the sheet not ready on
+         * the first frames. Ask again for a moment, then keep the disc. */
+        static int tries;
+        if (++tries > 8) gave_up = true;
+        return nullptr;
+    }
+    tex = art_texture(px, w, h);
+    return tex;
+}
+
+void draw_song_prompts(ImDrawList* dl, float W, float H)
+{
+    if (!dod3_song_prompts_showing()) return;
+    SongPromptMark marks[24];
+    const int n = dod3_song_prompts_marks(marks, 24);
+    float x0, y0, x1, y1, line;
+    song_prompt_lane_rect(W, H, &x0, &y0, &x1, &y1, &line);
+    const float s = H > 1.f ? H / 720.f : 1.f;
+    auto px = [s](float v) { return v * s; };
+    dl->AddRectFilled(ImVec2(x0, y0), ImVec2(x1, y1), IM_COL32(12, 12, 16, 170), px(9));
+    const float cy = (y0 + y1) * 0.5f;
+    const float pad = px(kSongLanePad);
+    dl->AddLine(ImVec2(line, cy), ImVec2(x1 - pad, cy), IM_COL32(255, 255, 255, 28), std::max(1.f, px(1)));
+    bool due = false;
+    for (int i = 0; i < n; i++)
+        if (marks[i].place < 0.045f && marks[i].place > -0.045f) due = true;
+    dl->AddLine(ImVec2(line, y0 + px(8)), ImVec2(line, y1 - px(8)), due ? kAccentHi : kAccent,
+                std::max(1.f, px(2)));
+    ImTextureData* tex = song_glyph();
+    const float g = px(15);
+    for (int i = 0; i < n; i++) {
+        const float x = song_prompt_mark_x(line, x1, pad, marks[i].place);
+        const int a = (int)(marks[i].alpha * 255.f);
+        if (a <= 0) continue;
+        if (tex)
+            dl->AddImage(tex->GetTexRef(), ImVec2(x - g, cy - g), ImVec2(x + g, cy + g), ImVec2(0, 0), ImVec2(1, 1),
+                         IM_COL32(255, 255, 255, a));
+        else {
+            dl->AddCircleFilled(ImVec2(x, cy), px(9), IM_COL32(250, 248, 244, a));
+            dl->AddCircle(ImVec2(x, cy), px(9), IM_COL32(196, 30, 45, a), 24, std::max(1.f, px(1.5f)));
+        }
+    }
+}
+
 /* The ImGui context, its look and fonts, the first time; made current. Every
  * renderer's layer. */
 bool context_ready()
@@ -653,7 +710,7 @@ std::atomic<uint64_t> g_live_at{ 0 };   /* the last frame the layer could have d
  * frame; with nothing showing, nothing waiting and no read-out, false: no
  * frame of ours at all (photo mode told it is idle). */
 struct Wants {
-    bool photo = false, toast = false, dialog = false, shaders = false;
+    bool photo = false, toast = false, dialog = false, shaders = false, song = false;
 #ifdef __ANDROID__
     bool pad = false;   /* the drawer's text, which the on-screen pad queued */
 #endif
@@ -679,7 +736,8 @@ bool overlay_wants(Wants* w)
     w->dialog = !g_bar_only && dialog_pending();
     w->shaders = dod3_warmup_bar_wanted();
     if (w->shaders) dod3_kbm_bar_poll();   /* Esc to skip, also before the game reads its pad */
-    if (!w->toast && !w->photo && !g_perf && !w->dialog && !w->shaders
+    w->song = dod3_song_prompts_showing();
+    if (!w->toast && !w->photo && !g_perf && !w->dialog && !w->shaders && !w->song
 #ifdef __ANDROID__
         && !w->pad
 #endif
@@ -731,6 +789,7 @@ void overlay_compose(const rsx_overlay_frame* f, const Wants& w, void (*new_fram
     dod3_photomode_ui_draw_background(ImGui::GetBackgroundDrawList(), io.DisplaySize.x, io.DisplaySize.y);
 #endif
     if (g_perf) draw_perf(ImGui::GetForegroundDrawList(), io.DisplaySize.y);
+    if (w.song) draw_song_prompts(ImGui::GetForegroundDrawList(), io.DisplaySize.x, io.DisplaySize.y);
     /* the start's "Preparing shaders" under the rest */
     if (w.shaders) dod3_warmup_bar_draw(g_fonts, io.DisplaySize.x, io.DisplaySize.y);
     /* the game's dialog over the game, a pop-up over it */

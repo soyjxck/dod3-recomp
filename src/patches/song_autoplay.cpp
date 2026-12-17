@@ -13,11 +13,15 @@
  * the question becomes "has the note's time come?": every note is pressed
  * on its time, and the player's own presses do not count.
  *
- * Lifted code is not patched in memory, so the judge is wrapped instead:
- * while the game's own judge runs, the eight buttons read as the patch's
- * answer -- the first pressed once the note's time has come, none before --
- * and they are put back as they were after it. DOD3_SONG_LOG=1 says what
- * each judged press came to.
+ * Lifted code is not patched in memory, so the judge is wrapped instead.
+ * The wrap is always there: the final song's prompts (patches/song_prompts.cpp)
+ * read each note's time from it, and with DOD3_SONG_AUTOPLAY=1 the eight
+ * buttons read as this patch's answer while the game's own judge runs --
+ * the first pressed once the note's time has come, none before -- and they
+ * are put back as they were after it. With neither prompts nor auto-play
+ * the wrap only calls the judge. DOD3_SONG_LOG=1 says what each judged
+ * press came to. Auto-play does not change the moment a press counts, and
+ * the prompts only draw it.
  *
  * Checked on the 1.01 EBOOT, the final verse's first part played with no
  * button pressed: with it, 235 notes pressed on their time, 235 hits, the
@@ -26,6 +30,7 @@
  */
 #include "cpu/ppu.h"
 #include "cpu/eboot.h"   /* the EBOOT version's addresses */
+#include "patches/song_prompts.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -51,9 +56,20 @@ bool song_log()
     return on != 0;
 }
 
+bool s_autoplay = false;
+
 void hook_song_judge(ppu_context* ctx)
 {
     const uint32_t note = (uint32_t)ctx->gpr[3];
+    const float song = (float)ctx->fpr[2];
+    const float when = note ? guest_float(note + 0x50u) : song;
+    /* Prompts only, or neither: the judge runs as the game wrote it. */
+    if (!s_autoplay) {
+        DOD3_FN_SONG_JUDGE(ctx);
+        dod3_drain(ctx);
+        if (note) dod3_song_prompt_observe(note, when, song);
+        return;
+    }
     /* The pad as the judge finds it (note +0x54, +0x410, +0x598); without
      * one it returns before asking. */
     const uint32_t owner = note ? vm_read32(note + 0x54u) : 0;
@@ -63,6 +79,7 @@ void hook_song_judge(ppu_context* ctx)
         if (song_log()) fprintf(stderr, "[song] note %08X judged without a pad\n", note);
         DOD3_FN_SONG_JUDGE(ctx);
         dod3_drain(ctx);
+        if (note) dod3_song_prompt_observe(note, when, song);
         return;
     }
     /* The time the judge keeps at +0x58 before it asks: f2 as a single. */
@@ -87,6 +104,7 @@ void hook_song_judge(ppu_context* ctx)
     if (song_log() && (due || calls == 1 || calls % 1024 == 0))
         fprintf(stderr, "[song] judge call %u, note %08X%s: judged %u (1 late, 2 a hit)\n", calls, note,
                 due ? " pressed on its time" : "", (unsigned)ctx->gpr[3]);
+    if (note) dod3_song_prompt_observe(note, when, song);
 }
 
 }  // namespace
@@ -98,8 +116,11 @@ void dod3_song_autoplay_install()
 {
 #ifdef DOD3_FN_SONG_JUDGE
     const char* e = getenv("DOD3_SONG_AUTOPLAY");
-    if (!e || atoi(e) != 1) return;
+    s_autoplay = e && atoi(e) == 1;
     ppu_register_function(DOD3_A_SONG_JUDGE, hook_song_judge);
-    fprintf(stderr, "[song] auto-play: branch D's final song presses every note on its time\n");
+    if (s_autoplay)
+        fprintf(stderr, "[song] auto-play: branch D's final song presses every note on its time\n");
+    if (dod3_song_prompts_enabled())
+        fprintf(stderr, "[song] prompts: each note of branch D's final song travels to a line\n");
 #endif
 }

@@ -3596,6 +3596,24 @@ msgid "Keyboard"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgid "Final Song Prompts"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Final Song Prompts"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Each note of branch D's final song moves to a line. Press as it arrives."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Each note of branch D's final song moves to a line. Press as it arrives."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
 msgid "Mouse Sensitivity"
 msgstr ""
 
