@@ -1227,9 +1227,12 @@ sets the player's health or blood gauge it is asked for the largest value
 controller holds, Zero or the dragon), an item's removal takes a count of
 0, and a mission timer's tick gets no time. The materials of a weapon
 upgrade are not items of that kind: the shop's script counts one down in
-the save data itself, so Infinite Items also wraps the script's `i--`
-(a native, called through `GNatives`) and puts the one back where the
-variable was a material count.
+the save data itself. The native script interpreter runs that `i--`
+itself while `GNatives` still names the descriptor it was built for, so
+the wrap of the opcode function never saw it and the materials were used.
+Once the table has been filled, Infinite Items points the opcode at a
+descriptor of its own for the same function, the wrap runs, and it puts
+the one back where the variable was a material count.
 
 Each file the player adds is recognised by itself (`install/install.cpp`):
 the disc by its PARAM.SFO and the hash of its EBOOT.BIN (`install/iso.cpp`,
