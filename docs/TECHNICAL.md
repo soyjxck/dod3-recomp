@@ -548,7 +548,10 @@ flowchart TD
   `[shaders] ready after <s>` in `dod3.log` give the wait. A warm start
   (the driver's cache, or the saved pipeline cache, already holding them)
   waits about half a second and shows no bar. `DOD3_SHADER_WAIT=0` is the
-  warm-up beside the title, as before.
+  warm-up beside the title, as before. `DOD3_SHADER_WAIT=mission` lets the
+  title start and holds at the end of a load, once its packages are in,
+  until the same list is built (`src/patches/shader_precache.cpp`). The
+  Graphics page's Shader Precache row writes the key.
 - **Linux** ships the translations instead: a release's `cache/spirv` holds
   the SPIR-V of every pipeline of the guest list, made by the build released
   (`tools/spirv_cache_linux.sh`, below). A file there is keyed on the HLSL

@@ -4083,6 +4083,42 @@ msgid "High: depth of field and bloom drawn smoothly above 720p."
 msgstr "Élevée : profondeur de champ et halo plus doux au-delà de 720p."
 
 #: src/ui/settings_menu.cpp
+msgid "Shader Precache"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Shader Precache"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Compiles shaders ahead of play so a mission does not hitch."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Compiles shaders ahead of play so a mission does not hitch."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "At startup"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "At startup"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Before each mission"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Before each mission"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid "Quit Game"
 msgstr "Quitter le jeu"
@@ -4405,6 +4441,10 @@ msgstr " "
 #: src/ui/warmup_bar.cpp
 msgid "Preparing shaders"
 msgstr "Préparation des shaders"
+
+#: src/ui/warmup_bar.cpp
+msgid "The mission starts when they are ready."
+msgstr ""
 
 #: src/ui/warmup_bar.cpp
 msgid "The game starts when they are ready."

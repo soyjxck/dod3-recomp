@@ -6,6 +6,7 @@
 #include "util.h"
 
 #include "rsx_warmup.h"   /* ps3recomp: the renderer's warm-up */
+#include "patches/shader_precache.h"   /* a mission's wait, for the bar's note */
 
 #include <algorithm>
 #include <atomic>
@@ -205,8 +206,11 @@ static void draw_held(const Fonts& F, float W, float H, float a)
     const std::string title =
         fit_line(F.semibold, title_fs, dod3::tr("Preparing shaders"), w - pad_x * 2 - cs.x - px(12));
     const ImVec2 ts = F.semibold->CalcTextSizeA(title_fs, FLT_MAX, 0, title.c_str());
-    const std::string note = fit_line(F.regular, note_fs, dod3::tr("The game starts when they are ready."),
-                                      w - pad_x * 2);
+    const std::string note = fit_line(
+        F.regular, note_fs,
+        dod3_shader_precache_holding() ? dod3::tr("The mission starts when they are ready.")
+                                       : dod3::tr("The game starts when they are ready."),
+        w - pad_x * 2);
     const ImVec2 ns = F.regular->CalcTextSizeA(note_fs, FLT_MAX, 0, note.c_str());
     const float line_h = std::max(ts.y, cs.y);
     const float h = pad_y + line_h + px(10) + bar_h + px(10) + ns.y + pad_y;
@@ -241,7 +245,9 @@ void dod3_warmup_bar_draw(const Fonts& F, float W, float H)
     const float s = H / 720.0f;
     auto px = [s](float v) { return v * s; };
     ImDrawList* dl = ImGui::GetForegroundDrawList();
-    const bool keys = dod3_kbm_present() && g_phase == kShowing && !g_skipped.load();
+    /* mission precache finishes the list: Esc does not skip it */
+    const bool keys = dod3_kbm_present() && g_phase == kShowing && !g_skipped.load() &&
+                      dod3_shader_precache_boot_mode() != DOD3_SHADER_PRECACHE_MISSION;
     const float w = std::min(px(300), W - px(48)), pad_x = px(14), pad_y = px(11), title_fs = px(13.5f),
                 count_fs = px(12.5f);
     const float bar_h = px(3), hint_fs = px(11.5f);
@@ -301,8 +307,9 @@ bool dod3_warmup_bar_finished() { return !enabled() || g_phase == kDone; }
 
 bool dod3_warmup_bar_escape()
 {
-    /* the title waiting for it (DOD3_SHADER_WAIT): nothing skips it */
+    /* the title waiting for it, or a mission's precache: nothing skips it */
     if (!enabled() || g_skipped.load() || rsx_warmup_blocking()) return false;
+    if (dod3_shader_precache_boot_mode() == DOD3_SHADER_PRECACHE_MISSION) return false;
     const uint64_t at = g_drawn_at.load(std::memory_order_relaxed);
     if (!at || dod3_now_us() - at > 250000) return false;   /* not on the screen */
     rsx_warmup_state st;
