@@ -172,7 +172,7 @@ uint64_t s_side_next;      /* not before then (the list slides after each) */
 int s_next_id, s_next_axis;   /* bridge 35's, for the next cursor */
 std::atomic<bool> s_in_menu{ false };
 std::atomic<bool> s_menu_glyphs{ false };   /* in a menu whose prompts may be the menu keys */
-uint64_t s_glyph_at = 0;                    /* when such a cursor last kept them (the poll's thread) */
+Dod3PromptGlyphHold s_glyph_hold;           /* the poll's memory of that (its thread) */
 
 /* The menus whose selection the port sets itself (bridges 39 to 43), by
  * their numbers. */
@@ -892,15 +892,16 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys)
         }
     }
     s_in_menu.store(menu, std::memory_order_relaxed);
-    /* The mouse's own window is 200ms, which a menu change overruns: the
-     * cursor is gone and the next one is not drawn yet. The prompts were
-     * following that window, so the bar flashed the play keys (Space, E)
-     * and the log stepped keyboard / keyboard (menu). The keys stay through
-     * the gap. Play, and a menu that shows the buttons' uses, drop them
-     * at once. The mouse's mode is unchanged. */
-    if (menu && !c.play_glyphs) s_glyph_at = now;
-    const uint64_t gap = s_glyph_at && now >= s_glyph_at ? now - s_glyph_at : UINT64_MAX;
-    s_menu_glyphs.store(dod3_menu_prompt_glyphs(menu, c.play_glyphs, play, gap), std::memory_order_relaxed);
+    /* The mouse's window is 200ms, which a menu change overruns, and the
+     * prompt set is sampled on its own 250ms poll: the bar was flashing the
+     * play keys (Space, E) and the log stepped keyboard / keyboard (menu).
+     * The keys stay through the gap. Play clears the hold, so a cutscene, a
+     * loading screen, or SendOrder going quiet does not bring them back.
+     * The controller settings page refreshes the departure and keeps the
+     * play keys through its own gap. The pause screen keeps the menu keys
+     * while it is open. The mouse's mode is unchanged. */
+    s_menu_glyphs.store(dod3_menu_prompt_glyphs(menu, c.play_glyphs, play, open, now, &s_glyph_hold),
+                        std::memory_order_relaxed);
     s_mode_was = s_mode;
     set_mode(play ? 0 : menu ? 1 : 2);
     out.play = play;
