@@ -51,6 +51,7 @@
 #include "input/kbm.h"                  /* the keyboard and mouse as the pad */
 #include "patches/prompts.h"            /* the button prompts in the pad's own glyphs */
 #include "patches/sysset.h"             /* the engine's graphics switches */
+#include "patches/shader_precache.h"    /* DOD3_SHADER_WAIT: startup, mission, or off */
 #include "util.h"
 #include "lang.h"                      /* the launcher's and the setup's language */
 #include "app_version.h"              /* generated: the port's version label */
@@ -874,20 +875,33 @@ extern "C" void rsx_draw_engine_known_pipelines(const unsigned long long* keys, 
 extern "C" void rsx_draw_engine_session_report(void);
 extern "C" double rsx_draw_engine_run_seconds(void);
 extern "C" void (*ps3_fs_open_hook)(const char* guest_path);   /* ps3recomp runtime/ppu/ppu_fs.cpp */
+/* DOD3_SHADER_WAIT=mission: defined with the boot wait, below.
+ * Set while the renderer is starting, on its thread: a map opened from
+ * there must not wait, or that start never finishes. */
+static std::atomic<int> s_renderer_init{ 0 };
+static void shader_precache_wait_level(void);
+
 /* "[level] <map> at <n> s": a map package (<name>_MAP.XXX) opened. A level
  * streams in a few of them (its parts and its event map); each is named once
- * a run, so the log says where a slowdown or a crash happened. */
+ * a run, so the log says where a slowdown or a crash happened. The first
+ * open of a level also waits out the shader warm-up when the player asked
+ * for that (shader_precache_wait_level), after the lock is dropped: the
+ * wait sleeps, and the warm-up's own files are the host's. */
 static void level_open_hook(const char* gpath)
 {
     const char* name = strrchr(gpath, '/');
     name = name ? name + 1 : gpath;
     const size_t n = strlen(name);
     if (n <= 8 || strcmp(name + n - 8, "_MAP.XXX") != 0) return;
+    if (s_renderer_init.load(std::memory_order_acquire)) return;
     static std::mutex mu;
     static std::set<std::string> seen;
-    std::lock_guard<std::mutex> lock(mu);
-    if (!seen.insert(std::string(name, n - 4)).second) return;
+    {
+        std::lock_guard<std::mutex> lock(mu);
+        if (!seen.insert(std::string(name, n - 4)).second) return;
+    }
     fprintf(stderr, "[level] %.*s at %.0f s\n", (int)(n - 4), name, rsx_draw_engine_run_seconds());
+    shader_precache_wait_level();
 }
 static void render_tick_poll(uint64_t now)
 {
@@ -959,21 +973,22 @@ extern "C" int rsx_metal_backend_window_focused(void);   /* the app active and t
 static bool s_window_up;   /* the backend opened its window */
 
 /* The title waits for its shaders (wait_for_shaders). DOD3_SHADER_WAIT
- * (dod3.ini; default 1): the title starts only once the renderer has built
- * the shipped list of pipelines (the warm-up, ps3recomp rsx_warmup.h) and
- * saved what it built where the next start finds it, as Dolphin's "Compile
- * Shaders Before Starting" and RPCS3's shader-cache load at boot do, while
- * the window shows the "Preparing shaders" bar; a pipeline the title needs
- * is then never built in play. 0: the warm-up runs beside the title, under
- * its threads, and what it has not built yet is built when first drawn. */
-static bool shader_wait_on()
+ * (dod3.ini; Settings > Graphics > Shader Pre-Cache; default startup): the
+ * title starts only once the renderer has built the shipped list of
+ * pipelines (the warm-up, ps3recomp rsx_warmup.h) and saved what it built
+ * where the next start finds it, as Dolphin's "Compile Shaders Before
+ * Starting" and RPCS3's shader-cache load at boot do, while the window
+ * shows the "Preparing shaders" bar; a pipeline the title needs is then
+ * never built in play. mission: the same build, at full pace, and each
+ * level's first open waits for it instead of the boot. 0: the warm-up runs
+ * beside the title, under its threads, and what it has not built yet is
+ * built when first drawn. */
+static int shader_precache_mode()
 {
-    static const bool on = [] {
-        const char* e = getenv("DOD3_SHADER_WAIT");
-        return !(e && e[0] == '0');
-    }();
-    return on;
+    static const int mode = dod3_shader_precache_parse(getenv("DOD3_SHADER_WAIT"));
+    return mode;
 }
+static bool shader_wait_on() { return shader_precache_mode() == DOD3_SHADER_PRECACHE_STARTUP; }
 static std::atomic<int> s_rsx_started{ 0 };       /* the renderer's start: 0 going on, 1 up, -1 failed */
 static std::atomic<bool> s_guest_held{ false };   /* the title held at its start: the frame clock shows a black frame */
 
@@ -2035,8 +2050,12 @@ static DWORD WINAPI frame_clock(LPVOID)
     if (!title || !*title) title = "ps3recomp";
 
     dod3_boot_mark("the renderer's start");
-    rsx_warmup_set_blocking(shader_wait_on() ? 1 : 0);   /* the backend's warm-up: on more threads, then saved */
+    /* startup holds the title. mission uses the same pace (the bar stays the
+     * small one: ui/warmup_bar.cpp) and a level load holds instead. */
+    rsx_warmup_set_blocking(shader_precache_mode() != DOD3_SHADER_PRECACHE_OFF ? 1 : 0);
+    s_renderer_init.store(1, std::memory_order_release);
     int rsx_ok = (rsx_backend_init(WINDOW_WIDTH, WINDOW_HEIGHT, title) == 0);
+    s_renderer_init.store(0, std::memory_order_release);
     dod3_boot_mark("the renderer up");
     s_window_up = rsx_ok != 0;
     s_rsx_started.store(rsx_ok ? 1 : -1, std::memory_order_release);
@@ -2433,6 +2452,27 @@ static void wait_for_shaders(void)
     fprintf(stderr, "[shaders] ready after %.1f s: %u of %u built (%u not); the game starts\n",
             (double)(dod3_now_us() - t0) / 1e6, st.built, st.total, st.failed);
     dod3_boot_mark("the shaders ready");
+}
+
+/* DOD3_SHADER_WAIT=mission: the first time a level's map is opened, the
+ * opener waits until the warm-up is idle. The render thread keeps drawing
+ * the load. A warm-up already finished, or a backend with no list, returns
+ * at once. Later opens of the same map do not ask (level_open_hook). */
+static void shader_precache_wait_level(void)
+{
+    if (shader_precache_mode() != DOD3_SHADER_PRECACHE_MISSION) return;
+    while (s_rsx_started.load(std::memory_order_acquire) == 0) Sleep(5);
+    if (s_rsx_started.load(std::memory_order_acquire) < 0) return;
+    rsx_warmup_state st;
+    const uint64_t t0 = dod3_now_us();
+    /* Metal registers the warm-up before it has read the list. */
+    while (rsx_warmup_progress(&st) && st.running && !st.total && dod3_now_us() - t0 < 2000000) Sleep(5);
+    if (!rsx_warmup_progress(&st) || !st.running) return;
+    fprintf(stderr, "[shaders] a level waits for its shaders: %u listed, %u ready (DOD3_SHADER_WAIT=mission)\n",
+            st.total, st.built + st.failed);
+    while (rsx_warmup_progress(&st) && st.running) Sleep(10);
+    fprintf(stderr, "[shaders] ready after %.1f s: %u of %u built (%u not); the level loads\n",
+            (double)(dod3_now_us() - t0) / 1e6, st.built, st.total, st.failed);
 }
 
 #if defined(__APPLE__) || defined(__linux__) || defined(PS3RECOMP_HOST_CONSOLE)

@@ -4083,6 +4083,42 @@ msgid "High: depth of field and bloom drawn smoothly above 720p."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgid "Shader Pre-Cache"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Shader Pre-Cache"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Compile shaders before play, so a mission does not hitch."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Compile shaders before play, so a mission does not hitch."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "At Startup"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "At Startup"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Before Missions"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Before Missions"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid "Quit Game"
 msgstr ""

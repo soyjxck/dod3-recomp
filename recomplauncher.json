@@ -228,6 +228,16 @@
       "defaults": { "DOD3_FOV": "" }
     },
     {
+      "id": "shader_precache", "label": "Shader Pre-Cache", "group": "Graphics",
+      "help": "Compile shaders before play, so a mission does not hitch on them. At startup waits before the game starts. Before missions lets the game start and holds each level's load until the shaders are ready. Off compiles them in the background. From the next start.",
+      "choices": [
+        { "label": "At Startup", "set": { "DOD3_SHADER_WAIT": "" } },
+        { "label": "Before Missions", "set": { "DOD3_SHADER_WAIT": "mission" } },
+        { "label": "Off", "set": { "DOD3_SHADER_WAIT": "0" } }
+      ],
+      "defaults": { "DOD3_SHADER_WAIT": "" }
+    },
+    {
       "id": "renderer", "label": "Renderer", "group": "Graphics",
       "help": "Windows only (Linux always uses Vulkan, a Mac Metal). Vulkan is experimental on Windows; the upscalers, frame generation and trophy pop-ups need Direct3D 12. From the next start.",
       "choices": [
