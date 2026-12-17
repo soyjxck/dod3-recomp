@@ -103,6 +103,12 @@ enum { kAxisNone = 0, kAxisVertical = 1, kAxisHorizontal = 2, kPlayGlyphs = 4 };
 
 const uint64_t kMenuRecent = 200000;   /* us: a cursor drawn this lately means a menu is up */
 const uint64_t kPlayRecent = 200000;   /* us: the camera's stick handed over this lately means play */
+/* us: the help bar keeps the menu keys this long after the last cursor that
+ * showed them. A menu change stops drawing the cursor for longer than
+ * kMenuRecent, and the prompt poll (every 250 ms) was sampling that gap:
+ * the bar flashed the play keys (Space, E) and the log swapped "keyboard"
+ * and "keyboard (menu)". */
+const uint64_t kMenuGlyphHold = 1000000;
 const uint64_t kShownAfterMove = 2500000;   /* us: outside a menu, the pointer shows this long after a move */
 const uint64_t kFresh = 80000;         /* us: a cursor drawn this lately is still the menu's */
 const float kHalfHeight = 18.0f;       /* half an entry's height: the menus' rows are 36 apart */
@@ -891,7 +897,11 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys)
         }
     }
     s_in_menu.store(menu, std::memory_order_relaxed);
-    s_menu_glyphs.store(menu && !c.play_glyphs, std::memory_order_relaxed);
+    /* Play, and a page that shows the buttons' uses in play (the controller
+     * settings), take the play keys at once. Otherwise the last such cursor
+     * keeps the menu keys through kMenuGlyphHold, which covers the gap. */
+    const bool glyph_menu = c.t && !c.play_glyphs && !play && now - c.t < kMenuGlyphHold;
+    s_menu_glyphs.store(glyph_menu, std::memory_order_relaxed);
     s_mode_was = s_mode;
     set_mode(play ? 0 : menu ? 1 : 2);
     out.play = play;
