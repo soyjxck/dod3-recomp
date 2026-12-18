@@ -79,6 +79,7 @@ std::unordered_map<std::string, std::string> s_mod_dlc;  /* a DLC package's name
 std::atomic<int> s_playing{ -1 };           /* the DLC chapter whose map was read last, else -1 */
 bool s_jpvoice = false;
 bool s_spanish_menus = false;   /* the Spanish translation's menus (ES-DATA) installed and on */
+bool s_turkish_menus = false;
 bool s_russian_menus = false;   /* the Russian translation (RU-GAME / RU-DATA / RU-DLC / cp1251=1) installed and on */
 bool s_russian_cp1251 = false;  /* active mod uses CP1251-in-Latin1 encoding */
 bool s_text_mod = false;        /* another mod that is on brings the game's text (its message packages) */
@@ -293,7 +294,8 @@ bool dod3_russian_cp1251() { return s_russian_cp1251; }
  *      USRDIR/PATCH/DOD3RECOMP/<code>.po in its package (installed into the
  *      update's folder, set aside when the mod is off) says its text is in that
  *      language, and its font has the letters; the file's strings come first;
- *   3. the Spanish translation's menus (ES-DATA) installed and on: "es", or
+ *   3. the Turkish translation (TR-GAME): "tr", or
+ *      the Spanish translation's menus (ES-DATA) installed and on: "es", or
  *      the Russian translation (RU-GAME / RU-DATA / RU-DLC / cp1251=1) installed and on: "ru";
  *   4. the game in French (DOD3_LANGUAGE; the console's language): "fr";
  *   5. another mod that is on and brings the game's text (message packages,
@@ -326,6 +328,10 @@ std::string dod3_menu_language(fs::path* file, bool* chosen, const char** why)
         *chosen = true;
         *why = "a mod's catalogue";
         return mod_code;
+    }
+    if (s_turkish_menus) {
+        *why = "the Turkish translation";
+        return "tr";
     }
     if (s_spanish_menus) {
         *why = "the Spanish translation";
@@ -371,6 +377,7 @@ void dod3_mods_prepare()
             if (!tab) continue;
             const std::string id(line, (size_t)(tab - line));
             if (fs::exists(modfiles / fs::u8path(id + ".off"), ec)) continue;
+            if (id == "TR-GAME") s_turkish_menus = true;
             if (id == "ES-DATA") s_spanish_menus = true;
             if (id == "RU-GAME" || id == "RU-DATA" || id == "RU-DLC" ||
                 has_cp1251_info(modfiles / fs::u8path(id + ".info"))) {
