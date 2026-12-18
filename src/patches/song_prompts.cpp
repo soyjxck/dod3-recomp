@@ -12,7 +12,7 @@
  * (0.75 to 6; unset is 2.4). The judge supplies the active notes.
  * No search through neighbouring objects is needed.
  *
- * The lane hides within a second and a half of the judge going quiet, so it
+ * The lane hides after the brief hit window when the judge goes quiet, so it
  * is not on screen for the rest of the game. It does not press anything.
  */
 #ifndef NOMINMAX
@@ -113,13 +113,10 @@ bool dod3_song_prompts_view(Dod3SongPromptView* out)
     *out = Dod3SongPromptView{};
     out->next_dt = -1.f;
     if (!enabled_cached()) return false;
-    const uint64_t now = dod3_now_us();
     const uint64_t seen = g_seen_us.load(std::memory_order_acquire);
-    if (!seen || now - seen > 1500000ull) return false;
+    if (!seen || !chart_fresh(dod3_now_us(), seen)) return false;
     std::lock_guard<std::mutex> lk(g_mu);
-    if (!g_last_us || g_count <= 0) return false;
-    const uint64_t age = now - g_last_us;
-    if (age > 1500000ull) return false;
+    if (!chart_fresh(dod3_now_us(), g_last_us) || g_count <= 0) return false;
     out->lead = g_lead;
     out->count = chart_window(g_times, g_count, g_song, g_lead, 0.12f, out->dt, 24, &out->next_dt);
     out->show = chart_should_show(out->count, out->next_dt, 8.f);

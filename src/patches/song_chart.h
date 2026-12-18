@@ -1,5 +1,10 @@
 // The judge measures both clocks in 30 Hz ticks, independently of render FPS.
 #pragma once
+#include <stdint.h>
+
+// A completed note stops receiving calls. Clear its prompt after the hit window.
+inline bool chart_fresh(uint64_t now, uint64_t seen) { return now - seen <= 120000u; }
+
 inline float chart_seconds(float ticks) { return ticks / 30.f; }
 
 /* Seconds until the line: 0 on the line, 1 at the far end of the lead.
