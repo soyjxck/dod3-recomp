@@ -63,6 +63,8 @@ static void test_remember()
 
 int main()
 {
+    CHECK(chart_fresh(220000, 100000));
+    CHECK(!chart_fresh(220001, 100000));
     CHECK(chart_seconds(18000.f) == 600.f);
     CHECK(chart_seconds(2702.f) - chart_seconds(2642.f) == 2.f);
     test_approach_and_window();
