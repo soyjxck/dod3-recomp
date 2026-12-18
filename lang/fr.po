@@ -2304,6 +2304,14 @@ msgid "A mission's time limit does not count down."
 msgstr "Le temps limite d'une mission ne s'écoule pas."
 
 #: src/ui/launcher.cpp
+msgid "Final Song Prompts"
+msgstr "Repères de la chanson finale"
+
+#: src/ui/launcher.cpp
+msgid "Branch D's final song draws each note down to a line, on the note's own time. Any of the song's buttons still counts."
+msgstr "Dans la chanson finale de la branche D, appuyez quand chaque note atteint la ligne. Toutes les touches de la chanson fonctionnent."
+
+#: src/ui/launcher.cpp
 msgid "Final Song Auto-Play"
 msgstr "Chant final automatique"
 
@@ -3196,6 +3204,14 @@ msgstr "Oui"
 #: src/ui/overlay.cpp
 msgid "OK"
 msgstr "OK"
+
+#: src/ui/overlay.cpp
+msgid "NOW"
+msgstr "TOP"
+
+#: src/ui/overlay.cpp
+msgid "HIT"
+msgstr "JOUER"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
