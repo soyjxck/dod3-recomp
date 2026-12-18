@@ -168,6 +168,14 @@ msgid "Spanish translation: the Japanese voices' movies"
 msgstr ""
 
 #: src/install/install.cpp
+msgid "Turkish translation: the game"
+msgstr ""
+
+#: src/install/install.cpp
+msgid "Turkish translation: the DLC"
+msgstr ""
+
+#: src/install/install.cpp
 msgid "Russian translation: the game"
 msgstr ""
 
@@ -2687,6 +2695,14 @@ msgstr ""
 msgid "Russian translation (off)"
 msgstr ""
 
+#: src/ui/launcher.cpp
+msgid "Turkish translation"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Turkish translation (off)"
+msgstr ""
+
 #: src/ui/launcher.cpp src/ui/setup_shared.cpp
 msgid "DLC Undub"
 msgstr ""
@@ -4245,6 +4261,18 @@ msgid "The whole game in Russian: text, menus, title screen and DLC chapters. Ad
 msgstr ""
 
 #: src/ui/setup_shared.cpp
+msgid "Turkish Translation"
+msgstr ""
+
+#: src/ui/setup_shared.cpp
+msgid "Add the Turkish game and DLC packages (.pkg) or archives (.zip) with Add Files. Unpack the outer archive first."
+msgstr ""
+
+#: src/ui/setup_shared.cpp
+msgid "Story, mission text and menus"
+msgstr ""
+
+#: src/ui/setup_shared.cpp
 msgid "Canzah and Slow · prototype 0.707"
 msgstr ""
 
@@ -4451,7 +4479,7 @@ msgid "The DLC packages (.pkg) you own. No licence files are needed."
 msgstr ""
 
 #: src/ui/wizard.cpp
-msgid "Fan-made additions: the Spanish or Russian translation, the DLC Undub, any other mod package."
+msgid "Fan-made additions: the Spanish, Russian or Turkish translation, the DLC Undub, any other mod package."
 msgstr ""
 
 #: src/ui/wizard.cpp

@@ -103,6 +103,13 @@ enum { kAxisNone = 0, kAxisVertical = 1, kAxisHorizontal = 2, kPlayGlyphs = 4 };
 
 const uint64_t kMenuRecent = 200000;   /* us: a cursor drawn this lately means a menu is up */
 const uint64_t kPlayRecent = 200000;   /* us: the camera's stick handed over this lately means play */
+/* us: the menu-key prompts stay this long after the last cursor that wanted
+ * them. A change of menu (the Database, and the same elsewhere) draws no
+ * cursor for longer than kMenuRecent, and the stick may still be handed over
+ * through that gap. kMenuGlyphPlay: the stick handed over this long, with no
+ * menu, is play and the play keys may show. A shorter run is still the gap. */
+const uint64_t kMenuGlyphHold = 1500000;
+const uint64_t kMenuGlyphPlay = 1000000;
 const uint64_t kShownAfterMove = 2500000;   /* us: outside a menu, the pointer shows this long after a move */
 const uint64_t kFresh = 80000;         /* us: a cursor drawn this lately is still the menu's */
 const float kHalfHeight = 18.0f;       /* half an entry's height: the menus' rows are 36 apart */
@@ -171,7 +178,9 @@ int s_side_queue;          /* the wheel's notches on a page's list, not pressed 
 uint64_t s_side_next;      /* not before then (the list slides after each) */
 int s_next_id, s_next_axis;   /* bridge 35's, for the next cursor */
 std::atomic<bool> s_in_menu{ false };
-std::atomic<bool> s_menu_glyphs{ false };   /* in a menu whose prompts may be the menu keys */
+std::atomic<bool> s_menu_glyphs{ false };   /* prompts may show the menu keys */
+uint64_t s_glyphs_until;                    /* menu-key prompts until then; 0 once dropped */
+uint64_t s_play_since;                      /* the stick handed over since then; 0 while it is not */
 
 /* The menus whose selection the port sets itself (bridges 39 to 43), by
  * their numbers. */
@@ -891,7 +900,21 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys)
         }
     }
     s_in_menu.store(menu, std::memory_order_relaxed);
-    s_menu_glyphs.store(menu && !c.play_glyphs, std::memory_order_relaxed);
+    /* Enter/Esc while a menu wants them, and across the gap before the next
+     * menu's cursor. The stick handed over for a moment is still that gap
+     * (the pause screen keeps handing it over, and a title menu can too).
+     * A page that shows the buttons' uses in play drops them at once, and so
+     * does the stick once it has been play for kMenuGlyphPlay. */
+    if (play) {
+        if (!s_play_since) s_play_since = now;
+    } else {
+        s_play_since = 0;
+    }
+    const uint64_t play_run = s_play_since ? now - s_play_since : 0;
+    const bool menu_keys = menu && !c.play_glyphs;
+    s_menu_glyphs.store(dod3_menu_prompt_menu_keys(menu_keys, menu && c.play_glyphs, play_run, now, kMenuGlyphHold,
+                                                   kMenuGlyphPlay, &s_glyphs_until),
+                        std::memory_order_relaxed);
     s_mode_was = s_mode;
     set_mode(play ? 0 : menu ? 1 : 2);
     out.play = play;
@@ -929,7 +952,7 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys)
         const bool show = menu || open ? s_shown : now - s_moved_at < kShownAfterMove;
         rsx_host_mouse_free(play ? RSX_MOUSE_FREE_DEFAULT : show ? RSX_MOUSE_FREE_SHOWN : RSX_MOUSE_FREE_HIDDEN);
     } else {
-        rsx_host_mouse_free(RSX_MOUSE_FREE_DEFAULT);
+        rsx_host_mouse_free(dod3_freecam_cursor_free() ? RSX_MOUSE_FREE_SHOWN : RSX_MOUSE_FREE_DEFAULT);
     }
     if (play) {
         s_pulse = Pulse();

@@ -1,13 +1,13 @@
 cmake_minimum_required(VERSION 3.20)
 project(dod3
-    VERSION 0.8.7
+    VERSION 0.8.8
     LANGUAGES C CXX
     DESCRIPTION "Drakengard 3 (PS3) recompiled for Windows, macOS and Linux"
 )
 # The port's own version, apart from the game's (the 1.01 update): the
 # numbers above go into the Windows version block, and this label is what
 # people see -- the installer, the log's first line, the release name.
-set(DOD3_VERSION_LABEL "0.8.7 alpha")
+set(DOD3_VERSION_LABEL "0.8.8 alpha")
 if(APPLE)
     enable_language(OBJCXX)   # src/os/macos/setup_mac.mm
 endif()
@@ -1272,6 +1272,16 @@ if(WIN32)
         gdi32
         winmm
     )
+    # dxgi.dll and d3d12.dll load on the first call, not at process start. A
+    # Vulkan run then maps Windows' dxgi.dll by its path (src/os/win32/dxgi_pin.h)
+    # before the AMD driver asks for "dxgi.dll". Without the delay, the loader
+    # maps a dxgi.dll beside dod3.exe first — ReShade's DirectX install — and
+    # that proxy crashes the driver (issue #44). Direct3D 12 still finds the
+    # file beside the game, which is how ReShade hooks it.
+    target_link_options(${PROJECT_NAME} PRIVATE
+        "/DELAYLOAD:dxgi.dll"
+        "/DELAYLOAD:d3d12.dll")
+    target_link_libraries(${PROJECT_NAME} PRIVATE delayimp)
     # A windowed program, so a double-click opens no console. Output still goes
     # wherever a parent redirects it (the scripts' logs), else to the parent
     # terminal's console, else to dod3.log beside the executable (main.cpp,
