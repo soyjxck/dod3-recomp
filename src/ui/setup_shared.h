@@ -79,11 +79,11 @@ struct ModGroup {
     const char* about;
     std::vector<ModPart> parts;
 };
-extern const ModGroup kSpanish, kRussian, kUndub;
+extern const ModGroup kSpanish, kRussian, kTurkish, kUndub;
 
 bool has_mod(const Status& have, std::string_view id);
 std::vector<std::string> installed_parts(const ModGroup& g, const Status& have);   /* the ids */
-bool known_mod(std::string_view id);   /* a part of kSpanish, kRussian or kUndub */
+bool known_mod(std::string_view id);   /* a part of a translation or kUndub */
 
 /* Where a mod package came from, for the line under its name: its file and
  * its content ID, whichever were kept ("" if neither). */
