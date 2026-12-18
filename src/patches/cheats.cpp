@@ -42,6 +42,7 @@
 #include "cpu/ppu.h"
 #include "cpu/eboot.h"   /* the EBOOT version's addresses */
 #include "ppu_vm_page.h"
+#include "cheat_items.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -114,31 +115,11 @@ void hook_item_remove(ppu_context* ctx)
     dod3_drain(ctx);
 }
 
-/* Is this object's name `want`? FName::Names is a pointer for each index; an
- * entry's characters start at +8 (wide ones, which no property's name has,
- * where its first word is odd). */
-bool named(uint32_t obj, const char* want)
-{
-    if (!readable(obj + DOD3_O_OBJECT_NAME, 4)) return false;
-    const uint32_t index = vm_read32(obj + DOD3_O_OBJECT_NAME), names = vm_read32(DOD3_A_GNAMES);
-    if (index >= vm_read32(DOD3_A_GNAMES + 4) || !readable(names + index * 4, 4)) return false;
-    const uint32_t entry = vm_read32(names + index * 4), n = (uint32_t)strlen(want) + 1;
-    if (!readable(entry, 8 + n) || (vm_read32(entry) & 1)) return false;
-    for (uint32_t i = 0; i < n; i++)
-        if (vm_read8(entry + 8 + i) != (uint8_t)want[i]) return false;
-    return true;
-}
-
-/* Is this property the save data's counts of upgrade materials? By its name,
- * whose index is kept once it has been seen. */
 bool material_count(uint32_t prop)
 {
-    static uint32_t s_index;
-    if (!readable(prop + DOD3_O_OBJECT_NAME, 4)) return false;
-    if (s_index) return vm_read32(prop + DOD3_O_OBJECT_NAME) == s_index;
-    if (!named(prop, "m_iEvolutionBall")) return false;
-    s_index = vm_read32(prop + DOD3_O_OBJECT_NAME);
-    return true;
+    return dod3_material_property(prop, DOD3_O_OBJECT_NAME, DOD3_A_GNAMES, readable,
+                                  [](uint32_t a) { return vm_read32(a); },
+                                  [](uint32_t a) { return vm_read8(a); });
 }
 
 void hook_int_post_decrement(ppu_context* ctx)
@@ -147,7 +128,7 @@ void hook_int_post_decrement(ppu_context* ctx)
     dod3_drain(ctx);
     const uint32_t prop = vm_read32(DOD3_A_GPROPERTY), at = vm_read32(DOD3_A_GPROPADDR);
     if (!prop || !material_count(prop) || !readable(at, 4)) return;
-    const int32_t left = (int32_t)vm_read32(at) + 1;
+    const int32_t left = (int32_t)(vm_read32(at) + 1u);
     vm_write32(at, (uint32_t)left);
     if (cheat_log()) fprintf(stderr, "[cheat] upgrade material at %08X: none taken, %d left\n", at, left);
 }
@@ -184,6 +165,17 @@ bool dod3_cheats_any()
         if (e && atoi(e) == 1) return true;
     }
     return false;
+}
+
+bool dod3_keep_post_dec(uint32_t property)
+{
+#ifdef DOD3_FN_GAUGE_SET
+    static const bool enabled = cheat_on("DOD3_CHEAT_ITEMS");
+    return enabled && material_count(property);
+#else
+    (void)property;
+    return false;
+#endif
 }
 
 void dod3_cheats_install()
