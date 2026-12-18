@@ -546,10 +546,19 @@ bool take_view(const Dod3FreeCamPov* in)
 
 /* The mouse: held in the window for the look while flying, the panel's when
  * it has it, as the port's keyboard has it otherwise. */
+constexpr bool capture_mouse(bool flying, bool panel, bool fly_look, bool play_look)
+{
+    return flying ? !panel && fly_look : play_look;
+}
+
+static_assert(!capture_mouse(true, true, true, true));    /* F6 with both mouse looks on */
+static_assert(capture_mouse(true, false, true, false));   /* hide the panel */
+static_assert(!capture_mouse(false, false, true, false)); /* back to play */
+
 void apply_cursor()
 {
     const bool flying = s_flying.load();
-    const bool want = flying && !s_cursor_free.load() ? s_mouse_look : dod3_kbm_mouse_look();
+    const bool want = capture_mouse(flying, s_cursor_free.load(), s_mouse_look, dod3_kbm_mouse_look());
     if (want == s_cursor_applied) return;
     s_cursor_applied = want;
     rsx_host_mouse_capture(want ? 1 : 0);

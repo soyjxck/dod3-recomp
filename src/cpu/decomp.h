@@ -103,10 +103,15 @@ template <class M> static inline void d3_wf(uint32_t ea, float f) { uint32_t v; 
 /* A guest function called from a native body: D3_CALL(M, ctx, 000D3370). The
  * arguments go into ctx's registers as the guest's calling convention has
  * them, and ctx->gpr[1] must leave the callee a caller's frame: take at least
- * 0x70 bytes below the r1 at entry, and put r1 back. */
+ * 0x70 bytes below the r1 at entry, and put r1 back.
+ * USkeletalMeshComponent::Tick is a virtual call in the actor and deferred
+ * component loops. Preserve its dispatch through the function table so the
+ * free camera can freeze the mesh, apply a pose and restore it on exit. */
 #define D3_CALL(M, ctx, ADDR)                                       \
     do {                                                            \
         if constexpr (M::overlay) dod3_ovl_call((ctx), 0x##ADDR##u); \
+        else if constexpr (0x##ADDR##u == 0x0054A090u)              \
+            d3_icall<M>((ctx), 0x##ADDR##u);                        \
         else {                                                      \
             func_##ADDR(ctx);                                       \
             dod3_drain(ctx);                                        \

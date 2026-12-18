@@ -952,7 +952,7 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys)
         const bool show = menu || open ? s_shown : now - s_moved_at < kShownAfterMove;
         rsx_host_mouse_free(play ? RSX_MOUSE_FREE_DEFAULT : show ? RSX_MOUSE_FREE_SHOWN : RSX_MOUSE_FREE_HIDDEN);
     } else {
-        rsx_host_mouse_free(RSX_MOUSE_FREE_DEFAULT);
+        rsx_host_mouse_free(dod3_freecam_cursor_free() ? RSX_MOUSE_FREE_SHOWN : RSX_MOUSE_FREE_DEFAULT);
     }
     if (play) {
         s_pulse = Pulse();
