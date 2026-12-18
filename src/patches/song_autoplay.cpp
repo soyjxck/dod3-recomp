@@ -17,7 +17,8 @@
  * while the game's own judge runs, the eight buttons read as the patch's
  * answer -- the first pressed once the note's time has come, none before --
  * and they are put back as they were after it. DOD3_SONG_LOG=1 says what
- * each judged press came to.
+ * each judged press came to. The same wrap feeds the rhythm prompts
+ * (patches/song_prompts.cpp): those only read the note's time.
  *
  * Checked on the 1.01 EBOOT, the final verse's first part played with no
  * button pressed: with it, 235 notes pressed on their time, 235 hits, the
@@ -26,11 +27,21 @@
  */
 #include "cpu/ppu.h"
 #include "cpu/eboot.h"   /* the EBOOT version's addresses */
+#include "patches/song_prompts.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #ifdef DOD3_FN_SONG_JUDGE
+static bool autoplay_on()
+{
+    static const bool on = [] {
+        const char* e = getenv("DOD3_SONG_AUTOPLAY");
+        return e && atoi(e) == 1;
+    }();
+    return on;
+}
+
 namespace {
 
 /* The buttons the judge asks about, in its order. */
@@ -54,6 +65,12 @@ bool song_log()
 void hook_song_judge(ppu_context* ctx)
 {
     const uint32_t note = (uint32_t)ctx->gpr[3];
+    if (dod3_song_prompts_enabled()) dod3_song_prompts_note(note, (float)ctx->fpr[2]);
+    if (!autoplay_on()) {
+        DOD3_FN_SONG_JUDGE(ctx);
+        dod3_drain(ctx);
+        return;
+    }
     /* The pad as the judge finds it (note +0x54, +0x410, +0x598); without
      * one it returns before asking. */
     const uint32_t owner = note ? vm_read32(note + 0x54u) : 0;
@@ -97,9 +114,11 @@ extern "C" void ppu_register_function(uint64_t addr, void (*fn)(ppu_context*));
 void dod3_song_autoplay_install()
 {
 #ifdef DOD3_FN_SONG_JUDGE
-    const char* e = getenv("DOD3_SONG_AUTOPLAY");
-    if (!e || atoi(e) != 1) return;
+    const bool play = autoplay_on();
+    const bool prompts = dod3_song_prompts_enabled();
+    if (!play && !prompts) return;
     ppu_register_function(DOD3_A_SONG_JUDGE, hook_song_judge);
-    fprintf(stderr, "[song] auto-play: branch D's final song presses every note on its time\n");
+    if (play) fprintf(stderr, "[song] auto-play: branch D's final song presses every note on its time\n");
+    if (prompts) fprintf(stderr, "[song] prompts: each note slides to a line on its time\n");
 #endif
 }
