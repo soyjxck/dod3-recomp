@@ -3,6 +3,8 @@
 #define NOMINMAX   /* windows.h (through the renderer's headers) would make max() a macro */
 #endif
 #include "ui/overlay.h"
+#include "patches/song_chart.h"    /* where a note sits on the final song's lane */
+#include "patches/song_prompts.h"  /* the lane's notes this frame */
 #include "photomode/photomode.h"
 #include "kernel/achievements.h"
 
@@ -654,10 +656,58 @@ std::atomic<uint64_t> g_live_at{ 0 };   /* the last frame the layer could have d
  * frame of ours at all (photo mode told it is idle). */
 struct Wants {
     bool photo = false, toast = false, dialog = false, shaders = false;
+    Dod3SongPromptView song{};
 #ifdef __ANDROID__
     bool pad = false;   /* the drawer's text, which the on-screen pad queued */
 #endif
 };
+
+/* Branch D's final song: notes falling to a line, on the note's own time.
+ * One lane, and any of the song's buttons still counts. */
+void draw_song_prompts(ImDrawList* dl, float W, float H, const Dod3SongPromptView& v)
+{
+    const float s = H / 720.0f;
+    auto px = [s](float x) { return x * s; };
+    const float lane_w = px(58), lane_h = px(292), margin = px(20);
+    const ImVec2 p0(std::floor(W - margin - lane_w), std::floor((H - lane_h) * 0.58f));
+    const ImVec2 p1(p0.x + lane_w, p0.y + lane_h);
+    dl->AddRectFilled(p0, p1, IM_COL32(8, 8, 12, 176), px(10));
+    dl->AddRect(p0, p1, IM_COL32(255, 255, 255, 32), px(10), 0, std::max(1.0f, px(1)));
+    const float travel = lane_h - px(48);
+    const float hit_y = p1.y - px(30);
+    const float cx = (p0.x + p1.x) * 0.5f;
+    dl->AddLine(ImVec2(cx, p0.y + px(14)), ImVec2(cx, hit_y), IM_COL32(255, 255, 255, 22), std::max(1.0f, px(1)));
+    for (float sec = 0.5f; sec < v.lead - 0.05f; sec += 0.5f) {
+        const float y = hit_y - chart_approach(sec, v.lead) * travel;
+        dl->AddLine(ImVec2(cx - px(7), y), ImVec2(cx + px(7), y), IM_COL32(255, 255, 255, 32), std::max(1.0f, px(1)));
+    }
+    const bool now = v.next_dt >= 0.f && v.next_dt < 0.08f;
+    const float hit_w = px(now ? 3.0f : 2.0f);
+    dl->AddLine(ImVec2(p0.x + px(8), hit_y), ImVec2(p1.x - px(8), hit_y), now ? kAccentHi : kText, hit_w);
+    for (int i = v.count - 1; i >= 0; --i) {
+        const float dt = v.dt[i];
+        const float y = hit_y - chart_approach(dt, v.lead) * travel;
+        const bool close = dt < 0.12f;
+        const float r = px(close ? 9.0f : 6.5f);
+        const ImU32 col = close ? kAccentHi : kText;
+        const ImVec2 c(cx, y);
+        dl->AddQuadFilled(ImVec2(c.x, c.y - r), ImVec2(c.x + r * 0.82f, c.y), ImVec2(c.x, c.y + r), ImVec2(c.x - r * 0.82f, c.y), col);
+    }
+    if (v.next_dt >= -0.12f && v.next_dt <= 8.f) {
+        char buf[16];
+        if (v.next_dt < 0.08f) snprintf(buf, sizeof buf, "%s", dod3::tr("NOW"));
+        else snprintf(buf, sizeof buf, "%.1f", v.next_dt);
+        const float fs = px(v.next_dt < 0.08f ? 16.0f : 18.0f);
+        const ImVec2 ts = g_fonts.display->CalcTextSizeA(fs, FLT_MAX, 0, buf);
+        const float tx = std::floor(cx - ts.x / 2);
+        const float ty = std::floor(p0.y - px(8) - ts.y);
+        dl->AddText(g_fonts.display, fs, ImVec2(tx, ty), now ? kAccentHi : kText, buf);
+    }
+    const char* cap = dod3::tr("HIT");
+    const float cfs = px(11);
+    const ImVec2 cs = g_fonts.semibold->CalcTextSizeA(cfs, FLT_MAX, 0, cap);
+    dl->AddText(g_fonts.semibold, cfs, ImVec2(std::floor(cx - cs.x / 2), hit_y + px(6)), kDim, cap);
+}
 bool overlay_wants(Wants* w)
 {
 #ifdef __ANDROID__
@@ -677,9 +727,11 @@ bool overlay_wants(Wants* w)
         w->toast = !g_queue.empty();
     }
     w->dialog = !g_bar_only && dialog_pending();
+    w->song = Dod3SongPromptView{};
+    if (!g_bar_only && !g_failed) dod3_song_prompts_view(&w->song);
     w->shaders = dod3_warmup_bar_wanted();
     if (w->shaders) dod3_kbm_bar_poll();   /* Esc to skip, also before the game reads its pad */
-    if (!w->toast && !w->photo && !g_perf && !w->dialog && !w->shaders
+    if (!w->toast && !w->photo && !g_perf && !w->dialog && !w->shaders && !w->song.show
 #ifdef __ANDROID__
         && !w->pad
 #endif
@@ -731,6 +783,7 @@ void overlay_compose(const rsx_overlay_frame* f, const Wants& w, void (*new_fram
     dod3_photomode_ui_draw_background(ImGui::GetBackgroundDrawList(), io.DisplaySize.x, io.DisplaySize.y);
 #endif
     if (g_perf) draw_perf(ImGui::GetForegroundDrawList(), io.DisplaySize.y);
+    if (w.song.show) draw_song_prompts(ImGui::GetForegroundDrawList(), io.DisplaySize.x, io.DisplaySize.y, w.song);
     /* the start's "Preparing shaders" under the rest */
     if (w.shaders) dod3_warmup_bar_draw(g_fonts, io.DisplaySize.x, io.DisplaySize.y);
     /* the game's dialog over the game, a pop-up over it */

@@ -2304,6 +2304,14 @@ msgid "A mission's time limit does not count down."
 msgstr "Süre sınırı olan görevlerde kalan süre azalmaz."
 
 #: src/ui/launcher.cpp
+msgid "Final Song Prompts"
+msgstr "Son şarkı ipuçları"
+
+#: src/ui/launcher.cpp
+msgid "Branch D's final song draws each note down to a line, on the note's own time. Any of the song's buttons still counts."
+msgstr "D dalının son şarkısında her nota çizgiye ulaştığında şarkıda kullanılan tuşlardan herhangi birine basın."
+
+#: src/ui/launcher.cpp
 msgid "Final Song Auto-Play"
 msgstr "Son Şarkıyı Otomatik Oyna"
 
@@ -3196,6 +3204,14 @@ msgstr "Evet"
 #: src/ui/overlay.cpp
 msgid "OK"
 msgstr "Tamam"
+
+#: src/ui/overlay.cpp
+msgid "NOW"
+msgstr "ŞİMDİ"
+
+#: src/ui/overlay.cpp
+msgid "HIT"
+msgstr "BAS"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
