@@ -336,7 +336,7 @@ Once the game is installed, it opens on a launcher, over the game's own key
 art (from your copy of the game):
 
 - Play (Enter, or the pad's confirm button, starts it straight away)
-- Mods: the Spanish and Russian translations, the DLC Undub and other mod packages
+- Mods: the Spanish, Russian and Turkish translations, the DLC Undub and other mod packages
   you add, what of them is installed, a switch to turn one off and on
   again, Remove, and Add Files / Add Folder for more (see Mods below)
 - DLC: which of the 20 packs are installed, and Add DLC Packages
@@ -858,6 +858,13 @@ Use Add Files or Add Folder on the launcher's Mods page. You can add PS3
 packages (.pkg) and .zip archives of game assets directly. Unpack archives
 that contain packages first. The launcher keeps backups of update files
 that a mod replaces.
+
+- Turkish translation by AshesBeneath: unpack the outer DOD3-TR.zip,
+  then add DOD3-TR-BASE.zip and DOD3-TR-DLC.zip separately. For .pkg
+  versions, keep a separate TR or Turkish token in each filename. If an older version listed
+  these under Russian Translation, remove the misidentified parts first,
+  then add them again. The launcher language can be set to Türkçe without
+  installing a game translation.
 
 - Russian translation: add the main game, menu and DLC packages or asset
   ZIPs you have. The launcher groups recognized parts as RU-GAME, RU-DATA
