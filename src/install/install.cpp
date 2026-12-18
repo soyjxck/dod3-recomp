@@ -15,7 +15,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <algorithm>
+#include <bit>
 #include <chrono>
+#include <initializer_list>
 #include <iterator>
 #include <map>
 #include <optional>
@@ -667,113 +669,72 @@ bool is_cp1251_msg_file(const std::string& upper_name)
            upper_name.starts_with("RESULT_DLC");
 }
 
-bool is_cp1251_letter(uint32_t c) { return (c >= 0xC0 && c <= 0xFF) || c == 0xA8 || c == 0xB8; }
-
-bool is_cp1251_text_char(uint32_t c)
+/* A byte above 0xBF alone cannot distinguish Cyrillic from accented
+ * Latin text. Require several different letters outside the Turkish
+ * alphabet in a word, and only count words in terminated UE3 strings. */
+bool cp1251_word(const uint8_t* d, size_t count, size_t width)
 {
-    return (c >= 0x20 && c < 0x7F) || c == 0x01 || c == 0x02 || c == 0x03 || c == 0x04 || c == 0x05 || c == 0x09 ||
-           c == 0x0A || c == 0x0D || c == 0x97 || c == 0xA8 || c == 0xB8 || c == 0xB9 || (c >= 0xC0 && c <= 0xFF) ||
-           c == 0x2013 || c == 0x2014 || c == 0x2026;
+    uint64_t seen = 0;
+    size_t run = 0;
+    bool word = false;
+    for (size_t k = 0; k < count; k++) {
+        const uint16_t c = width == 2 ? dod3_be16(d + 2 * k) : d[k];
+        if (c >= 0xC0 && c <= 0xFF) {
+            /* The six accented Windows-1254 Turkish letters, in both cases. */
+            switch (c) {
+            case 0xC7: case 0xD0: case 0xDD: case 0xD6: case 0xDE: case 0xDC:
+            case 0xE7: case 0xF0: case 0xFD: case 0xF6: case 0xFE: case 0xFC:
+            case 0xFF: break;   /* also common as padding */
+            default: seen |= uint64_t(1) << (c - 0xC0);
+            }
+            if (++run >= 4 && std::popcount(seen) >= 3) word = true;
+        } else {
+            if (!((c >= 0x20 && c < 0x7F) || (c >= 1 && c <= 5) || c == 9 || c == 10 || c == 13 ||
+                  c == 0x97 || c == 0xA8 || c == 0xB8 || c == 0xB9 || c == 0x2013 || c == 0x2014 || c == 0x2026))
+                return false;
+            run = 0;
+            seen = 0;
+        }
+    }
+    return word;
 }
 
-/* Lightweight check for CP1251-in-Latin1 Cyrillic text inside a UE3 package. */
 bool ue3_has_cp1251(const std::vector<uint8_t>& raw)
 {
     std::vector<uint8_t> u;
-    const std::vector<uint8_t>& buf = ue3_decompress(raw, &u, 64u << 20) ? u : raw;
-    const uint8_t* d = buf.data();
-    const size_t n = buf.size();
-    if (n < 8) return false;
-    size_t fstring_hits = 0, utf16_runs = 0;
-    for (size_t i = 0; i + 6 <= n; i++) {
-        const int32_t len = (int32_t)dod3_be32(d + i);
-        if (len <= -4 && len >= -2048) {
-            const size_t chars = (size_t)(-len);
-            if (i + 4 + chars * 2 <= n && dod3_be16(d + i + 4 + (chars - 1) * 2) == 0) {
-                bool ok = true;
-                size_t run = 0, best_run = 0;
-                uint8_t seen[66] = {};
-                size_t distinct = 0;
-                for (size_t k = 0; k + 1 < chars; k++) {
-                    const uint16_t ch = dod3_be16(d + i + 4 + k * 2);
-                    if (!is_cp1251_text_char(ch)) {
-                        ok = false;
-                        break;
-                    }
-                    if (is_cp1251_letter(ch) && ch != 0xFF) {
-                        run++;
-                        best_run = std::max(best_run, run);
-                        const size_t idx = ch == 0xA8 ? 64 : ch == 0xB8 ? 65 : (ch - 0xC0);
-                        if (!seen[idx]) {
-                            seen[idx] = 1;
-                            distinct++;
-                        }
-                    } else {
-                        run = 0;
-                    }
-                }
-                if (ok && best_run >= 3 && distinct >= 2) {
-                    if (++fstring_hits >= 3) return true;
-                }
-            }
-        } else if (len >= 4 && len <= 4096) {
-            const size_t bytes = (size_t)len;
-            /* Packed HUD textures also contain short, length-prefixed runs
-             * of high bytes. A repeated 0xff tail is not a word ending. */
-            if (i + 4 + bytes <= n && d[i + 4 + bytes - 1] == 0 &&
-                !(d[i + 4 + bytes - 2] == 0xff && d[i + 4 + bytes - 3] == 0xff)) {
-                bool ok = true;
-                size_t run = 0, best_run = 0;
-                uint8_t seen[66] = {};
-                size_t distinct = 0;
-                for (size_t k = 0; k + 1 < bytes; k++) {
-                    const uint8_t ch = d[i + 4 + k];
-                    if (!is_cp1251_text_char(ch)) {
-                        ok = false;
-                        break;
-                    }
-                    if (is_cp1251_letter(ch) && ch != 0xFF) {
-                        run++;
-                        best_run = std::max(best_run, run);
-                        const size_t idx = ch == 0xA8 ? 64 : ch == 0xB8 ? 65 : (ch - 0xC0);
-                        if (!seen[idx]) {
-                            seen[idx] = 1;
-                            distinct++;
-                        }
-                    } else {
-                        run = 0;
-                    }
-                }
-                if (ok && best_run >= 4 && distinct >= 3) {
-                    if (++fstring_hits >= 3) return true;
-                }
-            }
-        }
-    }
-    /* Fallback: consecutive UTF-16BE CP1251 runs anywhere in the package. */
-    for (int phase = 0; phase < 2; phase++) {
-        size_t run = 0;
-        uint8_t seen[66] = {};
-        size_t distinct = 0;
-        for (size_t i = (size_t)phase; i + 2 <= n; i += 2) {
-            const uint16_t ch = dod3_be16(d + i);
-            if (is_cp1251_letter(ch) && ch != 0xFF) {
-                run++;
-                const size_t idx = ch == 0xA8 ? 64 : ch == 0xB8 ? 65 : (ch - 0xC0);
-                if (!seen[idx]) {
-                    seen[idx] = 1;
-                    distinct++;
-                }
-            } else {
-                if (run >= 4 && distinct >= 3 && ++utf16_runs >= 6) return true;
-                run = 0;
-                distinct = 0;
-                memset(seen, 0, sizeof seen);
-            }
-        }
-        if (run >= 4 && distinct >= 3 && ++utf16_runs >= 6) return true;
+    const auto& buf = ue3_decompress(raw, &u, 64u << 20) ? u : raw;
+    size_t hits = 0;
+    for (size_t i = 0; i + 4 <= buf.size(); i++) {
+        const int32_t len = (int32_t)dod3_be32(buf.data() + i);
+        if (len < -2048 || len > 4096 || (len > -5 && len < 5)) continue;
+        const size_t width = len < 0 ? 2 : 1;
+        const size_t count = (size_t)(len < 0 ? -len : len);
+        if (i + 4 + width * count > buf.size()) continue;
+        const uint8_t* d = buf.data() + i + 4;
+        const uint8_t* end = d + width * (count - 1);
+        if (*end || (width == 2 && end[1])) continue;
+        if (width == 1 && end[-1] == 0xff && end[-2] == 0xff) continue;
+        if (cp1251_word(d, count - 1, width) && ++hits == 3) return true;
     }
     return false;
+}
+
+bool has_token(const std::string& u, const char* tok)
+{
+    const size_t tl = strlen(tok);
+    for (size_t p = u.find(tok); p != std::string::npos; p = u.find(tok, p + 1)) {
+        const bool left = p == 0 || !isalnum((unsigned char)u[p - 1]);
+        const bool right = p + tl == u.size() || !isalnum((unsigned char)u[p + tl]);
+        if (left && right) return true;
+    }
+    return false;
+}
+
+bool is_tr_marker(const std::string& raw)
+{
+    const std::string u = upper(raw);
+    return has_token(u, "TR") || has_token(u, "TURKISH") || has_token(u, "TURKCE") || has_token(u, "T\xC3\x9CRK\xC3\x87" "E") ||
+           has_token(u, "T\xC3\xBCRK\xC3\xA7" "E");
 }
 
 bool is_ru_marker(const std::string& raw)
@@ -783,29 +744,22 @@ bool is_ru_marker(const std::string& raw)
         if ((c0 == 0xD0 || c0 == 0xD1) && c1 >= 0x80 && c1 <= 0xBF) return true;
     }
     const std::string u = upper(raw);
-    auto has_tok = [&](const char* tok) {
-        const size_t tl = strlen(tok);
-        for (size_t p = u.find(tok); p != std::string::npos; p = u.find(tok, p + 1)) {
-            const bool left = p == 0 || !isalnum((unsigned char)u[p - 1]);
-            const bool right = p + tl == u.size() || !isalnum((unsigned char)u[p + tl]);
-            if (left && right) return true;
-        }
-        return false;
-    };
-    return has_tok("RU") || has_tok("RUS") || has_tok("RUSSIAN") || has_tok("ALLIANCE") || has_tok("MIRACLE");
+    return has_token(u, "RU") || has_token(u, "RUS") || has_token(u, "RUSSIAN") || has_token(u, "ALLIANCE") ||
+           has_token(u, "MIRACLE");
 }
 
-struct RuScan {
+struct TranslationScan {
     bool has_main_msg = false;
     bool has_menu = false;
     bool has_dlc = false;
     bool has_non_dlc = false;
     bool has_text = false;
+    bool turkish_catalogue = false;
 };
 
-/* Classify one mapped entry in a mod archive/package for RU-GAME / RU-DATA / RU-DLC. */
-void ru_scan_entry(RuScan* scan, const std::string& raw_path, const std::string& to, bool* is_msg_file,
-                   bool* is_dlc_xxx)
+/* Classify one mapped entry in a mod archive/package for translation mods. */
+void translation_scan_entry(TranslationScan* scan, const std::string& raw_path, const std::string& to, bool* is_msg_file,
+                            bool* is_dlc_xxx)
 {
     std::string u = upper_slash(raw_path);
     while (u.starts_with("./")) u.erase(0, 2);
@@ -823,6 +777,7 @@ void ru_scan_entry(RuScan* scan, const std::string& raw_path, const std::string&
     const bool is_menu = !is_dlc && (is_fios || leaf == "TITLE.XXX" || leaf == "STARTUP.XXX" || leaf.starts_with("HUD_"));
     const bool is_cooked_text =
         !is_dlc && (leaf == "COALESCED_INT.BIN" || leaf == "SQEX03GAME.XXX" || to.find("/COOKEDPS3/") != std::string::npos);
+    if (to == "patch/DOD3RECOMP/TR.PO") scan->turkish_catalogue = true;
     if (is_main_msg) scan->has_main_msg = true;
     if (is_menu) scan->has_menu = true;
     if (is_dlc) scan->has_dlc = true;
@@ -832,12 +787,26 @@ void ru_scan_entry(RuScan* scan, const std::string& raw_path, const std::string&
     *is_dlc_xxx = !*is_msg_file && in_dlc && leaf.ends_with(".XXX");
 }
 
-const char* ru_mod_id(const RuScan& scan)
+/* Prefer explicit language metadata to the encoding heuristic. Both scan
+ * and Add Files use this path for either archive format. */
+template <typename Entry, typename Read>
+const char* translation_id(const TranslationScan& scan, std::initializer_list<std::string> names,
+                           const std::vector<Entry>& messages, const std::vector<Entry>& dlc, Read read, ModInfo& about)
 {
-    if (scan.has_main_msg) return "RU-GAME";
+    const bool menu = scan.has_menu && !scan.has_main_msg;
+    if (scan.has_text && (scan.turkish_catalogue || std::any_of(names.begin(), names.end(), is_tr_marker)))
+        return scan.has_dlc && !scan.has_non_dlc ? "TR-DLC" : "TR-GAME";
+
+    auto russian = [&](const Entry& entry) {
+        std::vector<uint8_t> raw;
+        std::string why;
+        return read(entry, &raw, &why) && ue3_has_cp1251(raw);
+    };
+    about.cp1251 = (scan.has_text && std::any_of(names.begin(), names.end(), is_ru_marker)) ||
+                   std::any_of(messages.begin(), messages.end(), russian) || std::any_of(dlc.begin(), dlc.end(), russian);
+    if (!about.cp1251) return nullptr;
     if (scan.has_dlc && !scan.has_non_dlc) return "RU-DLC";
-    if (scan.has_menu) return "RU-DATA";
-    return "RU-GAME";
+    return menu ? "RU-DATA" : "RU-GAME";
 }
 
 /* A movie archive's entries: every file a .BIK, in MOVIES/ or at the top. */
@@ -2013,6 +1982,8 @@ const std::vector<DlcInfo>& known_mods()
         { "ES-MOVIES", TR_NOOP("Spanish translation: movies") },
         { "ES-DLC", TR_NOOP("Spanish translation: the DLC") },
         { "ES-JPV", TR_NOOP("Spanish translation: the Japanese voices' movies") },
+        { "TR-GAME", TR_NOOP("Turkish translation: the game") },
+        { "TR-DLC", TR_NOOP("Turkish translation: the DLC") },
         { "RU-GAME", TR_NOOP("Russian translation: the game") },
         { "RU-DATA", TR_NOOP("Russian translation: title screen and menus") },
         { "RU-DLC", TR_NOOP("Russian translation: the DLC") },
@@ -2206,7 +2177,7 @@ bool identify_mod_pkg(const fs::path& p, const std::string& cid, Source* s, std:
     }
     ModInfo about;
     std::string unused;   /* the first file the port has no use for */
-    RuScan ru;
+    TranslationScan translation;
     std::vector<std::string> msg_entries, dlc_xxx_entries;
     for (const PkgEntry& e : pkg.entries) {
         if (e.dir) continue;
@@ -2222,7 +2193,7 @@ bool identify_mod_pkg(const fs::path& p, const std::string& cid, Source* s, std:
         s->bytes += e.size;
         about.script |= *to == kScriptPackage || sqex_subpath(*to) == "SQEX03GAME/COOKEDPS3/SQEX03GAME.XXX";
         bool is_msg = false, is_dlc_xxx = false;
-        ru_scan_entry(&ru, e.name, *to, &is_msg, &is_dlc_xxx);
+        translation_scan_entry(&translation, e.name, *to, &is_msg, &is_dlc_xxx);
         if (is_msg && e.size <= (64u << 20))
             msg_entries.push_back(e.name);
         else if (is_dlc_xxx && e.size <= (32u << 20) && dlc_xxx_entries.size() < 16)
@@ -2252,25 +2223,13 @@ bool identify_mod_pkg(const fs::path& p, const std::string& cid, Source* s, std:
         s->name = mod_name(k->id);
     } else {
         const std::string named = pkg_title(pkg);
-        bool is_ru = false;
-        auto check_cp1251 = [&](const std::vector<std::string>& entries) {
-            for (const std::string& me : entries) {
-                std::vector<uint8_t> raw;
-                std::string why;
-                if (pkg_read_file(pkg, me, &raw, &why) && ue3_has_cp1251(raw)) {
-                    is_ru = true;
-                    break;
-                }
-            }
-        };
-        check_cp1251(msg_entries);
-        if (!is_ru) check_cp1251(dlc_xxx_entries);
-        if (!is_ru && ru.has_text && (is_ru_marker(cid) || is_ru_marker(named) || is_ru_marker(about.file)))
-            is_ru = true;
-        about.cp1251 = is_ru;
+        const char* id = translation_id(translation, { cid, named, about.file }, msg_entries, dlc_xxx_entries,
+                                        [&](const std::string& name, auto* raw, auto* why) {
+                                            return pkg_read_file(pkg, name, raw, why);
+                                        }, about);
         s->about = about;
-        if (is_ru) {
-            s->id = ru_mod_id(ru);
+        if (id) {
+            s->id = id;
             s->name = mod_name(s->id);
         } else {
             s->id = "PKG-" + to_hex(pkg.qa, 4);
@@ -2395,7 +2354,7 @@ bool identify_zip(const fs::path& p, Source* s, std::string* err)
     const std::string strip = zip_strip_prefix(es);
     ModInfo about;
     about.file = source_name(p);
-    RuScan ru;
+    TranslationScan translation;
     std::vector<const ZipEntry*> msg_entries, dlc_xxx_entries;
     for (const ZipEntry& e : es) {
         if (e.dir) continue;
@@ -2421,7 +2380,7 @@ bool identify_zip(const fs::path& p, Source* s, std::string* err)
         s->bytes += e.usize;
         about.script |= *to == kScriptPackage || sqex_subpath(*to) == "SQEX03GAME/COOKEDPS3/SQEX03GAME.XXX";
         bool is_msg = false, is_dlc_xxx = false;
-        ru_scan_entry(&ru, e.name, *to, &is_msg, &is_dlc_xxx);
+        translation_scan_entry(&translation, e.name, *to, &is_msg, &is_dlc_xxx);
         if (is_msg && e.usize <= (64u << 20))
             msg_entries.push_back(&e);
         else if (is_dlc_xxx && e.usize <= (32u << 20) && dlc_xxx_entries.size() < 16)
@@ -2435,26 +2394,15 @@ bool identify_zip(const fs::path& p, Source* s, std::string* err)
         *err = dod3::tr("mods are for the 1.01 build");
         return false;
     }
-    bool is_ru = false;
-    auto check_cp1251 = [&](const std::vector<const ZipEntry*>& entries) {
-        for (const ZipEntry* me : entries) {
-            std::vector<uint8_t> raw;
-            std::string why;
-            if (zip_read_prefix(p, *me, (size_t)me->usize, &raw, &why) && ue3_has_cp1251(raw)) {
-                is_ru = true;
-                break;
-            }
-        }
-    };
-    check_cp1251(msg_entries);
-    if (!is_ru) check_cp1251(dlc_xxx_entries);
-    if (!is_ru && ru.has_text && (is_ru_marker(about.file) || is_ru_marker(strip))) is_ru = true;
-    about.cp1251 = is_ru;
+    const char* id = translation_id(translation, { about.file, strip }, msg_entries, dlc_xxx_entries,
+                                    [&](const ZipEntry* e, auto* raw, auto* why) {
+                                        return zip_read_prefix(p, *e, (size_t)e->usize, raw, why);
+                                    }, about);
     s->kind = SourceKind::Mod;
     s->form = ModForm::Zip;
     s->about = about;
-    if (is_ru) {
-        s->id = ru_mod_id(ru);
+    if (id) {
+        s->id = id;
         s->name = mod_name(s->id);
     } else {
         s->id = "ZIP-" + upper(source_stem(p));
