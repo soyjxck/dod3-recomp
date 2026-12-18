@@ -336,7 +336,7 @@ Once the game is installed, it opens on a launcher, over the game's own key
 art (from your copy of the game):
 
 - Play (Enter, or the pad's confirm button, starts it straight away)
-- Mods: the Spanish and Russian translations, the DLC Undub and other mod packages
+- Mods: the Spanish, Russian and Turkish translations, the DLC Undub and other mod packages
   you add, what of them is installed, a switch to turn one off and on
   again, Remove, and Add Files / Add Folder for more (see Mods below)
 - DLC: which of the 20 packs are installed, and Add DLC Packages
@@ -586,10 +586,15 @@ Keep the renderer on Direct3D 12 (Renderer in the launcher's Settings, or
 
 With Vulkan, install ReShade with its Vulkan option instead, and make sure
 there is no `dxgi.dll` beside `dod3.exe`. `dod3.exe` also loads Direct3D,
-so ReShade's setup suggests its DirectX option; with that `dxgi.dll` beside
-the game, a Vulkan run crashed at start on an AMD card (issue #44). The
-game's ReShade mode below is for Direct3D 12 only. ReShade's Vulkan layer
-itself works with the game (tried on an NVIDIA card), and its depth effects
+so ReShade's setup suggests its DirectX option. A Vulkan run, including a
+normal start whose `dod3.ini` says vulkan, loads Windows' own `dxgi.dll`
+before the launcher opens its window and leaves the file beside the game
+unloaded: the AMD driver calls whichever `dxgi.dll` the process already
+has, and ReShade's DirectX proxy closed the game with an access violation
+(issue #44). When that proxy is already loaded, the run uses Direct3D 12
+instead. The game's ReShade mode
+below is for Direct3D 12 only. ReShade's Vulkan layer itself works with the
+game (tried on an NVIDIA card), and its depth effects
 need two settings there that ReShade does not make by itself: in Add-ons >
 Generic Depth, tick "Copy depth buffer before clear operations"; and in
 "Edit global preprocessor definitions", set
@@ -860,6 +865,13 @@ packages (.pkg) and .zip archives of game assets directly. Unpack archives
 that contain packages first. The launcher keeps backups of update files
 that a mod replaces.
 
+- Turkish translation by AshesBeneath: unpack the outer DOD3-TR.zip,
+  then add DOD3-TR-BASE.zip and DOD3-TR-DLC.zip separately. For .pkg
+  versions, keep a separate TR or Turkish token in each filename. If an older version listed
+  these under Russian Translation, remove the misidentified parts first,
+  then add them again. The launcher language can be set to Türkçe without
+  installing a game translation.
+
 - Russian translation: add the main game, menu and DLC packages or asset
   ZIPs you have. The launcher groups recognized parts as RU-GAME, RU-DATA
   and RU-DLC. The in-game Settings pages use the translation's Cyrillic
@@ -1047,9 +1059,13 @@ folder.
   your settings and dod3.log.
 - In HDR the brighter highlights come from the next start after HDR is
   switched on in the game.
-- ReShade installed with its DirectX option (`dxgi.dll` beside the game)
-  crashed a Vulkan run at start on an AMD card (issue #44). Use Direct3D 12
-  with ReShade, or ReShade's Vulkan option for Vulkan (see ReShade).
+- ReShade installed for DirectX (`dxgi.dll` beside the game) stays unloaded
+  on a Vulkan run. `dod3.ini`'s vulkan is applied before the launcher's
+  window, so a normal start stays on Vulkan. The AMD driver calls the
+  process's `dxgi.dll`, and that proxy closed the game with an access
+  violation (issue #44). When the proxy is already loaded, the run uses
+  Direct3D 12. Use Direct3D 12 with ReShade, or ReShade's Vulkan option for
+  Vulkan (see ReShade).
 - At an aspect ratio other than 16:9 (21:9, 32:9, 16:10) the HUD keeps its
   16:9 layout in the middle of the screen, and some of it can still be out
   of place: the pause screen's frosted background stays 16:9, and not every

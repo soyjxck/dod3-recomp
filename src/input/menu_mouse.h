@@ -57,8 +57,28 @@ Dod3MenuMouse dod3_menu_mouse_poll(bool focused, bool keys);
  * (Enter, Esc) are Cross and Circle, and the prompts show them. Any thread. */
 bool dod3_menu_mouse_in_menu();
 /* ... and it is not one that shows the buttons' uses in play: the prompts
- * may show the menu keys for Cross and Circle. Any thread. */
+ * may show the menu keys for Cross and Circle. They stay across the gap
+ * while the next menu's cursor is not drawn yet, including a short run of
+ * the stick being handed over, and drop on a page that shows the play
+ * buttons or once play has kept the stick. Any thread. */
 bool dod3_menu_mouse_menu_glyphs();
+
+/* Whether those prompts stay the menu keys. `menu_keys`: a cursor that wants
+ * them is up. `play_page`: the cursor up shows the buttons' uses in play.
+ * `play_run`: how long the stick has been handed over with no menu (0 if it
+ * is not). `until` is when an earlier choice runs out (0: none) and is
+ * brought up to date; `hold` is how long a fresh `menu_keys` lasts;
+ * `play_for` is how long a run of the stick must last before it is play. */
+inline bool dod3_menu_prompt_menu_keys(bool menu_keys, bool play_page, uint64_t play_run, uint64_t now, uint64_t hold,
+                                      uint64_t play_for, uint64_t* until)
+{
+    if (menu_keys)
+        *until = now + hold;
+    else if (play_page || (play_for && play_run >= play_for))
+        *until = 0;
+    return *until > now;
+}
+
 /* DOD3_MOUSE_FILE is set: a test's pointer counts while the window is not in
  * front (the keys' poll goes on for it). */
 bool dod3_menu_mouse_testing();

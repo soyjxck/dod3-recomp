@@ -172,6 +172,14 @@ msgid "Spanish translation: the Japanese voices' movies"
 msgstr "Испанский перевод: видеоролики для японской озвучки"
 
 #: src/install/install.cpp
+msgid "Turkish translation: the game"
+msgstr "Турецкий перевод: игра"
+
+#: src/install/install.cpp
+msgid "Turkish translation: the DLC"
+msgstr "Турецкий перевод: DLC"
+
+#: src/install/install.cpp
 msgid "Russian translation: the game"
 msgstr "Русский перевод: игра"
 
@@ -2701,6 +2709,14 @@ msgstr "Русский перевод"
 msgid "Russian translation (off)"
 msgstr "Русский перевод (откл.)"
 
+#: src/ui/launcher.cpp
+msgid "Turkish translation"
+msgstr "Турецкий перевод"
+
+#: src/ui/launcher.cpp
+msgid "Turkish translation (off)"
+msgstr "Турецкий перевод (откл.)"
+
 #: src/ui/launcher.cpp src/ui/setup_shared.cpp
 msgid "DLC Undub"
 msgstr "DLC Undub"
@@ -4261,6 +4277,18 @@ msgid "The whole game in Russian: text, menus, title screen and DLC chapters. Ad
 msgstr "Вся игра на русском: текст, меню, титульный экран и главы DLC. Добавьте кнопкой Добавить файлы пакеты (.pkg) или архивы (.zip) перевода: игру, меню и DLC."
 
 #: src/ui/setup_shared.cpp
+msgid "Turkish Translation"
+msgstr "Турецкий перевод"
+
+#: src/ui/setup_shared.cpp
+msgid "Add the Turkish game and DLC packages (.pkg) or archives (.zip) with Add Files. Unpack the outer archive first."
+msgstr "Добавьте пакеты (.pkg) или архивы (.zip) турецкого перевода игры и DLC через «Добавить файлы». Сначала распакуйте внешний архив."
+
+#: src/ui/setup_shared.cpp
+msgid "Story, mission text and menus"
+msgstr "Сюжет, тексты миссий и меню"
+
+#: src/ui/setup_shared.cpp
 msgid "Canzah and Slow · prototype 0.707"
 msgstr "Canzah и Slow · прототип 0.707"
 
@@ -4467,8 +4495,8 @@ msgid "The DLC packages (.pkg) you own. No licence files are needed."
 msgstr "Пакеты DLC (.pkg), которые у вас есть. Файлы лицензий не нужны."
 
 #: src/ui/wizard.cpp
-msgid "Fan-made additions: the Spanish or Russian translation, the DLC Undub, any other mod package."
-msgstr "Фанатские дополнения: испанский или русский перевод, DLC Undub, любой другой пакет мода."
+msgid "Fan-made additions: the Spanish, Russian or Turkish translation, the DLC Undub, any other mod package."
+msgstr "Фанатские дополнения: испанский, русский или турецкий перевод, DLC Undub, любой другой пакет мода."
 
 #: src/ui/wizard.cpp
 msgid "Keys"
