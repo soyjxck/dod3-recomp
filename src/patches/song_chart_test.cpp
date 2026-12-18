@@ -161,6 +161,11 @@ static void test_replace_keeps_order()
 
 int main()
 {
+    ChartMem inaccessible{};
+    float t;
+    CHECK(!chart_read_time(inaccessible, 0xFFFFFFFCu, &t));
+    CHECK(!chart_try_pointers(inaccessible, 0x10000, 1.f, 0xFFFFFFFCu, &t, 1));
+    CHECK(!chart_discover(inaccessible, 0xFFFFFFFCu, 1.f, 0, &t, 1));
     test_approach_and_window();
     test_remember();
     test_pointer_list();

@@ -35,12 +35,11 @@
 #ifdef DOD3_FN_SONG_JUDGE
 static bool autoplay_on()
 {
-    static int on = -1;
-    if (on < 0) {
+    static const bool on = [] {
         const char* e = getenv("DOD3_SONG_AUTOPLAY");
-        on = e && atoi(e) == 1;
-    }
-    return on != 0;
+        return e && atoi(e) == 1;
+    }();
+    return on;
 }
 
 namespace {

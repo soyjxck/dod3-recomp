@@ -178,7 +178,7 @@ extern "C" void ppu_register_function(uint64_t addr, void (*fn)(ppu_context*));
 bool dod3_cheats_any()
 {
     static const char* const kNames[] = { "DOD3_CHEAT_HEALTH", "DOD3_CHEAT_INTONER", "DOD3_CHEAT_ITEMS", "DOD3_CHEAT_TIME",
-                                          "DOD3_SONG_AUTOPLAY" };
+                                          "DOD3_SONG_AUTOPLAY", "DOD3_SONG_PROMPTS" };
     for (const char* name : kNames) {
         const char* e = getenv(name);
         if (e && atoi(e) == 1) return true;

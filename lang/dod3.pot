@@ -2304,6 +2304,14 @@ msgid "A mission's time limit does not count down."
 msgstr ""
 
 #: src/ui/launcher.cpp
+msgid "Final Song Prompts"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Branch D's final song draws each note down to a line, on the note's own time. Any of the song's buttons still counts."
+msgstr ""
+
+#: src/ui/launcher.cpp
 msgid "Final Song Auto-Play"
 msgstr ""
 
@@ -3195,6 +3203,14 @@ msgstr ""
 
 #: src/ui/overlay.cpp
 msgid "OK"
+msgstr ""
+
+#: src/ui/overlay.cpp
+msgid "NOW"
+msgstr ""
+
+#: src/ui/overlay.cpp
+msgid "HIT"
 msgstr ""
 
 #: src/ui/settings_menu.cpp

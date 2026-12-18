@@ -14,7 +14,7 @@ struct Dod3SongPromptView {
     float dt[24];
 };
 
-/* Unset is on. DOD3_SONG_PROMPTS=0 leaves the mission's own picture. */
+/* DOD3_SONG_PROMPTS=1 enables the lane. */
 bool dod3_song_prompts_enabled();
 
 /* The note judge, on the guest's thread: `song_time` is f2. */

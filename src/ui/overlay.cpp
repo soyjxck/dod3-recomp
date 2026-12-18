@@ -695,7 +695,7 @@ void draw_song_prompts(ImDrawList* dl, float W, float H, const Dod3SongPromptVie
     }
     if (v.next_dt >= -0.12f && v.next_dt <= 8.f) {
         char buf[16];
-        if (v.next_dt < 0.08f) snprintf(buf, sizeof buf, "NOW");
+        if (v.next_dt < 0.08f) snprintf(buf, sizeof buf, "%s", dod3::tr("NOW"));
         else snprintf(buf, sizeof buf, "%.1f", v.next_dt);
         const float fs = px(v.next_dt < 0.08f ? 16.0f : 18.0f);
         const ImVec2 ts = g_fonts.display->CalcTextSizeA(fs, FLT_MAX, 0, buf);
@@ -703,7 +703,7 @@ void draw_song_prompts(ImDrawList* dl, float W, float H, const Dod3SongPromptVie
         const float ty = std::floor(p0.y - px(8) - ts.y);
         dl->AddText(g_fonts.display, fs, ImVec2(tx, ty), now ? kAccentHi : kText, buf);
     }
-    const char* cap = "HIT";
+    const char* cap = dod3::tr("HIT");
     const float cfs = px(11);
     const ImVec2 cs = g_fonts.semibold->CalcTextSizeA(cfs, FLT_MAX, 0, cap);
     dl->AddText(g_fonts.semibold, cfs, ImVec2(std::floor(cx - cs.x / 2), hit_y + px(6)), kDim, cap);

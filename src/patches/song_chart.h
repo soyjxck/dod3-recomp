@@ -103,7 +103,7 @@ inline int chart_time_ok(float t)
 
 inline int chart_read_time(const ChartMem& m, uint32_t note, float* t)
 {
-    if (!note || (note & 3u) || !m.ok(note + 0x50u, 4u, m.user)) return 0;
+    if (!note || note > 0xDFFFFFACu || (note & 3u) || !m.ok(note + 0x50u, 4u, m.user)) return 0;
     *t = m.rf(note + 0x50u, m.user);
     return chart_time_ok(*t);
 }
@@ -119,7 +119,7 @@ inline int chart_contains_time(const float* times, int n, float t)
  * hit times have to be a sequence. Returns how many times were written. */
 inline int chart_try_pointers(const ChartMem& m, uint32_t note, float note_time, uint32_t owner, float* out, int cap)
 {
-    if (!owner || (owner & 3u) || cap <= 0) return 0;
+    if (!owner || owner > 0xDFFFFC00u || (owner & 3u) || cap <= 0) return 0;
     for (uint32_t off = 0; off + 12u <= 0x400u; off += 4u) {
         if (!m.ok(owner + off, 12u, m.user)) continue;
         const uint32_t data = m.r32(owner + off, m.user);
@@ -127,7 +127,7 @@ inline int chart_try_pointers(const ChartMem& m, uint32_t note, float note_time,
         const uint32_t mx = m.r32(owner + off + 8u, m.user);
         if (num < 16u || num > 400u) continue;
         if (mx < num || mx > num * 4u + 64u || mx > 2048u) continue;
-        if (data < 0x10000u || (data & 3u)) continue;
+        if (data < 0x10000u || data > 0xE0000000u - num * 4u || (data & 3u)) continue;
         const uint32_t sample = num < 24u ? num : 24u;
         int good = 0, ordered = 0, has = 0, bad = 0;
         float prev = -1.0e9f;
@@ -247,6 +247,7 @@ inline int chart_try_stride(const ChartMem& m, uint32_t note, float note_time, f
 /* The note list, if either layout holds it. 0 when this memory does not. */
 inline int chart_discover(const ChartMem& m, uint32_t note, float note_time, uint32_t owner, float* out, int cap)
 {
+    if (note > 0xDFFFFFACu || !note || cap <= 0) return 0;
     uint32_t cand[12];
     int nc = 0;
     auto add = [&](uint32_t p) {

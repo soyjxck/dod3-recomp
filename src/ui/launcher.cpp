@@ -320,7 +320,7 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
     rows.push_back({ .key = "DOD3_SONG_PROMPTS",
                      .label = TR_NOOP("Final Song Prompts"),
                      .desc = TR_NOOP("Branch D's final song draws each note down to a line, on the note's own time. Any of the song's buttons still counts."),
-                     .choices = { { nullptr, TR_NOOP("On") }, { "0", TR_NOOP("Off") } } });
+                     .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
     rows.push_back({ .key = "DOD3_SONG_AUTOPLAY",
                      .label = TR_NOOP("Final Song Auto-Play"),
                      .desc = TR_NOOP("Branch D's final song presses every note for you, on its time."),

@@ -7,7 +7,7 @@
  * to a line, so the press is where the note meets the line.
  *
  * Any of the eight buttons the judge accepts still counts: one lane, not
- * eight. DOD3_SONG_PROMPTS=0 leaves the mission as it is. Unset is on.
+ * eight. DOD3_SONG_PROMPTS=1 enables the lane.
  * DOD3_SONG_PROMPTS_LEAD is how many seconds of notes the lane holds
  * (0.75 to 6; unset is 2.4). The list is read once from the note's owner
  * when it is a TArray of notes, or from notes packed in a row; until then
@@ -29,17 +29,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifdef _WIN32
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#else
-#include <unistd.h>
-#if defined(__linux__) || defined(__APPLE__)
-#include <sys/mman.h>
-#endif
-#endif
+#include "ppu_vm_page.h"
 
 namespace {
 
@@ -56,11 +46,10 @@ std::atomic<uint64_t> g_seen_us{ 0 };   /* so the overlay can skip the lock unti
 
 int enabled_cached()
 {
-    static int on = -1;
-    if (on < 0) {
+    static const bool on = [] {
         const char* e = getenv("DOD3_SONG_PROMPTS");
-        on = !(e && e[0] == '0');
-    }
+        return e && strcmp(e, "1") == 0;
+    }();
     return on;
 }
 
@@ -70,55 +59,16 @@ float lead_seconds()
     if (!e || !*e) return 2.4f;
     char* end = nullptr;
     const float x = strtof(e, &end);
-    if (end == e || x < 0.75f || x > 6.f) return 2.4f;
+    if (end == e || !(x >= 0.75f && x <= 6.f)) return 2.4f;
     return x;
 }
 
-size_t host_page()
-{
-    static size_t p;
-    if (!p) {
-#ifdef _WIN32
-        SYSTEM_INFO si;
-        GetSystemInfo(&si);
-        p = si.dwPageSize ? si.dwPageSize : 4096;
-#else
-        const long n = sysconf(_SC_PAGESIZE);
-        p = n > 0 ? (size_t)n : 4096;
-#endif
-    }
-    return p;
-}
-
-/* A read here must not be the first touch of a reserved page: on Windows
- * that commits it. Only pages the game has already committed are answered. */
+// Only inspect guest pages the runtime allows the inline reader to access.
 int guest_span(uint32_t ea, uint32_t n)
 {
-    if (!n || !vm_base) return 0;
-    if ((uint64_t)ea + n > 0xE0000000ull) return 0;
-    const size_t page = host_page();
-    uint32_t at = ea;
-    const uint32_t end = ea + n;
-    while (at < end) {
-#ifdef _WIN32
-        MEMORY_BASIC_INFORMATION mbi;
-        if (!VirtualQuery(vm_base + at, &mbi, sizeof mbi)) return 0;
-        if (mbi.State != MEM_COMMIT) return 0;
-        if (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) return 0;
-#else
-#if defined(__linux__) || defined(__APPLE__)
-        unsigned char vec = 0;
-        void* host = (void*)((uintptr_t)(vm_base + at) & ~(uintptr_t)(page - 1));
-        if (mincore(host, page, &vec) != 0 || (vec & 1) == 0) return 0;
-#else
-        if (at < 0x10000u) return 0;
-#endif
-#endif
-        const uint32_t base = at & ~(uint32_t)(page - 1);
-        const uint32_t next = base + (uint32_t)page;
-        if (next <= at) return 0;
-        at = next;
-    }
+    if (!vm_base || !n || ea < 0x10000u || (uint64_t)ea + n > 0xE0000000ull) return 0;
+    for (uint32_t p = ea >> 16; p <= (ea + n - 1) >> 16; ++p)
+        if (!(__atomic_load_n(&g_ppu_vm_page[p], __ATOMIC_RELAXED) & PPU_VM_PAGE_RD)) return 0;
     return 1;
 }
 
@@ -144,9 +94,8 @@ bool dod3_song_prompts_enabled()
 void dod3_song_prompts_note(uint32_t note, float song)
 {
     if (!enabled_cached()) return;
-    if (!note || (note & 3u)) return;
+    if (!guest_span(note, 0x58u) || (note & 3u)) return;
     if (!(song == song) || song < -1.f || song > 1200.f) return;
-    if (!guest_span(note + 0x50u, 4u)) return;
     const float nt = mem_rf(note + 0x50u, nullptr);
     if (!chart_time_ok(nt)) return;
 
@@ -158,7 +107,7 @@ void dod3_song_prompts_note(uint32_t note, float song)
         g_tries++;
         float found[256];
         const ChartMem mem{ mem_r32, mem_rf, mem_ok, nullptr };
-        const uint32_t owner = guest_span(note + 0x54u, 4u) ? vm_read32(note + 0x54u) : 0;
+        const uint32_t owner = vm_read32(note + 0x54u);
         const int n = chart_discover(mem, note, nt, owner, found, 256);
         if (n >= 12 && n > g_count) {
             chart_replace(g_times, &g_count, 256, found, n);
