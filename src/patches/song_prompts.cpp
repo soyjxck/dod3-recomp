@@ -9,9 +9,8 @@
  * Any of the eight buttons the judge accepts still counts: one lane, not
  * eight. DOD3_SONG_PROMPTS=1 enables the lane.
  * DOD3_SONG_PROMPTS_LEAD is how many seconds of notes the lane holds
- * (0.75 to 6; unset is 2.4). The list is read once from the note's owner
- * when it is a TArray of notes, or from notes packed in a row; until then
- * each note is recorded as the judge sees it (patches/song_chart.h).
+ * (0.75 to 6; unset is 2.4). The judge supplies the active notes.
+ * No search through neighbouring objects is needed.
  *
  * The lane hides within a second and a half of the judge going quiet, so it
  * is not on screen for the rest of the game. It does not press anything.
@@ -36,9 +35,7 @@ namespace {
 std::mutex g_mu;
 float g_times[256];
 int g_count;
-bool g_from_list;
 bool g_logged;
-int g_tries;
 float g_song;
 float g_lead = 2.4f;
 uint64_t g_last_us;
@@ -72,17 +69,13 @@ int guest_span(uint32_t ea, uint32_t n)
     return 1;
 }
 
-uint32_t mem_r32(uint32_t ea, void*) { return vm_read32(ea); }
-
-float mem_rf(uint32_t ea, void*)
+float mem_rf(uint32_t ea)
 {
     const uint32_t w = vm_read32(ea);
     float f;
     memcpy(&f, &w, 4);
     return f;
 }
-
-int mem_ok(uint32_t ea, uint32_t n, void*) { return guest_span(ea, n); }
 
 }  // namespace
 
@@ -94,32 +87,24 @@ bool dod3_song_prompts_enabled()
 void dod3_song_prompts_note(uint32_t note, float song)
 {
     if (!enabled_cached()) return;
-    if (!guest_span(note, 0x58u) || (note & 3u)) return;
-    if (!(song == song) || song < -1.f || song > 1200.f) return;
-    const float nt = mem_rf(note + 0x50u, nullptr);
-    if (!chart_time_ok(nt)) return;
+    if ((note & 3u) || !guest_span(note, 0x54u)) return;
+    const float nt = chart_seconds(mem_rf(note + 0x50u));
+    song = chart_seconds(song);
+    if (!(nt >= 0.f && nt < 900.f && song >= -1.f && song < 900.f)) return;
 
     std::lock_guard<std::mutex> lk(g_mu);
-    if (g_tries == 0) g_lead = lead_seconds();
+    if (!g_last_us) g_lead = lead_seconds();
+    if (song < g_song - 1.f) {
+        g_count = 0;
+        g_logged = false;
+    }
     g_last_us = dod3_now_us();
     g_song = song;
-    if (!g_from_list && g_tries < 180) {
-        g_tries++;
-        float found[256];
-        const ChartMem mem{ mem_r32, mem_rf, mem_ok, nullptr };
-        const uint32_t owner = vm_read32(note + 0x54u);
-        const int n = chart_discover(mem, note, nt, owner, found, 256);
-        if (n >= 12 && n > g_count) {
-            chart_replace(g_times, &g_count, 256, found, n);
-            g_from_list = true;
-        }
-    }
     g_count = chart_remember(g_times, g_count, 256, nt);
     g_seen_us.store(g_last_us, std::memory_order_release);
     if (!g_logged && g_count >= 8) {
         g_logged = true;
-        fprintf(stderr, "[song] prompts: %d notes, %.2f s to %.2f s%s\n", g_count, g_times[0], g_times[g_count - 1],
-                g_from_list ? "" : " (as the song judges them)");
+        fprintf(stderr, "[song] prompts: %d notes, %.2f s to %.2f s\n", g_count, g_times[0], g_times[g_count - 1]);
     }
 }
 
@@ -135,10 +120,8 @@ bool dod3_song_prompts_view(Dod3SongPromptView* out)
     if (!g_last_us || g_count <= 0) return false;
     const uint64_t age = now - g_last_us;
     if (age > 1500000ull) return false;
-    float extra = (float)age / 1000000.f;
-    if (extra > 0.20f) extra = 0.20f;
     out->lead = g_lead;
-    out->count = chart_window(g_times, g_count, g_song + extra, g_lead, 0.12f, out->dt, 24, &out->next_dt);
+    out->count = chart_window(g_times, g_count, g_song, g_lead, 0.12f, out->dt, 24, &out->next_dt);
     out->show = chart_should_show(out->count, out->next_dt, 8.f);
     return out->show != 0;
 }
