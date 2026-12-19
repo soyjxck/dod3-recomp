@@ -527,7 +527,7 @@ bool start_other_activity(const char* class_name, bool boot_game)
     if (cleared(env) || !pkg || !cls || !intent) return false;
     env->CallObjectMethod(intent, set_class, pkg, cls);
     if (cleared(env)) return false;
-    env->CallObjectMethod(intent, add_flags, 0x10000000);   /* NEW_TASK */
+    env->CallObjectMethod(intent, add_flags, 0x34000000);   /* NEW_TASK | CLEAR_TOP | SINGLE_TOP */
     if (cleared(env)) return false;
     if (boot_game && put_extra) {
         jstring key = env->NewStringUTF(kBootGameExtra);

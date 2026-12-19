@@ -445,7 +445,7 @@ static void stereo(const hdr_t* h, const granule_t* gr, const scf_t* sr, const i
     if (h->is && !h->mpeg1) io = (r->sf_compress & 1) ? 0.70710678118654752f : 0.84089641525371454f;
     for (int i = 0; i < 576; i++) {
         const int p = pos[i];
-        if (p >= 0) {
+        if (p >= 0 && (!h->mpeg1 || p < 7)) {
             const float l = xl[i];
             if (h->mpeg1) {
                 xl[i] = l * k_is_left[p];

@@ -16,6 +16,7 @@
 #include "cpu/eboot.h"   /* the EBOOT version's addresses */
 #include "util.h"
 #include <chrono>
+#include <atomic>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -130,6 +131,9 @@ static void reach_check(ppu_context* ctx)
             after_lifted.gpr[1] == ctx->gpr[1] ? "same" : "DIFFERENT", regs);
 }
 
+// Guest counters restart at each collection and can repeat exactly.
+std::atomic<uint32_t> dod3_gc_epoch{ 0 };
+
 void DOD3_FN_GC_REACH(ppu_context* ctx)
 {
     const double t0 = now_ms();
@@ -141,6 +145,7 @@ void DOD3_FN_GC_REACH(ppu_context* ctx)
         dod3_drain(ctx);
         break;
     }
+    dod3_gc_epoch.fetch_add(1, std::memory_order_release);
     s_reach_ms += now_ms() - t0;
     s_reach_calls++;
 }

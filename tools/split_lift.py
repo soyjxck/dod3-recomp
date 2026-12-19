@@ -14,8 +14,7 @@ in parallel with less memory each. CMake runs it at configure time on the lift i
 
 The pieces hold the file's functions once each, in the file's order; the script checks that they put together
 give the file back. A piece is written only when its text changed, so after gen.py has renamed a few hooked
-functions (a new native body) the other pieces keep their times and ninja compiles only the changed ones. Files of
-an earlier run that are not pieces of this one are deleted. Line endings are kept as the lift has them."""
+functions (a new native body) the other pieces keep their times and ninja compiles only the changed ones. CMake reads the list of current pieces from a manifest. Line endings are kept as the lift has them."""
 import os
 import re
 import sys
@@ -81,7 +80,7 @@ def main():
     parts = int(sys.argv[2])
     if parts < 2:
         sys.exit("split_lift: parts must be 2 or more")
-    keep = set()
+    keep = []
     written = n_pieces = 0
     names = set()
     for src in sys.argv[3:]:
@@ -93,20 +92,12 @@ def main():
             text = f.read()
         for k, piece in enumerate(pieces(text, parts)):
             path = os.path.join(out_dir, str(k), name)
-            keep.add(os.path.normcase(path))
+            keep.append(path.replace(os.sep, "/"))
             written += write_if_changed(path, piece)
             n_pieces += 1
-    removed = 0
-    for root, dirs, files in os.walk(out_dir, topdown=False):
-        for f in files:
-            p = os.path.join(root, f)
-            if os.path.normcase(p) not in keep:
-                os.remove(p)
-                removed += 1
-        if root != out_dir and not os.listdir(root):
-            os.rmdir(root)
-    print("split_lift: %d lifted file(s) into %d piece(s) in %s; %d written, %d unchanged, %d removed"
-          % (len(names), n_pieces, out_dir, written, n_pieces - written, removed))
+    write_if_changed(os.path.join(out_dir, "pieces.txt"), ("\n".join(keep) + "\n").encode("utf-8"))
+    print("split_lift: %d lifted file(s) into %d piece(s), %d written"
+          % (len(names), n_pieces, written))
 
 
 if __name__ == "__main__":

@@ -231,6 +231,7 @@ public class Dod3Activity extends SDLActivity {
     /* ---- self-update APK install ---------------------------------------------- */
 
     // The launcher can retry while Android still has an earlier session.
+    private static volatile String installNonce;
     private static final AtomicInteger activeInstall = new AtomicInteger(-1);
     private static native void nativeInstallResult(int id, boolean success, boolean cancelled);
 
@@ -269,10 +270,13 @@ public class Dod3Activity extends SDLActivity {
                 }
                 session.fsync(out);
             }
-            Intent statusIntent = new Intent(a, a.getClass()).setAction(ACTION_INSTALL_STATUS);
+            String nonce = java.util.UUID.randomUUID().toString();
+            Intent statusIntent = new Intent(a, a.getClass()).setAction(ACTION_INSTALL_STATUS)
+                .putExtra("installNonce", nonce);
             PendingIntent piSender = PendingIntent.getActivity(
                 a, sessionId, statusIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+            installNonce = nonce;
             activeInstall.set(sessionId);
             session.commit(piSender.getIntentSender());
             session.close();
@@ -280,6 +284,7 @@ public class Dod3Activity extends SDLActivity {
             return sessionId;
         } catch (Exception e) {
             activeInstall.set(-1);
+            installNonce = null;
             Log.e(TAG, "installApk failed", e);
             if (session != null) {
                 try {
@@ -298,6 +303,8 @@ public class Dod3Activity extends SDLActivity {
         if (intent == null || !ACTION_INSTALL_STATUS.equals(intent.getAction())) return;
         final int id = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1);
         if (id < 0 || id != activeInstall.get()) return;
+        String nonce = installNonce;
+        if (nonce == null || !nonce.equals(intent.getStringExtra("installNonce"))) return;
         int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
@@ -312,6 +319,7 @@ public class Dod3Activity extends SDLActivity {
             status = PackageInstaller.STATUS_FAILURE;
         }
         if (!activeInstall.compareAndSet(id, -1)) return;
+        installNonce = null;
         Log.i(TAG, "Android install session " + id + " finished with status " + status);
         nativeInstallResult(id, status == PackageInstaller.STATUS_SUCCESS,
                             status == PackageInstaller.STATUS_FAILURE_ABORTED);

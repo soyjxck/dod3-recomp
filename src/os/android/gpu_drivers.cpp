@@ -15,6 +15,7 @@
 
 #include "install/device.h"
 #include "install/zip.h"
+#include "install/iso.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_system.h>
@@ -263,7 +264,7 @@ std::string jstring_text(JNIEnv* env, jstring s)
  * `progress(done, total)` returns false to stop. */
 bool http_get(const std::string& url, std::string* out, FILE* file,
               const std::function<bool(uint64_t, uint64_t)>& progress, std::atomic<bool>* cancel,
-              std::string* err)
+              std::string* err, uint64_t expected = 0)
 {
     JNIEnv* env = jni();
     if (!env) {
@@ -360,26 +361,27 @@ bool http_get(const std::string& url, std::string* out, FILE* file,
         /* GitHub's message, when the body has one */
         std::string body;
         jmethodID get_err = env->GetMethodID(http, "getErrorStream", "()Ljava/io/InputStream;");
-        jmethodID get_in = env->GetMethodID(http, "getInputStream", "()Ljava/io/InputStream;");
+        jni_clear(env, err);
         jmethodID read = nullptr;
         jclass is_class = env->FindClass("java/io/InputStream");
         if (is_class) read = env->GetMethodID(is_class, "read", "([B)I");
-        if (get_err && read) {
+        if (!jni_clear(env, err) && get_err && read) {
             jobject es = env->CallObjectMethod(conn, get_err);
-            if (es) {
+            if (!jni_clear(env, err) && es) {
                 jbyteArray buf = env->NewByteArray(8192);
-                while (buf && body.size() < 8192) {
+                while (!jni_clear(env, err) && buf && body.size() < 8192) {
                     const jint n = env->CallIntMethod(es, read, buf);
-                    if (n <= 0) break;
+                    if (jni_clear(env, err) || n <= 0) break;
                     std::string part((size_t)n, '\0');
                     env->GetByteArrayRegion(buf, 0, n, (jbyte*)part.data());
+                    if (jni_clear(env, err)) break;
                     body += part;
                 }
                 if (buf) env->DeleteLocalRef(buf);
                 env->DeleteLocalRef(es);
             }
         }
-        (void)get_in;
+        jni_clear(env, err);
         std::string message;
         if (cJSON* j = cJSON_ParseWithLength(body.data(), body.size())) {
             if (const char* m = json_str(j, "message")) message = m;
@@ -412,7 +414,7 @@ bool http_get(const std::string& url, std::string* out, FILE* file,
     jclass is_class = env->FindClass("java/io/InputStream");
     jmethodID read = is_class ? env->GetMethodID(is_class, "read", "([B)I") : nullptr;
     jbyteArray buf = read ? env->NewByteArray(65536) : nullptr;
-    if (!buf) {
+    if (jni_clear(env, err) || !buf) {
         *err = "no read buffer";
         done();
         return false;
@@ -433,7 +435,12 @@ bool http_get(const std::string& url, std::string* out, FILE* file,
         if (n == 0) continue;
         std::string part((size_t)n, '\0');
         env->GetByteArrayRegion(buf, 0, n, (jbyte*)part.data());
+        if (jni_clear(env, err)) break;
         if (file) {
+            if (part.size() > expected - got) {
+                *err = "driver download exceeds advertised size";
+                break;
+            }
             if (fwrite(part.data(), 1, part.size(), file) != part.size()) {
                 *err = "could not write the file";
                 break;
@@ -555,8 +562,10 @@ bool fetch_releases(const std::string& slug, std::vector<Asset>* out, std::strin
             as.tag = tag ? tag : "";
             as.name = name;
             as.url = url;
-            if (const cJSON* sz = cJSON_GetObjectItemCaseSensitive(a, "size"); cJSON_IsNumber(sz))
+            if (const cJSON* sz = cJSON_GetObjectItemCaseSensitive(a, "size"); cJSON_IsNumber(sz) &&
+                sz->valuedouble > 0 && sz->valuedouble <= 9007199254740991.0)
                 as.size = (uint64_t)sz->valuedouble;
+            if (const char* digest = json_str(a, "digest")) as.digest = digest;
             out->push_back(std::move(as));
             if (++n >= 80) break;
         }
@@ -869,9 +878,9 @@ bool import_zip(const fs::path& zip, Driver* out, std::string* err)
         const bool so = ends_with_ci(base, ".so");
         if (!meta && !so) continue;
         const fs::path dest = stage / base;
-        if (fs::exists(dest)) {
+        if (base.size() > 255 || fs::exists(dest, ec) || ec) {
             fs::remove_all(stage, ec);
-            if (err) *err = "the package has two files named " + base;
+            if (err) *err = "invalid or duplicate driver filename: " + base;
             return false;
         }
         if (!dod3setup::zip_extract(zip, ent, dest, nullptr, &e)) {
@@ -951,6 +960,10 @@ static bool download_asset(const Asset& asset, const std::function<bool(uint64_t
     }
     std::error_code ec;
     fs::create_directories(root / ".download", ec);
+    if (!asset.size || asset.digest.size() != 71 || asset.digest.compare(0, 7, "sha256:") != 0) {
+        if (err) *err = "Missing driver size or SHA-256. Verify the package manually before importing.";
+        return false;
+    }
     const fs::path tmp = root / ".download" / (folder_name(asset.name) + ".zip");
     fs::remove(tmp, ec);
     FILE* f = fopen(tmp.string().c_str(), "wb");
@@ -959,9 +972,11 @@ static bool download_asset(const Asset& asset, const std::function<bool(uint64_t
         return false;
     }
     std::string why;
-    const bool got = http_get(asset.url, nullptr, f, progress, cancel, &why);
-    fclose(f);
-    if (!got) {
+    const bool got = http_get(asset.url, nullptr, f, progress, cancel, &why, asset.size);
+    const bool closed = fclose(f) == 0;
+    if (!got || !closed || fs::file_size(tmp, ec) != asset.size || ec ||
+        dod3setup::sha256_file(tmp) != asset.digest.substr(7)) {
+        if (got) why = "driver download failed size or SHA-256 verification";
         fs::remove(tmp, ec);
         if (err) *err = why.empty() ? "the download failed" : why;
         return false;

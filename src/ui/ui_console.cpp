@@ -437,7 +437,7 @@ bool ui_init(const char* title, int width, int height, const std::string& font_p
     info.Device = g.device;
     info.QueueFamily = g.family;
     info.Queue = g.queue;
-    info.DescriptorPoolSize = 64;
+    info.DescriptorPoolSize = 128;   /* 72 trophy icons plus fonts and launcher artwork */
     info.MinImageCount = 2;
     info.ImageCount = (uint32_t)std::max<size_t>(2, g.images.size());
     info.PipelineInfoMain.RenderPass = g.pass;

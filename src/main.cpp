@@ -30,6 +30,9 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#ifdef __APPLE__
+extern "C" void dod3_mac_graphics_error(const char*);
+#endif
 #include <condition_variable>
 #include <filesystem>
 #include <fstream>
@@ -254,6 +257,7 @@ bool dod3_menu_patch_prepare();     /* src/patches/menu_patch.cpp: the script pa
 #define mkdir(path, mode) _mkdir(path)
 /* src/os/win32/prof.cpp: DOD3_PROF sampling profiler and DOD3_STALL_MS stack dumps. */
 extern "C" void win_prof_start(void);
+extern "C" void win_crash_start(void);
 extern "C" void win_prof_slow_frame(uint64_t start_us, uint64_t end_us, double frame_ms);
 extern "C" void win_prof_slow_frame_async(uint64_t start_us, uint64_t end_us, double frame_ms);
 #endif
@@ -823,11 +827,14 @@ static void apply_fps_unlock(void)
         return;
     }
     const bool adaptive = !strcmp(e, "adaptive");
-    const int fps = (adaptive || !strcmp(e, "uncapped") || !strcmp(e, "0")) ? 0 : atoi(e);
-    if (fps < 0 || (fps > 0 && fps < 10)) {
+    const bool unlimited = adaptive || !strcmp(e, "uncapped") || !strcmp(e, "0");
+    char* tail = nullptr;
+    const long parsed = unlimited ? 0 : strtol(e, &tail, 10);
+    if (!unlimited && (*tail || parsed < 10 || parsed >= INT32_MAX)) {
         fprintf(stderr, "[fps] DOD3_FPS=%s ignored\n", e);
         return;
     }
+    const int fps = (int)parsed;
     const uint32_t addr = DOD3_A_FPS_NUMERATOR;
     const uint32_t word = vm_read32(addr);
     if (word != 0x3F800000u) {           /* 1.0f: anything else is another build */
@@ -1177,7 +1184,7 @@ extern "C" int dod3_android_restart_to_launcher(void);   /* src/os/android/devic
      * at its highest clocks after the game (src/os/android/gpu_drivers.cpp) */
     dod3_adpf_shutdown();
     dod3drivers::release_adreno_turbo();
-    tp_overlay_vk_release();   /* the pad's pipelines, before its device goes with the process */
+    /* Process exit reclaims the overlay. Waiting for device idle can hang on a lost surface. */
 #endif
     _exit(0);
 #endif
@@ -2050,6 +2057,20 @@ static DWORD WINAPI frame_clock(LPVOID)
         if (!_strnicmp(b, "vulkan", 6)) backend_name = "Vulkan";
 #endif
     fprintf(stderr, "[rsx] %s renderer %s\n", backend_name, rsx_ok ? "up -- window open" : "FAILED to start");
+#if !defined(__ANDROID__) && !defined(PS3RECOMP_HOST_CONSOLE)
+    if (!rsx_ok) {
+        const char* message = "Graphics initialization failed. See dod3.log for the renderer error.";
+        fflush(stderr);
+#ifdef _WIN32
+        MessageBoxA(NULL, message, "Drakengard 3 Recompiled", MB_OK | MB_ICONERROR);
+#elif defined(DOD3_LINUX_DESKTOP)
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Drakengard 3 Recompiled", message, NULL);
+#elif defined(__APPLE__)
+        dod3_mac_graphics_error(message);
+#endif
+        window_closed_exit();
+    }
+#endif
 #ifdef __ANDROID__
     /* A device whose Vulkan the engine cannot use: the game would go on with
      * no window, a black screen that says nothing. */
@@ -3213,6 +3234,7 @@ int main(int argc, char** argv)
      * thing. POSIX timers are already fine-grained. */
     timeBeginPeriod(1);
     setvbuf(stdout, NULL, _IONBF, 0);   /* unbuffered: do not lose prints on a kill */
+    win_crash_start();
     win_stdio_buffer();                 /* ...except into a file or a pipe: buffered, flushed every 200 ms */
     pgo_writer_start();                 /* nothing unless DOD3_PGO=generate */
 #else

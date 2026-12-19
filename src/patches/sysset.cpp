@@ -474,10 +474,13 @@ void set_textures(const char* v)
 
 bool off(const char* v) { return v && v[0] == '0'; }
 std::atomic<bool> s_blur_off{ false }, s_dof_off{ false };   /* the player's Off, kept (below) */
+std::atomic<uint32_t> s_title_blur{ 0 };
 void set_motion_blur(const char* v)
 {
-    s_blur_off = off(v);
-    if (s_loaded) apply_one(std::string("MotionBlur=") + (off(v) ? "0" : "1"));
+    const bool disable = off(v);
+    if (s_blur_off.exchange(disable) == disable || !s_loaded) return;
+    if (disable) s_title_blur = vm_read32(kData + 0x034);
+    vm_write32(kData + 0x034, disable ? 0u : s_title_blur.load());
 }
 void set_postfx(const char* v)
 {
@@ -498,6 +501,7 @@ void keep_off(ppu_context* ctx, void (*lifted)(ppu_context*), uint32_t field, bo
     lifted(ctx);
     dod3_drain(ctx);
     const uint32_t now = vm_read32(kData + field);
+    if (field == 0x034) s_title_blur = now;
     if (hold && now) vm_write32(kData + field, 0);
     static int log = -1;
     if (log < 0) log = getenv("DOD3_SYSSET_LOG") ? 1 : 0;
@@ -804,7 +808,7 @@ std::string dod3_custom_text(const char* key, const std::string& other, bool gam
     return other.empty() ? std::string(dod3::tr("Custom")) : dod3::trf("Custom ({1})", other);
 }
 
-int dod3_choice_number(const char* text) { return text && text[0] >= '0' && text[0] <= '9' ? atoi(text) : -1; }
+int dod3_choice_number(const char* text) { return text && text[0] >= '0' && text[0] <= '9' && !strchr(text, '.') ? atoi(text) : -1; }
 
 int dod3_range_step(const std::vector<int>& num, int cur, int dir, int k, int other)
 {

@@ -557,11 +557,11 @@ static_assert(!capture_mouse(true, true, true, true));    /* F6 with both mouse 
 static_assert(capture_mouse(true, false, true, false));   /* hide the panel */
 static_assert(!capture_mouse(false, false, true, false)); /* back to play */
 
-void apply_cursor()
+void apply_cursor(bool force = false)
 {
     const bool flying = s_flying.load();
     const bool want = capture_mouse(flying, s_cursor_free.load(), s_mouse_look, dod3_kbm_mouse_look());
-    if (want == s_cursor_applied) return;
+    if (!force && want == s_cursor_applied) return;
     s_cursor_applied = want;
     rsx_host_mouse_capture(want ? 1 : 0);
     drain_mouse();
@@ -574,11 +574,10 @@ void start(const char* how, bool focused, bool photo)
     for (int b = 0; b < kKeyCount; b++)
         if (b != kToggle) s_held[b] = any_held(b, focused);   /* a key already down is no press */
     s_pad_last = s_pad_buttons.load();
-    s_cursor_applied = dod3_kbm_mouse_look();
     drain_mouse();
     s_flying.store(true);
     s_photo.store(photo);
-    apply_cursor();
+    apply_cursor(true);
     fprintf(stderr, "[freecam] on (%s): (%.0f, %.0f, %.0f), pitch %.1f yaw %.1f, FOV %.1f\n", how, (double)s_loc[0],
             (double)s_loc[1], (double)s_loc[2], (double)s_pitch, (double)s_yaw, (double)s_fov);
     if (photo) dod3_photomode_on_camera_acquired();

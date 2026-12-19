@@ -24,7 +24,15 @@ SDL_TAG=release-3.4.22
 KHR_TAG=vulkan-sdk-1.4.363.0      # glslang, SPIRV-Tools, SPIRV-Headers, SPIRV-Cross
 
 fetch() {   # repo dir tag
-    [ -d "$2/.git" ] || git clone -q --depth 1 --branch "$3" "https://github.com/$1.git" "$2"
+    if [ -d "$2/.git" ]; then
+        wanted=$(git -C "$2" rev-parse --verify "refs/tags/$3^{commit}" 2>/dev/null || true)
+        if [ -z "$wanted" ] || [ "$(git -C "$2" rev-parse HEAD)" != "$wanted" ]; then
+            echo "Expected $3 in $2. Move the existing checkout aside and rerun." >&2
+            exit 1
+        fi
+        return
+    fi
+    git clone -q --depth 1 --branch "$3" "https://github.com/$1.git" "$2"
 }
 mkdir -p "$SRC" "$PREFIX"
 fetch libsdl-org/SDL               "$SRC/SDL3"                                            "$SDL_TAG"

@@ -74,7 +74,7 @@ side of an emulator does:
   the physics code did, about fifteen times a second in a battle: the
   translator had missed it. It is translated since, and no test run reaches
   the interpreter now.
-- **Native bodies.** 250 of the game's busiest functions also have
+- **Native bodies.** Hundreds of the game's busiest functions also have
   hand-written C++ versions that do exactly what the translated code does,
   only faster: the [dod3-decomp](https://github.com/soyjxck/dod3-decomp)
   repository (MIT), the `decomp/` submodule. Each was checked against the
@@ -379,7 +379,7 @@ Windows, macOS and Linux updates the port from its releases. The setup checks th
 of the game is whole before it installs it, and it also has pages that work
 with a controller or a touch screen alone, which find your files in an
 `install` folder (on Android and the PlayStation 5 they are the setup). The
-launcher and the setup are in English, Russian, Spanish and French. Started
+launcher and the setup are in English, Russian, Spanish, French and Turkish. Started
 by RecompLauncher, the game's trophies count as its Recomp Achievements.
 
 Known issues: the game has been tested on few machines; the Android version

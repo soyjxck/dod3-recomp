@@ -32,8 +32,8 @@ done
 case "$(realpath -m "$out")/" in
   "$(realpath .)"/*) echo "spirv_cache_linux: $out is inside the repository; write it elsewhere"; exit 1;;
 esac
-rm -rf "$out"
 mkdir -p "$out"
+[ -z "$(ls -A -- "$out")" ] || { echo "spirv_cache_linux: choose an empty output folder"; exit 1; }
 id=$({ tr -d '\r' < ps3recomp/libs/video/rsx_shader_spirv.cpp; tr -d '\r' < ps3recomp/libs/video/rsx_shader_spirv.h; } |
      sha256sum | cut -c1-23)
 log=$(mktemp)
