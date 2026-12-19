@@ -101,6 +101,7 @@
 #include "patches/prompts.h"     /* DOD3_PROMPTS: the button prompts' glyphs */
 #include "patches/sysset.h"      /* the Advanced Graphics page's rows */
 #include "lang.h"                /* TR_NOOP: the rows' text, for the launcher's translations */
+#include "ui/overlay.h"
 #include "ui/ini.h"             /* dod3.ini, edited in place */
 #include "util.h"
 #ifdef __ANDROID__
@@ -468,8 +469,10 @@ const size_t kOldRows = 7;                  /* their pages' rows, at most */
  * the next start, last. A row not listed goes after these. */
 const char* const kGraphicsOrder[] = {
     "RSX_SCALE",       "RSX_DISPLAY",        "PS3_CONSOLE_MODE", "DOD3_ASPECT",         "DOD3_FPS",
-    "RSX_VSYNC",       "DOD3_FOV",           "RSX_AA",           "RSX_ANISO",           DOD3_QUALITY_KEY,
-    "DOD3_TEXTURES",
+    "RSX_VSYNC",       "DOD3_FOV",           "RSX_AA",           "RSX_ANISO",           "DOD3_PERF_OVERLAY",
+    "RSX_UPSCALE", "RSX_UPSCALE_QUALITY", "RSX_UPSCALE_SHARPNESS", "RSX_DLSS_PRESET",
+    "RSX_FRAMEGEN", "RSX_FRAMEGEN_MULT", "RSX_REFLEX",
+    DOD3_QUALITY_KEY, "DOD3_TEXTURES",
     "DOD3_SHADOWS",    "DOD3_DRAW_DISTANCE", "DOD3_TREE_LOD",    "DOD3_CHARACTER_LOD",  "DOD3_EFFECTS",
     "DOD3_DECALS",     "DOD3_POSTFX_QUALITY", "DOD3_MOTION_BLUR", "DOD3_DOF",           "DOD3_POSTFX",
     "RSX_BACKEND",
@@ -687,11 +690,159 @@ std::vector<std::pair<const char*, const char*>> fps_choices()
     return c;
 }
 
+/* The desktop renderers choose their upscaling pipelines and swap chain
+ * at startup. Keep the same hardware checks for both settings screens. */
+void display_rows(std::vector<Dod3RowSpec>& rows, bool in_game)
+{
+#ifdef _WIN32
+    /* The upscalers (docs/PLAYING.md): the vendors' where their library is
+     * beside the executable (the renderer loads them from there), the
+     * renderer's own two always. DLSS in a build made with NVIDIA's SDK, on
+     * a system with an NVIDIA card (what its licence allows, and where it
+     * runs). */
+    {
+        Dod3RowSpec r{ .key = "RSX_UPSCALE",
+                       .label = TRG_NOOP("Upscaling"),
+                       .desc = in_game ? TRC_NOOP("in-game", "Render at a lower resolution.")
+                                       : TR_NOOP("Draws the scene smaller and rebuilds it at the Resolution. The interface stays sharp."),
+                       .choices = { { nullptr, TRG_NOOP("Off") } } };
+#ifdef DOD3_DLSS
+        if (dod3::beside_exe("nvngx_dlss.dll") && dod3::nvidia_gpu()) r.choices.push_back({ "dlss", "DLSS" });
+#endif
+        if (dod3::beside_exe("amd_fidelityfx_loader_dx12.dll") && dod3::beside_exe("amd_fidelityfx_upscaler_dx12.dll"))
+            r.choices.push_back({ "fsr3", "FSR 3" });
+        if (dod3::beside_exe("libxess.dll")) r.choices.push_back({ "xess", "XeSS" });
+        r.choices.push_back({ "taa", TRG_NOOP("Built-in") });
+        r.choices.push_back({ "fsr", "FSR 1.0" });
+        rows.push_back(r);
+    }
+#elif defined(__APPLE__)
+    /* The Mac's: Apple's MetalFX, temporal (rsx_metal_backend.m, "two sizes"). */
+    rows.push_back({ .key = "RSX_UPSCALE",
+                     .label = TRG_NOOP("Upscaling"),
+                     .desc = in_game ? TRC_NOOP("in-game", "Render at a lower resolution.")
+                                     : TR_NOOP("Draws the scene smaller and rebuilds it at the Resolution. The interface stays sharp."),
+                     .choices = { { nullptr, TRG_NOOP("Off") }, { "metalfx", "MetalFX" } } });
+#elif (defined(PS3RECOMP_VULKAN_ENGINE_SDL) || defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)) && !defined(__ANDROID__)
+    /* The Vulkan renderer's (Linux, the consoles: the toolkit's
+     * rsx_vulkan_upscale.inc): AMD's FSR 3.1 where the build has it compiled
+     * in (PS3RECOMP_VK_FSR3) and the renderer's own. Android adds RSX_UPSCALE
+     * (including FSR 1.0 and SGSR2) and RSX_UPSCALE_QUALITY in
+     * dod3_setting_rows (src/ui/settings_menu.cpp) so the launcher and the
+     * in-game settings share one set of rows. */
+    {
+        Dod3RowSpec r{ .key = "RSX_UPSCALE",
+                       .label = TRG_NOOP("Upscaling"),
+                       .desc = in_game ? TRC_NOOP("in-game", "Render at a lower resolution.")
+                                       : TR_NOOP("Draws the scene smaller and rebuilds it at the Resolution. The interface stays sharp."),
+                       .choices = { { nullptr, TRG_NOOP("Off") } } };
+#ifdef PS3RECOMP_VK_FSR3
+        r.choices.push_back({ "fsr3", "FSR 3" });
+#endif
+        r.choices.push_back({ "taa", TRG_NOOP("Built-in") });
+        rows.push_back(r);
+    }
+#endif
+#if (defined(_WIN32) || defined(__APPLE__) || defined(PS3RECOMP_VULKAN_ENGINE_SDL) || \
+     defined(PS3RECOMP_VULKAN_ENGINE_CONSOLE)) && \
+    !defined(__ANDROID__)
+    rows.push_back({ .key = "RSX_UPSCALE_QUALITY",
+                     .label = TRG_NOOP("Upscaling Quality"),
+                     .desc = in_game ? TRC_NOOP("in-game", "Set the internal render scale.")
+                                     : TR_NOOP("How much smaller the scene is drawn. Native keeps its size and only smooths edges."),
+                     .choices = { { nullptr, TRG_NOOP("Auto") },
+                                  { "native", TRG_NOOP("Native") },
+                                  { "quality", TRG_NOOP("Quality") },
+                                  { "balanced", TRG_NOOP("Balanced") },
+                                  { "performance", TRG_NOOP("Performance") },
+                                  { "ultra", TRG_NOOP("Ultra Performance") } } });
+#endif
+#ifdef _WIN32
+    /* the sharpening after any upscaler (the Direct3D 12 engine's: FSR's own,
+     * the others' by the engine's pass, the built-in one's too) */
+    rows.push_back({ .key = "RSX_UPSCALE_SHARPNESS",
+                     .label = TRG_NOOP("Upscaling Sharpness"),
+                     .desc = in_game ? TRC_NOOP("in-game", "Sharpen the upscaled image.")
+                                     : TR_NOOP("How much an upscaled picture is sharpened."),
+                     .choices = { { nullptr, TRG_NOOP("Default") },
+                                  { "0", TRG_NOOP("Off") },
+                                  { "0.2", "20%" },
+                                  { "0.4", "40%" },
+                                  { "0.6", "60%" },
+                                  { "0.8", "80%" },
+                                  { "1", "100%" } } });
+#endif
+#ifdef _WIN32
+    /* Frame generation: AMD's (any GPU) where its library is there; NVIDIA's
+     * DLSS Frame Generation through Streamline (an RTX 40 or 50; the renderer
+     * finds out which, and falls back to FSR's where it does not run) in a
+     * build made with Streamline's headers, its files beside the executable,
+     * on an NVIDIA card. Reflex with Streamline on any NVIDIA card. */
+    {
+        const bool fsr_fg = dod3::beside_exe("amd_fidelityfx_loader_dx12.dll") &&
+                            dod3::beside_exe("amd_fidelityfx_framegeneration_dx12.dll");
+        bool sl = false, dlss_fg = false, reflex = false;
+#ifdef DOD3_STREAMLINE
+        sl = dod3::beside_exe("sl.interposer.dll") && dod3::beside_exe("sl.common.dll") && dod3::nvidia_gpu();
+        dlss_fg = sl && dod3::beside_exe("sl.dlss_g.dll") && dod3::beside_exe("nvngx_dlssg.dll");
+        reflex = sl && dod3::beside_exe("sl.reflex.dll") && dod3::beside_exe("sl.pcl.dll");
+#endif
+        if (fsr_fg || dlss_fg) {
+            Dod3RowSpec r{ .key = "RSX_FRAMEGEN",
+                           .label = TRG_NOOP("Frame Generation"),
+                           .desc = in_game ? TRC_NOOP("in-game", "Generate intermediate frames.")
+                                           : TR_NOOP("Shows generated frames between those the game draws. DLSS: RTX 40 and 50."),
+                           .choices = { { nullptr, TRG_NOOP("Off") } } };
+            if (fsr_fg) r.choices.push_back({ "fsr", "FSR" });
+            if (dlss_fg) r.choices.push_back({ "dlss", "DLSS" });
+            rows.push_back(r);
+        }
+        if (dlss_fg)
+            rows.push_back({ .key = "RSX_FRAMEGEN_MULT",
+                             .label = TRG_NOOP("Frame Generation Multiplier"),
+                             .desc = in_game ? TRC_NOOP("in-game", "DLSS frames per rendered frame.")
+                                             : TR_NOOP("DLSS: frames shown for each drawn. Auto follows the display's refresh rate."),
+                             .choices = { { nullptr, "2x" }, { "3", "3x" }, { "4", "4x" }, { "6", "6x" },
+                                          { "auto", TRG_NOOP("Auto") } } });
+        if (reflex)
+            rows.push_back({ .key = "RSX_REFLEX",
+                             .label = TRG_NOOP("NVIDIA Reflex"),
+                             .desc = in_game ? TRC_NOOP("in-game", "Reduce input latency.")
+                                             : TR_NOOP("Lower input latency. Always on while DLSS generates frames."),
+                             .choices = { { nullptr, TRG_NOOP("Off") }, { "on", TRG_NOOP("On") },
+                                          { "boost", TRG_NOOP("On + Boost") } } });
+    }
+#endif
+#if defined(_WIN32) && defined(DOD3_DLSS)
+    /* the DLSS upscaler's model (rsx_upscalers_d3d12.cpp: RSX_DLSS_PRESET) */
+    if (dod3::beside_exe("nvngx_dlss.dll") && dod3::nvidia_gpu())
+        rows.push_back({ .key = "RSX_DLSS_PRESET",
+                         .label = TRG_NOOP("DLSS Model"),
+                         .desc = in_game ? TRC_NOOP("in-game", "Choose a DLSS upscaling model.")
+                                         : TR_NOOP("Transformer looks best; CNN is lighter on an RTX 20 or 30."),
+                         .choices = { { nullptr, TRG_NOOP("NVIDIA Default") },
+                                      { "k", TRG_NOOP("Transformer (K)") },
+                                      { "m", TRG_NOOP("Transformer 2 (M)") },
+                                      { "l", TRG_NOOP("Transformer 2 (L)") },
+                                      { "e", TRG_NOOP("CNN (E)") } } });
+#endif
+    /* the in-game layer's (src/ui/overlay.h): every renderer draws it */
+    rows.push_back({ .key = "DOD3_PERF_OVERLAY",
+                     .label = TRG_NOOP("Performance Overlay"),
+                     .desc = in_game ? TRC_NOOP("in-game", "Show FPS or a frame time graph.")
+                                     : TR_NOOP("The frame rate at the top left of the game. Detailed adds the frame times."),
+                     .choices = { { nullptr, TRG_NOOP("Off") },
+                                  { "fps", TRG_NOOP("Frame Rate") },
+                                  { "full", TRG_NOOP("Detailed") } },
+                     .live = true,
+                     .apply = dod3_overlay_performance });
+}
+
 /* Every page's rows: what each is, not what it is set to, in the order they
  * are made (0.7.3's, which an earlier version's pages show: kOld); by_priority
  * puts Graphics' in its order. The launcher (src/ui/launcher.cpp) shows the
  * same list. */
-void build_rows(std::vector<Dod3RowSpec>& rows)
+void build_rows(std::vector<Dod3RowSpec>& rows, bool in_game)
 {
     rows.push_back({ "RSX_SCALE",
                      TRG_NOOP("Resolution"),
@@ -1124,6 +1275,23 @@ void build_rows(std::vector<Dod3RowSpec>& rows)
                      false,
                      nullptr,
                      PAGE_GRAPHICS });
+    display_rows(rows, in_game);
+#if !defined(PS3RECOMP_HOST_CONSOLE) && !defined(__ANDROID__)
+    rows.push_back({ .key = "DOD3_MOUSE",
+                     .label = TRG_NOOP("Mouse Camera"),
+                     .desc = in_game ? TRC_NOOP("in-game", "Turn the camera with the mouse.")
+                                     : TR_NOOP("The mouse turns the camera while the game is in front."),
+                     .choices = { { nullptr, TRG_NOOP("On") }, { "0", TRG_NOOP("Off") } },
+                     .page = PAGE_SYSTEM });
+#endif
+    rows.push_back({ .key = "DOD3_CAMERA_SPEED",
+                     .label = TRG_NOOP("Camera Speed"),
+                     .desc = in_game ? TRC_NOOP("in-game", "Console keeps stick speed constant as FPS changes.")
+                                     : TR_NOOP("Console keeps the stick's speed at any frame rate."),
+                     .choices = { { nullptr, TRG_NOOP("Console") }, { "original", TRG_NOOP("Original") } },
+                     .live = true,
+                     .apply = [](const char*) { dod3_camera_reload(); },
+                     .page = PAGE_SYSTEM });
 }
 
 /* Graphics' rows first, in kGraphicsOrder; the others after them, in the
@@ -1147,7 +1315,7 @@ void init_rows()
     pages_language();
     s_old = !dod3_menu_pages();
     std::vector<Dod3RowSpec> specs;
-    build_rows(specs);
+    build_rows(specs, true);
     if (s_old) {
         /* Quit Game's row, not a setting: Yes, confirmed, ends the game (apply) */
         specs.push_back({ kQuitKey,
@@ -1752,6 +1920,6 @@ void dod3_settings_page_top(int top)
 
 void dod3_setting_rows(std::vector<Dod3RowSpec>& rows)
 {
-    build_rows(rows);
+    build_rows(rows, false);
     by_priority(rows);
 }

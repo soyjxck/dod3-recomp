@@ -416,17 +416,21 @@ launchers: it prints its progress as `progress <0 to 1> <step>` lines.
 
 ## Settings
 
-In the launcher: Settings, in five tabs (Display, Graphics, Controls,
-System, Cheats), sets the settings below and saves them to dod3.ini as you change
-them; the game uses them from its next start.
+The launcher saves changes to dod3.ini as you make them. The game reads
+them at startup. Look under Display for upscaling, frame generation and the
+performance overlay, and under Controls for the camera options. Available
+choices depend on your platform, graphics card and installed libraries.
 
 In the game: Settings > Graphics (on the title menu, below Audio
 Settings) sets, in this order, the resolution, display mode, aspect ratio,
 frame rate, v-sync, field of view, anti-aliasing (FXAA, or MSAA 2x/4x/8x),
-texture filtering, the quality preset, the engine's own texture, shadow,
+texture filtering, the performance overlay, upscaling and its quality,
+then the quality preset, the engine's own texture, shadow,
 draw distance, tree, character and effects detail and decals, the
 post-processing quality, motion blur, depth of field, post-processing and
-the renderer. It shows ten rows at a time and scrolls as the cursor moves
+the renderer. Windows also offers sharpening and, when supported, the
+DLSS model, frame generation, its multiplier and NVIDIA Reflex alongside
+upscaling. The list shows ten rows at a time and scrolls as the cursor moves
 past them. The frame rate goes from 30 to 360 a step at a time, faster
 while the button is held, with Adaptive below 30 and Unlimited past 360
 (the launcher has a slider for it). The quality preset (Very Low, Low,
@@ -439,17 +443,20 @@ brightness, gamma and blood splatter page, has the blood on the screen
 and HDR (Windows and macOS) after them. Settings > System Settings sets
 whether the logos and opening movie are skipped, what the game does while
 its window is in the background (keep running, mute, or pause), which
-controller's buttons the game shows and the mouse's sensitivity. The title
+controller's buttons the game shows, camera speed and, on desktop, mouse
+camera and sensitivity. The title
 menu's last entry, Quit Game, closes the game, and in play so does
 the Select menu's last entry, Quit Game: each asks first, with No
 under the cursor (what you did since the last save is lost, as when the
 window is closed). The Select menu also has Photo Mode, above Quit to
 Desktop: it closes the menu and starts the photo mode.
-Confirm with X to save them; everything but the renderer, Skip
-Intro and Post-Processing Quality changes at once (a second of black while
-the resolution or display mode switches; Texture Quality, Tree Detail,
-Effects Detail and Decals in the next area the game loads), those three the
-next time the game starts.
+Confirm with X to save your changes. Camera Speed and Performance Overlay
+take effect immediately. Mouse Camera, desktop upscaling, the DLSS model,
+frame generation, its multiplier, NVIDIA Reflex, the renderer, Skip Intro
+and Post-Processing Quality take effect on restart. Look for “next start”
+beside a pending change. Changing resolution or display mode may briefly
+blank the screen. Texture Quality, Tree Detail, Effects Detail and Decals
+take effect in the next area the game loads.
 
 The first start adds the pages to the game's menu, which takes a second or
 two. The game's own files are not changed.
@@ -506,7 +513,7 @@ folder above). It explains each setting:
 | RSX_FRAMEGEN_MULT | With dlss: the frames shown for each the game draws, 2 (the default) to 6, as far as the card makes them (2 on an RTX 40); auto follows the display's refresh rate (NVIDIA's dynamic mode, on a driver that has it; else the most the card makes). Settings > Display > Frame Generation Multiplier |
 | RSX_REFLEX | NVIDIA Reflex (any GeForce, through Streamline's files): on lowers the time from a button press to the screen; boost also keeps the card's clocks up. While DLSS generates frames it is on at least. Settings > Display > NVIDIA Reflex. From the next start; unset is off |
 | RSX_RESHADE | ReShade (Windows, Direct3D 12): unset or auto suits the game to ReShade when ReShade is loaded with it: each frame presented before the next starts, frame generation off, and the scene's depth given to ReShade's depth effects. 1 does it without ReShade, 0 never. See ReShade below |
-| DOD3_PERF_OVERLAY | fps: the frame rate at the top left of the game; full: with the frame time, the longest of the last 180 frames and their graph, whose line is 16.7 ms. In the launcher: Settings > Display > Performance Overlay. From the next start; unset is off |
+| DOD3_PERF_OVERLAY | fps: the frame rate at the top left of the game; full: with the frame time, the longest of the last 180 frames and their graph, whose line is 16.7 ms. Settings > Graphics > Performance Overlay in-game or Settings > Display in the launcher. Changes immediately. Unset is off |
 | DOD3_SHADER_WAIT | Unset: at start-up the game builds every shader it ships the list of, and saves them, before it starts, with a "Preparing shaders" bar in the middle of the window; none is then built while you play. The first start after an update or a new graphics driver takes a while, the next ones a moment. 0 starts the game at once and builds them in the background meanwhile (a small bar at the bottom left; Esc skips the rest, which are then built when first needed) |
 | DOD3_SHADER_BAR | 0 leaves out the "Preparing shaders" bar. With DOD3_SHADER_WAIT = 0, Esc is then Start as ever. A start that has the shaders ready within a moment shows no bar. Unset shows it |
 | DOD3_TROPHY_POPUPS | 0 leaves out the pop-up at the top right of the game as you earn a trophy. The trophies are kept either way, in gamedata/trophies, and listed on the launcher's Trophies page. In the launcher: Settings > System > Trophy Pop-ups. Unset shows them |

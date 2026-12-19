@@ -1394,7 +1394,7 @@ msgctxt "in-game"
 msgid "Medium"
 msgstr ""
 
-#: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
 msgid "Original"
 msgstr ""
 
@@ -2083,26 +2083,6 @@ msgstr ""
 msgid "The window's size when the display mode is Windowed."
 msgstr ""
 
-#: src/ui/launcher.cpp
-msgid "Mouse Camera"
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "The mouse turns the camera while the game is in front."
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "Camera Speed"
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "Console keeps the stick's speed at any frame rate."
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "Console"
-msgstr ""
-
 #: src/ui/launcher.cpp src/ui/setup_shared.cpp
 msgid "Language"
 msgstr ""
@@ -2121,130 +2101,6 @@ msgstr ""
 
 #: src/ui/launcher.cpp src/ui/settings_menu.cpp
 msgid "Auto"
-msgstr ""
-
-#: src/ui/launcher.cpp src/ui/settings_menu.cpp
-msgid "Upscaling"
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "Draws the scene smaller and rebuilds it at the Resolution. The interface stays sharp."
-msgstr ""
-
-#: src/ui/launcher.cpp src/ui/settings_menu.cpp
-msgid "Built-in"
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "Upscaling Quality"
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "How much smaller the scene is drawn. Native keeps its size and only smooths edges."
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "Native"
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "Quality"
-msgstr ""
-
-#: src/ui/launcher.cpp src/ui/settings_menu.cpp
-msgid "Balanced"
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "Performance"
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "Ultra Performance"
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "Upscaling Sharpness"
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "How much an upscaled picture is sharpened."
-msgstr ""
-
-#: src/ui/launcher.cpp src/ui/settings_menu.cpp
-msgid "Default"
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "Frame Generation"
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "Shows generated frames between those the game draws. DLSS: RTX 40 and 50."
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "Frame Generation Multiplier"
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "DLSS: frames shown for each drawn. Auto follows the display's refresh rate."
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "NVIDIA Reflex"
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "Lower input latency. Always on while DLSS generates frames."
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "On + Boost"
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "DLSS Model"
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "Transformer looks best; CNN is lighter on an RTX 20 or 30."
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "NVIDIA Default"
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "Transformer (K)"
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "Transformer 2 (M)"
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "Transformer 2 (L)"
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "CNN (E)"
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "Performance Overlay"
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "The frame rate at the top left of the game. Detailed adds the frame times."
-msgstr ""
-
-#: src/ui/launcher.cpp src/ui/settings_menu.cpp
-msgid "Frame Rate"
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "Detailed"
 msgstr ""
 
 #: src/ui/launcher.cpp
@@ -2349,6 +2205,10 @@ msgstr ""
 
 #: src/ui/launcher.cpp
 msgid "Forces incremental snapshot swap on Mali and PowerVR GPUs without conservative rasterization for higher FPS in boss fights."
+msgstr ""
+
+#: src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "Default"
 msgstr ""
 
 #: src/ui/launcher.cpp
@@ -3250,30 +3110,7 @@ msgid "Unlimited"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
-msgid "Resolution"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Resolution"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgid "The resolution the game is drawn at."
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "The resolution the game is drawn at."
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgid "1280x720 (Original)"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "1280x720 (Original)"
+msgid "Upscaling"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
@@ -3282,12 +3119,16 @@ msgid "Upscaling"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
-msgid "Draws the scene smaller and enlarges it at the Resolution."
+msgctxt "in-game"
+msgid "Render at a lower resolution."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Draws the scene smaller and enlarges it at the Resolution."
+msgid "Draws the scene smaller and rebuilds it at the Resolution. The interface stays sharp."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Built-in"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
@@ -3296,233 +3137,89 @@ msgid "Built-in"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
-msgid "Upscale Amount"
+msgid "Upscaling Quality"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Upscale Amount"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgid "How much of the Resolution the scene is drawn at, with an upscaler on."
+msgid "Upscaling Quality"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "How much of the Resolution the scene is drawn at, with an upscaler on."
+msgid "Set the internal render scale."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
-msgid "Sharpness"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Sharpness"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgid "Sharpens an upscaled picture. 0% is off, 100% the most."
+msgid "How much smaller the scene is drawn. Native keeps its size and only smooths edges."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Sharpens an upscaled picture. 0% is off, 100% the most."
+msgid "Auto"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
-msgid "Dynamic Resolution"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Dynamic Resolution"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgid "Lowers the scene's size to hold the Frame Rate. No upscaler runs with it."
+msgid "Native"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Lowers the scene's size to hold the Frame Rate. No upscaler runs with it."
+msgid "Native"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
-msgid "Display Mode"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Display Mode"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgid "Window, borderless window or fullscreen."
+msgid "Quality"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Window, borderless window or fullscreen."
+msgid "Quality"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
-msgid "Windowed"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Windowed"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgid "Borderless"
+msgid "Balanced"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Borderless"
+msgid "Balanced"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
-msgid "Fullscreen"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Fullscreen"
+msgid "Performance"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Frame Rate"
+msgid "Performance"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
-msgid "The frame rate limit. 60 is recommended."
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "The frame rate limit. 60 is recommended."
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgid "V-Sync"
+msgid "Ultra Performance"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "V-Sync"
+msgid "Ultra Performance"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
-msgid "Wait for the display's refresh."
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Wait for the display's refresh."
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgid "Anti-Aliasing"
+msgid "Upscaling Sharpness"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Anti-Aliasing"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgid "Smooths jagged edges. FXAA softens the picture slightly."
+msgid "Upscaling Sharpness"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Smooths jagged edges. FXAA softens the picture slightly."
+msgid "Sharpen the upscaled image."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
-msgid "Texture Filtering"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Texture Filtering"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgid "Sharper ground and walls when seen at an angle."
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Sharper ground and walls when seen at an angle."
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgid "Original (Trilinear)"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Original (Trilinear)"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgid "2x Anisotropic"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "2x Anisotropic"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgid "4x Anisotropic"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "4x Anisotropic"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgid "8x Anisotropic"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "8x Anisotropic"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgid "16x Anisotropic"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "16x Anisotropic"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgid "Field of View"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Field of View"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgid "Widens the gameplay camera. Cutscenes keep their framing."
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Widens the gameplay camera. Cutscenes keep their framing."
+msgid "How much an upscaled picture is sharpened."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
@@ -3531,6 +3228,429 @@ msgid "Default"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
+msgid "Frame Generation"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Frame Generation"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Generate intermediate frames."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Shows generated frames between those the game draws. DLSS: RTX 40 and 50."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Frame Generation Multiplier"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Frame Generation Multiplier"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "DLSS frames per rendered frame."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "DLSS: frames shown for each drawn. Auto follows the display's refresh rate."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "NVIDIA Reflex"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "NVIDIA Reflex"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Reduce input latency."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Lower input latency. Always on while DLSS generates frames."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "On + Boost"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "On + Boost"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "DLSS Model"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "DLSS Model"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Choose a DLSS upscaling model."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Transformer looks best; CNN is lighter on an RTX 20 or 30."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "NVIDIA Default"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "NVIDIA Default"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Transformer (K)"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Transformer (K)"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Transformer 2 (M)"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Transformer 2 (M)"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Transformer 2 (L)"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Transformer 2 (L)"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "CNN (E)"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "CNN (E)"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Performance Overlay"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Performance Overlay"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Show FPS or a frame time graph."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "The frame rate at the top left of the game. Detailed adds the frame times."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Frame Rate"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Frame Rate"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Detailed"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Detailed"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Resolution"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Resolution"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "The resolution the game is drawn at."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "The resolution the game is drawn at."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "1280x720 (Original)"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "1280x720 (Original)"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Draws the scene smaller and enlarges it at the Resolution."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Draws the scene smaller and enlarges it at the Resolution."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Upscale Amount"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Upscale Amount"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "How much of the Resolution the scene is drawn at, with an upscaler on."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "How much of the Resolution the scene is drawn at, with an upscaler on."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Sharpness"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Sharpness"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Sharpens an upscaled picture. 0% is off, 100% the most."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Sharpens an upscaled picture. 0% is off, 100% the most."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Dynamic Resolution"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Dynamic Resolution"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Lowers the scene's size to hold the Frame Rate. No upscaler runs with it."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Lowers the scene's size to hold the Frame Rate. No upscaler runs with it."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Display Mode"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Display Mode"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Window, borderless window or fullscreen."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Window, borderless window or fullscreen."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Windowed"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Windowed"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Borderless"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Borderless"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Fullscreen"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Fullscreen"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "The frame rate limit. 60 is recommended."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "The frame rate limit. 60 is recommended."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "V-Sync"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "V-Sync"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Wait for the display's refresh."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Wait for the display's refresh."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Anti-Aliasing"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Anti-Aliasing"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Smooths jagged edges. FXAA softens the picture slightly."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Smooths jagged edges. FXAA softens the picture slightly."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Texture Filtering"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Texture Filtering"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Sharper ground and walls when seen at an angle."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Sharper ground and walls when seen at an angle."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Original (Trilinear)"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Original (Trilinear)"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "2x Anisotropic"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "2x Anisotropic"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "4x Anisotropic"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "4x Anisotropic"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "8x Anisotropic"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "8x Anisotropic"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "16x Anisotropic"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "16x Anisotropic"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Field of View"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Field of View"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Widens the gameplay camera. Cutscenes keep their framing."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Widens the gameplay camera. Cutscenes keep their framing."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
 msgid "Aspect Ratio"
 msgstr ""
 
@@ -3546,11 +3666,6 @@ msgstr ""
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid "Your screen's shape. Auto follows the window."
-msgstr ""
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Auto"
 msgstr ""
 
 #: src/ui/settings_menu.cpp
@@ -4072,11 +4187,6 @@ msgid "How much colour the brightest light, such as fire, keeps."
 msgstr ""
 
 #: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Balanced"
-msgstr ""
-
-#: src/ui/settings_menu.cpp
 msgid "Full"
 msgstr ""
 
@@ -4128,6 +4238,51 @@ msgstr ""
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid "High: depth of field and bloom drawn smoothly above 720p."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Mouse Camera"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Mouse Camera"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Turn the camera with the mouse."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "The mouse turns the camera while the game is in front."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Camera Speed"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Camera Speed"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Console keeps stick speed constant as FPS changes."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Console keeps the stick's speed at any frame rate."
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgid "Console"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Console"
 msgstr ""
 
 #: src/ui/settings_menu.cpp

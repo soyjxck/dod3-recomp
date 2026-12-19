@@ -16,7 +16,7 @@ unsigned long long dod3_camera_mouse_time();
  * player has the pawn's control, in play -- not in a menu, a cutscene or a
  * loading screen. */
 unsigned long long dod3_camera_frame_time();
-/* DOD3_MOUSE_SENS may have changed (the settings page). */
+/* DOD3_MOUSE_SENS or DOD3_CAMERA_SPEED may have changed (the settings page). */
 void dod3_camera_reload();
 /* The mouse's counts since the last call, DOD3_MOUSE_TEST_FILE's added: the
  * free camera's look while it flies (src/input/freecam.cpp). */

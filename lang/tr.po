@@ -1394,7 +1394,7 @@ msgctxt "in-game"
 msgid "Medium"
 msgstr "Orta"
 
-#: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
 msgid "Original"
 msgstr "Orijinal"
 
@@ -2083,26 +2083,6 @@ msgstr "Pencere Boyutu"
 msgid "The window's size when the display mode is Windowed."
 msgstr "Pencereli görüntü modu için pencere boyutunu ayarlar."
 
-#: src/ui/launcher.cpp
-msgid "Mouse Camera"
-msgstr "Fareyle Kamera Kontrolü"
-
-#: src/ui/launcher.cpp
-msgid "The mouse turns the camera while the game is in front."
-msgstr "Oyun penceresi ön plandayken fareyle kamera döndürülür."
-
-#: src/ui/launcher.cpp
-msgid "Camera Speed"
-msgstr "Kamera Hızı"
-
-#: src/ui/launcher.cpp
-msgid "Console keeps the stick's speed at any frame rate."
-msgstr "Konsol seçeneği, analog çubukla kamera dönüş hızını FPS'ten bağımsız tutar."
-
-#: src/ui/launcher.cpp
-msgid "Console"
-msgstr "Konsol"
-
 #: src/ui/launcher.cpp src/ui/setup_shared.cpp
 msgid "Language"
 msgstr "Dil"
@@ -2122,130 +2102,6 @@ msgstr "Başlatıcının ve kurulum aracının dilini belirler. Otomatik seçene
 #: src/ui/launcher.cpp src/ui/settings_menu.cpp
 msgid "Auto"
 msgstr "Otomatik"
-
-#: src/ui/launcher.cpp src/ui/settings_menu.cpp
-msgid "Upscaling"
-msgstr "Görüntü Yükseltme"
-
-#: src/ui/launcher.cpp
-msgid "Draws the scene smaller and rebuilds it at the Resolution. The interface stays sharp."
-msgstr "Sahneyi daha düşük çözünürlükte işleyip seçilen çözünürlüğe yükseltir. Arayüz netliğini korur."
-
-#: src/ui/launcher.cpp src/ui/settings_menu.cpp
-msgid "Built-in"
-msgstr "Yerleşik"
-
-#: src/ui/launcher.cpp
-msgid "Upscaling Quality"
-msgstr "Görüntü Yükseltme Kalitesi"
-
-#: src/ui/launcher.cpp
-msgid "How much smaller the scene is drawn. Native keeps its size and only smooths edges."
-msgstr "Çözünürlüğün ne kadar düşürüleceğini belirler. Doğal seçeneği çözünürlüğü değiştirmeden yalnızca kenarları yumuşatır."
-
-#: src/ui/launcher.cpp
-msgid "Native"
-msgstr "Doğal"
-
-#: src/ui/launcher.cpp
-msgid "Quality"
-msgstr "Kaliteli"
-
-#: src/ui/launcher.cpp src/ui/settings_menu.cpp
-msgid "Balanced"
-msgstr "Dengeli"
-
-#: src/ui/launcher.cpp
-msgid "Performance"
-msgstr "Performans"
-
-#: src/ui/launcher.cpp
-msgid "Ultra Performance"
-msgstr "Ultra Performans"
-
-#: src/ui/launcher.cpp
-msgid "Upscaling Sharpness"
-msgstr "Görüntü Yükseltme Keskinliği"
-
-#: src/ui/launcher.cpp
-msgid "How much an upscaled picture is sharpened."
-msgstr "Yükseltilen görüntünün ne ölçüde keskinleştirileceğini belirler."
-
-#: src/ui/launcher.cpp src/ui/settings_menu.cpp
-msgid "Default"
-msgstr "Varsayılan"
-
-#: src/ui/launcher.cpp
-msgid "Frame Generation"
-msgstr "Kare Oluşturma"
-
-#: src/ui/launcher.cpp
-msgid "Shows generated frames between those the game draws. DLSS: RTX 40 and 50."
-msgstr "Oyunun işlediği karelerin arasında üretilen kareleri gösterir. DLSS: RTX 40 ve 50 kartları."
-
-#: src/ui/launcher.cpp
-msgid "Frame Generation Multiplier"
-msgstr "Kare Oluşturma Çarpanı"
-
-#: src/ui/launcher.cpp
-msgid "DLSS: frames shown for each drawn. Auto follows the display's refresh rate."
-msgstr "DLSS: İşlenen her kare başına gösterilen toplam kare sayısı. Otomatik seçeneği ekranın yenileme hızına göre ayarlanır."
-
-#: src/ui/launcher.cpp
-msgid "NVIDIA Reflex"
-msgstr "NVIDIA Reflex"
-
-#: src/ui/launcher.cpp
-msgid "Lower input latency. Always on while DLSS generates frames."
-msgstr "Girdi gecikmesini azaltır. DLSS ile kare üretimi sırasında daima etkindir."
-
-#: src/ui/launcher.cpp
-msgid "On + Boost"
-msgstr "Açık + Boost"
-
-#: src/ui/launcher.cpp
-msgid "DLSS Model"
-msgstr "DLSS Modeli"
-
-#: src/ui/launcher.cpp
-msgid "Transformer looks best; CNN is lighter on an RTX 20 or 30."
-msgstr "Transformer en iyi görüntü kalitesini sunar; CNN, RTX 20 ve 30 kartlarına daha az yük bindirir."
-
-#: src/ui/launcher.cpp
-msgid "NVIDIA Default"
-msgstr "NVIDIA Varsayılanı"
-
-#: src/ui/launcher.cpp
-msgid "Transformer (K)"
-msgstr "Transformer (K)"
-
-#: src/ui/launcher.cpp
-msgid "Transformer 2 (M)"
-msgstr "Transformer 2 (M)"
-
-#: src/ui/launcher.cpp
-msgid "Transformer 2 (L)"
-msgstr "Transformer 2 (L)"
-
-#: src/ui/launcher.cpp
-msgid "CNN (E)"
-msgstr "CNN (E)"
-
-#: src/ui/launcher.cpp
-msgid "Performance Overlay"
-msgstr "Performans Göstergesi"
-
-#: src/ui/launcher.cpp
-msgid "The frame rate at the top left of the game. Detailed adds the frame times."
-msgstr "Oyun ekranının sol üst köşesinde FPS gösterir. Ayrıntılı seçeneği kare sürelerini de gösterir."
-
-#: src/ui/launcher.cpp src/ui/settings_menu.cpp
-msgid "Frame Rate"
-msgstr "Kare Hızı"
-
-#: src/ui/launcher.cpp
-msgid "Detailed"
-msgstr "Ayrıntılı"
 
 #: src/ui/launcher.cpp
 msgid "Trophy Pop-ups"
@@ -2350,6 +2206,10 @@ msgstr "Artımlı Sahne Anlık Görüntüleri"
 #: src/ui/launcher.cpp
 msgid "Forces incremental snapshot swap on Mali and PowerVR GPUs without conservative rasterization for higher FPS in boss fights."
 msgstr "Boss savaşlarında FPS iyileştirmek için konservatif rasterizasyon desteği olmayan Mali ve PowerVR GPU'larda artımlı anlık görüntü değişimini zorlar."
+
+#: src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "Default"
+msgstr "Varsayılan"
 
 #: src/ui/launcher.cpp
 msgid "Force (No Conservative Raster)"
@@ -3250,31 +3110,8 @@ msgid "Unlimited"
 msgstr "Sınırsız"
 
 #: src/ui/settings_menu.cpp
-msgid "Resolution"
-msgstr "Çözünürlük"
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Resolution"
-msgstr "Çözünürlük"
-
-#: src/ui/settings_menu.cpp
-msgid "The resolution the game is drawn at."
-msgstr "Oyunun görüntülendiği çözünürlük."
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "The resolution the game is drawn at."
-msgstr "Oyunun görüntülendiği çözünürlük."
-
-#: src/ui/settings_menu.cpp
-msgid "1280x720 (Original)"
-msgstr "1280x720 (Orijinal)"
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "1280x720 (Original)"
-msgstr "1280x720 (Orijinal)"
+msgid "Upscaling"
+msgstr "Görüntü Yükseltme"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
@@ -3282,13 +3119,17 @@ msgid "Upscaling"
 msgstr "Görüntü Yükseltme"
 
 #: src/ui/settings_menu.cpp
-msgid "Draws the scene smaller and enlarges it at the Resolution."
-msgstr "Oyunu düşük çözünürlükte işleyip ayarlanan çözünürlüğe yükseltir."
+msgctxt "in-game"
+msgid "Render at a lower resolution."
+msgstr "Daha düşük çözünürlükte çizer."
 
 #: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Draws the scene smaller and enlarges it at the Resolution."
-msgstr "Oyunu düşük çözünürlükte işleyip ayarlanan çözünürlüğe yükseltir."
+msgid "Draws the scene smaller and rebuilds it at the Resolution. The interface stays sharp."
+msgstr "Sahneyi daha düşük çözünürlükte işleyip seçilen çözünürlüğe yükseltir. Arayüz netliğini korur."
+
+#: src/ui/settings_menu.cpp
+msgid "Built-in"
+msgstr "Yerleşik"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
@@ -3296,234 +3137,90 @@ msgid "Built-in"
 msgstr "Yerleşik"
 
 #: src/ui/settings_menu.cpp
-msgid "Upscale Amount"
-msgstr "Yükseltme Oranı"
+msgid "Upscaling Quality"
+msgstr "Görüntü Yükseltme Kalitesi"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Upscale Amount"
-msgstr "Yükseltme Oranı"
-
-#: src/ui/settings_menu.cpp
-msgid "How much of the Resolution the scene is drawn at, with an upscaler on."
-msgstr "Yükseltme için oyun çözünürlüğünün ne kadar işleneceğini belirler."
+msgid "Upscaling Quality"
+msgstr "Görüntü Yükseltme Kalitesi"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "How much of the Resolution the scene is drawn at, with an upscaler on."
-msgstr "Yükseltme için oyun çözünürlüğünün ne kadar işleneceğini belirler."
+msgid "Set the internal render scale."
+msgstr "İç çözünürlüğü ayarlar."
 
 #: src/ui/settings_menu.cpp
-msgid "Sharpness"
-msgstr "Keskinlik"
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Sharpness"
-msgstr "Keskinlik"
-
-#: src/ui/settings_menu.cpp
-msgid "Sharpens an upscaled picture. 0% is off, 100% the most."
-msgstr "Yükseltilen görüntüyü keskinleştirir. %0: kapalı, %100: en keskin."
+msgid "How much smaller the scene is drawn. Native keeps its size and only smooths edges."
+msgstr "Çözünürlüğün ne kadar düşürüleceğini belirler. Doğal seçeneği çözünürlüğü değiştirmeden yalnızca kenarları yumuşatır."
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Sharpens an upscaled picture. 0% is off, 100% the most."
-msgstr "Yükseltilen görüntüyü keskinleştirir. %0: kapalı, %100: en keskin."
+msgid "Auto"
+msgstr "Otomatik"
 
 #: src/ui/settings_menu.cpp
-msgid "Dynamic Resolution"
-msgstr "Dinamik Çözünürlük"
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Dynamic Resolution"
-msgstr "Dinamik Çözünürlük"
-
-#: src/ui/settings_menu.cpp
-msgid "Lowers the scene's size to hold the Frame Rate. No upscaler runs with it."
-msgstr "Kare hızını korumak için çözünürlüğünü düşürür. Etkinken yükseltme kullanılmaz."
+msgid "Native"
+msgstr "Doğal"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Lowers the scene's size to hold the Frame Rate. No upscaler runs with it."
-msgstr "Kare hızını korumak için çözünürlüğünü düşürür. Etkinken yükseltme kullanılmaz."
+msgid "Native"
+msgstr "Doğal"
 
 #: src/ui/settings_menu.cpp
-msgid "Display Mode"
-msgstr "Görüntü Modu"
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Display Mode"
-msgstr "Görüntü Modu"
-
-#: src/ui/settings_menu.cpp
-msgid "Window, borderless window or fullscreen."
-msgstr "Pencereli, kenarlıksız pencere veya tam ekran."
+msgid "Quality"
+msgstr "Kaliteli"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Window, borderless window or fullscreen."
-msgstr "Pencereli, kenarlıksız pencere veya tam ekran."
+msgid "Quality"
+msgstr "Kaliteli"
 
 #: src/ui/settings_menu.cpp
-msgid "Windowed"
-msgstr "Pencereli"
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Windowed"
-msgstr "Pencereli"
-
-#: src/ui/settings_menu.cpp
-msgid "Borderless"
-msgstr "Kenarlıksız"
+msgid "Balanced"
+msgstr "Dengeli"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Borderless"
-msgstr "Kenarlıksız"
+msgid "Balanced"
+msgstr "Dengeli"
 
 #: src/ui/settings_menu.cpp
-msgid "Fullscreen"
-msgstr "Tam Ekran"
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Fullscreen"
-msgstr "Tam Ekran"
+msgid "Performance"
+msgstr "Performans"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Frame Rate"
-msgstr "Kare Hızı"
+msgid "Performance"
+msgstr "Performans"
 
 #: src/ui/settings_menu.cpp
-msgid "The frame rate limit. 60 is recommended."
-msgstr "Kare hızı sınırını belirler. 60 önerilir."
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "The frame rate limit. 60 is recommended."
-msgstr "Kare hızı sınırını belirler. 60 önerilir."
-
-#: src/ui/settings_menu.cpp
-msgid "V-Sync"
-msgstr "Dikey Senkronizasyon"
+msgid "Ultra Performance"
+msgstr "Ultra Performans"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "V-Sync"
-msgstr "Dikey Senkronizasyon"
+msgid "Ultra Performance"
+msgstr "Ultra Performans"
 
 #: src/ui/settings_menu.cpp
-msgid "Wait for the display's refresh."
-msgstr "Ekranın yenilenmesini bekler."
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Wait for the display's refresh."
-msgstr "Ekranın yenilenmesini bekler."
-
-#: src/ui/settings_menu.cpp
-msgid "Anti-Aliasing"
-msgstr "Kenar Yumuşatma"
+msgid "Upscaling Sharpness"
+msgstr "Görüntü Yükseltme Keskinliği"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Anti-Aliasing"
-msgstr "Kenar Yumuşatma"
-
-#: src/ui/settings_menu.cpp
-msgid "Smooths jagged edges. FXAA softens the picture slightly."
-msgstr "Tırtıklı kenarları yumuşatır. FXAA görüntünün netliğini biraz azaltır."
+msgid "Upscaling Sharpness"
+msgstr "Görüntü Yükseltme Keskinliği"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
-msgid "Smooths jagged edges. FXAA softens the picture slightly."
-msgstr "Tırtıklı kenarları yumuşatır. FXAA görüntünün netliğini biraz azaltır."
+msgid "Sharpen the upscaled image."
+msgstr "Görüntüyü keskinleştirir."
 
 #: src/ui/settings_menu.cpp
-msgid "Texture Filtering"
-msgstr "Doku Filtreleme"
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Texture Filtering"
-msgstr "Doku Filtreleme"
-
-#: src/ui/settings_menu.cpp
-msgid "Sharper ground and walls when seen at an angle."
-msgstr "Açılı bakışlarda zemin ve duvarların netliğini artırır."
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Sharper ground and walls when seen at an angle."
-msgstr "Açılı bakışlarda zemin ve duvarların netliğini artırır."
-
-#: src/ui/settings_menu.cpp
-msgid "Original (Trilinear)"
-msgstr "Orijinal (Üç Doğrusal)"
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Original (Trilinear)"
-msgstr "Orijinal (Üç Doğrusal)"
-
-#: src/ui/settings_menu.cpp
-msgid "2x Anisotropic"
-msgstr "2x Anizotropik"
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "2x Anisotropic"
-msgstr "2x Anizotropik"
-
-#: src/ui/settings_menu.cpp
-msgid "4x Anisotropic"
-msgstr "4x Anizotropik"
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "4x Anisotropic"
-msgstr "4x Anizotropik"
-
-#: src/ui/settings_menu.cpp
-msgid "8x Anisotropic"
-msgstr "8x Anizotropik"
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "8x Anisotropic"
-msgstr "8x Anizotropik"
-
-#: src/ui/settings_menu.cpp
-msgid "16x Anisotropic"
-msgstr "16x Anizotropik"
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "16x Anisotropic"
-msgstr "16x Anizotropik"
-
-#: src/ui/settings_menu.cpp
-msgid "Field of View"
-msgstr "Görüş Alanı"
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Field of View"
-msgstr "Görüş Alanı"
-
-#: src/ui/settings_menu.cpp
-msgid "Widens the gameplay camera. Cutscenes keep their framing."
-msgstr "Oynanışta görüş alanını genişletir. Ara sahnelerin kadrajı değişmez."
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Widens the gameplay camera. Cutscenes keep their framing."
-msgstr "Oynanışta görüş alanını genişletir. Ara sahnelerin kadrajı değişmez."
+msgid "How much an upscaled picture is sharpened."
+msgstr "Yükseltilen görüntünün ne ölçüde keskinleştirileceğini belirler."
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
@@ -3531,6 +3228,429 @@ msgid "Default"
 msgstr "Varsayılan"
 
 #: src/ui/settings_menu.cpp
+msgid "Frame Generation"
+msgstr "Kare Oluşturma"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Frame Generation"
+msgstr "Kare Oluşturma"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Generate intermediate frames."
+msgstr "Ara kareler oluşturur."
+
+#: src/ui/settings_menu.cpp
+msgid "Shows generated frames between those the game draws. DLSS: RTX 40 and 50."
+msgstr "Oyunun işlediği karelerin arasında üretilen kareleri gösterir. DLSS: RTX 40 ve 50 kartları."
+
+#: src/ui/settings_menu.cpp
+msgid "Frame Generation Multiplier"
+msgstr "Kare Oluşturma Çarpanı"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Frame Generation Multiplier"
+msgstr "Kare Oluşturma Çarpanı"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "DLSS frames per rendered frame."
+msgstr "İşlenen kare başına kare sayısı."
+
+#: src/ui/settings_menu.cpp
+msgid "DLSS: frames shown for each drawn. Auto follows the display's refresh rate."
+msgstr "DLSS: İşlenen her kare başına gösterilen toplam kare sayısı. Otomatik seçeneği ekranın yenileme hızına göre ayarlanır."
+
+#: src/ui/settings_menu.cpp
+msgid "NVIDIA Reflex"
+msgstr "NVIDIA Reflex"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "NVIDIA Reflex"
+msgstr "NVIDIA Reflex"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Reduce input latency."
+msgstr "Giriş gecikmesini azaltır."
+
+#: src/ui/settings_menu.cpp
+msgid "Lower input latency. Always on while DLSS generates frames."
+msgstr "Girdi gecikmesini azaltır. DLSS ile kare üretimi sırasında daima etkindir."
+
+#: src/ui/settings_menu.cpp
+msgid "On + Boost"
+msgstr "Açık + Boost"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "On + Boost"
+msgstr "Açık + Boost"
+
+#: src/ui/settings_menu.cpp
+msgid "DLSS Model"
+msgstr "DLSS Modeli"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "DLSS Model"
+msgstr "DLSS Modeli"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Choose a DLSS upscaling model."
+msgstr "DLSS modelini seçer."
+
+#: src/ui/settings_menu.cpp
+msgid "Transformer looks best; CNN is lighter on an RTX 20 or 30."
+msgstr "Transformer en iyi görüntü kalitesini sunar; CNN, RTX 20 ve 30 kartlarına daha az yük bindirir."
+
+#: src/ui/settings_menu.cpp
+msgid "NVIDIA Default"
+msgstr "NVIDIA Varsayılanı"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "NVIDIA Default"
+msgstr "NVIDIA Varsayılanı"
+
+#: src/ui/settings_menu.cpp
+msgid "Transformer (K)"
+msgstr "Transformer (K)"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Transformer (K)"
+msgstr "Transformer (K)"
+
+#: src/ui/settings_menu.cpp
+msgid "Transformer 2 (M)"
+msgstr "Transformer 2 (M)"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Transformer 2 (M)"
+msgstr "Transformer 2 (M)"
+
+#: src/ui/settings_menu.cpp
+msgid "Transformer 2 (L)"
+msgstr "Transformer 2 (L)"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Transformer 2 (L)"
+msgstr "Transformer 2 (L)"
+
+#: src/ui/settings_menu.cpp
+msgid "CNN (E)"
+msgstr "CNN (E)"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "CNN (E)"
+msgstr "CNN (E)"
+
+#: src/ui/settings_menu.cpp
+msgid "Performance Overlay"
+msgstr "Performans Göstergesi"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Performance Overlay"
+msgstr "Performans Göstergesi"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Show FPS or a frame time graph."
+msgstr "FPS veya kare süresi grafiğini gösterir."
+
+#: src/ui/settings_menu.cpp
+msgid "The frame rate at the top left of the game. Detailed adds the frame times."
+msgstr "Oyun ekranının sol üst köşesinde FPS gösterir. Ayrıntılı seçeneği kare sürelerini de gösterir."
+
+#: src/ui/settings_menu.cpp
+msgid "Frame Rate"
+msgstr "Kare Hızı"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Frame Rate"
+msgstr "Kare Hızı"
+
+#: src/ui/settings_menu.cpp
+msgid "Detailed"
+msgstr "Ayrıntılı"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Detailed"
+msgstr "Ayrıntılı"
+
+#: src/ui/settings_menu.cpp
+msgid "Resolution"
+msgstr "Çözünürlük"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Resolution"
+msgstr "Çözünürlük"
+
+#: src/ui/settings_menu.cpp
+msgid "The resolution the game is drawn at."
+msgstr "Oyunun görüntülendiği çözünürlük."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "The resolution the game is drawn at."
+msgstr "Oyunun görüntülendiği çözünürlük."
+
+#: src/ui/settings_menu.cpp
+msgid "1280x720 (Original)"
+msgstr "1280x720 (Orijinal)"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "1280x720 (Original)"
+msgstr "1280x720 (Orijinal)"
+
+#: src/ui/settings_menu.cpp
+msgid "Draws the scene smaller and enlarges it at the Resolution."
+msgstr "Oyunu düşük çözünürlükte işleyip ayarlanan çözünürlüğe yükseltir."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Draws the scene smaller and enlarges it at the Resolution."
+msgstr "Oyunu düşük çözünürlükte işleyip ayarlanan çözünürlüğe yükseltir."
+
+#: src/ui/settings_menu.cpp
+msgid "Upscale Amount"
+msgstr "Yükseltme Oranı"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Upscale Amount"
+msgstr "Yükseltme Oranı"
+
+#: src/ui/settings_menu.cpp
+msgid "How much of the Resolution the scene is drawn at, with an upscaler on."
+msgstr "Yükseltme için oyun çözünürlüğünün ne kadar işleneceğini belirler."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "How much of the Resolution the scene is drawn at, with an upscaler on."
+msgstr "Yükseltme için oyun çözünürlüğünün ne kadar işleneceğini belirler."
+
+#: src/ui/settings_menu.cpp
+msgid "Sharpness"
+msgstr "Keskinlik"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Sharpness"
+msgstr "Keskinlik"
+
+#: src/ui/settings_menu.cpp
+msgid "Sharpens an upscaled picture. 0% is off, 100% the most."
+msgstr "Yükseltilen görüntüyü keskinleştirir. %0: kapalı, %100: en keskin."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Sharpens an upscaled picture. 0% is off, 100% the most."
+msgstr "Yükseltilen görüntüyü keskinleştirir. %0: kapalı, %100: en keskin."
+
+#: src/ui/settings_menu.cpp
+msgid "Dynamic Resolution"
+msgstr "Dinamik Çözünürlük"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Dynamic Resolution"
+msgstr "Dinamik Çözünürlük"
+
+#: src/ui/settings_menu.cpp
+msgid "Lowers the scene's size to hold the Frame Rate. No upscaler runs with it."
+msgstr "Kare hızını korumak için çözünürlüğünü düşürür. Etkinken yükseltme kullanılmaz."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Lowers the scene's size to hold the Frame Rate. No upscaler runs with it."
+msgstr "Kare hızını korumak için çözünürlüğünü düşürür. Etkinken yükseltme kullanılmaz."
+
+#: src/ui/settings_menu.cpp
+msgid "Display Mode"
+msgstr "Görüntü Modu"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Display Mode"
+msgstr "Görüntü Modu"
+
+#: src/ui/settings_menu.cpp
+msgid "Window, borderless window or fullscreen."
+msgstr "Pencereli, kenarlıksız pencere veya tam ekran."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Window, borderless window or fullscreen."
+msgstr "Pencereli, kenarlıksız pencere veya tam ekran."
+
+#: src/ui/settings_menu.cpp
+msgid "Windowed"
+msgstr "Pencereli"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Windowed"
+msgstr "Pencereli"
+
+#: src/ui/settings_menu.cpp
+msgid "Borderless"
+msgstr "Kenarlıksız"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Borderless"
+msgstr "Kenarlıksız"
+
+#: src/ui/settings_menu.cpp
+msgid "Fullscreen"
+msgstr "Tam Ekran"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Fullscreen"
+msgstr "Tam Ekran"
+
+#: src/ui/settings_menu.cpp
+msgid "The frame rate limit. 60 is recommended."
+msgstr "Kare hızı sınırını belirler. 60 önerilir."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "The frame rate limit. 60 is recommended."
+msgstr "Kare hızı sınırını belirler. 60 önerilir."
+
+#: src/ui/settings_menu.cpp
+msgid "V-Sync"
+msgstr "Dikey Senkronizasyon"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "V-Sync"
+msgstr "Dikey Senkronizasyon"
+
+#: src/ui/settings_menu.cpp
+msgid "Wait for the display's refresh."
+msgstr "Ekranın yenilenmesini bekler."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Wait for the display's refresh."
+msgstr "Ekranın yenilenmesini bekler."
+
+#: src/ui/settings_menu.cpp
+msgid "Anti-Aliasing"
+msgstr "Kenar Yumuşatma"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Anti-Aliasing"
+msgstr "Kenar Yumuşatma"
+
+#: src/ui/settings_menu.cpp
+msgid "Smooths jagged edges. FXAA softens the picture slightly."
+msgstr "Tırtıklı kenarları yumuşatır. FXAA görüntünün netliğini biraz azaltır."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Smooths jagged edges. FXAA softens the picture slightly."
+msgstr "Tırtıklı kenarları yumuşatır. FXAA görüntünün netliğini biraz azaltır."
+
+#: src/ui/settings_menu.cpp
+msgid "Texture Filtering"
+msgstr "Doku Filtreleme"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Texture Filtering"
+msgstr "Doku Filtreleme"
+
+#: src/ui/settings_menu.cpp
+msgid "Sharper ground and walls when seen at an angle."
+msgstr "Açılı bakışlarda zemin ve duvarların netliğini artırır."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Sharper ground and walls when seen at an angle."
+msgstr "Açılı bakışlarda zemin ve duvarların netliğini artırır."
+
+#: src/ui/settings_menu.cpp
+msgid "Original (Trilinear)"
+msgstr "Orijinal (Üç Doğrusal)"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Original (Trilinear)"
+msgstr "Orijinal (Üç Doğrusal)"
+
+#: src/ui/settings_menu.cpp
+msgid "2x Anisotropic"
+msgstr "2x Anizotropik"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "2x Anisotropic"
+msgstr "2x Anizotropik"
+
+#: src/ui/settings_menu.cpp
+msgid "4x Anisotropic"
+msgstr "4x Anizotropik"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "4x Anisotropic"
+msgstr "4x Anizotropik"
+
+#: src/ui/settings_menu.cpp
+msgid "8x Anisotropic"
+msgstr "8x Anizotropik"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "8x Anisotropic"
+msgstr "8x Anizotropik"
+
+#: src/ui/settings_menu.cpp
+msgid "16x Anisotropic"
+msgstr "16x Anizotropik"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "16x Anisotropic"
+msgstr "16x Anizotropik"
+
+#: src/ui/settings_menu.cpp
+msgid "Field of View"
+msgstr "Görüş Alanı"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Field of View"
+msgstr "Görüş Alanı"
+
+#: src/ui/settings_menu.cpp
+msgid "Widens the gameplay camera. Cutscenes keep their framing."
+msgstr "Oynanışta görüş alanını genişletir. Ara sahnelerin kadrajı değişmez."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Widens the gameplay camera. Cutscenes keep their framing."
+msgstr "Oynanışta görüş alanını genişletir. Ara sahnelerin kadrajı değişmez."
+
+#: src/ui/settings_menu.cpp
 msgid "Aspect Ratio"
 msgstr "En Boy Oranı"
 
@@ -3547,11 +3667,6 @@ msgstr "Ekranın en boy oranı. Otomatik, pencerenin oranına uyar."
 msgctxt "in-game"
 msgid "Your screen's shape. Auto follows the window."
 msgstr "Ekranın en boy oranı. Otomatik, pencerenin oranına uyar."
-
-#: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Auto"
-msgstr "Otomatik"
 
 #: src/ui/settings_menu.cpp
 msgid "Skip Intro"
@@ -4072,11 +4187,6 @@ msgid "How much colour the brightest light, such as fire, keeps."
 msgstr "Ateş gibi parlak ışıkların renklerini ne ölçüde koruyacağını belirler."
 
 #: src/ui/settings_menu.cpp
-msgctxt "in-game"
-msgid "Balanced"
-msgstr "Dengeli"
-
-#: src/ui/settings_menu.cpp
 msgid "Full"
 msgstr "Tam"
 
@@ -4129,6 +4239,51 @@ msgstr "Yüksek: Alan derinliği ve parlamalar 720p üstü daha pürüzsüz işl
 msgctxt "in-game"
 msgid "High: depth of field and bloom drawn smoothly above 720p."
 msgstr "Yüksek: Alan derinliği ve parlamalar 720p üstü daha pürüzsüz işlenir."
+
+#: src/ui/settings_menu.cpp
+msgid "Mouse Camera"
+msgstr "Fareyle Kamera Kontrolü"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Mouse Camera"
+msgstr "Fareyle Kamera Kontrolü"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Turn the camera with the mouse."
+msgstr "Fareyle kamerayı döndürür."
+
+#: src/ui/settings_menu.cpp
+msgid "The mouse turns the camera while the game is in front."
+msgstr "Oyun penceresi ön plandayken fareyle kamera döndürülür."
+
+#: src/ui/settings_menu.cpp
+msgid "Camera Speed"
+msgstr "Kamera Hızı"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Camera Speed"
+msgstr "Kamera Hızı"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Console keeps stick speed constant as FPS changes."
+msgstr "Konsol, FPS değişse de çubuk hızını sabit tutar."
+
+#: src/ui/settings_menu.cpp
+msgid "Console keeps the stick's speed at any frame rate."
+msgstr "Konsol seçeneği, analog çubukla kamera dönüş hızını FPS'ten bağımsız tutar."
+
+#: src/ui/settings_menu.cpp
+msgid "Console"
+msgstr "Konsol"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Console"
+msgstr "Konsol"
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
@@ -4158,7 +4313,7 @@ msgstr " (sonraki açılışta)"
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
 msgid " Applies after a restart."
-msgstr " Yeniden başlatınca uygulanır."
+msgstr " Yeniden başlatınca."
 
 #: src/ui/settings_menu.cpp
 msgctxt "in-game"
@@ -4928,3 +5083,33 @@ msgstr "Uyarlama ve kurulu oyununuz, PlayStation 5 için tek bir klasörde."
 #~ msgctxt "in-game"
 #~ msgid "Quit the game and return to the desktop?"
 #~ msgstr "Oyundan çıkıp masaüstüne dön?"
+#~ msgctxt "in-game"
+#~ msgid "Draws the scene smaller and rebuilds it at the Resolution. The interface stays sharp."
+#~ msgstr "Sahneyi daha düşük çözünürlükte işleyip seçilen çözünürlüğe yükseltir. Arayüz netliğini korur."
+#~ msgctxt "in-game"
+#~ msgid "How much smaller the scene is drawn. Native keeps its size and only smooths edges."
+#~ msgstr "Çözünürlüğün ne kadar düşürüleceğini belirler. Doğal seçeneği çözünürlüğü değiştirmeden yalnızca kenarları yumuşatır."
+#~ msgctxt "in-game"
+#~ msgid "How much an upscaled picture is sharpened."
+#~ msgstr "Yükseltilen görüntünün ne ölçüde keskinleştirileceğini belirler."
+#~ msgctxt "in-game"
+#~ msgid "Shows generated frames between those the game draws. DLSS: RTX 40 and 50."
+#~ msgstr "Oyunun işlediği karelerin arasında üretilen kareleri gösterir. DLSS: RTX 40 ve 50 kartları."
+#~ msgctxt "in-game"
+#~ msgid "DLSS: frames shown for each drawn. Auto follows the display's refresh rate."
+#~ msgstr "DLSS: İşlenen her kare başına gösterilen toplam kare sayısı. Otomatik seçeneği ekranın yenileme hızına göre ayarlanır."
+#~ msgctxt "in-game"
+#~ msgid "Lower input latency. Always on while DLSS generates frames."
+#~ msgstr "Girdi gecikmesini azaltır. DLSS ile kare üretimi sırasında daima etkindir."
+#~ msgctxt "in-game"
+#~ msgid "Transformer looks best; CNN is lighter on an RTX 20 or 30."
+#~ msgstr "Transformer en iyi görüntü kalitesini sunar; CNN, RTX 20 ve 30 kartlarına daha az yük bindirir."
+#~ msgctxt "in-game"
+#~ msgid "The frame rate at the top left of the game. Detailed adds the frame times."
+#~ msgstr "Oyun ekranının sol üst köşesinde FPS gösterir. Ayrıntılı seçeneği kare sürelerini de gösterir."
+#~ msgctxt "in-game"
+#~ msgid "The mouse turns the camera while the game is in front."
+#~ msgstr "Oyun penceresi ön plandayken fareyle kamera döndürülür."
+#~ msgctxt "in-game"
+#~ msgid "Console keeps the stick's speed at any frame rate."
+#~ msgstr "Konsol seçeneği, analog çubukla kamera dönüş hızını FPS'ten bağımsız tutar."

@@ -251,8 +251,11 @@ const float kScreenAspect = 16.0f / 9.0f;
 uint64_t s_cursor_time;                  /* when the cursor last took the mouse */
 float s_spill_x, s_spill_y;              /* counts past the screen's edge, for the view */
 
-void read_sensitivity()
+void read_camera_settings()
 {
+    const char* speed = getenv("DOD3_CAMERA_SPEED");
+    s_fps_fix = !speed || strcmp(speed, "original") != 0;
+
     s_sens = 1.0f;
     if (const char* e = getenv("DOD3_MOUSE_SENS")) {
         const double v = atof(e);
@@ -265,8 +268,7 @@ void init()
     if (s_init) return;
     s_init = true;
     if (const char* e = getenv("DOD3_MOUSE")) s_mouse = strcmp(e, "0") != 0;
-    read_sensitivity();
-    if (const char* e = getenv("DOD3_CAMERA_SPEED")) s_fps_fix = strcmp(e, "original") != 0;
+    read_camera_settings();
     s_log = getenv("DOD3_CAM_LOG") != nullptr;
     s_test_file = getenv("DOD3_CAM_TEST_FILE");
     s_mouse_test_file = getenv("DOD3_MOUSE_TEST_FILE");
@@ -420,4 +422,4 @@ void dod3_camera_take_mouse(int* dx, int* dy)
     take_mouse(dx, dy);
 }
 
-void dod3_camera_reload() { read_sensitivity(); }
+void dod3_camera_reload() { read_camera_settings(); }

@@ -296,7 +296,7 @@ const float kIn = 0.35f, kHold = 5.6f, kOut = 0.40f;
 
 /* ---- the performance read-out (DOD3_PERF_OVERLAY) ---- */
 
-int g_perf;               /* 0 off, 1 the frame rate, 2 with the frame times and their graph */
+std::atomic<int> g_perf{ 0 };               /* 0 off, 1 the frame rate, 2 with the frame times and their graph */
 float g_times[180];       /* the last frames' times, in ms, as a ring */
 int g_time_next, g_time_count;
 double g_stats_at = -1;   /* when the numbers shown were worked out */
@@ -909,6 +909,16 @@ void dod3_overlay_vulkan_end(void (*shutdown)())
 }
 #endif
 
+void dod3_overlay_performance(const char* value)
+{
+#ifdef DOD3_OVERLAY_LAYER
+    g_perf = !value || g_bar_only ? 0 : !strcmp(value, "full") ? 2
+            : !strcmp(value, "fps") || !strcmp(value, "1") ? 1 : 0;
+#else
+    (void)value;
+#endif
+}
+
 void dod3_overlay_install()
 {
     const char* e = getenv("DOD3_TROPHY_POPUPS");
@@ -926,9 +936,7 @@ void dod3_overlay_install()
     trophy_host_set_listener(on_unlock, popups ? (void*)1 : nullptr);
     msgdialog_host_set_listener(on_dialog, nullptr);
 #ifdef DOD3_OVERLAY_LAYER
-    if (const char* p = getenv("DOD3_PERF_OVERLAY"))
-        g_perf = !strcmp(p, "full") ? 2 : !strcmp(p, "fps") || !strcmp(p, "1") ? 1 : 0;
-    if (g_bar_only) g_perf = 0;
+    dod3_overlay_performance(getenv("DOD3_PERF_OVERLAY"));
     /* always: a dialog of the game's may come at any time (a frame with
      * nothing to draw returns at once) */
 #ifdef _WIN32
