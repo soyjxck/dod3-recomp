@@ -60,6 +60,7 @@
 #include "install/install.h"
 #include "input/pad_map.h"
 #include "ui/pad_keys.h"
+#include "ui/pad_art.h"
 #include "patches/sysset.h"    /* Dod3RowSpec, dod3_setting_rows */
 #include "cpu/eboot.h"         /* what this EBOOT's build can patch */
 #include "lang.h"              /* tr: the text in the player's language */
@@ -1857,6 +1858,7 @@ struct Launcher : Kit {
     /* the key binding being set: the first key or button pressed */
     static constexpr int padBase = (int)std::size(kBinds);
     int family = 1;
+    bool scrollToPad = false;
     bool padReady = false;
     double padDeadline = 0;
 
@@ -1889,32 +1891,19 @@ struct Launcher : Kit {
                        capture < 0 && !cooldown)) family = i;
         }
 
+        if (scrollToPad) {
+            ImGui::SetScrollFromPosY(ImGui::GetCursorPosY() - px(48), 0.f);
+            scrollToPad = false;
+        }
         const auto map = pad_bindings();
         const ImVec2 origin = ImGui::GetCursorScreenPos();
-        const float scale = std::min(px(1), w / 520.f);
+        const float scale = std::min(px(.91f), w / 520.f);
         const ImVec2 o = origin + ImVec2((w - 520 * scale) / 2, 0);
-        auto point = [&](float x, float y) { return o + ImVec2(x * scale, y * scale); };
-        auto* dl = ImGui::GetWindowDrawList();
-        const bool offset = family == 1 || family == 5;
-        const float radius = family == 5 ? 30.f : family == 4 ? 82.f : 64.f;
-        const ImU32 shell = IM_COL32(56, 60, 68, 255);
-        dl->AddRectFilled(point(14, 62), point(506, 236), shell, radius * scale);
-        for (float side : { -1.f, 1.f }) {
-            dl->AddLine(point(260 + side * 168, 168), point(260 + side * 188, 232), shell, 112 * scale);
-            dl->AddCircleFilled(point(260 + side * 188, 232), 56 * scale, shell);
-        }
-        if (family == 3 || family == 4)
-            dl->AddRect(point(211, 130), point(309, 181), kFaint, 10 * scale);
-        const float dx = offset ? 156.f : 108.f, dy = offset ? 202.f : 150.f;
-        const ImVec2 centers[] = {
-            point(222,101), point(offset ? 93 : 203, offset ? 110 : 230), point(318,230), point(298,101),
-            point(dx,dy-43), point(dx+63,dy), point(dx,dy+43), point(dx-63,dy),
-            point(102,25), point(418,25), point(102,68), point(418,68),
-            point(412,107), point(475,150), point(412,193), point(349,150)
-        };
+        const dod3pad::PadArt art{ ImGui::GetWindowDrawList(), o, scale, family };
+        art.body();
         for (int i = 0; i < 16; ++i) {
             ImGui::PushID(500 + i);
-            const ImVec2 c = centers[i], size(60 * scale, 39 * scale);
+            const ImVec2 c = art.center(i), size = art.size(i);
             const ImVec2 p = c - size * .5f;
             ImGui::SetCursorScreenPos(p);
             if (hit("##pad", size) && !cooldown && capture < 0) {
@@ -1923,23 +1912,11 @@ struct Launcher : Kit {
                 padDeadline = ImGui::GetTime() + 15;
                 ImGui::GetIO().ConfigFlags &= ~(ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad);
             }
-            const bool active = capture == padBase + i;
-            const bool changed = map.physical[i] != i;
-            const float round = (i >= 12 || i == 1 || i == 2 ? 19 : 7) * scale;
-            dl->AddRectFilled(p, p + size, IM_COL32(19, 22, 28, 255), round);
-            dl->AddRect(p, p + size, hot_item() || active ? kAccentHi : changed ? kText : kFaint,
-                        round, 0, scale * (hot_item() || active ? 2.f : 1.f));
-            auto centered = [&](const char* t, float y, float fs, ImU32 color) {
-                const float font = fs * scale;
-                const ImVec2 extent = F.semibold->CalcTextSizeA(font, 1000, 0, t);
-                dl->AddText(F.semibold, font, c + ImVec2(0, y * scale) - extent * .5f, color, t);
-            };
-            centered(dod3pad::label(family, i), changed || active ? -8 : 0, 12, changed ? kDim : kText);
-            if (changed || active) centered(active ? "..." : dod3pad::label(family, map.physical[i]), 8, 12, kAccentHi);
+            art.button(i, F.semibold, hot_item(), capture == padBase + i, map.physical[i], kAccentHi);
             ImGui::PopID();
         }
         ImGui::SetCursorScreenPos(origin);
-        ImGui::Dummy(ImVec2(w, 295 * scale));
+        ImGui::Dummy(ImVec2(w, dod3pad::PadArt::height * scale));
         if (button(tr("Reset Controller"), 0, ButtonKind::Quiet, capture < 0 && !cooldown)) save_pad({});
     }
 
@@ -2401,6 +2378,13 @@ struct Launcher : Kit {
                     : !strncmp(o, "credits", 7)  ? Panel::Credits
                                                  : Panel::None;
             if (const char* c = strchr(o, ':')) tab = std::clamp(atoi(c + 1), 0, kTabs - 1);
+            // A controller page for launcher screenshot tests, e.g. settings:2:PS5.
+            if (tab == kControls)
+                for (int i = 1; i <= 5; ++i)
+                    if (const char* name = strrchr(o, ':'); name && !strcmp(name + 1, dod3pad::names[i])) {
+                        family = i;
+                        scrollToPad = true;
+                    }
         }
         /* DOD3_LAYOUT_EDIT=1: the Controls page's layout editor, at start (a test's) */
         if (getenv("DOD3_LAYOUT_EDIT")) {
