@@ -3027,6 +3027,22 @@ msgid "Reset"
 msgstr "Restablecer"
 
 #: src/ui/launcher.cpp
+msgid "CONTROLLER"
+msgstr "MANDO"
+
+#: src/ui/launcher.cpp
+msgid "Press a controller button. Esc or right-click cancels."
+msgstr "Pulsa un botón del mando. Esc o clic derecho para cancelar."
+
+#: src/ui/launcher.cpp
+msgid "Select a game button, then press its replacement. The two bindings swap."
+msgstr "Selecciona un botón del juego y pulsa el que quieras usar. Se intercambiarán las asignaciones."
+
+#: src/ui/launcher.cpp
+msgid "Reset Controller"
+msgstr "Restablecer mando"
+
+#: src/ui/launcher.cpp
 msgid "System driver"
 msgstr "Controlador del sistema"
 

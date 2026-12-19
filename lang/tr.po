@@ -3027,6 +3027,22 @@ msgid "Reset"
 msgstr "Sıfırla"
 
 #: src/ui/launcher.cpp
+msgid "CONTROLLER"
+msgstr "KONTROLCÜ"
+
+#: src/ui/launcher.cpp
+msgid "Press a controller button. Esc or right-click cancels."
+msgstr "Kontrolcüde bir düğmeye basın. İptal etmek için Esc tuşuna basın veya sağ tıklayın."
+
+#: src/ui/launcher.cpp
+msgid "Select a game button, then press its replacement. The two bindings swap."
+msgstr "Bir oyun düğmesi seçin ve yerine kullanacağınız düğmeye basın. İki düğmenin işlevleri yer değiştirir."
+
+#: src/ui/launcher.cpp
+msgid "Reset Controller"
+msgstr "Kontrolcüyü Sıfırla"
+
+#: src/ui/launcher.cpp
 msgid "System driver"
 msgstr "Sistem sürücüsü"
 

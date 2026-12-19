@@ -58,6 +58,8 @@
 #include "ui/setup_shared.h"   /* the files added and the install, on their own threads */
 #include "ui/trophies.h"       /* the Trophies panel */
 #include "install/install.h"
+#include "input/pad_map.h"
+#include "ui/pad_keys.h"
 #include "patches/sysset.h"    /* Dod3RowSpec, dod3_setting_rows */
 #include "cpu/eboot.h"         /* what this EBOOT's build can patch */
 #include "lang.h"              /* tr: the text in the player's language */
@@ -1991,9 +1993,113 @@ struct Launcher : Kit {
     }
 
     /* the key binding being set: the first key or button pressed */
+    static constexpr int padBase = (int)std::size(kBinds);
+    int family = 1;
+    bool padReady = false;
+    double padDeadline = 0;
+
+    dod3pad::Map pad_bindings() const
+    {
+        const auto it = kv.find(dod3pad::keys[family]);
+        return it == kv.end() ? dod3pad::Map{} : dod3pad::Map::parse(it->second.c_str());
+    }
+
+    void save_pad(const dod3pad::Map& map)
+    {
+        const char* key = dod3pad::keys[family];
+        const std::string pairs = map.save();
+        const char* value = pairs.empty() ? nullptr : pairs.c_str();
+        put(key, value);
+        save({ { key, value } });
+    }
+
+    void pad_panel()
+    {
+        ImGui::Dummy(ImVec2(0, px(14)));
+        label(F.semibold, 13, kDim, tr("CONTROLLER"));
+        para(F.regular, 13, kFaint, capture >= padBase
+            ? tr("Press a controller button. Esc or right-click cancels.")
+            : tr("Select a game button, then press its replacement. The two bindings swap."));
+        const float w = ImGui::GetContentRegionAvail().x;
+        for (int i = 1; i <= 5; ++i) {
+            if (i > 1) ImGui::SameLine(0, px(4));
+            if (button(dod3pad::names[i], (w / px(1) - 18) / 5, family == i ? ButtonKind::Main : ButtonKind::Quiet,
+                       capture < 0 && !cooldown)) family = i;
+        }
+
+        const auto map = pad_bindings();
+        const ImVec2 origin = ImGui::GetCursorScreenPos();
+        const float scale = std::min(px(1), w / 520.f);
+        const ImVec2 o = origin + ImVec2((w - 520 * scale) / 2, 0);
+        auto point = [&](float x, float y) { return o + ImVec2(x * scale, y * scale); };
+        auto* dl = ImGui::GetWindowDrawList();
+        const bool offset = family == 1 || family == 5;
+        const float radius = family == 5 ? 30.f : family == 4 ? 82.f : 64.f;
+        const ImU32 shell = IM_COL32(56, 60, 68, 255);
+        dl->AddRectFilled(point(14, 62), point(506, 236), shell, radius * scale);
+        for (float side : { -1.f, 1.f }) {
+            dl->AddLine(point(260 + side * 168, 168), point(260 + side * 188, 232), shell, 112 * scale);
+            dl->AddCircleFilled(point(260 + side * 188, 232), 56 * scale, shell);
+        }
+        if (family == 3 || family == 4)
+            dl->AddRect(point(211, 130), point(309, 181), kFaint, 10 * scale);
+        const float dx = offset ? 156.f : 108.f, dy = offset ? 202.f : 150.f;
+        const ImVec2 centers[] = {
+            point(222,101), point(offset ? 93 : 203, offset ? 110 : 230), point(318,230), point(298,101),
+            point(dx,dy-43), point(dx+63,dy), point(dx,dy+43), point(dx-63,dy),
+            point(102,25), point(418,25), point(102,68), point(418,68),
+            point(412,107), point(475,150), point(412,193), point(349,150)
+        };
+        for (int i = 0; i < 16; ++i) {
+            ImGui::PushID(500 + i);
+            const ImVec2 c = centers[i], size(60 * scale, 39 * scale);
+            const ImVec2 p = c - size * .5f;
+            ImGui::SetCursorScreenPos(p);
+            if (hit("##pad", size) && !cooldown && capture < 0) {
+                capture = padBase + i;
+                padReady = false;
+                padDeadline = ImGui::GetTime() + 15;
+                ImGui::GetIO().ConfigFlags &= ~(ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad);
+            }
+            const bool active = capture == padBase + i;
+            const bool changed = map.physical[i] != i;
+            const float round = (i >= 12 || i == 1 || i == 2 ? 19 : 7) * scale;
+            dl->AddRectFilled(p, p + size, IM_COL32(19, 22, 28, 255), round);
+            dl->AddRect(p, p + size, hot_item() || active ? kAccentHi : changed ? kText : kFaint,
+                        round, 0, scale * (hot_item() || active ? 2.f : 1.f));
+            auto centered = [&](const char* t, float y, float fs, ImU32 color) {
+                const float font = fs * scale;
+                const ImVec2 extent = F.semibold->CalcTextSizeA(font, 1000, 0, t);
+                dl->AddText(F.semibold, font, c + ImVec2(0, y * scale) - extent * .5f, color, t);
+            };
+            centered(dod3pad::label(family, i), changed || active ? -8 : 0, 12, changed ? kDim : kText);
+            if (changed || active) centered(active ? "..." : dod3pad::label(family, map.physical[i]), 8, 12, kAccentHi);
+            ImGui::PopID();
+        }
+        ImGui::SetCursorScreenPos(origin);
+        ImGui::Dummy(ImVec2(w, 295 * scale));
+        if (button(tr("Reset Controller"), 0, ButtonKind::Quiet, capture < 0 && !cooldown)) save_pad({});
+    }
+
     void poll_capture()
     {
         if (capture < 0) return;
+        if (capture >= padBase) {
+            int source = -1;
+            for (int i = 0; i < 16; ++i)
+                if (ImGui::IsKeyDown(dod3pad::padKeys[i])) source = i;
+            if (ImGui::GetTime() < padDeadline && !ImGui::IsKeyPressed(ImGuiKey_Escape) && !ImGui::IsMouseClicked(1)) {
+                if (source < 0) padReady = true;
+                if (!padReady || source < 0) return;
+                auto map = pad_bindings();
+                map.bind(capture - padBase, source);
+                save_pad(map);
+            }
+            capture = -1;
+            cooldown = 6;
+            ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
+            return;
+        }
         if (++capture_frames < 3) return;   /* not the click or key that started it */
         ImGuiIO& io = ImGui::GetIO();
         const char* name = nullptr;
@@ -2235,7 +2341,7 @@ struct Launcher : Kit {
     {
         ImDrawList* dl = ImGui::GetWindowDrawList();
         /* the tabs: L1 / R1 move between them too */
-        if (capture < 0) {
+        if (capture < 0 && cooldown == 0) {
             if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1)) tab = (tab + kTabs - 1) % kTabs;
             if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1)) tab = (tab + 1) % kTabs;
         }
@@ -2278,6 +2384,7 @@ struct Launcher : Kit {
         if (false) {   /* a console has no keyboard */
 #else
         if (tab == kControls) {
+            pad_panel();
 #endif
             ImGui::Dummy(ImVec2(0, px(14)));
             label(F.semibold, 13, kDim, tr("KEYBOARD"));
@@ -2303,6 +2410,11 @@ struct Launcher : Kit {
                 for (const Bind& b : kBinds) {
                     put(b.key, nullptr);
                     reset.push_back({ b.key, nullptr });
+                }
+            if (tab == kControls)
+                for (int i = 1; i <= 5; ++i) {
+                    put(dod3pad::keys[i], nullptr);
+                    reset.push_back({ dod3pad::keys[i], nullptr });
                 }
             save(reset, tr("Defaults restored"));
         }
@@ -2388,8 +2500,12 @@ struct Launcher : Kit {
                 mods_panel(body, size);
             else
                 dlc_panel(body, size);
-            const bool back = back_pressed() && capture < 0 && cooldown == 0 && !trophies.typing();
-            if ((close || back) && !working()) {
+            const bool back = capture < 0 && back_pressed() && cooldown == 0 && !trophies.typing();
+            if (close && capture >= padBase) {
+                capture = -1;
+                ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
+            }
+            if ((close || back) && capture < 0 && !working()) {
                 if (ImGui::GetIO().NavVisible) refocus = panel;
                 panel = Panel::None;
                 focus_panel = false;

@@ -3027,6 +3027,22 @@ msgid "Reset"
 msgstr ""
 
 #: src/ui/launcher.cpp
+msgid "CONTROLLER"
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Press a controller button. Esc or right-click cancels."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Select a game button, then press its replacement. The two bindings swap."
+msgstr ""
+
+#: src/ui/launcher.cpp
+msgid "Reset Controller"
+msgstr ""
+
+#: src/ui/launcher.cpp
 msgid "System driver"
 msgstr ""
 

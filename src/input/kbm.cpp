@@ -71,6 +71,7 @@
  *                     or not the window is in front, so a test needs
  *                     neither the focus nor the system's keyboard.
  */
+#include "input/pad_map.h"
 #include <algorithm>
 #include <mutex>
 #include <stdint.h>
@@ -656,8 +657,18 @@ static bool on_steam_deck()
 }
 #endif
 
+extern "C" void cellPad_set_remap(int (*fn)(uint32_t, int, uint16_t*, uint8_t*, uint8_t*));
+
 void dod3_kbm_install()
 {
+#ifndef __ANDROID__
+    cellPad_set_remap([](uint32_t, int kind, uint16_t* bits, uint8_t* l, uint8_t* r) {
+        const auto* map = dod3pad::profile(kind);
+        if (!map) return 0;
+        map->apply(*bits, *l, *r);
+        return 1;
+    });
+#endif
     if (const char* e = getenv("DOD3_KEYBOARD"))
         if (!strcmp(e, "0")) {
 #ifdef __ANDROID__
