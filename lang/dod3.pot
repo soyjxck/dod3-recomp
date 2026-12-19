@@ -43,7 +43,7 @@ msgstr ""
 msgid "the PSN package's file list (PS3TOC.TXT) is not the one expected"
 msgstr ""
 
-#: src/install/install.cpp src/install/iso.cpp src/install/source.cpp
+#: src/install/install.cpp src/install/iso.cpp src/install/source.cpp src/install/update.cpp
 msgid "could not write {1}"
 msgstr ""
 
@@ -523,6 +523,10 @@ msgstr ""
 msgid "the disc image has a file split over several extents, which is not supported"
 msgstr ""
 
+#: src/install/iso.cpp src/install/targz.cpp src/install/zip.cpp
+msgid "the archive is cut short"
+msgstr ""
+
 #: src/install/iso.cpp
 msgid "this is not an ISO 9660 disc image"
 msgstr ""
@@ -743,10 +747,6 @@ msgstr ""
 
 #: src/install/targz.cpp src/install/zip.cpp
 msgid "cannot read the archive"
-msgstr ""
-
-#: src/install/targz.cpp src/install/zip.cpp
-msgid "the archive is cut short"
 msgstr ""
 
 #: src/install/targz.cpp src/install/update.cpp
@@ -2349,10 +2349,6 @@ msgstr ""
 
 #: src/ui/launcher.cpp
 msgid "Maximum time in milliseconds to wait for an uncached pipeline compile before falling back to async."
-msgstr ""
-
-#: src/ui/launcher.cpp
-msgid "Auto (80 ms)"
 msgstr ""
 
 #: src/ui/launcher.cpp

@@ -43,7 +43,7 @@ msgstr "не удалось записать список установленн
 msgid "the PSN package's file list (PS3TOC.TXT) is not the one expected"
 msgstr "список файлов пакета PSN (PS3TOC.TXT) не совпадает с ожидаемым"
 
-#: src/install/install.cpp src/install/iso.cpp src/install/source.cpp
+#: src/install/install.cpp src/install/iso.cpp src/install/source.cpp src/install/update.cpp
 msgid "could not write {1}"
 msgstr "не удалось записать {1}"
 
@@ -527,6 +527,10 @@ msgstr "образ диска обрезан"
 msgid "the disc image has a file split over several extents, which is not supported"
 msgstr "в образе диска есть файл, разбитый на несколько фрагментов; это не поддерживается"
 
+#: src/install/iso.cpp src/install/targz.cpp src/install/zip.cpp
+msgid "the archive is cut short"
+msgstr "архив обрезан"
+
 #: src/install/iso.cpp
 msgid "this is not an ISO 9660 disc image"
 msgstr "это не образ диска ISO 9660"
@@ -753,10 +757,6 @@ msgstr "ошибка чтения в {1}"
 #: src/install/targz.cpp src/install/zip.cpp
 msgid "cannot read the archive"
 msgstr "не удаётся прочитать архив"
-
-#: src/install/targz.cpp src/install/zip.cpp
-msgid "the archive is cut short"
-msgstr "архив обрезан"
 
 #: src/install/targz.cpp src/install/update.cpp
 msgid "Could not write {1}."
@@ -2364,10 +2364,6 @@ msgstr "Лимит ожидания компиляции шейдеров"
 #: src/ui/launcher.cpp
 msgid "Maximum time in milliseconds to wait for an uncached pipeline compile before falling back to async."
 msgstr "Максимальное время ожидания в миллисекундах при компиляции некэшированного пайплайна перед переходом в асинхронный режим."
-
-#: src/ui/launcher.cpp
-msgid "Auto (80 ms)"
-msgstr "Авто (80 мс)"
 
 #: src/ui/launcher.cpp
 msgid "40 ms"
@@ -5233,3 +5229,5 @@ msgstr "Порт и установленная игра одной папкой 
 #~ msgctxt "in-game"
 #~ msgid "Console keeps the stick's speed at any frame rate."
 #~ msgstr "Как на консоли: скорость стика одинакова при любой частоте кадров."
+#~ msgid "Auto (80 ms)"
+#~ msgstr "Авто (80 мс)"

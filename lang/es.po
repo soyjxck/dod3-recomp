@@ -43,7 +43,7 @@ msgstr "no se pudo escribir la lista de mods instalados (game/mods/installed.txt
 msgid "the PSN package's file list (PS3TOC.TXT) is not the one expected"
 msgstr "la lista de archivos del paquete de PSN (PS3TOC.TXT) no es la esperada"
 
-#: src/install/install.cpp src/install/iso.cpp src/install/source.cpp
+#: src/install/install.cpp src/install/iso.cpp src/install/source.cpp src/install/update.cpp
 msgid "could not write {1}"
 msgstr "no se pudo escribir {1}"
 
@@ -523,6 +523,10 @@ msgstr "la imagen de disco está truncada"
 msgid "the disc image has a file split over several extents, which is not supported"
 msgstr "la imagen de disco tiene un archivo dividido en varios fragmentos (extents), lo que no se admite"
 
+#: src/install/iso.cpp src/install/targz.cpp src/install/zip.cpp
+msgid "the archive is cut short"
+msgstr "el archivo comprimido está incompleto"
+
 #: src/install/iso.cpp
 msgid "this is not an ISO 9660 disc image"
 msgstr "no es una imagen de disco ISO 9660"
@@ -744,10 +748,6 @@ msgstr "falló una lectura en {1}"
 #: src/install/targz.cpp src/install/zip.cpp
 msgid "cannot read the archive"
 msgstr "no se puede leer el archivo comprimido"
-
-#: src/install/targz.cpp src/install/zip.cpp
-msgid "the archive is cut short"
-msgstr "el archivo comprimido está incompleto"
 
 #: src/install/targz.cpp src/install/update.cpp
 msgid "Could not write {1}."
@@ -2350,10 +2350,6 @@ msgstr "Límite de espera al compilar shaders"
 #: src/ui/launcher.cpp
 msgid "Maximum time in milliseconds to wait for an uncached pipeline compile before falling back to async."
 msgstr "Tiempo máximo en milisegundos de espera por la compilación de un pipeline no cacheado antes de pasar a modo asíncrono."
-
-#: src/ui/launcher.cpp
-msgid "Auto (80 ms)"
-msgstr "Auto (80 ms)"
 
 #: src/ui/launcher.cpp
 msgid "40 ms"
@@ -5194,3 +5190,5 @@ msgstr "El port y tu juego instalado, en una sola carpeta para una PlayStation 5
 #~ msgctxt "in-game"
 #~ msgid "Console keeps the stick's speed at any frame rate."
 #~ msgstr "Consola mantiene la velocidad del joystick a cualquier tasa de fotogramas."
+#~ msgid "Auto (80 ms)"
+#~ msgstr "Auto (80 ms)"

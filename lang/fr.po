@@ -43,7 +43,7 @@ msgstr "impossible d'écrire la liste des mods installés (game/mods/installed.t
 msgid "the PSN package's file list (PS3TOC.TXT) is not the one expected"
 msgstr "la liste des fichiers du paquet PSN (PS3TOC.TXT) n'est pas celle attendue"
 
-#: src/install/install.cpp src/install/iso.cpp src/install/source.cpp
+#: src/install/install.cpp src/install/iso.cpp src/install/source.cpp src/install/update.cpp
 msgid "could not write {1}"
 msgstr "impossible d'écrire {1}"
 
@@ -523,6 +523,10 @@ msgstr "l'image disque est tronquée"
 msgid "the disc image has a file split over several extents, which is not supported"
 msgstr "l'image disque contient un fichier réparti sur plusieurs étendues (extents), ce qui n'est pas pris en charge"
 
+#: src/install/iso.cpp src/install/targz.cpp src/install/zip.cpp
+msgid "the archive is cut short"
+msgstr "l'archive est tronquée"
+
 #: src/install/iso.cpp
 msgid "this is not an ISO 9660 disc image"
 msgstr "ce n'est pas une image disque ISO 9660"
@@ -744,10 +748,6 @@ msgstr "une lecture a échoué dans {1}"
 #: src/install/targz.cpp src/install/zip.cpp
 msgid "cannot read the archive"
 msgstr "impossible de lire l'archive"
-
-#: src/install/targz.cpp src/install/zip.cpp
-msgid "the archive is cut short"
-msgstr "l'archive est tronquée"
 
 #: src/install/targz.cpp src/install/update.cpp
 msgid "Could not write {1}."
@@ -2350,10 +2350,6 @@ msgstr "Budget d'attente de compilation"
 #: src/ui/launcher.cpp
 msgid "Maximum time in milliseconds to wait for an uncached pipeline compile before falling back to async."
 msgstr "Durée maximale en millisecondes d'attente pour compiler un pipeline non mis en cache avant de basculer en mode asynchrone."
-
-#: src/ui/launcher.cpp
-msgid "Auto (80 ms)"
-msgstr "Auto (80 ms)"
 
 #: src/ui/launcher.cpp
 msgid "40 ms"
@@ -5194,3 +5190,5 @@ msgstr "Le portage et votre jeu installé, en un seul dossier pour une PlayStati
 #~ msgctxt "in-game"
 #~ msgid "Console keeps the stick's speed at any frame rate."
 #~ msgstr "Console conserve la vitesse du stick quel que soit le nombre d'images par seconde."
+#~ msgid "Auto (80 ms)"
+#~ msgstr "Auto (80 ms)"

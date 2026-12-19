@@ -43,7 +43,7 @@ msgstr "kurulu modların listesi yazılamadı (game/mods/installed.txt)"
 msgid "the PSN package's file list (PS3TOC.TXT) is not the one expected"
 msgstr "PSN paketinin dosya listesi (PS3TOC.TXT) beklenen listeyle eşleşmiyor"
 
-#: src/install/install.cpp src/install/iso.cpp src/install/source.cpp
+#: src/install/install.cpp src/install/iso.cpp src/install/source.cpp src/install/update.cpp
 msgid "could not write {1}"
 msgstr "{1} yazılamadı"
 
@@ -523,6 +523,10 @@ msgstr "disk kalıbı verileri eksik"
 msgid "the disc image has a file split over several extents, which is not supported"
 msgstr "çoklu veri bölgesine ayrılmış dosya içeren disk kalıbı desteklenmiyor"
 
+#: src/install/iso.cpp src/install/targz.cpp src/install/zip.cpp
+msgid "the archive is cut short"
+msgstr "arşiv eksik"
+
 #: src/install/iso.cpp
 msgid "this is not an ISO 9660 disc image"
 msgstr "bu bir ISO 9660 disk kalıbı değil"
@@ -744,10 +748,6 @@ msgstr "{1} okunurken hata oluştu"
 #: src/install/targz.cpp src/install/zip.cpp
 msgid "cannot read the archive"
 msgstr "arşiv okunamadı"
-
-#: src/install/targz.cpp src/install/zip.cpp
-msgid "the archive is cut short"
-msgstr "arşiv eksik"
 
 #: src/install/targz.cpp src/install/update.cpp
 msgid "Could not write {1}."
@@ -2350,10 +2350,6 @@ msgstr "Gölgelendirici Derleme Bekleme Sınırı"
 #: src/ui/launcher.cpp
 msgid "Maximum time in milliseconds to wait for an uncached pipeline compile before falling back to async."
 msgstr "Asenkron derlemeye geçmeden önce önbellekte bulunmayan bir işlem hattının derlenmesi için milisaniye cinsinden beklenecek azami süre."
-
-#: src/ui/launcher.cpp
-msgid "Auto (80 ms)"
-msgstr "Otomatik (80 ms)"
 
 #: src/ui/launcher.cpp
 msgid "40 ms"
@@ -5113,3 +5109,5 @@ msgstr "Uyarlama ve kurulu oyununuz, PlayStation 5 için tek bir klasörde."
 #~ msgctxt "in-game"
 #~ msgid "Console keeps the stick's speed at any frame rate."
 #~ msgstr "Konsol seçeneği, analog çubukla kamera dönüş hızını FPS'ten bağımsız tutar."
+#~ msgid "Auto (80 ms)"
+#~ msgstr "Otomatik (80 ms)"
