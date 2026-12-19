@@ -147,7 +147,7 @@ bool zip_extract(const fs::path& zip, const ZipEntry& e, const fs::path& dest,
         done += n;
         if (e.method == 0) {
             crc = crc32(crc, ibuf.data(), (uInt)n);
-            if (fwrite(ibuf.data(), 1, n, out.f) != n) {
+            if (n > e.usize - written || fwrite(ibuf.data(), 1, n, out.f) != n) {
                 *err = dod3::tr("disk full or not writable");
                 return false;
             }
@@ -168,7 +168,7 @@ bool zip_extract(const fs::path& zip, const ZipEntry& e, const fs::path& dest,
                 }
                 const size_t got = obuf.size() - z.avail_out;
                 crc = crc32(crc, obuf.data(), (uInt)got);
-                if (fwrite(obuf.data(), 1, got, out.f) != got) {
+                if (got > e.usize - written || fwrite(obuf.data(), 1, got, out.f) != got) {
                     *err = dod3::tr("disk full or not writable");
                     return false;
                 }
@@ -180,6 +180,10 @@ bool zip_extract(const fs::path& zip, const ZipEntry& e, const fs::path& dest,
             *err = dod3::tr("cancelled");
             return false;
         }
+    }
+    if (!out.close()) {
+        *err = dod3::tr("disk full or not writable");
+        return false;
     }
     if (!ended || written != e.usize || crc != e.crc) {
         *err = dod3::trf("{1} in the archive is damaged (its checksum does not match)", e.name);

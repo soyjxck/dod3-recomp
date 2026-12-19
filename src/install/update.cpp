@@ -15,6 +15,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <fstream>
 #include <set>
 #include <type_traits>
 #include <utility>
@@ -62,14 +63,6 @@ namespace {
 const char kReleasesApi[] = "https://api.github.com/repos/soyjxck/dod3-recomp/releases?per_page=20";
 [[maybe_unused]] const char kWorkDir[] = ".update";   /* Windows' and Linux's (work_of) */
 const char kFromFile[] = "updated-from.txt";   /* in the work folder: the version an update came from */
-
-/* Files an earlier release had beside dod3.exe that this one neither ships nor loads. An update writes only
- * what the new release holds, so they would stay in the player's folder for good: update_cleanup removes
- * them, by these exact names, in the program's folder itself and nowhere else. A DLL this program has loaded
- * is never removed, whatever this list says.
- *   zlib1.dll   zlib's DLL up to 0.7.1 (z.dll since, with zlib 1.3.2)
- *   SDL2.dll    SDL up to 0.7.1 (SDL3.dll since) */
-[[maybe_unused]] const char* const kObsolete[] = { "zlib1.dll", "SDL2.dll" };   /* Windows' */
 
 /* ---- JSON, as much as GitHub's release list needs -------------------------------- */
 
@@ -353,15 +346,6 @@ fs::path work_of(const fs::path& dir)
 #else
     return dir / kWorkDir;
 #endif
-}
-
-/* Where an update sets a file of the program's folder aside while it is replaced: <name>.old beside it
- * (Windows' and Linux's) */
-[[maybe_unused]] fs::path old_of(const fs::path& p)
-{
-    fs::path o = p;
-    o += ".old";
-    return o;
 }
 
 #ifdef __APPLE__
@@ -938,6 +922,40 @@ int android_install_apk(const fs::path& apk)
 }
 #endif
 
+#if defined(_WIN32) || defined(DOD3_UPDATE_LINUX)
+// The complete plan is published before the first rename. An old file in
+// rollback/ or a new file absent from files/ tells us which moves happened.
+// Moving each backup back consumes it, so recovery itself can be interrupted.
+bool rollback_update(const fs::path& dir)
+{
+    const auto work = work_of(dir), journal = work / "pending";
+    std::error_code ec;
+    if (!fs::exists(journal, ec)) return !ec;
+    std::ifstream in(journal, std::ios::binary);
+    std::string line;
+    std::vector<std::string> plan;
+    while (std::getline(in, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.size() < 2 || (line[0] != '+' && line[0] != '=') || !safe_path(line.substr(1))) return false;
+        plan.push_back(line);
+    }
+    if (in.bad() || !in.eof() || plan.empty()) return false;
+    in.close();
+    for (auto it = plan.rbegin(); it != plan.rend(); ++it) {
+        const auto rel = fs::u8path(it->substr(1));
+        const auto target = dir / rel, backup = work / "rollback" / rel, fresh = work / "files" / rel;
+        if (kept(it->substr(1), dir)) continue;
+        if (it->front() == '=') {
+            if (fs::exists(backup, ec) && !move_file(backup, target, true)) return false;
+        } else if (!fs::exists(fresh, ec) && !ec) {
+            fs::remove(target, ec);
+        }
+        if (ec) return false;
+    }
+    return fs::remove(journal, ec);
+}
+#endif
+
 }  // namespace
 
 /* ---- the release list ------------------------------------------------------------- */
@@ -1130,7 +1148,8 @@ void UpdateJob::start(const fs::path& dir, const Release& r)
     thread = std::thread([this, dir, r] {
         const auto fail = [&](const std::string& why) {
             std::error_code ec;
-            fs::remove_all(work_of(dir), ec);   /* nothing of a failed try is kept: the download, the unpacked files */
+            if (!fs::exists(work_of(dir) / "pending", ec) && !ec && !changed)
+                fs::remove_all(work_of(dir), ec);
             error = why;
             fprintf(stderr, "[update] failed: %s\n", why.c_str());
             finished = true;
@@ -1153,6 +1172,14 @@ void UpdateJob::start(const fs::path& dir, const Release& r)
         const uint64_t need = r.size * 2 + (32ull << 20);
 #else
         const fs::path work = work_of(dir), files = work / "files";
+#if defined(_WIN32) || defined(DOD3_UPDATE_LINUX)
+        if (!rollback_update(dir)) {
+            changed = true;
+            return fail(dod3::trf("Could not make the folder {1}.", dod3::utf8(work)));
+        }
+        fs::remove_all(work, ec);
+        if (ec) return fail(dod3::trf("Could not make the folder {1}.", dod3::utf8(work)));
+#endif
         fs::remove_all(files, ec);   /* a cancelled or failed attempt's */
         fs::create_directories(files, ec);
         if (ec) return fail(dod3::trf("Could not make the folder {1}.", dod3::utf8(files)));
@@ -1390,40 +1417,43 @@ void UpdateJob::start(const fs::path& dir, const Release& r)
         fs::remove_all(files, ec);
         fprintf(stderr, "[update] the app of %s installed\n", r.label.c_str());
 #else
-        /* 4. swapped in: the old file aside as <name>.old, the new one in its place; any failure puts back
-         * every file swapped so far */
         step = kInstalling;
         done = 0;
         total = items.size();
-        struct Swap {
-            fs::path target;
-            bool had;
-        };
-        std::vector<Swap> swapped;
-        std::string failed;
-        bool back = true;   /* every file as it was, once a failure is undone */
-        for (const Item& it : items) {
-            const fs::path target = dir / fs::u8path(it.rel), old = old_of(target);
-            fs::create_directories(target.parent_path(), ec);
-            const bool had = fs::exists(target, ec);
-            if (had && !move_file(target, old, true)) {
+        std::stable_partition(items.begin(), items.end(), [](const Item& it) {
+            return it.rel != "dod3.exe" && it.rel != "dod3";
+        });
+        const auto journal = work / "pending";
+        std::string failed, plan;
+        for (const auto& it : items) {
+            const auto rel = fs::u8path(it.rel);
+            fs::create_directories((dir / rel).parent_path(), ec);
+            if (!ec) fs::create_directories((work / "rollback" / rel).parent_path(), ec);
+            if (ec) return fail(dod3::trf("Could not make the folder {1}.", it.rel));
+            const bool had = fs::exists(dir / rel, ec);
+            if (ec || (had && !fs::is_regular_file(dir / rel, ec)))
+                return fail(dod3::trf("could not write {1}", it.rel));
+            plan += (had ? "=" : "+") + it.rel + "\n";
+        }
+        File record(work / "plan", "wb");
+        if (!record.f || fwrite(plan.data(), 1, plan.size(), record.f) != plan.size() ||
+            !record.close() || !move_file(work / "plan", journal, false))
+            return fail(dod3::trf("could not write {1}", dod3::utf8(journal)));
+        size_t at = 0;
+        for (const auto& it : items) {
+            const auto rel = fs::u8path(it.rel);
+            const bool had = plan[at] == '=';
+            at += it.rel.size() + 2;
+            if ((had && !move_file(dir / rel, work / "rollback" / rel, false)) ||
+                !move_file(files / rel, dir / rel, false)) {
                 failed = it.rel;
                 break;
             }
-            if (!move_file(files / fs::u8path(it.rel), target, false)) {
-                if (had && !move_file(old, target, true)) back = false;
-                failed = it.rel;
-                break;
-            }
-            swapped.push_back({ target, had });
             done++;
         }
+        if (failed.empty() && !move_file(journal, work / "committed", false)) failed = "pending";
         if (!failed.empty()) {
-            for (auto s = swapped.rbegin(); s != swapped.rend(); ++s) {
-                const fs::path old = old_of(s->target);
-                if (!delete_file(s->target) && s->had) back = false;
-                if (s->had && !move_file(old, s->target, true)) back = false;
-            }
+            const bool back = rollback_update(dir);
             changed = !back;
             if (back)
                 return fail(dod3::trf("{1} could not be replaced (is another program using it?). Every file was put "
@@ -1440,11 +1470,6 @@ void UpdateJob::start(const fs::path& dir, const Release& r)
 #endif
         }
 
-        /* 5. what is left goes at the new version's first start (update_cleanup): the running program's .old
-         * cannot be deleted while it runs */
-        for (const Swap& s : swapped)
-            if (s.had) fs::remove(old_of(s.target), ec);
-        fs::remove_all(files, ec);
         fprintf(stderr, "[update] %zu files of %s installed\n", items.size(), r.label.c_str());
 #endif
         if (File f(work / kFromFile, "wb"); f.f) fputs(update_current_version().c_str(), f.f);
@@ -1464,6 +1489,12 @@ bool update_cleanup(const fs::path& dir, std::string* from)
     if (dir.empty()) return false;   /* the Mac's dod3 run from a build folder, not the app */
     const fs::path work = work_of(dir);
     if (!fs::is_directory(work, ec)) return false;
+#if defined(_WIN32) || defined(DOD3_UPDATE_LINUX)
+    if (!rollback_update(dir)) {
+        fprintf(stderr, "[update] recovery incomplete, keeping rollback files in .update\n");
+        return false;
+    }
+#endif
     bool updated = false;
     if (File f(work / kFromFile, "rb"); f.f) {
         char b[64] = {};
@@ -1480,58 +1511,15 @@ bool update_cleanup(const fs::path& dir, std::string* from)
         updated = true;
 #endif
     }
-    fs::remove(work / kFromFile, ec);   /* said once */
-#if defined(__APPLE__) || defined(DOD3_UPDATE_LINUX) || defined(DOD3_UPDATE_ANDROID)
-    /* the Mac's old app the update set aside, then the work folder. Linux's .old files went as the update
-     * ended (a running program's file can be removed there), so nothing else is looked for: the program's
-     * folder may be one the player shares with other things. Android's work folder holds update.apk. */
-    std::thread([dir, work] {
-        std::error_code ec;
 #ifdef __APPLE__
-        fs::remove_all(mac_old(dir), ec);
-        if (ec) return;
-#else
-        (void)dir;
+    if (!updated) return false;
+    fs::remove_all(mac_old(dir), ec);
+    if (ec) return updated;
 #endif
-        fs::remove_all(work, ec);
-    }).detach();
+    // Never scan the installation for .old files. Only this transaction's
+    // private work folder belongs to us. Avoid racing a new download.
+    fs::remove_all(work, ec);
     return updated;
-#else
-    /* <name>.old beside each file of the program's own folders (not the game's, not the saves): the files
-     * the update set aside; and the files of kObsolete. Retried for a few seconds: the program that installed
-     * it may still be closing. The work folder goes once none is left, so a later start tries again. */
-    std::thread([dir, work] {
-        bool left = true;
-        for (int tries = 0; tries < 40 && left; tries++) {
-            if (tries) std::this_thread::sleep_for(std::chrono::milliseconds(250));
-            left = false;
-            std::error_code walk, ec;
-            for (fs::recursive_directory_iterator it(dir, fs::directory_options::skip_permission_denied, walk), end;
-                 !walk && it != end; it.increment(walk)) {
-                const fs::path p = it->path();
-                if (it.depth() == 0 && it->is_directory(ec)) {
-                    std::string n = dod3::utf8(p.filename());
-                    for (char& c : n) c = (char)tolower((unsigned char)c);
-                    if (n == "game" || n == "gamedata" || n == kWorkDir) it.disable_recursion_pending();
-                    continue;
-                }
-                if (p.extension() != ".old" || !it->is_regular_file(ec)) continue;
-                if (!fs::exists(fs::path(p).replace_extension(), ec)) continue;   /* only the copies an update set aside */
-                if (!fs::remove(p, ec)) left = true;
-            }
-            for (const char* name : kObsolete) {
-                const fs::path p = dir / name;
-#ifdef _WIN32
-                if (GetModuleHandleW(p.filename().c_str())) continue;   /* this program's own: not obsolete */
-#endif
-                if (fs::is_regular_file(p, ec) && !fs::remove(p, ec)) left = true;
-            }
-        }
-        std::error_code ec;
-        if (!left) fs::remove_all(work, ec);
-    }).detach();
-    return updated;
-#endif
 }
 
 fs::path update_program_dir()

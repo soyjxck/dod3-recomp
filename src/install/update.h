@@ -13,15 +13,13 @@
  *   1. the zip is downloaded and checked against its size and the digest
  *      GitHub lists for it;
  *   2. it is unpacked (install/zip.h checks every entry's CRC-32);
- *   3. each file is swapped in: the old one becomes <name>.old -- Windows lets a
+ *   3. the plan is journaled and old files move into .update/rollback. Windows lets a
  *      running program and its loaded DLLs be renamed -- and the new one takes
  *      its name. If one cannot be, every file swapped so far is put back, so the
  *      folder is as it was.
  * Never touched: game/, gamedata/, and dod3.ini when there is one (the
  * player's settings; the release's is the defaults). Then the launcher starts
- * the new dod3.exe and closes. Its first start removes the .old files, the
- * few files an earlier release shipped that this one no longer has (a short
- * list of exact names beside dod3.exe), and the work folder (update_cleanup),
+ * the new dod3.exe and closes. Its first start removes the committed work folder (update_cleanup),
  * and says it was updated.
  *
  * On macOS what is replaced is the app bundle, whole (the game, the saves and
@@ -153,8 +151,7 @@ struct UpdateJob {
     std::atomic<bool> finished{ false };
 };
 
-/* At start: the .old files and the work folder an update left removed (on a
- * thread, retried while the program that made them is still closing). True
+/* At start: roll back an interrupted swap or clean up the committed work folder. True
  * when the last start was an update's, and *from is the version it came from. */
 bool update_cleanup(const fs::path& dir, std::string* from);
 

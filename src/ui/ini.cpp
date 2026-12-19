@@ -3,6 +3,7 @@
 #include "util.h"
 
 #include <cstdio>
+#include <cerrno>
 #include <mutex>
 
 namespace dod3 {
@@ -10,15 +11,20 @@ namespace dod3 {
 namespace {
 
 /* The file's lines, without their ends; whether it used CRLF. */
-std::vector<std::string> read_lines(const std::filesystem::path& path, bool* crlf = nullptr)
+std::vector<std::string> read_lines(const std::filesystem::path& path, bool* crlf = nullptr, bool* ok = nullptr)
 {
     std::vector<std::string> lines;
     std::string all;
+    errno = 0;
     if (FILE* f = open_file(path, "rb")) {
         char buf[4096];
         for (size_t n; (n = fread(buf, 1, sizeof buf, f)) > 0;) all.append(buf, n);
-        fclose(f);
-    }
+        const bool complete = feof(f) && !ferror(f);
+        if (fclose(f) || !complete) {
+            if (ok) *ok = false;
+            return {};
+        }
+    } else if (ok && errno != ENOENT) *ok = false;
     if (crlf) *crlf = all.find("\r\n") != std::string::npos;
     for (size_t at = 0; at < all.size();) {
         size_t e = all.find('\n', at);
@@ -44,7 +50,7 @@ bool sets_key(const std::string& line, const std::string& key, bool* commented)
 {
     std::string t = trim(line);
     *commented = !t.empty() && t[0] == '#';
-    if (*commented) t = trim(t.substr(1));
+    if (*commented) t.erase(0, 1);
     if (t.compare(0, key.size(), key) != 0) return false;
     const std::string rest = trim(t.substr(key.size()));
     return !rest.empty() && rest[0] == '=';
@@ -83,21 +89,22 @@ bool ini_write(const std::filesystem::path& path, const std::vector<std::pair<st
     static std::mutex writers;
     const std::lock_guard<std::mutex> lock(writers);
     bool crlf;    /* written back with the line ends it had */
-    std::vector<std::string> lines = read_lines(path, &crlf);
+    bool ok = true;
+    std::vector<std::string> lines = read_lines(path, &crlf, &ok);
+    if (!ok) return false;
     for (const auto& [key, value] : kv) {
         int live_at = -1, commented_at = -1;
-        for (size_t i = 0; i < lines.size() && live_at < 0; i++) {
+        for (size_t i = 0; i < lines.size(); i++) {
             bool commented;
             if (!sets_key(lines[i], key, &commented)) continue;
-            if (!commented)
-                live_at = (int)i;
+            if (!commented) {
+                if (!value) lines[i] = "#" + lines[i];
+                else if (live_at < 0) live_at = (int)i;
+            }
             else if (commented_at < 0)
                 commented_at = (int)i;
         }
-        if (!value) {   /* back to the default: the line commented out */
-            if (live_at >= 0) lines[live_at] = "#" + lines[live_at];
-            continue;
-        }
+        if (!value) continue;
         const std::string line = key + " = " + value;
         const int at = live_at >= 0 ? live_at : commented_at;
         if (at >= 0)

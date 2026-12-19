@@ -222,6 +222,10 @@ bool pkg_extract(const Pkg& pkg, const fs::path& dest, const std::function<bool(
                 }
             }
             if (b == pkg.data_offset + cur->offset + cur->size) {
+                if (out && !out->close()) {
+                    *err = dod3::tr("disk full or not writable");
+                    return false;
+                }
                 out.reset();
                 cur = nullptr;
                 continue;
