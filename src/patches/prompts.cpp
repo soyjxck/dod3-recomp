@@ -926,11 +926,12 @@ int standin(void*, uint32_t fmt, uint32_t w, uint32_t h, uint32_t levels, const 
 }
 
 /* The set DOD3_PROMPTS asks for; unset or unknown, the one for player 1's pad. */
+std::atomic<int> s_requested{ -1 };
+std::atomic<int> s_requested_scale{ 1 };
 int wanted_set(int kind)
 {
-    if (const char* e = getenv("DOD3_PROMPTS"))
-        for (int i = 0; i < kStyles; i++)
-            if (!strcmp(e, kSet[i].value)) return i == kKeyboard && dod3_kbm_menu_keys() ? kKeyboardMenu : i;
+    const int i = s_requested.load();
+    if (i >= 0) return i == kKeyboard && dod3_kbm_menu_keys() ? kKeyboardMenu : i;
 #ifdef __ANDROID__
     /* The on-screen pad is a DualShock 3 to the player: its buttons are the
      * PlayStation ones, so the game keeps its own art. Its input reaches the
@@ -1187,20 +1188,29 @@ void dod3_prompts_poll(bool now)
     if (!now && t < next.load(std::memory_order_relaxed)) return;
     next.store(t + 250000, std::memory_order_relaxed);
 
+    /* Only boot and the settings writer refresh the environment snapshot.
+     * Periodic input polling must not hold a pointer across a settings edit. */
+    if (now) {
+        int choice = -1;
+        if (const char* value = getenv("DOD3_PROMPTS"))
+            for (int i = 0; i < kStyles; ++i)
+                if (!strcmp(value, kSet[i].value)) { choice = i; break; }
+        const char* value = getenv("RSX_SCALE");
+        const double rs = value ? atof(value) : 1.0;
+        s_requested_scale.store(rs > 2.0 ? 4 : rs > 1.0 ? 2 : 1);
+        s_requested.store(choice);
+    }
     const int kind = cellPad_host_kind(0);
     int set = mapped(wanted_set(kind), kind);
-    static int cycle = -1;
-    if (cycle < 0) {
+    static const int cycle = [] {
         const char* e = getenv("DOD3_PROMPTS_CYCLE");
-        cycle = e ? atoi(e) : 0;
-    }
+        return e ? atoi(e) : 0;
+    }();
     if (cycle > 0) set = (int)(t / 1000000ull / (uint64_t)cycle % kStyles);
 
     /* The textures are sampled without mip levels: no larger than the
      * picture they are drawn into needs. */
-    const char* e = getenv("RSX_SCALE");
-    const double rs = e ? atof(e) : 1.0;
-    const int scale = rs > 2.0 ? 4 : rs > 1.0 ? 2 : 1;
+    const int scale = s_requested_scale.load();
 
     if (set == s_set.load() && scale == s_scale.load()) return;
     const bool said = set != s_set.load();

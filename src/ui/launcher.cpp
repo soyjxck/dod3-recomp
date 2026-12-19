@@ -93,6 +93,9 @@
 const char* dod3_settings_path_now();   /* main.cpp: the dod3.ini the game will read (UTF-8) */
 
 namespace dod3setup {
+#if defined(__linux__) && !defined(PS3RECOMP_HOST_CONSOLE)
+const char* ui_physical_binding();
+#endif
 
 namespace {
 
@@ -300,7 +303,7 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
           .label = TR_NOOP("Shader Compile Wait Budget"),
           .desc = TR_NOOP(
               "Maximum time in milliseconds to wait for an uncached pipeline compile before falling back to async."),
-          .choices = { { nullptr, TR_NOOP("Auto (80 ms)") },
+          .choices = { { nullptr, TR_NOOP("Auto") },
                        { "40", TR_NOOP("40 ms") },
                        { "80", TR_NOOP("80 ms") },
                        { "160", TR_NOOP("160 ms") },
@@ -1952,6 +1955,9 @@ struct Launcher : Kit {
         ImGuiIO& io = ImGui::GetIO();
         const char* name = nullptr;
         const bool stop = back_pressed();
+#if defined(__linux__) && !defined(PS3RECOMP_HOST_CONSOLE)
+        if (!stop) name = ui_physical_binding();
+#endif
         for (int k = ImGuiKey_NamedKey_BEGIN; k < ImGuiKey_NamedKey_END && !name && !stop; k++)
             if (ImGui::IsKeyPressed((ImGuiKey)k, false)) name = key_name((ImGuiKey)k);
         static const char* const mouse[] = { "Mouse1", "Mouse2", "Mouse3", "Mouse4", "Mouse5" };
