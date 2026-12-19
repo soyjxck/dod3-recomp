@@ -4224,6 +4224,16 @@ msgctxt "in-game"
 msgid "Free the camera and set up a picture. The game is held still meanwhile."
 msgstr "Serbest kamerayla çekiminizi hazırlayın. Bu sırada oyun duraklatılır."
 
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Back"
+msgstr "Geri"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "No outfits, music or voices are available to change."
+msgstr "Değiştirilebilecek kıyafet, müzik veya seslendirme yok."
+
 #: src/ui/setup_shared.cpp
 msgid "  ·  {1} MB/s  ·  about {2} s left"
 msgstr "  ·  {1} MB/sn  ·  yaklaşık {2} sn kaldı"

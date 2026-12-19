@@ -4240,6 +4240,16 @@ msgctxt "in-game"
 msgid "Free the camera and set up a picture. The game is held still meanwhile."
 msgstr "Свободная камера для снимка. Игра тем временем замирает."
 
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Back"
+msgstr "Назад"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "No outfits, music or voices are available to change."
+msgstr "Нет доступных вариантов костюмов, музыки или озвучки."
+
 #: src/ui/setup_shared.cpp
 msgid "  ·  {1} MB/s  ·  about {2} s left"
 msgstr "  ·  {1} МБ/с  ·  осталось около {2} с"

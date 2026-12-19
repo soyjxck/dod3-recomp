@@ -4224,6 +4224,16 @@ msgctxt "in-game"
 msgid "Free the camera and set up a picture. The game is held still meanwhile."
 msgstr ""
 
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Back"
+msgstr ""
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "No outfits, music or voices are available to change."
+msgstr ""
+
 #: src/ui/setup_shared.cpp
 msgid "  ·  {1} MB/s  ·  about {2} s left"
 msgstr ""

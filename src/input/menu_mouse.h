@@ -26,6 +26,7 @@ void dod3_menu_mouse_survey_at(float x, float y);
 /* 44: is the cursor's sound held back now (PlayHUDSound); 45: play it once
  * now (the steps of a move are done) */
 int dod3_menu_mouse_sound_muted();
+int dod3_menu_mouse_hover_sound();
 int dod3_menu_mouse_sound_now();
 /* 37: a Settings page's value arrow beside its selected row's value -- 0 the
  * left one, 1 the right one -- at x, y: a click on it steps the value */

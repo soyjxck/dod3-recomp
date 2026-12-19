@@ -145,7 +145,7 @@ CMD_BEGIN, CMD_CHANGE, CMD_ISDEF, CMD_RESET, CMD_APPLY, CMD_CHANGED, CMD_SKIPINT
     CMD_SCROLL, CMD_SHOWN, CMD_V_ROWS, CMD_V_BEGIN, CMD_V_RESET, CMD_V_APPLY, CMD_V_CHANGED, CMD_V_CHANGE, \
     CMD_V_ISDEF, CMD_PHOTOMODE, CMD_SPEAKER, CMD_MENU_ID, CMD_MENU_CURSOR, CMD_MENU_ARROW, CMD_MENU_OPEN, \
     CMD_MENU_WANT, CMD_MENU_WANTED, CMD_MENU_SURVEY, CMD_MENU_SURVEY_K, CMD_MENU_SURVEY_AT, \
-    CMD_SOUND_MUTED, CMD_SOUND_NOW, CMD_PAUSE_PAGE = range(47)
+    CMD_SOUND_MUTED, CMD_SOUND_NOW, CMD_PAUSE_PAGE, CMD_HOVER_SOUND = range(48)
 
 # The functions that go into a mod's package (one that replaces the game's)
 # together: a key, what it is for the log, whether it goes in whole or not at
@@ -162,7 +162,7 @@ GROUPS = (
     ('ask', "the question before quitting", False, None),
     ('title', "Quit Game on the title menu", True, 'ask'),
     ('select', "Quit Game and Photo Mode on the Select menu", True, 'ask'),
-    ('outfits', "Purchase Content left out of Change Outfits/Music", False, None),
+    ('outfits', "Back instead of Purchase Content in an empty Change Outfits/Music menu", True, None),
     ('speaker', "the portraits and the talk of speakers a translation renames", False, None),
     ('mouse', "the mouse in the menus", False, None),
 )
@@ -181,6 +181,9 @@ GROUP_OF = {
     'Sqex03GameHUDTitleMenu': 'title',
     'Sqex03GameHUDSelectMenu_Root': 'select',
     'Sqex03GameHUDDLCTop.SetIn': 'outfits',
+    'Sqex03GameHUDDLCTop.UpdateDraw': 'outfits',
+    'Sqex03GameHUDDLCTop.DrawChoiceName': 'outfits',
+    'Sqex03GameHUDDLCTop.DrawInputHelp': 'outfits',
     'Sqex03GameHUDTalk.Open': 'speaker', 'Sqex03GameHUDTalk.NextMessage': 'speaker',
     'Sqex03GameHUDGroupMessage.DrawFaceIcon': 'speaker',
     'Sqex03GameHUDCommon.DrawCursor': 'mouse',
@@ -844,7 +847,9 @@ def direct(pk, f, st, menu, cls, how, bridge, cursol, stmts):
     want = Node(0x07, [('jmp', lbl), ('e', pk.native('NotEqual_IntInt', bridge(CMD_MENU_WANT, pk.int_(menu), clone(var),
                                                                                   clone(count)), clone(var)))],
                 first.mem)
-    block = [want, pk.let(clone(var), bridge(CMD_MENU_WANTED)), clone(cursol)]
+    block = [want, pk.let(clone(var), bridge(CMD_MENU_WANTED)),
+             Node(0x07, [('jmp', lbl), ('e', pk.native('NotEqual_IntInt', bridge(CMD_HOVER_SOUND), pk.int_(0)))]),
+             clone(cursol)]
     # the survey: only where the cursor is the layout's entry for the index (the place's
     # statement right before the cursor's call, but for a local it reads that the statement
     # before it sets: OptionConfig's iAdjust), and the call's arguments read that place alone
@@ -1533,8 +1538,8 @@ def no_purchase(pk, new):
     of entries -- 0 Purchase Content (a sign-in to the PlayStation Network, then the Store's page,
     Sqex03GameHUDDLCBuy), then 1 outfits, 2 the dragon, 3 music and 4 voices, each if there is
     something for it -- and the menu draws, moves over and opens the list's entries by their number,
-    so one left out of the list is gone from all of that. A list with none of the others keeps it: the
-    menu has to have an entry."""
+    so one left out of the list is gone from all of that. An otherwise empty list keeps slot zero as Back. Confirm uses the
+    same fade and return path as Cancel, without reaching the sign-in code."""
     TOP = 'Sqex03GameHUDDLCTop'
     f = pk.func(TOP, 'SetIn'); st = pk.parse(f)
     i = pk.find(st, 'self.m_xList.AddItem(0)')
@@ -1549,6 +1554,22 @@ def no_purchase(pk, new):
     st[j].label = (st[j].label or []) + ['cursor']
     st[j:j] = [test, purchase]
     new[f] = st
+
+    # After Enter, jump straight to the existing Cancel handler for slot zero.
+    f = pk.func(TOP, 'UpdateDraw')
+    cancel = pk.find(st2, 'PlayHUDSound(obj(Cancel01))')
+    enter = pk.find(st2, 'if !(IsToggle(GetEnterKey())) goto 0x017b')
+    entry = findnode(st2[enter + 1], 'self.m_xList[self.m_iSelectValue]')
+    st2.insert(enter + 1, Node(0x07, [('jmp', st2[cancel].mem),
+                              ('e', pk.native('NotEqual_IntInt', clone(entry), pk.int_(0)))]))
+    new[f] = st2
+    for fn, param, msg, replacement in [('DrawChoiceName', 'xParam', 8, 27),
+                                         ('DrawInputHelp', 'xMsgPrm', 9, 28)]:
+        f = pk.func(TOP, fn)
+        st = pk.parse(f)
+        i = pk.find(st, 'DLC_DrawMsgData(%s, 94, %d, <empty>)' % (param, msg))
+        subst(st[i], lambda n: pk.text(n) == str(msg), lambda n: pk.int_(MAGIC + replacement))
+        new[f] = st
 
 
 def graphics_page(pk, new, show):
