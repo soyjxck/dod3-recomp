@@ -195,6 +195,7 @@ enum Cmd {
     CMD_SOUND_MUTED,
     CMD_SOUND_NOW,
     CMD_PAUSE_PAGE,
+    CMD_HOVER_SOUND,
 };
 
 /* The script passes floats as their bits in an int. */
@@ -1242,6 +1243,10 @@ bool menu_text(int i, std::string& out)
         out = page_text(kQuit[k - 20]);
     else if (k >= 25 && k < 27)
         out = page_text(kPhoto[k - 25]);
+    else if (k == 27)
+        out = page_text(TRC_NOOP("in-game", "Back"));
+    else if (k == 28)
+        out = page_text(TRC_NOOP("in-game", "No outfits, music or voices are available to change."));
     else if (k == 29)   /* the title menu looks for an entry's description nine on */
         out = page_text(kQuit[2]);
     else if (k >= 100 && k < 200 && r)
@@ -1573,6 +1578,7 @@ int bridge(int cmd, int a, int b)
         dod3_menu_mouse_survey_at(as_float(a), as_float(b));
         return 0;
     case CMD_SOUND_MUTED: return dod3_menu_mouse_sound_muted();
+    case CMD_HOVER_SOUND: return dod3_menu_mouse_hover_sound();
     case CMD_SOUND_NOW: return dod3_menu_mouse_sound_now();
     /* (CMD_MENU_CURSOR has three arguments: hook_bridge) */
     }

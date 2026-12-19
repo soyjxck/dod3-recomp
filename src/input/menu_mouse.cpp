@@ -699,11 +699,33 @@ void dod3_menu_mouse_survey_at(float x, float y)
     d.ey[d.asked] = y;
 }
 
+/* A sweep can cross one row every frame. Let the cursor cue play
+ * before retriggering it. Never delay selection, clicks or key presses. */
+static int hover_sound_locked()
+{
+    static uint64_t last;
+    const uint64_t now = dod3_now_us();
+    if (last && now - last < 85000) {
+        if (s_log) fprintf(stderr, "[menu mouse] skipped rapid hover cue\n");
+        return 0;
+    }
+    last = now;
+    if (s_log) fprintf(stderr, "[menu mouse] hover cue at %llu us\n", (unsigned long long)now);
+    return 1;
+}
+
+int dod3_menu_mouse_hover_sound()
+{
+    std::lock_guard<std::mutex> lk(s_mu);
+    return hover_sound_locked();
+}
+
 int dod3_menu_mouse_sound_now()
 {
     std::lock_guard<std::mutex> lk(s_mu);
     if (!s_sound_now) return 0;
     s_sound_now = false;
+    if (!hover_sound_locked()) return 0;
     s_unmute_once = true;   /* the sound it asks for is not held back */
     if (s_log) fprintf(stderr, "[menu mouse] the cursor's sound, once for the steps\n");
     return 1;
