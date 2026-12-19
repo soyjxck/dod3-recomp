@@ -3027,6 +3027,22 @@ msgid "Reset"
 msgstr "Réinitialiser"
 
 #: src/ui/launcher.cpp
+msgid "CONTROLLER"
+msgstr "MANETTE"
+
+#: src/ui/launcher.cpp
+msgid "Press a controller button. Esc or right-click cancels."
+msgstr "Appuyez sur un bouton de la manette. Échap ou clic droit pour annuler."
+
+#: src/ui/launcher.cpp
+msgid "Select a game button, then press its replacement. The two bindings swap."
+msgstr "Sélectionnez une touche du jeu puis appuyez sur celle qui la remplacera. Les deux commandes seront échangées."
+
+#: src/ui/launcher.cpp
+msgid "Reset Controller"
+msgstr "Réinitialiser la manette"
+
+#: src/ui/launcher.cpp
 msgid "System driver"
 msgstr "Pilote du système"
 

@@ -17,6 +17,7 @@
 #include "ui/ui.h"
 
 #include "imgui.h"
+#include "ui/pad_keys.h"
 #include "backends/imgui_impl_metal.h"
 #include "backends/imgui_impl_osx.h"
 
@@ -257,6 +258,7 @@ bool ui_frame_begin()
         }
         ImGui_ImplMetal_NewFrame(s_ui.pass ? s_ui.pass : hidden_pass());
         ImGui_ImplOSX_NewFrame(s_ui.view);
+        dod3pad::preview(s_ui.window.isKeyWindow);
         ImGui::NewFrame();
         return true;
     }
@@ -285,6 +287,7 @@ void ui_frame_end()
 
 void ui_shutdown()
 {
+    dod3pad::cellPad_preview(nullptr);
     @autoreleasepool {
         if (!s_ui.live) return;
         id<MTLCommandBuffer> last = [s_ui.queue commandBuffer];   /* the GPU is done with ImGui's buffers */

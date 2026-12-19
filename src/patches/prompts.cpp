@@ -90,6 +90,7 @@
 #include <zlib.h>
 #include "input/kbm.h"
 #include "patches/prompts.h"
+#include "input/pad_map.h"
 #include "prompts_data.h"   /* gen/: kPromptPng_<set>, from src/res/prompts */
 #include "rsx_draw_engine.h"
 #include "util.h"
@@ -118,7 +119,19 @@ namespace {
 const uint32_t kAtlasW = 256, kAtlasH = 128;
 const uint32_t kMasterScale = 4;   /* the PNGs: four times the game's textures */
 
-enum Set { kOriginal, kPs4, kPs5, kXbox, kSwitch, kKeyboard, kKeyboardMenu, kSets };
+enum Set { kOriginal, kPs4, kPs5, kXbox, kSwitch, kKeyboard, kKeyboardMenu, kStyles,
+           kSets = kStyles + 5 * 5 };
+
+// Keep forced artwork independent of the attached controller. Each pair
+// owns immutable texels, so switching devices never invalidates a draw.
+int style(int set) { return set < kStyles ? set : (set - kStyles) % 5; }
+int family(int set) { return set < kStyles ? 0 : 1 + (set - kStyles) / 5; }
+int mapped(int set, int kind)
+{
+    if (kind == PAD_OTHER) kind = PAD_XBOX;
+    if (set >= kKeyboard || !dod3pad::profile(kind)) return set;
+    return kStyles + (kind - 1) * 5 + set;
+}
 const struct {
     const char* value;   /* DOD3_PROMPTS */
     const char* name;
@@ -127,8 +140,9 @@ const struct {
     const unsigned char* words;   /* the sheet of worded prompts */
     size_t words_bytes;
     const char16_t* start;   /* what the Start button is called on it */
-} kSet[kSets] = {
-    { "ps3", "PlayStation 3", nullptr, 0, nullptr, 0, nullptr },
+} kSet[kStyles] = {
+    { "ps3", "PlayStation 3", kPromptPng_ps4, sizeof kPromptPng_ps4, kPromptPng_words_keys,
+      sizeof kPromptPng_words_keys, u"START" },
     { "ps4", "PlayStation 4", kPromptPng_ps4, sizeof kPromptPng_ps4, kPromptPng_words_ps, sizeof kPromptPng_words_ps,
       u"OPTIONS" },
     { "ps5", "PlayStation 5", kPromptPng_ps5, sizeof kPromptPng_ps5, kPromptPng_words_ps, sizeof kPromptPng_words_ps,
@@ -496,6 +510,69 @@ bool compose_keyboard(std::vector<uint8_t>& m, bool menu)
     return true;
 }
 
+Tile pad_tile(int sprite)
+{
+    const auto& r = kSprite[sprite];
+    constexpr int k = (int)kMasterScale;
+    return {r.cx * k, r.cy * k, r.cw * k, r.ch * k};
+}
+
+void compose_pad(std::vector<uint8_t>& m, uint32_t w, uint32_t h, int set, const dod3pad::Map& map)
+{
+    constexpr int sprites[] = {9, 20, 21, 8, -1, -1, -1, -1, 5, 7, 4, 6, 2, 0, 1, 3};
+    auto clear = [&](Tile t) {
+        for (int y = t.y; y < t.y + t.h; ++y)
+            memset(&m[((size_t)y * w + t.x) * 4], 0, t.w * 4);
+    };
+    // The PS3 has the same face and shoulder symbols but a triangle
+    // and a rectangle in place of Options and Share.
+    if (style(set) == kOriginal) {
+        for (int i : {8, 9}) {
+            const Tile t = pad_tile(i);
+            clear(t);
+            for (int y = -30; y <= 30; ++y)
+                for (int x = -39; x <= 39; ++x)
+                    if (i == 9 || x <= 39 - abs(y) * 2.6f)
+                        memset(&m[((size_t)(t.y + t.h / 2 + y) * w + t.x + t.w / 2 + x) * 4], 255, 4);
+        }
+    }
+    Sheet src, arrows;
+    src.px = m;
+    src.w = w;
+    src.h = h;
+    auto draw = [&](int b, Tile dst, int mode) {
+        int sprite = sprites[b];
+        if (sprite < 0) {
+            if (arrows.px.empty() && !arrows.load(kPromptPng_keys, sizeof kPromptPng_keys)) return;
+            if (const auto* t = arrows.key(dod3pad::buttons[b]))
+                put_tile(m, w, h, arrows, *t, dst.x, dst.y, dst.x + dst.w, dst.y + dst.h, mode);
+        } else {
+            put_tile(m, w, h, src, pad_tile(sprite), dst.x, dst.y, dst.x + dst.w, dst.y + dst.h, mode);
+        }
+    };
+    bool dpad = false;
+    for (int b = 0; b < 16; ++b) {
+        if (map.physical[b] == b) continue;
+        if (sprites[b] < 0) { dpad = true; continue; }
+        for (int offset : {0, 16, 24}) {
+            if (offset && b < 12) continue;
+            Tile dst = pad_tile(sprites[b] + offset);
+            clear(dst);
+            draw(map.physical[b], dst, offset == 16 ? kPressed : kPlain);
+        }
+    }
+    if (!dpad) return;
+    for (int i = 13; i <= 15; ++i) {
+        const Tile t = pad_tile(i);
+        clear(t);
+        const int k = std::min(t.w, t.h) / 3;
+        constexpr int dx[] = {1,2,1,0}, dy[] = {0,1,2,1};
+        for (int d = 0; d < 4; ++d)
+            draw(map.physical[d+4], {t.x + dx[d]*k, t.y + dy[d]*k, k, k},
+                 i == 14 + d % 2 ? kLit : kPlain);
+    }
+}
+
 /* The set's atlas at four times the game's, RGBA: the PNG, or the keyboard's
  * made from the bindings. Under s_mu. */
 const std::vector<uint8_t>* atlas_master(int set)
@@ -506,13 +583,14 @@ const std::vector<uint8_t>* atlas_master(int set)
     uint32_t w = kAtlasW * kMasterScale, h = kAtlasH * kMasterScale;
     const bool ok = keyboard_set(set) && dod3_kbm_present()
                         ? compose_keyboard(m, set == kKeyboardMenu)
-                        : kSet[set].png && png_rgba(kSet[set].png, kSet[set].png_bytes, m, w, h);
+                        : kSet[style(set)].png && png_rgba(kSet[style(set)].png, kSet[style(set)].png_bytes, m, w, h);
     if (!ok || w != kAtlasW * kMasterScale || h != kAtlasH * kMasterScale) {
-        fprintf(stderr, "[prompts] the %s atlas does not decode\n", kSet[set].name);
+        fprintf(stderr, "[prompts] the %s atlas does not decode\n", kSet[style(set)].name);
         m.clear();
         s_master_bad[set] = true;
         return nullptr;
     }
+    if (const auto* map = dod3pad::profile(family(set))) compose_pad(m, w, h, set, *map);
     return &m;
 }
 
@@ -536,7 +614,9 @@ bool make_words(const Target& t, int set, std::vector<uint8_t>& m)
     if (keyboard_set(set) && !dod3_kbm_present()) return false;   /* no bindings to show: the game's own stays */
     if (s_words_set != set) {
         s_words_set = -1;
-        if (!s_words.load(kSet[set].words, kSet[set].words_bytes)) return false;
+        const auto* map = dod3pad::profile(family(set));
+        const auto& words = kSet[map && map->physical[3] != 3 ? kKeyboard : style(set)];
+        if (!s_words.load(words.words, words.words_bytes)) return false;
         s_words_set = set;
     }
     const Tile* tile = s_words.find(t.tile);
@@ -552,6 +632,16 @@ bool make_words(const Target& t, int set, std::vector<uint8_t>& m)
             memset(&m[((size_t)y * mw + 480 * kMasterScale) * 4], 0xFF, (size_t)32 * kMasterScale * 4);
     if (const Tile* slot = s_words.find(std::string("slot_") + t.tile)) {
         Sheet keys;
+        if (family(set)) {
+            const auto* atlas = atlas_master(set);
+            if (!atlas) return false;
+            keys.px = *atlas;
+            keys.w = kAtlasW * kMasterScale;
+            keys.h = kAtlasH * kMasterScale;
+            int x = slot->x - tile->x, y = slot->y - tile->y;
+            put_tile(m, mw, mh, keys, pad_tile(8), x, y, x + slot->w, y + slot->h, kPlain);
+            return true;
+        }
         if (!keys.load(kPromptPng_keys, sizeof kPromptPng_keys)) return false;
         if (const Tile* cap = keys.key(start_key()))
             put_tile(m, mw, mh, keys, *cap, (float)(slot->x - tile->x), (float)(slot->y - tile->y),
@@ -783,12 +873,12 @@ const std::vector<uint8_t>* texels(int ti, int set, uint32_t scale, const uint8_
         if ((ok = make_picture(t, set, bytes, 1u << slot, m))) to_guest(m, t.w << slot, t.h << slot, 1, out);
     }
     if (!ok) {
-        if (t.kind != kAtlas) fprintf(stderr, "[prompts] no %s stand-in for %s\n", kSet[set].name, t.name);
+        if (t.kind != kAtlas) fprintf(stderr, "[prompts] no %s stand-in for %s\n", kSet[style(set)].name, t.name);
         out.clear();
         s_bad[ti][set] = true;
         return nullptr;
     }
-    if (s_log) fprintf(stderr, "[prompts] %s: the %s one, %ux%u\n", t.name, kSet[set].name, t.w << slot, t.h << slot);
+    if (s_log) fprintf(stderr, "[prompts] %s: the %s one, %ux%u\n", t.name, kSet[style(set)].name, t.w << slot, t.h << slot);
     return &out;
 }
 
@@ -836,12 +926,11 @@ int standin(void*, uint32_t fmt, uint32_t w, uint32_t h, uint32_t levels, const 
 }
 
 /* The set DOD3_PROMPTS asks for; unset or unknown, the one for player 1's pad. */
-int wanted_set()
+int wanted_set(int kind)
 {
     if (const char* e = getenv("DOD3_PROMPTS"))
-        for (int i = 0; i < kSets; i++)
+        for (int i = 0; i < kStyles; i++)
             if (!strcmp(e, kSet[i].value)) return i == kKeyboard && dod3_kbm_menu_keys() ? kKeyboardMenu : i;
-    const int kind = cellPad_host_kind(0);
 #ifdef __ANDROID__
     /* The on-screen pad is a DualShock 3 to the player: its buttons are the
      * PlayStation ones, so the game keeps its own art. Its input reaches the
@@ -944,8 +1033,13 @@ bool rule_words(const Rule& r, int set, std::u16string& out)
             out += *p;
             continue;
         }
-        if (*p == 0xE000 && kSet[set].start) {
-            out += kSet[set].start;
+        if (*p == 0xE000 && kSet[style(set)].start) {
+            const auto* map = dod3pad::profile(family(set));
+            if (map && map->physical[3] != 3) {
+                const int kinds[] = {PAD_PS3, PAD_PS4, PAD_PS5, PAD_XBOX, PAD_SWITCH};
+                const char* label = dod3pad::label(kinds[style(set)], map->physical[3]);
+                while (*label) out += *label++;
+            } else out += kSet[style(set)].start;
             continue;
         }
         const char* key = *p == 0xE000   ? start_key()
@@ -997,7 +1091,7 @@ bool reword(std::u16string& t, int set)
                     snprintf(one, sizeof one, "<%u>", (unsigned)t[i]);
                 shown += one;
             }
-            fprintf(stderr, "[prompts] a line for the %s set: %s\n", kSet[set].name, shown.c_str());
+            fprintf(stderr, "[prompts] a line for the %s set: %s\n", kSet[style(set)].name, shown.c_str());
         }
     }
     return changed;
@@ -1093,13 +1187,14 @@ void dod3_prompts_poll(bool now)
     if (!now && t < next.load(std::memory_order_relaxed)) return;
     next.store(t + 250000, std::memory_order_relaxed);
 
-    int set = wanted_set();
+    const int kind = cellPad_host_kind(0);
+    int set = mapped(wanted_set(kind), kind);
     static int cycle = -1;
     if (cycle < 0) {
         const char* e = getenv("DOD3_PROMPTS_CYCLE");
         cycle = e ? atoi(e) : 0;
     }
-    if (cycle > 0) set = (int)(t / 1000000ull / (uint64_t)cycle % kSets);
+    if (cycle > 0) set = (int)(t / 1000000ull / (uint64_t)cycle % kStyles);
 
     /* The textures are sampled without mip levels: no larger than the
      * picture they are drawn into needs. */
@@ -1112,7 +1207,7 @@ void dod3_prompts_poll(bool now)
     s_set.store(set);
     s_scale.store(scale);
     rsx_draw_engine_texture_standins_changed();
-    if (said) fprintf(stderr, "[prompts] button prompts: %s\n", kSet[set].name);
+    if (said) fprintf(stderr, "[prompts] button prompts: %s\n", kSet[style(set)].name);
 }
 
 bool dod3_png_rgba(const uint8_t* png, size_t n, std::vector<uint8_t>& out, uint32_t& w, uint32_t& h,

@@ -3042,6 +3042,22 @@ msgid "Reset"
 msgstr "Сбросить"
 
 #: src/ui/launcher.cpp
+msgid "CONTROLLER"
+msgstr "ГЕЙМПАД"
+
+#: src/ui/launcher.cpp
+msgid "Press a controller button. Esc or right-click cancels."
+msgstr "Нажмите кнопку геймпада. Для отмены нажмите Esc или правую кнопку мыши."
+
+#: src/ui/launcher.cpp
+msgid "Select a game button, then press its replacement. The two bindings swap."
+msgstr "Выберите кнопку в игре и нажмите новую кнопку. Их назначения поменяются местами."
+
+#: src/ui/launcher.cpp
+msgid "Reset Controller"
+msgstr "Сбросить настройки геймпада"
+
+#: src/ui/launcher.cpp
 msgid "System driver"
 msgstr "Системный драйвер"
 

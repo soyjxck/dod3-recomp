@@ -85,6 +85,7 @@
 #include "input/camera.h"
 #include "input/freecam.h"
 #include "input/kbm.h"
+#include "input/pad_map.h"
 #include "photomode/photomode.h"
 #include "ppu_vm_page.h"
 #include "rsx_host_mouse.h"
@@ -93,6 +94,7 @@
 extern "C" {
 /* ps3recomp/libs/input/cellPad.c: the title's pad read (a guest address, the
  * data big-endian). */
+int cellPad_host_kind(uint32_t port);
 int cellPadGetData(uint32_t port, void* data);
 void ppu_register_function(uint64_t addr, void (*fn)(ppu_context*));
 extern uint32_t g_rsx_engine_frame;   /* rsx_draw_engine.c: the frames presented */
@@ -989,7 +991,15 @@ void dod3_freecam_pad_hle(ppu_context* ctx)
     if (len < 8) return;   /* nothing new since the last read */
     const uint16_t d1 = vm_read16(data + kPadDigital1), d2 = vm_read16(data + kPadDigital2);
     const uint16_t buttons = (uint16_t)((d1 & 0xFF) | (d2 & 0xFF) << 8);
-    s_pad_buttons.store(buttons, std::memory_order_relaxed);
+    // The port's shortcuts and photo panel use the physical layout.
+    const auto* map = dod3pad::profile(cellPad_host_kind(0));
+    uint16_t physical = buttons;
+    if (map) {
+        physical = 0;
+        for (int i = 0; i < 16; ++i)
+            if (buttons & (1u << i)) physical |= 1u << map->physical[i];
+    }
+    s_pad_buttons.store(physical, std::memory_order_relaxed);
     s_pad_rx.store(vm_read16(data + kPadRightX), std::memory_order_relaxed);
     s_pad_ry.store(vm_read16(data + kPadRightY), std::memory_order_relaxed);
     s_pad_lx.store(vm_read16(data + kPadLeftX), std::memory_order_relaxed);
@@ -1000,7 +1010,7 @@ void dod3_freecam_pad_hle(ppu_context* ctx)
     uint16_t hide = 0, show = 0;
     if (s_pad_shortcut) {
         std::lock_guard<std::mutex> lk(s_chord_mu);
-        const int hit = chord(buttons, now, flying, &hide, &show);
+        const int hit = chord(physical, now, flying, &hide, &show);
         if (hit == 1) s_pad_toggle.store(now);
         if (hit == 2) s_pad_photo_toggle.store(now);
     }
@@ -1017,6 +1027,10 @@ void dod3_freecam_pad_hle(ppu_context* ctx)
         return;
     }
     if (hide | show) {
+        if (map) {
+            hide = map->game(hide);
+            show = map->game(show);
+        }
         const uint16_t out = (uint16_t)((buttons & ~hide) | show);
         vm_write16(data + kPadDigital1, (uint16_t)(out & 0xFF));
         vm_write16(data + kPadDigital2, (uint16_t)(out >> 8));

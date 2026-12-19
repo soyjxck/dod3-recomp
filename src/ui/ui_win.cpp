@@ -40,6 +40,7 @@
 #include <vector>
 
 #include "imgui.h"
+#include "ui/pad_keys.h"
 #include "imgui_internal.h"   /* the input events (a test's script) */
 #include "backends/imgui_impl_win32.h"
 #include "backends/imgui_impl_dx12.h"
@@ -596,6 +597,7 @@ bool ui_frame_begin()
                 if (ImGui::IsKeyDown((ImGuiKey)k)) ImGui::GetIO().AddKeyAnalogEvent((ImGuiKey)k, false, 0.0f);
         }
     }
+    if (!g_scripted) dod3pad::preview(GetForegroundWindow() == g_hwnd);
     ImGui::NewFrame();
     return true;
 }
@@ -636,6 +638,7 @@ void ui_frame_end()
 
 void ui_shutdown()
 {
+    dod3pad::cellPad_preview(nullptr);
     if (ImGui::GetCurrentContext()) {
         wait_gpu();
         if (ImGui::GetIO().BackendRendererUserData) ImGui_ImplDX12_Shutdown();

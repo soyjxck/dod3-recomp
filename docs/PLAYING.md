@@ -734,6 +734,19 @@ DOD3_CAMERA_SPEED = original in dod3.ini gives that back. The game's own
 Controller Settings (camera sensitivity, inverted axes, the chase camera)
 work as before.
 
+### Remapping a controller on desktop
+
+Open **Settings > Controls** in the launcher. Choose the controller type
+the game sees. Steam Input may present a PlayStation pad as Xbox.
+Select a button on the diagram, release it, then press the physical button
+you want to use. The two assignments swap. The smaller second line shows
+the replacement. Press Esc or right-click to cancel. **Reset Controller**
+resets just the selected type.
+
+Each layout is saved in dod3.ini. Sticks still move normally and the
+launcher and photo panel keep their usual buttons. The game's own menus
+use the new bindings. Leave Button Prompts on Auto to follow your pad.
+
 ### Keyboard and mouse
 
 In play the mouse turns the camera and the keys are the pad's buttons; in
