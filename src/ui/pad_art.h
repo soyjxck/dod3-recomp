@@ -251,7 +251,10 @@ struct PadArt {
             } else if (focus || badge)
                 ring(c, 12, edge, 2);
         } else if (b == 0 || b == 3) {
-            if (family == PS4 || family == PS5) {
+            if (badge) {
+                disc(c, 13, ink);
+                ring(c, 13, edge, stroke / scale);
+            } else if (family == PS4 || family == PS5) {
                 box(c, 15, 27, 7, edge);
                 box(c, 13, 25, 6, focus ? cap : family == PS5 ? silver : cap);
             } else if (family == PS3) {
@@ -299,44 +302,70 @@ struct PadArt {
             const ImVec2 extent = font->CalcTextSizeA(size, 1000, 0, s);
             dl->AddText(font, size, c + ImVec2(0, y * scale) - extent * .5f, color, s);
         };
-        if (arrow) {
-            auto l = layout();
-            const auto v = (c - at(l.dx, l.dy)) * (1.f / l.dr);
+        // Keep the assignment inside the cap. The next bumper or face button
+        // may be drawn over anything extending beyond the hit target.
+        if (badge) {
+            const ImU32 fill = active || focus ? accent : IM_COL32(173, 27, 47, 255);
+            if (b >= 8 && b < 12)
+                box(c, 40, 19, 8, fill);
+            else
+                disc(c, stick ? 21 : face ? 15 : arrow ? 10 : 11, fill);
+            if (active) {
+                text("...", 0, 14, IM_COL32_WHITE);
+                return;
+            }
+        }
+        const int key = physical;
+        const float unit = scale * (badge && !stick && !face ? .69f : 1.f);
+        if (key >= 4 && key < 8) {
+            const auto l = layout();
+            const auto v = (center(key) - at(l.dx, l.dy)) * (1.f / l.dr);
             ImVec2 t(-v.y, v.x);
             dl->AddTriangleFilled(c + v * 5, c - v * 3 + t * 5, c - v * 3 - t * 5,
-                                  family == PS5 && !focus ? ink : silver);
-        } else if (b == 0 || b == 3) {
-            if (!offset() && !badge) text(label(family, b), family == PS3 ? -17 : 21, 11, family == PS5 ? ink : silver);
-        } else if (face && family != Xbox && family != Switch) {
+                                  badge                     ? IM_COL32_WHITE
+                                  : family == PS5 && !focus ? ink
+                                                            : silver);
+        } else if (key == 0 || key == 3) {
+            if (!badge) {
+                if (!offset()) text(label(family, b), family == PS3 ? -17 : 21, 11, family == PS5 ? ink : silver);
+            } else if (family == Switch) {
+                text(label(family, key), 0, 18, IM_COL32_WHITE);
+            } else {
+                const ImVec2 x(7 * unit, 0), y(0, 5 * unit);
+                if (key == 3 && family == PS3)
+                    dl->AddTriangleFilled(c - x - y, c - x + y, c + x, IM_COL32_WHITE);
+                else if (key == 3) {
+                    for (float s : { -1.f, 0.f, 1.f })
+                        dl->AddLine(c - x + y * s, c + x + y * s, IM_COL32_WHITE, 1.7f * scale);
+                } else if (family == PS4 || family == PS5) {
+                    for (float s : { -1.f, 0.f, 1.f })
+                        dl->AddLine(c + x * (s * .55f), c + x * s - y * (1.6f - s * s * .55f), IM_COL32_WHITE,
+                                    1.7f * scale);
+                } else {
+                    dl->AddRect(c - x, c + x + y, IM_COL32_WHITE, 0, 1.5f * scale);
+                    if (family == Xbox) dl->AddLine(c - x - y, c + x * .55f - y, IM_COL32_WHITE, 1.5f * scale);
+                }
+            }
+        } else if (key >= 12 && !offset()) {
             constexpr ImU32 colors[] = { IM_COL32(71, 223, 182, 255), IM_COL32(255, 117, 119, 255),
                                          IM_COL32(124, 182, 255, 255), IM_COL32(249, 152, 216, 255) };
-            ImU32 col = family == PS5 ? IM_COL32(71, 75, 86, 255) : colors[b - 12];
-            const ImVec2 x(7 * scale, 0), y(0, 7 * scale);
-            if (b == 12) dl->AddTriangle(c - y * 1.25f, c + x * 1.2f + y, c - x * 1.2f + y, col, 2 * scale);
-            if (b == 13) ring(c, 8, col, 2.3f);
-            if (b == 14) {
+            ImU32 col = badge ? IM_COL32_WHITE : family == PS5 ? IM_COL32(71, 75, 86, 255) : colors[key - 12];
+            const ImVec2 x(7 * unit, 0), y(0, 7 * unit);
+            if (key == 12) dl->AddTriangle(c - y * 1.25f, c + x * 1.2f + y, c - x * 1.2f + y, col, 2 * scale);
+            if (key == 13) ring(c, 8 * unit / scale, col, 2.3f);
+            if (key == 14) {
                 dl->AddLine(c - x - y, c + x + y, col, 2.5f * scale);
                 dl->AddLine(c - x + y, c + x - y, col, 2.5f * scale);
             }
-            if (b == 15) dl->AddRect(c - x - y, c + x + y, col, 1, 2 * scale);
+            if (key == 15) dl->AddRect(c - x - y, c + x + y, col, 1, 2 * scale);
         } else {
             constexpr ImU32 colors[] = { IM_COL32(255, 206, 66, 255), IM_COL32(255, 101, 89, 255),
                                          IM_COL32(135, 221, 98, 255), IM_COL32(89, 182, 255, 255) };
-            text(label(family, b), 0,
-                 face               ? 19
-                 : stick            ? 16
-                 : b == 0 || b == 3 ? 12
-                                    : 14,
-                 face && family == Xbox ? colors[b - 12] : silver);
-        }
-        if (badge) {
-            const float y = stick ? 23 : arrow ? 0 : face ? 17 : 9;
-            box(c + ImVec2(0, y * scale),
-                arrow                                                                ? 42
-                : face && offset() && !active && strlen(label(family, physical)) < 3 ? 23
-                                                                                     : 48,
-                16, 5, active ? accent : IM_COL32(153, 30, 50, 255));
-            text(active ? "..." : label(family, physical), y, arrow ? 10 : 12, IM_COL32_WHITE);
+            const float size = key >= 12 ? 19 : key == 1 || key == 2 ? 16 : 14;
+            text(label(family, key), 0, badge && (arrow || b == 0 || b == 3) ? (key >= 12 ? 14 : 11) : size,
+                 badge                    ? IM_COL32_WHITE
+                 : face && family == Xbox ? colors[key - 12]
+                                          : silver);
         }
     }
 };

@@ -1912,7 +1912,10 @@ struct Launcher : Kit {
                 padDeadline = ImGui::GetTime() + 15;
                 ImGui::GetIO().ConfigFlags &= ~(ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad);
             }
-            art.button(i, F.semibold, hot_item(), capture == padBase + i, map.physical[i], kAccentHi);
+            const bool hot = hot_item();
+            art.button(i, F.semibold, hot, capture == padBase + i, map.physical[i], kAccentHi);
+            if (hot && capture < 0 && map.physical[i] != i)
+                ImGui::SetTooltip("%s  ->  %s", dod3pad::label(family, i), dod3pad::label(family, map.physical[i]));
             ImGui::PopID();
         }
         ImGui::SetCursorScreenPos(origin);
