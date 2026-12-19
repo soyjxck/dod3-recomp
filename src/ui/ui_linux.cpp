@@ -310,11 +310,24 @@ bool ui_init(const char* title, int width, int height, const std::string& font_p
     return true;
 }
 
+/* Bind the same physical SDL positions that kbm.cpp polls. Keep layout
+ * keycodes intact for text entry and normal ImGui shortcuts. */
+static char captured_key[2];
+const char* ui_physical_binding() { return captured_key[0] ? captured_key : nullptr; }
+
 bool ui_frame_begin()
 {
+    captured_key[0] = 0;
     for (;;) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
+            if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
+                const auto sc = e.key.scancode;
+                if (sc >= SDL_SCANCODE_A && sc <= SDL_SCANCODE_Z)
+                    captured_key[0] = char('A' + (sc - SDL_SCANCODE_A));
+                else if (sc >= SDL_SCANCODE_1 && sc <= SDL_SCANCODE_0)
+                    captured_key[0] = sc == SDL_SCANCODE_0 ? '0' : char('1' + (sc - SDL_SCANCODE_1));
+            }
             ImGui_ImplSDL3_ProcessEvent(&e);
             if (e.type == SDL_EVENT_QUIT) s_ui.closed = true;
             if (e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && e.window.windowID == SDL_GetWindowID(s_ui.window))

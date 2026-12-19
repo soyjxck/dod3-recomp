@@ -108,6 +108,8 @@ cp src/res/photomode_logo.png "$out/"
 # Windows line endings, for Notepad.
 sed 's/$/\r/' docs/PLAYING.md > "$out/README.txt"
 sed 's/$/\r/' LICENSE > "$out/LICENSE.txt"
+# Also include the shader compiler notices when packaging on a host without the SDK.
+sed 's/\r$//; s/$/\r/' third_party/LICENSE-shader-tools.txt > "$out/LICENSE-shader-tools.txt"
 sed 's/$/\r/' THIRD_PARTY_NOTICES.md > "$out/THIRD_PARTY_NOTICES.txt"
 sed 's/$/\r/' ps3recomp/LICENSE > "$out/LICENSE-ps3recomp.txt"
 sed 's/$/\r/' third_party/imgui/LICENSE.txt > "$out/LICENSE-imgui.txt"

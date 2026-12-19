@@ -1498,6 +1498,7 @@ void apply(int page)
                 rsx_dynres_reload();    /* and its policy starts again (rsx_dynres.c) */
                 display = true;
             }
+            if (!strcmp(r.key, "RSX_SCALE")) dod3_prompts_poll(true);
             if (!strcmp(r.key, "DOD3_FPS")) fps = true;
             if (!strcmp(r.key, "DOD3_UNFOCUSED")) unfocused = true;
             if (r.apply_fn) r.apply_fn(v);
