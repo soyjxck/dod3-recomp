@@ -1897,8 +1897,10 @@ struct Launcher : Kit {
         }
         const auto map = pad_bindings();
         const ImVec2 origin = ImGui::GetCursorScreenPos();
-        const float scale = std::min(px(.91f), w / 520.f);
-        const ImVec2 o = origin + ImVec2((w - 520 * scale) / 2, 0);
+        const float diagramWidth = map.physical == dod3pad::Map{}.physical ? 520.f : 686.f;
+        const float scale = std::min(px(.91f), w / diagramWidth);
+        int focused = -1;
+        const ImVec2 o = origin + ImVec2((w - diagramWidth * scale) / 2, 0);
         const dod3pad::PadArt art{ ImGui::GetWindowDrawList(), o, scale, family };
         art.body();
         for (int i = 0; i < 16; ++i) {
@@ -1913,11 +1915,11 @@ struct Launcher : Kit {
                 ImGui::GetIO().ConfigFlags &= ~(ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad);
             }
             const bool hot = hot_item();
-            art.button(i, F.semibold, hot, capture == padBase + i, map.physical[i], kAccentHi);
-            if (hot && capture < 0 && map.physical[i] != i)
-                ImGui::SetTooltip("%s  ->  %s", dod3pad::label(family, i), dod3pad::label(family, map.physical[i]));
+            if (hot) focused = i;
+            art.button(i, F.semibold, hot, capture == padBase + i, map.physical[i] != i, kAccentHi);
             ImGui::PopID();
         }
+        art.bindings(map, F.semibold, capture >= padBase ? capture - padBase : focused, kAccentHi);
         ImGui::SetCursorScreenPos(origin);
         ImGui::Dummy(ImVec2(w, dod3pad::PadArt::height * scale));
         if (button(tr("Reset Controller"), 0, ButtonKind::Quiet, capture < 0 && !cooldown)) save_pad({});
