@@ -47,6 +47,7 @@ struct Asset {
     std::string name;        /* the asset's file name */
     std::string url;         /* browser_download_url */
     uint64_t size = 0;
+    std::string digest;
 };
 
 const std::vector<Repo>& repositories();

@@ -796,6 +796,18 @@ extern "C" void win_prof_slow_frame(uint64_t start_us, uint64_t end_us, double f
     ReleaseSRWLockExclusive(&s_dbg);
 }
 
+extern "C" void win_crash_start(void)
+{
+    if (!getenv("DOD3_NO_CRASH_HANDLER")) {
+        SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+        SetUnhandledExceptionFilter(crash_filter);
+        signal(SIGABRT, crash_on_abort);
+        std::set_terminate(crash_on_terminate);
+        _set_invalid_parameter_handler(crash_on_invalid_parameter);
+        _set_purecall_handler(crash_on_purecall);
+    }
+}
+
 extern "C" void win_prof_start(void)
 {
     const char* prof = getenv("DOD3_PROF");
@@ -805,14 +817,6 @@ extern "C" void win_prof_start(void)
     if (!SymInitialize(GetCurrentProcess(), NULL, TRUE))
         fprintf(stderr, "[prof] SymInitialize failed (%lu): host functions will be unnamed\n", GetLastError());
     ppu_table_init();
-    if (!getenv("DOD3_NO_CRASH_HANDLER")) {
-        SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
-        SetUnhandledExceptionFilter(crash_filter);
-        signal(SIGABRT, crash_on_abort);
-        std::set_terminate(crash_on_terminate);
-        _set_invalid_parameter_handler(crash_on_invalid_parameter);
-        _set_purecall_handler(crash_on_purecall);
-    }
     if (!prof && !stall_dir && !stall_ms) return;
     s_callers_of = getenv("DOD3_PROF_CALLERS");
     s_tree_of = getenv("DOD3_PROF_TREE");

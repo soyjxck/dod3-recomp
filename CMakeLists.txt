@@ -125,13 +125,16 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_dod3_lift_file
 # after adding a body or changing a D3FN line. DOD3_DECOMP_DIR (below) is the
 # same by hand, for another checkout.
 set(DOD3_DECOMP_DIR "" CACHE PATH "Folder of native bodies for hooked lifted functions (empty: none)")
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/decomp/tools/gen.py" AND NOT DOD3_DECOMP_DIR)
+if(DOD3_EBOOT STREQUAL "101" AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/decomp/tools/gen.py" AND NOT DOD3_DECOMP_DIR)
     set(_dod3_decomp_default ON)
 else()
     set(_dod3_decomp_default OFF)
 endif()
 option(DOD3_DECOMP "Native bodies from the decomp/ submodule (runs its tools/gen.py on RECOMP_DIR)"
        ${_dod3_decomp_default})
+if(DOD3_DECOMP AND NOT DOD3_EBOOT STREQUAL "101")
+    message(FATAL_ERROR "Native bodies require EBOOT 1.01. Configure 1.00 with -DDOD3_DECOMP=OFF.")
+endif()
 # DOD3_DECOMP_CHECK: with them, gen.py's copies of lifted bodies that the
 # DOD3_DECOMP=check mode runs to compare (decomp/src/gen/check_NN.cpp). Off on
 # a console: the copies declare the trampoline as a C++ thread-local of
@@ -214,8 +217,7 @@ if(DOD3_LIFT_PARTS GREATER 1 AND _dod3_lift_units)
         message(FATAL_ERROR "DOD3_LIFT_PARTS: tools/split_lift.py failed (${_dod3_split_result})")
     endif()
     list(REMOVE_ITEM RECOMP_SOURCES ${_dod3_lift_units})
-    file(GLOB_RECURSE _dod3_lift_pieces CONFIGURE_DEPENDS
-         "${CMAKE_BINARY_DIR}/recompiled_parts/*.c" "${CMAKE_BINARY_DIR}/recompiled_parts/*.cpp")
+    file(STRINGS "${CMAKE_BINARY_DIR}/recompiled_parts/pieces.txt" _dod3_lift_pieces ENCODING UTF-8)
     list(APPEND RECOMP_SOURCES ${_dod3_lift_pieces})
     list(LENGTH _dod3_lift_pieces _n_pieces)
     message(STATUS "Lifted units:    ${_n_pieces} (DOD3_LIFT_PARTS ${DOD3_LIFT_PARTS})")

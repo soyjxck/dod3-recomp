@@ -415,7 +415,7 @@ void tp_layout_editor_draw(void* kit_ptr)
                 ImGui::PushID(i);
                 ImGui::InvisibleButton("##ctl", ImVec2(hw * 2.0f + k->px(8), hh * 2.0f + k->px(8)));
                 if (ImGui::IsItemClicked()) g_layout_sel = i;
-                if (ImGui::IsItemActive() && io.MouseDelta.x != 0.0f) {
+                if (ImGui::IsItemActive() && (io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f)) {
                     tp_layout_move(i, nx + io.MouseDelta.x / pw, ny + io.MouseDelta.y / ph);
                     tp_layout_save();
                 }

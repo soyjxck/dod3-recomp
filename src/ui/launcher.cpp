@@ -160,7 +160,11 @@ void extra_rows(std::vector<Dod3RowSpec>& rows)
 #else
                      .desc = TR_NOOP("Open this at start. Hold Shift (Option on a Mac) to open it anyway."),
 #endif
+#ifdef __SWITCH__
+                     .choices = { { nullptr, TR_NOOP("Off") }, { "1", TR_NOOP("On") } } });
+#else
                      .choices = { { nullptr, TR_NOOP("On") }, { "0", TR_NOOP("Off") } } });
+#endif
 #endif
     /* the Cheats tab (src/patches/cheats.cpp, src/patches/song_autoplay.cpp) */
 #ifdef DOD3_FN_GAUGE_SET

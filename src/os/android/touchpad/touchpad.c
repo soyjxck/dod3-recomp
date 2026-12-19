@@ -335,6 +335,7 @@ static void fmt_frac(char* out /* 8 bytes */, int pct)
     if (pct >= 100) { out[0] = '1'; out[1] = 0; return; }
     int at = tp_put_uint(out, 0, (unsigned)(pct / 100));
     out[at++] = '.';
+    if (pct < 10) out[at++] = '0';
     tp_put_uint(out, at, (unsigned)(pct % 100));
 }
 

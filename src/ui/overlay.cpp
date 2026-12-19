@@ -459,10 +459,15 @@ std::string fit(ImFont* font, float size, const std::string& t, float wrap, int 
     for (int l = 0; l < lines && p < end; l++) {
         const char* e = font->CalcWordWrapPosition(size, p, end, wrap);
         if (e == p) e = p + 1;
+        while (e < end && ((unsigned char)*e & 0xc0) == 0x80) ++e;
         if (l == lines - 1 && e < end) {   /* the last line, with more after it */
             std::string last(p, e);
             while (!last.empty() && font->CalcTextSizeA(size, FLT_MAX, 0, (last + "\xE2\x80\xA6").c_str()).x > wrap)
-                last.pop_back();
+            {
+                size_t cut = last.size() - 1;
+                while (cut && ((unsigned char)last[cut] & 0xc0) == 0x80) --cut;
+                last.resize(cut);
+            }
             while (!last.empty() && last.back() == ' ') last.pop_back();
             return std::string(s, p) + last + "\xE2\x80\xA6";
         }
@@ -548,6 +553,7 @@ std::vector<std::string> wrap_lines(ImFont* font, float size, const std::string&
         while (p < end) {
             const char* e = font->CalcWordWrapPosition(size, p, end, wrap);
             if (e == p) e = p + 1;
+        while (e < end && ((unsigned char)*e & 0xc0) == 0x80) ++e;
             std::string line(p, e);
             while (!line.empty() && line.back() == ' ') line.pop_back();
             out.push_back(line);

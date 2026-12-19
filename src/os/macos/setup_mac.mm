@@ -214,3 +214,14 @@ extern "C" int dod3_setup_mac(const char* base_dir, int force)
 
 /* Option held at launch: the launcher, even when dod3.ini turns it off. */
 extern "C" int dod3_mac_option_held(void) { return ([NSEvent modifierFlags] & NSEventModifierFlagOption) != 0; }
+
+extern "C" void dod3_mac_graphics_error(const char* message)
+{
+    @autoreleasepool {
+        NSAlert* alert = [[NSAlert alloc] init];
+        alert.messageText = @"Drakengard 3 Recompiled";
+        alert.informativeText = [NSString stringWithUTF8String:message];
+        alert.alertStyle = NSAlertStyleCritical;
+        [alert runModal];
+    }
+}
