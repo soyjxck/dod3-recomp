@@ -213,27 +213,28 @@ struct PadArt {
             box(c, 21, span - 4, 3, IM_COL32(58, 60, 66, 255));
         }
     }
-    void button(int b, ImFont* font, bool focus, bool active, int physical, ImU32 accent) const
+    void button(int b, ImFont* font, bool focus, bool active, bool changed, ImU32 accent) const
     {
         const auto c = center(b);
-        const bool changed = physical != b, badge = changed || active;
+        const bool marked = changed || active;
+        focus = focus || active;
         const bool stick = b == 1 || b == 2, face = b >= 12, arrow = b >= 4 && b < 8;
         const ImU32 light = IM_COL32(116, 124, 137, 255);
-        const ImU32 edge = focus || active ? accent : changed ? silver : light;
+        const ImU32 edge = active ? IM_COL32(255, 191, 87, 255) : focus || marked ? accent : light;
         const ImU32 cap = focus ? IM_COL32(90, 34, 46, 255) : IM_COL32(33, 36, 44, 255);
-        const float stroke = (focus || active ? 2.5f : 1.f) * scale;
+        const float stroke = (focus || marked ? 2.5f : 1.f) * scale;
         if (stick || face) {
             float r = stick ? 30 : 16;
             disc(c, stick ? 42 : 18, ink);
             if (stick) ring(c, 38, light, 1.5f);
             int first = dl->VtxBuffer.Size;
             disc(c, r, IM_COL32_WHITE);
-            ImGui::ShadeVertsLinearColorGradientKeepAlpha(dl, first, dl->VtxBuffer.Size, c - ImVec2(0, r * scale),
-                                                          c + ImVec2(0, r * scale),
-                                                          focus                   ? cap
-                                                          : family == PS5 && face ? IM_COL32(255, 255, 255, 255)
-                                                                                  : IM_COL32(69, 74, 85, 255),
-                                                          family == PS5 && face ? IM_COL32(172, 183, 203, 255) : ink);
+            ImGui::ShadeVertsLinearColorGradientKeepAlpha(
+                dl, first, dl->VtxBuffer.Size, c - ImVec2(0, r * scale), c + ImVec2(0, r * scale),
+                focus                   ? cap
+                : family == PS5 && face ? IM_COL32(255, 255, 255, 255)
+                                        : IM_COL32(69, 74, 85, 255),
+                family == PS5 && face && !focus ? IM_COL32(172, 183, 203, 255) : ink);
             ring(c, r, edge, stroke / scale);
             if (stick) {
                 disc(c, 23, cap);
@@ -248,13 +249,10 @@ struct PadArt {
                                  c - v * 4 - t * 12 };
                 dl->AddConvexPolyFilled(pts, 5, focus ? cap : family == PS5 ? silver : cap);
                 dl->AddPolyline(pts, 5, edge, stroke, ImDrawFlags_Closed);
-            } else if (focus || badge)
+            } else if (focus || marked)
                 ring(c, 12, edge, 2);
         } else if (b == 0 || b == 3) {
-            if (badge) {
-                disc(c, 13, ink);
-                ring(c, 13, edge, stroke / scale);
-            } else if (family == PS4 || family == PS5) {
+            if (family == PS4 || family == PS5) {
                 box(c, 15, 27, 7, edge);
                 box(c, 13, 25, 6, focus ? cap : family == PS5 ? silver : cap);
             } else if (family == PS3) {
@@ -263,7 +261,7 @@ struct PadArt {
                 else
                     dl->AddTriangleFilled(c + ImVec2(-11, -9) * scale, c + ImVec2(13, 0) * scale,
                                           c + ImVec2(-11, 9) * scale, ink);
-                if (focus || badge) ring(c, 15, edge, 2);
+                if (focus || marked) ring(c, 15, edge, 2);
             } else {
                 disc(c, 13, ink);
                 ring(c, 12, edge);
@@ -302,70 +300,65 @@ struct PadArt {
             const ImVec2 extent = font->CalcTextSizeA(size, 1000, 0, s);
             dl->AddText(font, size, c + ImVec2(0, y * scale) - extent * .5f, color, s);
         };
-        // Keep the assignment inside the cap. The next bumper or face button
-        // may be drawn over anything extending beyond the hit target.
-        if (badge) {
-            const ImU32 fill = active || focus ? accent : IM_COL32(173, 27, 47, 255);
-            if (b >= 8 && b < 12)
-                box(c, 40, 19, 8, fill);
-            else
-                disc(c, stick ? 21 : face ? 15 : arrow ? 10 : 11, fill);
-            if (active) {
-                text("...", 0, 14, IM_COL32_WHITE);
-                return;
-            }
-        }
-        const int key = physical;
-        const float unit = scale * (badge && !stick && !face ? .69f : 1.f);
-        if (key >= 4 && key < 8) {
-            const auto l = layout();
-            const auto v = (center(key) - at(l.dx, l.dy)) * (1.f / l.dr);
+        if (arrow) {
+            auto l = layout();
+            const auto v = (c - at(l.dx, l.dy)) * (1.f / l.dr);
             ImVec2 t(-v.y, v.x);
             dl->AddTriangleFilled(c + v * 5, c - v * 3 + t * 5, c - v * 3 - t * 5,
-                                  badge                     ? IM_COL32_WHITE
-                                  : family == PS5 && !focus ? ink
-                                                            : silver);
-        } else if (key == 0 || key == 3) {
-            if (!badge) {
-                if (!offset()) text(label(family, b), family == PS3 ? -17 : 21, 11, family == PS5 ? ink : silver);
-            } else if (family == Switch) {
-                text(label(family, key), 0, 18, IM_COL32_WHITE);
-            } else {
-                const ImVec2 x(7 * unit, 0), y(0, 5 * unit);
-                if (key == 3 && family == PS3)
-                    dl->AddTriangleFilled(c - x - y, c - x + y, c + x, IM_COL32_WHITE);
-                else if (key == 3) {
-                    for (float s : { -1.f, 0.f, 1.f })
-                        dl->AddLine(c - x + y * s, c + x + y * s, IM_COL32_WHITE, 1.7f * scale);
-                } else if (family == PS4 || family == PS5) {
-                    for (float s : { -1.f, 0.f, 1.f })
-                        dl->AddLine(c + x * (s * .55f), c + x * s - y * (1.6f - s * s * .55f), IM_COL32_WHITE,
-                                    1.7f * scale);
-                } else {
-                    dl->AddRect(c - x, c + x + y, IM_COL32_WHITE, 0, 1.5f * scale);
-                    if (family == Xbox) dl->AddLine(c - x - y, c + x * .55f - y, IM_COL32_WHITE, 1.5f * scale);
-                }
-            }
-        } else if (key >= 12 && !offset()) {
+                                  family == PS5 && !focus ? ink : silver);
+        } else if (b == 0 || b == 3) {
+            if (!offset()) text(label(family, b), family == PS3 ? -22 : 21, 11, family == PS5 ? ink : silver);
+        } else if (face && family != Xbox && family != Switch) {
             constexpr ImU32 colors[] = { IM_COL32(71, 223, 182, 255), IM_COL32(255, 117, 119, 255),
                                          IM_COL32(124, 182, 255, 255), IM_COL32(249, 152, 216, 255) };
-            ImU32 col = badge ? IM_COL32_WHITE : family == PS5 ? IM_COL32(71, 75, 86, 255) : colors[key - 12];
-            const ImVec2 x(7 * unit, 0), y(0, 7 * unit);
-            if (key == 12) dl->AddTriangle(c - y * 1.25f, c + x * 1.2f + y, c - x * 1.2f + y, col, 2 * scale);
-            if (key == 13) ring(c, 8 * unit / scale, col, 2.3f);
-            if (key == 14) {
+            ImU32 col = family == PS5 && focus ? silver : family == PS5 ? IM_COL32(71, 75, 86, 255) : colors[b - 12];
+            const ImVec2 x(7 * scale, 0), y(0, 7 * scale);
+            if (b == 12) dl->AddTriangle(c - y * 1.25f, c + x * 1.2f + y, c - x * 1.2f + y, col, 2 * scale);
+            if (b == 13) ring(c, 8, col, 2.3f);
+            if (b == 14) {
                 dl->AddLine(c - x - y, c + x + y, col, 2.5f * scale);
                 dl->AddLine(c - x + y, c + x - y, col, 2.5f * scale);
             }
-            if (key == 15) dl->AddRect(c - x - y, c + x + y, col, 1, 2 * scale);
+            if (b == 15) dl->AddRect(c - x - y, c + x + y, col, 1, 2 * scale);
         } else {
             constexpr ImU32 colors[] = { IM_COL32(255, 206, 66, 255), IM_COL32(255, 101, 89, 255),
                                          IM_COL32(135, 221, 98, 255), IM_COL32(89, 182, 255, 255) };
-            const float size = key >= 12 ? 19 : key == 1 || key == 2 ? 16 : 14;
-            text(label(family, key), 0, badge && (arrow || b == 0 || b == 3) ? (key >= 12 ? 14 : 11) : size,
-                 badge                    ? IM_COL32_WHITE
-                 : face && family == Xbox ? colors[key - 12]
-                                          : silver);
+            text(label(family, b), 0,
+                 face               ? 19
+                 : stick            ? 16
+                 : b == 0 || b == 3 ? 12
+                                    : 14,
+                 face && family == Xbox ? colors[b - 12] : silver);
+        }
+    }
+
+    // Show every changed binding without covering the original controller legends.
+    // Each row reads game button -> physical input.
+    void bindings(const Map& map, ImFont* font, int hot, ImU32 accent) const
+    {
+        int count = 0;
+        for (int i = 0; i < 16; ++i)
+            if (map.physical[i] != i) ++count;
+        if (!count) return;
+        const float pitch = std::min(34.f, (height - 12) / count);
+        const float top = (height - pitch * count) / 2;
+        float y = top + pitch / 2;
+        for (int i = 0; i < 16; ++i) {
+            if (map.physical[i] == i) continue;
+            const bool selected = i == hot;
+            box(at(603, y), 164, pitch - 2, 5, selected ? IM_COL32(100, 33, 43, 255) : IM_COL32(34, 35, 42, 245));
+            box(at(645, y), 72, pitch - 5, 4, selected ? accent : IM_COL32(154, 28, 46, 255));
+            auto name = [&](float x, int key) {
+                const auto* s = label(family, key);
+                const float sz = 15 * scale;
+                const auto extent = font->CalcTextSizeA(sz, 1000, 0, s);
+                dl->AddText(font, sz, at(x, y) - extent * .5f, IM_COL32_WHITE, s);
+            };
+            name(558, i);
+            name(645, map.physical[i]);
+            dl->AddLine(at(591, y), at(602, y), silver, 1.5f * scale);
+            dl->AddTriangleFilled(at(604, y), at(598, y - 4), at(598, y + 4), silver);
+            y += pitch;
         }
     }
 };
