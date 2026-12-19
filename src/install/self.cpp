@@ -174,11 +174,18 @@ bool self_decrypt(const std::vector<uint8_t>& self, const SelfKeys& keys, std::v
         return false;
     }
     const uint8_t* ph = &self[(size_t)h.phdr];
-    uint64_t end = std::max<uint64_t>(0x40, e_phoff + (uint64_t)e_phnum * 0x38);
-    if (e_shnum) end = std::max(end, e_shoff + (uint64_t)e_shnum * 0x40);
-    for (int i = 0; i < e_phnum; i++)
-        end = std::max(end, dod3_be64(ph + i * 0x38 + 0x08) + dod3_be64(ph + i * 0x38 + 0x20));
-    if (end > (1ull << 30)) {
+    uint64_t end = 0x40;
+    auto include_range = [&](uint64_t offset, uint64_t size) {
+        constexpr uint64_t limit = 1ull << 30;
+        if (offset > limit || size > limit - offset) return false;
+        end = std::max(end, offset + size);
+        return true;
+    };
+    bool valid = include_range(e_phoff, (uint64_t)e_phnum * 0x38) &&
+                 (!e_shnum || include_range(e_shoff, (uint64_t)e_shnum * 0x40));
+    for (int i = 0; valid && i < e_phnum; i++)
+        valid = include_range(dod3_be64(ph + i * 0x38 + 0x08), dod3_be64(ph + i * 0x38 + 0x20));
+    if (!valid) {
         *err = dod3::tr("the SELF's ELF headers are damaged");
         return false;
     }

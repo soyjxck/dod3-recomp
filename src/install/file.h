@@ -12,9 +12,12 @@ namespace dod3setup {
 struct File {
     FILE* f = nullptr;
     File(const std::filesystem::path& p, const char* mode) : f(dod3::open_file(p, mode)) {}
-    ~File()
+    ~File() { close(); }
+    bool close()
     {
-        if (f) fclose(f);
+        FILE* stream = f;
+        f = nullptr;
+        return !stream || fclose(stream) == 0;
     }
     File(const File&) = delete;
     File& operator=(const File&) = delete;

@@ -140,6 +140,12 @@ std::string iso_name(const uint8_t* p, size_t n, bool joliet)
     return s;
 }
 
+bool disc_component(const std::string& name)
+{
+    return !name.empty() && name.back() != '.' && name.back() != ' ' &&
+           name.find_first_of("/\\:") == std::string::npos && name.find('\0') == std::string::npos;
+}
+
 bool walk(Iso& iso, uint32_t lba, uint32_t len, const std::string& prefix, bool joliet, std::vector<DiscFile>* out,
           int depth, std::string* err)
 {
@@ -168,7 +174,15 @@ bool walk(Iso& iso, uint32_t lba, uint32_t len, const std::string& prefix, bool 
             *err = dod3::tr("the disc image has a file split over several extents, which is not supported");
             return false;
         }
+        if (nl > rl - 33 || (joliet && (nl & 1))) {
+            *err = dod3::tr("the archive is cut short");
+            return false;
+        }
         const std::string name = iso_name(r + 33, nl, joliet);
+        if (!disc_component(name)) {
+            *err = dod3::trf("could not read {1}", name);
+            return false;
+        }
         const std::string path = prefix.empty() ? name : prefix + "/" + name;
         if (flags & 0x02) {
             if (!walk(iso, ext, size, path, joliet, out, depth + 1, err)) return false;
@@ -539,8 +553,28 @@ bool copy_disc(const Disc& disc, const fs::path& dest, const std::function<bool(
     std::unique_ptr<char[]> buf(new char[4 << 20]);
     uint64_t done = 0;
     for (const auto& f : disc.files) {
-        const fs::path to = dest / fs::u8path(f.path);
+        const fs::path rel = fs::u8path(f.path);
+        fs::path to = dest;
+        if (rel.empty() || rel.has_root_path()) {
+            *err = dod3::trf("could not read {1}", f.path);
+            return false;
+        }
+        // Append only individual relative components. Reject existing links,
+        // including dangling ones, before creating directories or files.
+        for (const auto& part : rel) {
+            to /= part;
+            const auto status = fs::symlink_status(to, ec);
+            if (!disc_component(utf8(part)) || fs::is_symlink(status) ||
+                (ec && ec != std::errc::no_such_file_or_directory)) {
+                *err = dod3::trf("could not write {1}", utf8(to));
+                return false;
+            }
+        }
         fs::create_directories(to.parent_path(), ec);
+        if (ec) {
+            *err = dod3::trf("could not write {1}", utf8(to));
+            return false;
+        }
         std::ofstream out(to, std::ios::binary | std::ios::trunc);
         if (!out) {
             *err = dod3::trf("could not write {1}", utf8(to));
@@ -576,6 +610,11 @@ bool copy_disc(const Disc& disc, const fs::path& dest, const std::function<bool(
                 *err = dod3::tr("cancelled");
                 return false;
             }
+        }
+        out.close();
+        if (!out) {
+            *err = dod3::trf("a write failed for {1} (disk full?)", utf8(to));
+            return false;
         }
     }
     return true;

@@ -119,6 +119,16 @@ bool write_file(const fs::path& p, const void* data, size_t n)
 }
 bool write_file(const fs::path& p, const std::string& s) { return write_file(p, s.data(), s.size()); }
 
+static bool write_index(const fs::path& path, const std::string& text)
+{
+    fs::path tmp = path;
+    tmp += ".tmp";
+    std::error_code ec;
+    if (!write_file(tmp, text)) return false;
+    fs::rename(tmp, path, ec);
+    return !ec;
+}
+
 /* A text file's lines, without their line ends; empty if it cannot be read. */
 std::vector<std::string> read_lines(const fs::path& p)
 {
@@ -893,7 +903,7 @@ bool mods_write(const fs::path& base, const std::vector<ModRow>& rows)
     fs::create_directories(mods_dir(base), ec);
     std::string s;
     for (const ModRow& r : rows) s += r.id + "\t" + r.where + "\t" + r.name + "\n";
-    return write_file(mods_dir(base) / "installed.txt", s);
+    return write_index(mods_dir(base) / "installed.txt", s);
 }
 
 bool mods_write(const fs::path& base, const std::vector<ModRow>& rows, std::string* err)
@@ -1124,9 +1134,9 @@ struct ModFile {
     std::string key() const { return upper(path()); }   /* the same for every spelling of the path */
 };
 
-fs::path list_file(const fs::path& base, const std::string& id) { return modfiles_dir(base) / (id + ".txt"); }
-fs::path off_mark(const fs::path& base, const std::string& id) { return modfiles_dir(base) / (id + ".off"); }
-fs::path info_file(const fs::path& base, const std::string& id) { return modfiles_dir(base) / (id + ".info"); }
+fs::path list_file(const fs::path& base, const std::string& id) { return modfiles_dir(base) / fs::u8path(id + ".txt"); }
+fs::path off_mark(const fs::path& base, const std::string& id) { return modfiles_dir(base) / fs::u8path(id + ".off"); }
+fs::path info_file(const fs::path& base, const std::string& id) { return modfiles_dir(base) / fs::u8path(id + ".info"); }
 bool has_list(const fs::path& base, const std::string& id)
 {
     std::error_code ec;
@@ -1165,7 +1175,7 @@ bool list_write(const fs::path& base, const std::string& id, const std::vector<M
     std::string list;
     for (const ModFile& m : files) list += m.line();
     fs::create_directories(modfiles_dir(base), ec);
-    return write_file(list_file(base, id), list);
+    return write_index(list_file(base, id), list);
 }
 
 fs::path mod_root(const fs::path& base, const std::string& kind)
@@ -1295,7 +1305,7 @@ void hand_over(const fs::path& base, const std::string& to, const ModFile& m, co
 {
     std::error_code ec;
     std::string err;
-    const fs::path theirs = modfiles_dir(base) / to / "orig" / m.rel;
+    const fs::path theirs = modfiles_dir(base) / fs::u8path(to) / "orig" / m.rel;
     fs::remove(theirs, ec);   /* what that mod kept is the removed mod's file, not the update's */
     if (!move_file(orig, theirs, &err)) return;
     std::vector<ModFile> files;
@@ -1318,7 +1328,7 @@ void hand_over(const fs::path& base, const std::string& to, const ModFile& m, co
  * line its own list has for it, or failing that with its size. Made again
  * whenever the mods that are on change (compose_tocs). */
 
-fs::path toc_store(const fs::path& base, const std::string& id) { return modfiles_dir(base) / id / "toc"; }
+fs::path toc_store(const fs::path& base, const std::string& id) { return modfiles_dir(base) / fs::u8path(id) / "toc"; }
 /* compose_tocs' own: made.txt, the lists it has put in place (as a mod's
  * list names them), and orig/patch/, the update's own list one replaced */
 fs::path toc_shared(const fs::path& base) { return modfiles_dir(base) / "_toc"; }
@@ -1420,7 +1430,7 @@ void migrate_tocs(const fs::path& base)
         bool changed = false;
         for (ModFile& m : files) {
             if (m.toc || !is_toc(m.rel)) continue;
-            const fs::path mine = modfiles_dir(base) / r.id, keep = toc_store(base, r.id) / m.kind / m.rel;
+            const fs::path mine = modfiles_dir(base) / fs::u8path(r.id), keep = toc_store(base, r.id) / m.kind / m.rel;
             const fs::path live = mod_root(base, m.kind) / m.rel, aside = mine / "off" / m.kind / m.rel;
             if (!fs::exists(keep, ec)) {
                 fs::create_directories(keep.parent_path(), ec);
@@ -1578,7 +1588,7 @@ bool remove_mod(const fs::path& base, const std::string& id, std::string* err)
         return mods_forget(base, id, err);
     }
     migrate_tocs(base);
-    const fs::path orig = modfiles_dir(base) / id / "orig", off = modfiles_dir(base) / id / "off";
+    const fs::path orig = modfiles_dir(base) / fs::u8path(id) / "orig", off = modfiles_dir(base) / fs::u8path(id) / "off";
     std::vector<ModFile> list;
     if (!mod_files(base, id, &list)) {
         *err = dod3::trf("the files of {1} were not listed when it was installed: add the update package and remove "
@@ -1611,7 +1621,7 @@ bool remove_mod(const fs::path& base, const std::string& id, std::string* err)
         add_dirs(dirs, root, m.rel);
     }
     remove_empty_dirs(dirs);
-    fs::remove_all(modfiles_dir(base) / id, ec);
+    fs::remove_all(modfiles_dir(base) / fs::u8path(id), ec);
     fs::remove(list_file(base, id), ec);
     fs::remove(off_mark(base, id), ec);
     fs::remove(info_file(base, id), ec);
@@ -1741,49 +1751,54 @@ bool install_mod(const fs::path& base, const Source& s, const fs::path& stage,
         for (const ModRow& r : mods_read(base))
             if (r.id == s.id && r.in_patch()) listed = false;
     if (had_list && !(remove_mod(base, s.id, err) && compose_tocs(base, err))) return false;
-    /* The list is written before anything moves in, the update's files it
-     * replaces kept aside first: a move cut short is undone by Remove. */
+    const std::string where = has_patch ? (has_tree ? "patch,tree" : "patch") : "tree";
+    const fs::path orig = modfiles_dir(base) / fs::u8path(s.id) / "orig";
     std::vector<ModFile> files;
-    auto list_files = [&](const fs::path& from, const char* kind, const fs::path& to, const fs::path& orig) {
+    auto list_files = [&](const char* kind) {
+        const fs::path from = part / kind;
         for (fs::recursive_directory_iterator it(from, ec), end; !ec && it != end; it.increment(ec)) {
-            if (!it->is_regular_file(ec)) continue;
-            ModFile m{ kind, fs::relative(it->path(), from, ec) };
-            if (is_toc(m.rel)) {
-                m.toc = true;   /* to the mod's own folder (below), not in place */
-            } else if (!orig.empty() && fs::exists(to / m.rel, ec)) {   /* the update's own: kept aside */
-                fs::create_directories((orig / m.rel).parent_path(), ec);
-                move_patiently(to / m.rel, orig / m.rel, ec);
-                m.kept = !ec;
-                ec.clear();
+            if (!it->is_regular_file(ec)) {
+                if (ec) return false;
+                continue;
+            }
+            ModFile m{ kind, it->path().lexically_relative(from) };
+            m.toc = is_toc(m.rel);
+            if (!m.toc && m.kind == "patch") {
+                m.kept = fs::exists(patch / m.rel, ec);
+                if (ec) return false;
             }
             files.push_back(m);
         }
+        return !ec;
     };
-    if (listed) {
-        if (has_patch) list_files(part / "patch", "patch", patch, modfiles_dir(base) / s.id / "orig");
-        if (has_tree) list_files(part / "tree", "tree", mods_dir(base), fs::path());
-        if (!list_write(base, s.id, files)) {
-            *err = dod3::trf("could not write {1}", utf8(list_file(base, s.id)));
-            return false;
-        }
-        for (const ModFile& m : files)
-            if (m.toc && !move_file(part / m.kind / m.rel, toc_store(base, s.id) / m.kind / m.rel, err)) return false;
+    // Record the complete removal plan before moving any live files.
+    if (listed && ((has_patch && !list_files("patch")) || (has_tree && !list_files("tree")) ||
+                   !list_write(base, s.id, files))) {
+        *err = dod3::trf("could not write {1}", utf8(list_file(base, s.id)));
+        return false;
     }
-    std::string where;
-    if (has_patch) {
-        if (!merge_move(part / "patch", patch, err)) return false;
-        where = "patch";
+    if (!mods_record(base, { s.id, where, s.name }, err)) {
+        if (listed) fs::remove(list_file(base, s.id), ec);
+        return false;
     }
-    if (has_tree) {
-        if (!merge_move(part / "tree", mods_dir(base), err)) return false;
-        where += where.empty() ? "tree" : ",tree";
+    auto rollback = [&]() {
+        std::string why;
+        if (listed && (!remove_mod(base, s.id, &why) || !compose_tocs(base, &why))) *err += "\n" + why;
+        return false;
+    };
+    for (const ModFile& m : files) {
+        if (m.kept && !move_file(patch / m.rel, orig / m.rel, err)) return rollback();
+        if (m.toc && !move_file(part / m.kind / m.rel, toc_store(base, s.id) / m.kind / m.rel, err))
+            return rollback();
     }
+    if (has_patch && !merge_move(part / "patch", patch, err)) return rollback();
+    if (has_tree && !merge_move(part / "tree", mods_dir(base), err)) return rollback();
     fs::remove_all(part, ec);
     if ((s.form == ModForm::Pkg || s.form == ModForm::Zip) &&
         (!about.content_id.empty() || !about.file.empty() || about.cp1251 || about.script || about.eboot ||
          about.skipped))
         info_write(base, s.id, about);
-    return mods_record(base, { s.id, where, s.name }, err) && compose_tocs(base, err);
+    return compose_tocs(base, err) || rollback();
 }
 
 /* The installed mods removed (Plan::remove_mods): each listed one by itself
@@ -1827,14 +1842,14 @@ void forget_patch_mods(const fs::path& base)
         }
         changed = true;
         const std::string id = it->id;
-        fs::remove_all(modfiles_dir(base) / id / "orig", ec);
-        fs::remove_all(modfiles_dir(base) / id / "off" / "patch", ec);
+        fs::remove_all(modfiles_dir(base) / fs::u8path(id) / "orig", ec);
+        fs::remove_all(modfiles_dir(base) / fs::u8path(id) / "off" / "patch", ec);
         fs::remove_all(toc_store(base, id) / "patch", ec);
         if (it->where.find("tree") == std::string::npos) {
             fs::remove(list_file(base, id), ec);
             fs::remove(off_mark(base, id), ec);
             fs::remove(info_file(base, id), ec);
-            fs::remove_all(modfiles_dir(base) / id, ec);
+            fs::remove_all(modfiles_dir(base) / fs::u8path(id), ec);
             it = rows.erase(it);
             continue;
         }
@@ -1933,7 +1948,7 @@ bool set_mod_enabled(const fs::path& base, const std::string& id, bool on, std::
                         "off");
         return false;
     }
-    const fs::path orig = modfiles_dir(base) / id / "orig", off = modfiles_dir(base) / id / "off",
+    const fs::path orig = modfiles_dir(base) / fs::u8path(id) / "orig", off = modfiles_dir(base) / fs::u8path(id) / "off",
                    mark = off_mark(base, id);
     if (on && fs::exists(mark, ec)) {
         if (const std::string clash = conflict(base, id, row_name(base, id), list); !clash.empty()) {
@@ -1966,7 +1981,7 @@ bool set_mod_enabled(const fs::path& base, const std::string& id, bool on, std::
         }
     } else {
         fs::remove_all(off, ec);
-        fs::remove(modfiles_dir(base) / id, ec);   /* when nothing was kept aside, the folder is empty */
+        fs::remove(modfiles_dir(base) / fs::u8path(id), ec);   /* when nothing was kept aside, the folder is empty */
         fs::remove(mark, ec);
     }
     return compose_tocs(base, err);
@@ -2053,12 +2068,14 @@ Status installed(const fs::path& base)
     std::error_code ec;
     Status s;
     s.disc = disc_installed(base);
-    s.update = fs::exists(update_dir(base) / "USRDIR/PATCH/SQEX03GAME/COOKEDPS3/COALESCED_INT.BIN", ec);
+    s.update = !fs::exists(update_dir(base) / ".installing", ec) && !ec &&
+               fs::exists(update_dir(base) / "USRDIR/PATCH/SQEX03GAME/COOKEDPS3/COALESCED_INT.BIN", ec);
     s.eboot = fs::file_size(base / eboot_path(), ec) > 0 && !ec;
     s.eboot_bin = fs::exists(
         update_required() ? update_dir(base) / "USRDIR/EBOOT.BIN" : base / "game/disc/PS3_GAME/USRDIR/EBOOT.BIN", ec);
     for (const DlcInfo& d : known_dlc())
-        if (fs::is_directory(dlc_dir(base) / "USRDIR/DLC" / d.id, ec)) s.dlc.insert(d.id);
+        if (!fs::exists(dlc_dir(base) / fs::u8path(std::string(".installing-") + d.id), ec) && !ec &&
+            fs::is_directory(dlc_dir(base) / "USRDIR/DLC" / d.id, ec)) s.dlc.insert(d.id);
     for (const ModRow& r : mods_read(base)) {
         if (r.where == "jpv" && !fs::exists(jpv_dir(base) / "UNDUB/UNDUB.TXT", ec)) continue;
         s.mods.push_back({ r.id, r.name });
@@ -2701,9 +2718,14 @@ bool install(const fs::path& base, const Plan& plan,
         /* the whole package, as the console installs it (EBOOT.BIN too, so
          * the executable can be made again); the old PATCH folder goes whole,
          * so a file 1.01 dropped does not linger */
+        fs::create_directories(update_dir(base), ec);
+        const auto marker = update_dir(base) / ".installing";
+        if (ec || !write_file(marker, "1")) return fail(dod3::trf("could not write {1}", utf8(marker)));
         fs::remove_all(update_dir(base) / "USRDIR/PATCH", ec);
+        if (ec) return fail(dod3::error_text(ec));
         forget_patch_mods(base);
         if (!merge_move(part, update_dir(base), err) || !compose_tocs(base, err)) return fail(*err);
+        if (!fs::remove(marker, ec)) return fail(dod3::error_text(ec));
         done = start + pkg.file_size;
     }
 
@@ -2729,9 +2751,13 @@ bool install(const fs::path& base, const Plan& plan,
         /* each pack is its own folder under USRDIR/DLC; the voice pack also
          * fills USRDIR/DLC_JPV. The shared PARAM.SFO and icons are the same
          * in every pack. */
+        fs::create_directories(dlc_dir(base), ec);
+        const auto marker = dlc_dir(base) / fs::u8path(std::string(".installing-") + d.id);
+        if (ec || !write_file(marker, "1")) return fail(dod3::trf("could not write {1}", utf8(marker)));
         if (!merge_move(part, dlc_dir(base), err)) return fail(*err);
         if (d.id == kVoicePackId && !dlc_write_jpv_lists(base / "game/disc", true))
             return fail(dod3::tr("the Japanese Voice Pack installed, but its file lists could not be written"));
+        if (!fs::remove(marker, ec)) return fail(dod3::error_text(ec));
         done = start + pkg.file_size;
     }
 
