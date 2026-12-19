@@ -40,25 +40,27 @@ enum : uint32_t {
  * the same line. */
 inline uint32_t reserve32(ppu_context* ctx, uint32_t ea)
 {
+    __atomic_store_n(&ctx->reserve_addr, ea, __ATOMIC_RELAXED);
+    PPU_FENCE(seq_cst);   /* pairs with ppu_resv_break_line before its scan */
     const uint32_t v = vm_read32(ea);
-    ctx->reserve_addr = ea;
     ctx->reserve_value = v;
     return v;
 }
 inline uint64_t reserve64(ppu_context* ctx, uint32_t ea)
 {
+    __atomic_store_n(&ctx->reserve_addr, ea, __ATOMIC_RELAXED);
+    PPU_FENCE(seq_cst);   /* pairs with ppu_resv_break_line before its scan */
     const uint64_t v = vm_read64(ea);
-    ctx->reserve_addr = ea;
     ctx->reserve_value = v;
     return v;
 }
 inline bool commit32(ppu_context* ctx, uint32_t ea, uint32_t v)
 {
-    return ctx->reserve_addr == ea && ppu_stwcx32(ea, (uint32_t)ctx->reserve_value, v) != 0;
+    return __atomic_load_n(&ctx->reserve_addr, __ATOMIC_RELAXED) == ea && ppu_stwcx32(ea, (uint32_t)ctx->reserve_value, v) != 0;
 }
 inline bool commit64(ppu_context* ctx, uint32_t ea, uint64_t v)
 {
-    return ctx->reserve_addr == ea && ppu_stdcx64(ea, ctx->reserve_value, v) != 0;
+    return __atomic_load_n(&ctx->reserve_addr, __ATOMIC_RELAXED) == ea && ppu_stdcx64(ea, ctx->reserve_value, v) != 0;
 }
 inline void lwsync() { PPU_FENCE(acq_rel); }
 

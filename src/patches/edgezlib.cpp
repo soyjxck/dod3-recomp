@@ -276,7 +276,7 @@ struct AsyncPool {
         ppu_context* ctx = &worker_ctxs[idx];
         ppu_context_init(ctx);
         ctx->thread_id = 0x7FFF0000ull + (uint64_t)idx;
-        ctx->reserve_addr = kResvInvalid;
+        __atomic_store_n(&ctx->reserve_addr, kResvInvalid, __ATOMIC_RELAXED);
         ppu_resv_register(ctx);
         g_active_ctx = ctx;
 
@@ -304,7 +304,7 @@ struct AsyncPool {
             }
         }
 
-        ctx->reserve_addr = kResvInvalid;
+        __atomic_store_n(&ctx->reserve_addr, kResvInvalid, __ATOMIC_RELAXED);
         g_active_ctx = nullptr;
     }
 
