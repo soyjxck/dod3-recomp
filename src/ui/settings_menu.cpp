@@ -695,6 +695,13 @@ std::vector<std::pair<const char*, const char*>> fps_choices()
 void display_rows(std::vector<Dod3RowSpec>& rows, bool in_game)
 {
 #ifdef _WIN32
+    const char* backend = getenv("RSX_BACKEND");
+    const bool vk = backend && !_stricmp(backend, "vulkan");
+#ifdef PS3RECOMP_VK_FSR3
+    const bool vk_temporal = vk;
+#else
+    const bool vk_temporal = false;
+#endif
     /* The upscalers (docs/PLAYING.md): the vendors' where their library is
      * beside the executable (the renderer loads them from there), the
      * renderer's own two always. DLSS in a build made with NVIDIA's SDK, on
@@ -707,13 +714,13 @@ void display_rows(std::vector<Dod3RowSpec>& rows, bool in_game)
                                        : TR_NOOP("Draws the scene smaller and rebuilds it at the Resolution. The interface stays sharp."),
                        .choices = { { nullptr, TRG_NOOP("Off") } } };
 #ifdef DOD3_DLSS
-        if (dod3::beside_exe("nvngx_dlss.dll") && dod3::nvidia_gpu()) r.choices.push_back({ "dlss", "DLSS" });
+        if ((!vk || vk_temporal) && dod3::beside_exe("nvngx_dlss.dll") && dod3::nvidia_gpu()) r.choices.push_back({ "dlss", "DLSS" });
 #endif
-        if (dod3::beside_exe("amd_fidelityfx_loader_dx12.dll") && dod3::beside_exe("amd_fidelityfx_upscaler_dx12.dll"))
+        if (vk_temporal || (!vk && dod3::beside_exe("amd_fidelityfx_loader_dx12.dll") && dod3::beside_exe("amd_fidelityfx_upscaler_dx12.dll")))
             r.choices.push_back({ "fsr3", "FSR 3" });
-        if (dod3::beside_exe("libxess.dll")) r.choices.push_back({ "xess", "XeSS" });
+        if (!vk && dod3::beside_exe("libxess.dll")) r.choices.push_back({ "xess", "XeSS" });
         r.choices.push_back({ "taa", TRG_NOOP("Built-in") });
-        r.choices.push_back({ "fsr", "FSR 1.0" });
+        if (!vk) r.choices.push_back({ "fsr", "FSR 1.0" });
         rows.push_back(r);
     }
 #elif defined(__APPLE__)
@@ -779,11 +786,11 @@ void display_rows(std::vector<Dod3RowSpec>& rows, bool in_game)
      * build made with Streamline's headers, its files beside the executable,
      * on an NVIDIA card. Reflex with Streamline on any NVIDIA card. */
     {
-        const bool fsr_fg = dod3::beside_exe("amd_fidelityfx_loader_dx12.dll") &&
-                            dod3::beside_exe("amd_fidelityfx_framegeneration_dx12.dll");
+        const bool fsr_fg = vk_temporal || (!vk && dod3::beside_exe("amd_fidelityfx_loader_dx12.dll") &&
+                            dod3::beside_exe("amd_fidelityfx_framegeneration_dx12.dll"));
         bool sl = false, dlss_fg = false, reflex = false;
 #ifdef DOD3_STREAMLINE
-        sl = dod3::beside_exe("sl.interposer.dll") && dod3::beside_exe("sl.common.dll") && dod3::nvidia_gpu();
+        sl = !vk && dod3::beside_exe("sl.interposer.dll") && dod3::beside_exe("sl.common.dll") && dod3::nvidia_gpu();
         dlss_fg = sl && dod3::beside_exe("sl.dlss_g.dll") && dod3::beside_exe("nvngx_dlssg.dll");
         reflex = sl && dod3::beside_exe("sl.reflex.dll") && dod3::beside_exe("sl.pcl.dll");
 #endif
@@ -815,7 +822,7 @@ void display_rows(std::vector<Dod3RowSpec>& rows, bool in_game)
 #endif
 #if defined(_WIN32) && defined(DOD3_DLSS)
     /* the DLSS upscaler's model (rsx_upscalers_d3d12.cpp: RSX_DLSS_PRESET) */
-    if (dod3::beside_exe("nvngx_dlss.dll") && dod3::nvidia_gpu())
+    if ((!vk || vk_temporal) && dod3::beside_exe("nvngx_dlss.dll") && dod3::nvidia_gpu())
         rows.push_back({ .key = "RSX_DLSS_PRESET",
                          .label = TRG_NOOP("DLSS Model"),
                          .desc = in_game ? TRC_NOOP("in-game", "Choose a DLSS upscaling model.")

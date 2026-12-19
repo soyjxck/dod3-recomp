@@ -584,6 +584,9 @@ struct Launcher : Kit {
     TrophiesPanel trophies;
     LanguagePage ask;   /* the first start: which language */
     std::vector<Dod3RowSpec> rows;
+#ifdef _WIN32
+    bool renderer_changed = false;
+#endif
 #ifdef __ANDROID__
     /* the GPU driver page (src/os/android/gpu_drivers.h) */
     std::vector<dod3drivers::Driver> drivers;
@@ -756,6 +759,9 @@ struct Launcher : Kit {
      * window) is one load_settings_file would leave as it was. */
     void put(const std::string& key, const char* v)
     {
+#ifdef _WIN32
+        if (key == "RSX_BACKEND") renderer_changed = true;
+#endif
         if (v)
             kv[key] = v;
         else
@@ -2567,6 +2573,16 @@ int run_launcher(const fs::path& base)
 #endif
     int result = kQuit;
     while (ui_frame_begin()) {
+#ifdef _WIN32
+        /* Re-evaluate vendor and renderer choices after the previous frame
+         * released its references to the row edited by the player. */
+        if (L.renderer_changed) {
+            L.renderer_changed = false;
+            L.rows.clear();
+            dod3_setting_rows(L.rows);
+            extra_rows(L.rows);
+        }
+#endif
         const int r = L.frame();
         ui_frame_end();
         if (r != kGoOn) {
