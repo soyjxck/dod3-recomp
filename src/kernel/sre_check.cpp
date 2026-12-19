@@ -377,7 +377,7 @@ void dump(const char* who, const Run& r, const Area& a)
 void self_check(ppu_context* ctx, unsigned n)
 {
     const Area a = area_below(ctx);
-    const uint64_t reserve_addr = ctx->reserve_addr, reserve_value = ctx->reserve_value;
+    const uint64_t reserve_addr = __atomic_load_n(&ctx->reserve_addr, __ATOMIC_RELAXED), reserve_value = ctx->reserve_value;
     std::vector<uint8_t> before(a.size), keep(a.size);
     memcpy(keep.data(), vm_base + a.lo, a.size);
     uint64_t saved[32];
@@ -429,7 +429,7 @@ void self_check(ppu_context* ctx, unsigned n)
     sre::g_probe = nullptr;
     memcpy(vm_base + a.lo, keep.data(), a.size);
     memcpy(ctx->gpr, saved, sizeof saved);
-    ctx->reserve_addr = reserve_addr;
+    __atomic_store_n(&ctx->reserve_addr, reserve_addr, __ATOMIC_RELAXED);
     ctx->reserve_value = reserve_value;
     fprintf(stderr, "[libsre-check] %s\n", total_bad ? "the port's queue routines DIFFER from libsre's" :
                                                        "the port's queue routines do what libsre's do");
