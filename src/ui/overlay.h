@@ -48,6 +48,7 @@
 /* main.cpp, before the game starts: the layer, the trophy and dialog
  * listeners, and the sync's client name. */
 void dod3_overlay_install();
+void dod3_overlay_performance(const char* value);
 /* The layer that draws the photo mode's panel could draw in the last second
  * (Windows or macOS, and it started). False elsewhere, where the layer has no
  * panel. Any thread. */
