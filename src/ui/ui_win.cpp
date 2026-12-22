@@ -233,6 +233,7 @@ bool create_device()
     if (!ok) return false;
     g_swap->SetMaximumFrameLatency(kFrames);
     g_swap_wait = g_swap->GetFrameLatencyWaitableObject();
+    if (!g_swap_wait) return false;
     create_targets();
     return true;
 }
@@ -288,19 +289,6 @@ void release_device()
         g_dev->Release();
         g_dev = nullptr;
     }
-}
-
-FrameContext* next_frame()
-{
-    FrameContext* f = &g_frame[g_frame_index % kFrames];
-    if (g_fence->GetCompletedValue() < f->fence) {
-        g_fence->SetEventOnCompletion(f->fence, g_fence_event);
-        HANDLE h[] = { g_swap_wait, g_fence_event };
-        WaitForMultipleObjects(2, h, TRUE, INFINITE);
-    } else {
-        WaitForSingleObject(g_swap_wait, INFINITE);
-    }
-    return f;
 }
 
 /* DOD3_SETUP_GRAB: copy the back buffer out and write it as a PPM. */
@@ -539,6 +527,9 @@ bool ui_init(const char* title, int width, int height, const std::string& font_p
 
 bool ui_frame_begin()
 {
+    // Wait before starting ImGui so WM_SIZE can safely replace the targets.
+    // A latency signal is consumed once, even if the fence is still pending.
+    bool swap_ready = false;
     for (;;) {
         MSG m;
         while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
@@ -557,6 +548,21 @@ bool ui_frame_begin()
             continue;
         }
         g_occluded = false;
+        if (!swap_ready) {
+            const DWORD result = MsgWaitForMultipleObjectsEx(1, &g_swap_wait, 50, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+            if (result == WAIT_FAILED) {
+                fprintf(stderr, "[launcher] Frame latency wait failed (%lu)\n", GetLastError());
+                return false;
+            }
+            if (result != WAIT_OBJECT_0) continue;
+            swap_ready = true;
+        }
+        // Resize and shutdown use g_fence_event too. Do not leave a pending
+        // notification on that event while dispatching window messages.
+        if (g_fence->GetCompletedValue() < g_frame[g_frame_index % kFrames].fence) {
+            MsgWaitForMultipleObjectsEx(0, nullptr, 1, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+            continue;
+        }
         break;
     }
     if (g_dpi != g_dpi_applied) {
@@ -605,7 +611,7 @@ bool ui_frame_begin()
 void ui_frame_end()
 {
     ImGui::Render();
-    FrameContext* f = next_frame();
+    FrameContext* f = &g_frame[g_frame_index % kFrames];
     const UINT bi = g_swap->GetCurrentBackBufferIndex();
     f->alloc->Reset();
     D3D12_RESOURCE_BARRIER b = {};
