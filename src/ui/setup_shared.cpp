@@ -140,6 +140,13 @@ const ModGroup kTurkish = { TR_NOOP("Turkish Translation"),
                                     "Unpack the outer archive first."),
                             { { "TR-GAME", TR_NOOP("Story, mission text and menus"), nullptr },
                               { "TR-DLC", TR_NOOP("DLC chapters"), TR_NOOP("with the DLC") } } };
+const ModGroup kPortuguese = {
+    TR_NOOP("Brazilian Portuguese Translation"),
+    "Arekushi · Yokoverso PT-BR",
+    TR_NOOP("Use Add Files to install the Brazilian Portuguese translation archive (.zip)."),
+    { { "PT-GAME", TR_NOOP("Story, mission text and menus"), nullptr },
+      { "PT-DLC", TR_NOOP("DLC chapters"), TR_NOOP("with the DLC") } }
+};
 const ModGroup kUndub = { TR_NOOP("DLC Undub"),
                           TR_NOOP("Canzah and Slow \xC2\xB7 prototype 0.707"),
                           TR_NOOP("Japanese voices for the six DLC chapters, retimed to match. Follows the game's own "
@@ -164,7 +171,7 @@ std::vector<std::string> installed_parts(const ModGroup& g, const Status& have)
 
 bool known_mod(std::string_view id)
 {
-    for (const ModGroup* g : { &kSpanish, &kRussian, &kTurkish, &kUndub })
+    for (const ModGroup* g : { &kSpanish, &kRussian, &kTurkish, &kPortuguese, &kUndub })
         for (const ModPart& p : g->parts)
             if (id == p.id) return true;
     return false;

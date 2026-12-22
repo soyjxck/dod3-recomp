@@ -79,7 +79,7 @@ struct ModGroup {
     const char* about;
     std::vector<ModPart> parts;
 };
-extern const ModGroup kSpanish, kRussian, kTurkish, kUndub;
+extern const ModGroup kSpanish, kRussian, kTurkish, kPortuguese, kUndub;
 
 bool has_mod(const Status& have, std::string_view id);
 std::vector<std::string> installed_parts(const ModGroup& g, const Status& have);   /* the ids */

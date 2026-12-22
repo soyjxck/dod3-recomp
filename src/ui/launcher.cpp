@@ -788,6 +788,9 @@ struct Launcher : Kit {
         if (!es.empty()) parts.push_back(all_on(es) ? tr("Spanish translation") : tr("Spanish translation (off)"));
         const std::vector<std::string> ru = installed_parts(kRussian, have);
         if (!ru.empty()) parts.push_back(all_on(ru) ? tr("Russian translation") : tr("Russian translation (off)"));
+        const auto portuguese = installed_parts(kPortuguese, have);
+        if (!portuguese.empty())
+            parts.push_back(all_on(portuguese) ? tr("Brazilian Portuguese translation") : tr("Brazilian Portuguese translation (off)"));
         const auto turkish = installed_parts(kTurkish, have);
         if (!turkish.empty())
             parts.push_back(all_on(turkish) ? tr("Turkish translation") : tr("Turkish translation (off)"));
@@ -1314,6 +1317,7 @@ struct Launcher : Kit {
         mod_card(kSpanish);
         mod_card(kRussian);
         mod_card(kTurkish);
+        mod_card(kPortuguese);
         mod_card(kUndub);
         for (const auto& m : have.mods)
             if (!known_mod(m.first)) other_mod_card(m.first, m.second);
@@ -2443,6 +2447,8 @@ struct Launcher : Kit {
                 switch_mod(installed_parts(kSpanish, have), kSpanish.title, on);
             else if (what == "russian")
                 switch_mod(installed_parts(kRussian, have), kRussian.title, on);
+            else if (what == "portuguese")
+                switch_mod(installed_parts(kPortuguese, have), kPortuguese.title, on);
             else if (what == "turkish")
                 switch_mod(installed_parts(kTurkish, have), kTurkish.title, on);
             else if (!name.empty())
@@ -2450,12 +2456,12 @@ struct Launcher : Kit {
             fprintf(stderr, "[launcher] %s\n", toast.c_str());
             for (const auto& n : card_notes) fprintf(stderr, "[launcher] %s: %s\n", n.first.c_str(), n.second.c_str());
         }
-        if (const char* r = getenv("DOD3_LAUNCHER_REMOVE")) {   /* spanish | russian | turkish | undub | <id> */
+        if (const char* r = getenv("DOD3_LAUNCHER_REMOVE")) {   /* spanish | russian | turkish | portuguese | undub | <id> */
             panel = Panel::Mods;
             const std::string name = name_of(r);
-            if (!strcmp(r, "undub") || !strcmp(r, "spanish") || !strcmp(r, "russian") || !strcmp(r, "turkish")) {
+            if (!strcmp(r, "undub") || !strcmp(r, "spanish") || !strcmp(r, "russian") || !strcmp(r, "turkish") || !strcmp(r, "portuguese")) {
                 const ModGroup& g = !strcmp(r, "undub") ? kUndub : !strcmp(r, "russian") ? kRussian
-                                    : !strcmp(r, "turkish") ? kTurkish : kSpanish;
+                                    : !strcmp(r, "turkish") ? kTurkish : !strcmp(r, "portuguese") ? kPortuguese : kSpanish;
                 start_remove(installed_parts(g, have), g.title);
             } else if (!name.empty()) {
                 start_remove({ r }, name);

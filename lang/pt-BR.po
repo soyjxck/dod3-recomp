@@ -168,6 +168,14 @@ msgid "Spanish translation: the Japanese voices' movies"
 msgstr "Tradução para espanhol: vídeos com vozes em japonês"
 
 #: src/install/install.cpp
+msgid "Brazilian Portuguese translation: the game"
+msgstr "Tradução em português do Brasil: jogo"
+
+#: src/install/install.cpp
+msgid "Brazilian Portuguese translation: the DLC"
+msgstr "Tradução em português do Brasil: DLC"
+
+#: src/install/install.cpp
 msgid "Turkish translation: the game"
 msgstr "Tradução para turco: o jogo"
 
@@ -2560,6 +2568,14 @@ msgid "Russian translation (off)"
 msgstr "Tradução para russo (desativada)"
 
 #: src/ui/launcher.cpp
+msgid "Brazilian Portuguese translation"
+msgstr "Tradução em português do Brasil"
+
+#: src/ui/launcher.cpp
+msgid "Brazilian Portuguese translation (off)"
+msgstr "Tradução em português do Brasil (desativada)"
+
+#: src/ui/launcher.cpp
 msgid "Turkish translation"
 msgstr "Tradução para turco"
 
@@ -3011,7 +3027,7 @@ msgctxt "heading"
 msgid "Update"
 msgstr "Atualização"
 
-#: src/ui/launcher.cpp
+#: src/ui/launcher.cpp src/ui/wizard.cpp
 msgid "Fan-made additions, installed beside your own game files."
 msgstr "Adições feitas por fãs, instaladas junto aos seus arquivos do jogo."
 
@@ -4466,6 +4482,14 @@ msgid "Story, mission text and menus"
 msgstr "Textos da história, missões e menus"
 
 #: src/ui/setup_shared.cpp
+msgid "Brazilian Portuguese Translation"
+msgstr "Tradução em português do Brasil"
+
+#: src/ui/setup_shared.cpp
+msgid "Use Add Files to install the Brazilian Portuguese translation archive (.zip)."
+msgstr "Use Adicionar arquivos para instalar o arquivo da tradução em português do Brasil (.zip)."
+
+#: src/ui/setup_shared.cpp
 msgid "Canzah and Slow · prototype 0.707"
 msgstr "Canzah e Slow · protótipo 0.707"
 
@@ -4670,10 +4694,6 @@ msgstr "O pacote de atualização, UP0082-BLUS31197_00-DOD3PATCH0000000 (.pkg)."
 #: src/ui/wizard.cpp
 msgid "The DLC packages (.pkg) you own. No licence files are needed."
 msgstr "Os pacotes de DLC (.pkg) que você possui. Não são necessários arquivos de licença."
-
-#: src/ui/wizard.cpp
-msgid "Fan-made additions: the Spanish, Russian or Turkish translation, the DLC Undub, any other mod package."
-msgstr "Conteúdo feito por fãs: a tradução para espanhol, russo ou turco, o DLC Undub ou qualquer outro pacote de mod."
 
 #: src/ui/wizard.cpp
 msgid "Keys"
@@ -5045,3 +5065,6 @@ msgstr "Preparar para PS5"
 #: src/ui/wizard.cpp
 msgid "The port and your installed game, as one folder for a PlayStation 5."
 msgstr "O port e o seu jogo instalado, em uma única pasta para PlayStation 5."
+
+#~ msgid "Fan-made additions: the Spanish, Russian or Turkish translation, the DLC Undub, any other mod package."
+#~ msgstr "Conteúdo feito por fãs: a tradução para espanhol, russo ou turco, o DLC Undub ou qualquer outro pacote de mod."

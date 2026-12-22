@@ -43,6 +43,11 @@ def main(exe):
                 ("DOD3-TR-BASE", "ALLMESSAGE_SF", tr, "TR-GAME"),
                 ("Turkish-menus", "TITLE", strings(ru), "TR-GAME"),
                 ("DOD3-TR-DLC", "RESULT_DLC", tr, "TR-DLC"),
+                ("DOD3-PT-BR", "ALLMESSAGE_SF", strings(ru), "PT-GAME"),
+                ("Yokoverso", "MISSIONMESSAGE_SF", tr, "PT-GAME"),
+                ("PT_BR", "RESULT_DLC", tr, "PT-DLC"),
+                ("PTBR", "TITLE", tr, "PT-GAME"),
+                ("NOTPTBR", "TITLE", tr, None),
                 ("neutral", "TITLE", tr, None),
                 ("texture", "HUD_TITLE", pixels, None),
                 ("neutral-ru1", "ALLMESSAGE_SF", strings(ru), "RU-GAME"),
@@ -56,9 +61,15 @@ def main(exe):
             debug_pkg(base.with_suffix(".pkg"), name, data)
             for ext in (".pkg", ".zip"):
                 expected[stem + ext] = part or ext[1:].upper() + "-"
+        for i, (catalog, leaf, part) in enumerate([("pt-BR", "ALLMESSAGE_SF", "PT-GAME"), ("pt", "RESULT_DLC", "PT-DLC")]):
+            filename = f"catalog{i}.zip"
+            with zipfile.ZipFile(Path(folder) / filename, "w") as archive:
+                archive.writestr(f"USRDIR/PATCH/SQEX03GAME/COOKEDPS3/{leaf}.XXX", bytes.fromhex("9e2a83c1") + bytes(96) + tr + bytes(65536))
+                archive.writestr(f"USRDIR/PATCH/DOD3RECOMP/{catalog}.po", b"# test")
+            expected[filename] = part
         result = subprocess.run([exe, "--scan", folder], capture_output=True, text=True, errors="replace", timeout=60)
         for filename, part in expected.items():
-            lines = [line for line in result.stdout.splitlines() if filename in line]
+            lines = [line for line in result.stdout.splitlines() if str(Path(folder) / filename) in line]
             assert len(lines) == 1 and " id=" + part in lines[0], (filename, part, result)
         print(f"Passed {len(expected)} translation mod cases")
 

@@ -80,6 +80,7 @@ std::atomic<int> s_playing{ -1 };           /* the DLC chapter whose map was rea
 bool s_jpvoice = false;
 bool s_spanish_menus = false;   /* the Spanish translation's menus (ES-DATA) installed and on */
 bool s_turkish_menus = false;
+bool s_portuguese_menus = false;
 bool s_russian_menus = false;   /* the Russian translation (RU-GAME / RU-DATA / RU-DLC / cp1251=1) installed and on */
 bool s_russian_cp1251 = false;  /* active mod uses CP1251-in-Latin1 encoding */
 bool s_text_mod = false;        /* another mod that is on brings the game's text (its message packages) */
@@ -329,6 +330,10 @@ std::string dod3_menu_language(fs::path* file, bool* chosen, const char** why)
         *why = "a mod's catalogue";
         return mod_code;
     }
+    if (s_portuguese_menus) {
+        *why = "the Brazilian Portuguese translation";
+        return "pt-BR";
+    }
     if (s_turkish_menus) {
         *why = "the Turkish translation";
         return "tr";
@@ -377,6 +382,7 @@ void dod3_mods_prepare()
             if (!tab) continue;
             const std::string id(line, (size_t)(tab - line));
             if (fs::exists(modfiles / fs::u8path(id + ".off"), ec)) continue;
+            if (id == "PT-GAME") s_portuguese_menus = true;
             if (id == "TR-GAME") s_turkish_menus = true;
             if (id == "ES-DATA") s_spanish_menus = true;
             if (id == "RU-GAME" || id == "RU-DATA" || id == "RU-DLC" ||

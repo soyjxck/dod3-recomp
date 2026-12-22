@@ -747,6 +747,14 @@ bool is_tr_marker(const std::string& raw)
            has_token(u, "T\xC3\xBCRK\xC3\xA7" "E");
 }
 
+bool is_pt_marker(const std::string& raw)
+{
+    const std::string u = upper(raw);
+    return has_token(u, "PT-BR") || has_token(u, "PT_BR") || has_token(u, "PTBR") ||
+           has_token(u, "PORTUGUESE") || has_token(u, "PORTUGUES") || has_token(u, "PORTUGUÊS") ||
+           has_token(u, "PORTUGUêS") || has_token(u, "YOKOVERSO");
+}
+
 bool is_ru_marker(const std::string& raw)
 {
     for (size_t i = 0; i + 1 < raw.size(); i++) {
@@ -765,6 +773,7 @@ struct TranslationScan {
     bool has_non_dlc = false;
     bool has_text = false;
     bool turkish_catalogue = false;
+    bool portuguese_catalogue = false;
 };
 
 /* Classify one mapped entry in a mod archive/package for translation mods. */
@@ -788,10 +797,12 @@ void translation_scan_entry(TranslationScan* scan, const std::string& raw_path, 
     const bool is_cooked_text =
         !is_dlc && (leaf == "COALESCED_INT.BIN" || leaf == "SQEX03GAME.XXX" || to.find("/COOKEDPS3/") != std::string::npos);
     if (to == "patch/DOD3RECOMP/TR.PO") scan->turkish_catalogue = true;
+    const bool pt_catalogue = to == "patch/DOD3RECOMP/PT-BR.PO" || to == "patch/DOD3RECOMP/PT.PO";
+    if (pt_catalogue) scan->portuguese_catalogue = true;
     if (is_main_msg) scan->has_main_msg = true;
     if (is_menu) scan->has_menu = true;
     if (is_dlc) scan->has_dlc = true;
-    if (!is_toc && !is_dlc) scan->has_non_dlc = true;
+    if (!is_toc && !is_dlc && !pt_catalogue) scan->has_non_dlc = true;
     if (is_main_msg || is_menu || is_dlc || is_cooked_text) scan->has_text = true;
     *is_msg_file = is_cp1251_msg_file(leaf);
     *is_dlc_xxx = !*is_msg_file && in_dlc && leaf.ends_with(".XXX");
@@ -806,6 +817,9 @@ const char* translation_id(const TranslationScan& scan, std::initializer_list<st
     const bool menu = scan.has_menu && !scan.has_main_msg;
     if (scan.has_text && (scan.turkish_catalogue || std::any_of(names.begin(), names.end(), is_tr_marker)))
         return scan.has_dlc && !scan.has_non_dlc ? "TR-DLC" : "TR-GAME";
+
+    if (scan.has_text && (scan.portuguese_catalogue || std::any_of(names.begin(), names.end(), is_pt_marker)))
+        return scan.has_dlc && !scan.has_non_dlc ? "PT-DLC" : "PT-GAME";
 
     auto russian = [&](const Entry& entry) {
         std::vector<uint8_t> raw;
@@ -1997,6 +2011,8 @@ const std::vector<DlcInfo>& known_mods()
         { "ES-MOVIES", TR_NOOP("Spanish translation: movies") },
         { "ES-DLC", TR_NOOP("Spanish translation: the DLC") },
         { "ES-JPV", TR_NOOP("Spanish translation: the Japanese voices' movies") },
+        { "PT-GAME", TR_NOOP("Brazilian Portuguese translation: the game") },
+        { "PT-DLC", TR_NOOP("Brazilian Portuguese translation: the DLC") },
         { "TR-GAME", TR_NOOP("Turkish translation: the game") },
         { "TR-DLC", TR_NOOP("Turkish translation: the DLC") },
         { "RU-GAME", TR_NOOP("Russian translation: the game") },

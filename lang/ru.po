@@ -172,6 +172,14 @@ msgid "Spanish translation: the Japanese voices' movies"
 msgstr "Испанский перевод: видеоролики для японской озвучки"
 
 #: src/install/install.cpp
+msgid "Brazilian Portuguese translation: the game"
+msgstr "Перевод на бразильский португальский: игра"
+
+#: src/install/install.cpp
+msgid "Brazilian Portuguese translation: the DLC"
+msgstr "Перевод на бразильский португальский: DLC"
+
+#: src/install/install.cpp
 msgid "Turkish translation: the game"
 msgstr "Турецкий перевод: игра"
 
@@ -2574,6 +2582,14 @@ msgid "Russian translation (off)"
 msgstr "Русский перевод (откл.)"
 
 #: src/ui/launcher.cpp
+msgid "Brazilian Portuguese translation"
+msgstr "Перевод на бразильский португальский"
+
+#: src/ui/launcher.cpp
+msgid "Brazilian Portuguese translation (off)"
+msgstr "Перевод на бразильский португальский (выключен)"
+
+#: src/ui/launcher.cpp
 msgid "Turkish translation"
 msgstr "Турецкий перевод"
 
@@ -3026,7 +3042,7 @@ msgctxt "heading"
 msgid "Update"
 msgstr "Обновление"
 
-#: src/ui/launcher.cpp
+#: src/ui/launcher.cpp src/ui/wizard.cpp
 msgid "Fan-made additions, installed beside your own game files."
 msgstr "Фанатские дополнения, которые устанавливаются рядом с вашими файлами игры."
 
@@ -4482,6 +4498,14 @@ msgid "Story, mission text and menus"
 msgstr "Сюжет, тексты миссий и меню"
 
 #: src/ui/setup_shared.cpp
+msgid "Brazilian Portuguese Translation"
+msgstr "Перевод на бразильский португальский"
+
+#: src/ui/setup_shared.cpp
+msgid "Use Add Files to install the Brazilian Portuguese translation archive (.zip)."
+msgstr "Установите архив перевода на бразильский португальский (.zip) с помощью кнопки «Добавить файлы»."
+
+#: src/ui/setup_shared.cpp
 msgid "Canzah and Slow · prototype 0.707"
 msgstr "Canzah и Slow · прототип 0.707"
 
@@ -4686,10 +4710,6 @@ msgstr "Пакет обновления UP0082-BLUS31197_00-DOD3PATCH0000000 (.p
 #: src/ui/wizard.cpp
 msgid "The DLC packages (.pkg) you own. No licence files are needed."
 msgstr "Пакеты DLC (.pkg), которые у вас есть. Файлы лицензий не нужны."
-
-#: src/ui/wizard.cpp
-msgid "Fan-made additions: the Spanish, Russian or Turkish translation, the DLC Undub, any other mod package."
-msgstr "Фанатские дополнения: испанский, русский или турецкий перевод, DLC Undub, любой другой пакет мода."
 
 #: src/ui/wizard.cpp
 msgid "Keys"
@@ -5231,3 +5251,5 @@ msgstr "Порт и установленная игра одной папкой 
 #~ msgstr "Как на консоли: скорость стика одинакова при любой частоте кадров."
 #~ msgid "Auto (80 ms)"
 #~ msgstr "Авто (80 мс)"
+#~ msgid "Fan-made additions: the Spanish, Russian or Turkish translation, the DLC Undub, any other mod package."
+#~ msgstr "Фанатские дополнения: испанский, русский или турецкий перевод, DLC Undub, любой другой пакет мода."
