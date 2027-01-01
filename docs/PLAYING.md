@@ -497,7 +497,7 @@ folder above). It explains each setting:
 | DOD3_LANGUAGE | fr: the game in French, the disc's other language -- its text and subtitles, the 1.01 update's and the DLC's too, and the port's Settings pages; the voices stay as they are. In the launcher: Settings > System > Language. Unset is English |
 | DOD3_SKIP_INTRO | 1 (default) skips the logos and the opening movie at start-up; 0 keeps them |
 | DOD3_LAUNCHER | 0 starts the game straight away, without the launcher; holding Shift (Option on a Mac, R1 on a PlayStation 5) while it starts opens the launcher anyway. Unset opens it at every start. Android does not read it: the launcher opens there at every start |
-| DOD3_UI_LANGUAGE | The launcher's and the setup's own language (not the game's text): en, ru, es or fr, or the code of a translation in a `lang` folder beside the executable ([TRANSLATING.md](TRANSLATING.md)). The first start asks, with the system's language chosen for you if there is a translation for it, and writes the answer here; Settings > System > Launcher Language changes it. Unset follows the system's language |
+| DOD3_UI_LANGUAGE | The language of the launcher and setup. Use `en`, `ru`, `es`, `fr`, `tr`, `pt-BR`, `uk` or the code of a [custom translation](TRANSLATING.md) in the `lang` folder beside the executable. The first launch suggests the system language if available and saves your choice here. Change it under Settings > System > Launcher Language. This setting leaves the game's text unchanged. |
 | DOD3_UPDATE_CHECK | Windows, macOS, Linux and Android: 0 stops the launcher asking GitHub for a newer release when it opens. In the launcher: Settings > System > Check for Updates. Unset asks |
 | DOD3_UNFOCUSED | While the window is in the background: unset keeps running, mute silences the audio, pause stops the game until you come back |
 | DOD3_SONG_PROMPTS | Branch D's final song draws each note down a lane to a line, on the note's own time, so the press is where the note meets the line. Any of the song's buttons still counts. DOD3_SONG_PROMPTS_LEAD is how many seconds of notes the lane holds (0.75 to 6; unset is 2.4). In the launcher: Settings > Cheats > Final Song Prompts. Set to 1 to enable the lane. Off by default. From the next start |
@@ -888,21 +888,26 @@ packages (.pkg) and .zip archives of game assets directly. Unpack archives
 that contain packages first. The launcher keeps backups of update files
 that a mod replaces.
 
+**Moving a translation out of the Russian Translation card**
+
+Older versions sometimes listed Ukrainian or Turkish packages under
+**Russian Translation**. Before using **Remove**, make sure you still have
+the packages you want to keep. **Remove deletes every installed part on
+the card**, including genuine Russian DLC. Add the misidentified packages
+again and reinstall any Russian parts you still want.
+
 - For Marengen's Ukrainian translation, use **Add Files** to select
   `Drakengard3_UKR_*_Base.pkg` and, if you have the DLC, `Drakengard3_UKR_*_DLC.pkg`.
-  The base package includes the title screen and menus. If an older version
-  listed these packages under Russian Translation, remove the misidentified
-  parts before adding them again. You can select **Українська** for the
-  launcher independently of the game translation.
+  The base package includes the title screen and menus. You can select
+  **Українська** for the launcher independently of the game translation.
 - Brazilian Portuguese translation by Arekushi and Yokoverso PT-BR: use **Add Files**
   to select the base game translation ZIP. Keep PT-BR or Yokoverso in the filename
   so the installer can identify it. The launcher includes Brazilian Portuguese
   independently of the game translation.
 - Turkish translation by AshesBeneath: unpack the outer DOD3-TR.zip,
   then add DOD3-TR-BASE.zip and DOD3-TR-DLC.zip separately. For .pkg
-  versions, keep a separate TR or Turkish token in each filename. If an older version listed
-  these under Russian Translation, remove the misidentified parts first,
-  then add them again. The launcher language can be set to Türkçe without
+  versions, keep a separate TR or Turkish token in each filename.
+  The launcher language can be set to Türkçe without
   installing a game translation.
 
 - Russian translation: add the main game, menu and DLC packages or asset
@@ -986,7 +991,9 @@ Settings), and System Settings there has a row Quit Game.
 To play without a mod for a while -- the game in English again, say --
 turn the switch on its card in the launcher's Mods page to Off: its files
 are set aside and the update's own put back, at once, and the game starts
-without it. On puts it back, again at once. The DLC Undub has no switch:
+without it. Adding or replacing a package while a translation is off keeps
+the translation off. Turning the switch on restores all its installed parts.
+The DLC Undub has no switch:
 Change Outfits/Music > Voice turns it on and off inside the game.
 
 To take a mod out: Remove on its card in the launcher's Mods page. The

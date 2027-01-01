@@ -1688,6 +1688,25 @@ bool planned_files(const fs::path& base, const Source& s, std::vector<ModFile>* 
     return true;
 }
 
+/* Named translation parts share a language prefix (UK-GAME, UK-DLC,
+ * ES-MOVIES, ...). Unrelated PKG- and ZIP- IDs must stay independent. */
+bool translation_off(const fs::path& base, const std::string& id)
+{
+    const size_t sep = id.find('-');
+    const auto& known = known_mods();
+    if (sep == std::string::npos ||
+        std::none_of(known.begin(), known.end(), [&](const DlcInfo& m) { return id == m.id; }))
+        return false;
+    const std::string prefix = id.substr(0, sep + 1);
+    bool found = false;
+    for (const ModRow& r : mods_read(base)) {
+        if (!r.id.starts_with(prefix)) continue;
+        if (mod_enabled(base, r.id)) return false;
+        found = true;
+    }
+    return found;
+}
+
 /* A mod: a package's files where mod_layout puts them, a movie or cooked-asset
  * archive where zip_layout puts them, the DLC Undub (above). */
 bool install_mod(const fs::path& base, const Source& s, const fs::path& stage,
@@ -1774,6 +1793,8 @@ bool install_mod(const fs::path& base, const Source& s, const fs::path& stage,
      * put back), so what it replaces now is the game's. One installed before
      * the lists were kept, with files in the update's folder, is installed
      * over without a list: removing it still takes the update. */
+    /* Remember the card's setting before replacing its last installed part. */
+    const bool keep_off = translation_off(base, s.id);
     const bool had_list = has_list(base, s.id);
     bool listed = true;   /* this install keeps a list of its files */
     if (!had_list)
@@ -1827,6 +1848,7 @@ bool install_mod(const fs::path& base, const Source& s, const fs::path& stage,
         (!about.content_id.empty() || !about.file.empty() || about.cp1251 || about.script || about.eboot ||
          about.skipped))
         info_write(base, s.id, about);
+    if (keep_off) return set_mod_enabled(base, s.id, false, err) || rollback();
     return compose_tocs(base, err) || rollback();
 }
 
@@ -2014,6 +2036,33 @@ bool set_mod_enabled(const fs::path& base, const std::string& id, bool on, std::
         fs::remove(mark, ec);
     }
     return compose_tocs(base, err);
+}
+
+bool set_mods_enabled(const fs::path& base, const std::vector<std::string>& ids, bool on, std::string* err)
+{
+    if (ids.size() == 1) return set_mod_enabled(base, ids.front(), on, err);
+    /* A conflict in the last part must be reported before moving the first. */
+    std::vector<std::string> change;
+    for (const std::string& id : ids) {
+        if (mod_enabled(base, id) == on) continue;
+        if (on) {
+            *err = mod_conflict(base, id);
+            if (!err->empty()) return false;
+        }
+        change.push_back(id);
+    }
+    for (size_t i = 0; i < change.size(); ++i) {
+        if (set_mod_enabled(base, change[i], on, err)) continue;
+        /* Undo only parts changed by this request, including the last if
+         * its marker changed before composing the file lists failed. */
+        if (mod_enabled(base, change[i]) == on) ++i;
+        while (i) {
+            std::string why;
+            if (!set_mod_enabled(base, change[--i], !on, &why)) *err += "\n" + why;
+        }
+        return false;
+    }
+    return true;
 }
 
 const std::vector<DlcInfo>& known_mods()

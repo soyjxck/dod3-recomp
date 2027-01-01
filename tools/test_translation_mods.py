@@ -1,9 +1,12 @@
-"""Run with python tools/test_translation_mods.py <path-to-dod3>.
+"""Run with python tools/test_translation_mods.py <path-to-dod3> [--launcher].
 
 Use the installer's --scan command on synthetic ZIP and debug PKG mods.
 The fake assets contain no game data. --scan returns 1 without a disc.
+With a desktop display, --launcher also exercises the translation switches
+against an isolated temporary install.
 """
 import hashlib
+import os
 from pathlib import Path
 import struct
 import subprocess
@@ -31,6 +34,77 @@ def strings(text, wide=False):
     if wide:
         return (struct.pack(">i", -len(word)) + word.decode("latin1").encode("utf-16-be")) * 4
     return (struct.pack(">i", len(word)) + word) * 4
+
+
+def check_switches(exe):
+    exe = Path(exe).resolve()
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        game = root / "game"
+        patch = game / "disc/game/BLES00000/USRDIR/PATCH/SQEX03GAME/COOKEDPS3"
+        base_file = patch / "ALLMESSAGE_SF.XXX"
+        dlc_path = "USRDIR/DLC/ADDSCENARIO01/RESULT_DLC.XXX"
+        dlc_file = game / "mods/game/NPUB31251" / dlc_path
+        # Minimal markers for installed(). No game code is run.
+        for path in (root / "elf/EBOOT_101.ELF", game / "disc/PS3_GAME/PARAM.SFO",
+                     game / "disc/PS3_GAME/USRDIR/SQEX03GAME/PS3TOC.TXT",
+                     patch / "COALESCED_INT.BIN", base_file):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"original")
+        debug_pkg(root / "base.pkg", "USRDIR/PATCH/SQEX03GAME/COOKEDPS3/ALLMESSAGE_SF.XXX",
+                  b"game", b"UP0082-BLUS31197_00-UKRPROTO00000001")
+        debug_pkg(root / "dlc.pkg", dlc_path, b"uk", b"UP0082-NPUB31251_00-UKRPROTO00000001")
+        debug_pkg(root / "other-RU.pkg", dlc_path, b"ru", b"UP0082-NPUB31251_00-TEST000000000000")
+        env = dict(os.environ, DOD3_INSTALL_BASE=folder, DOD3_UPDATE_CHECK="0", DOD3_LAUNCHER="1",
+                   DOD3_LAUNCHER_OPEN="mods", DOD3_LAUNCHER_AUTO="quit", DOD3_UI_LANGUAGE="en",
+                   DOD3_LOG_STDERR="1")
+
+        def install(name):
+            subprocess.run([exe, "--install", root / name], cwd=root, env=env,
+                           check=True, timeout=30, capture_output=True)
+
+        def switch(action, error=None):
+            # The launcher's Quit action returns 1 on Linux.
+            result = subprocess.run([exe], env=dict(env, DOD3_LAUNCHER_SWITCH=action),
+                                    cwd=root, capture_output=True, timeout=30)
+            assert result.returncode in (0, 1), result
+            if sys.platform.startswith("linux"):
+                assert b"[launcher]" in result.stderr, result
+                if error:
+                    assert error in result.stderr, result
+
+        def off(part):
+            return (game / "modfiles" / (part + ".off")).is_file()
+
+        install("base.pkg")
+        switch("ukrainian:off")
+        assert off("UK-GAME") and base_file.read_bytes() == b"original"
+        install("dlc.pkg")
+        assert off("UK-GAME") and off("UK-DLC") and not dlc_file.exists(), "new DLC ignored the disabled card"
+        install("other-RU.pkg")
+        switch("ukrainian:on", b"both replace")
+        assert off("UK-GAME") and off("UK-DLC"), "DLC conflict left only part of the group enabled"
+        assert base_file.read_bytes() == b"original" and dlc_file.read_bytes() == b"ru"
+        switch("russian:off")
+        # Make the second part fail after a successful conflict check.
+        # The first part must be rolled back, including the original file.
+        dlc_file.parent.parent.mkdir(parents=True, exist_ok=True)
+        dlc_file.parent.write_bytes(b"block")
+        switch("ukrainian:on", b"could not move")
+        assert off("UK-GAME") and off("UK-DLC") and base_file.read_bytes() == b"original"
+        dlc_file.parent.unlink()
+        switch("ukrainian:on")
+        assert not off("UK-GAME") and not off("UK-DLC")
+        assert base_file.read_bytes() == b"game" and dlc_file.read_bytes() == b"uk"
+        # Mixed installations created by older versions must still switch off.
+        switch("UK-DLC:off")
+        assert not off("UK-GAME") and off("UK-DLC")
+        switch("ukrainian:off")
+        assert off("UK-GAME") and off("UK-DLC") and base_file.read_bytes() == b"original"
+        install("dlc.pkg")
+        assert off("UK-GAME") and off("UK-DLC"), "replacing a disabled part turned it on"
+        assert base_file.read_bytes() == b"original" and not dlc_file.exists()
+        print("Passed translation switch and conflict checks")
 
 
 def main(exe):
@@ -94,3 +168,5 @@ def main(exe):
 
 if __name__ == "__main__":
     main(sys.argv[1])
+    if "--launcher" in sys.argv[2:]:
+        check_switches(sys.argv[1])
