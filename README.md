@@ -144,6 +144,13 @@ What you need besides:
 - About 16 GB of free space for the game, 10 GB more for the Japanese voice
   pack and about 3 GB for the Spanish translation.
 
+**Adding DLC later on desktop**
+
+Open **DLC** in the launcher, choose **Add DLC Packages...**, select the
+`.pkg` files you own and press **Install**. You can leave the game and
+update in place. If the launcher is turned off, see
+[how to open it again](docs/PLAYING.md#the-launcher).
+
 ### Windows
 
 1. Unzip the download anywhere (not inside Program Files).
