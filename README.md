@@ -5,7 +5,7 @@
 **A native port of the PlayStation 3 game Drakengard 3.**
 
 <a href="https://recomplauncher.com/game/dod3-recomp"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></a>
-<a href="https://quiverlauncher.com/apps/drakengard-3-drakengard-3-recompiled"><img alt="Get it on Quiver Launcher" src="https://img.shields.io/badge/Get%20it%20on-Quiver%20Launcher-24292F?style=for-the-badge" height="40"></a>
+<a href="https://quiverlauncher.com/apps/drakengard-3-drakengard-3-recompiled"><img alt="Get it on Quiver Launcher" src=".github/buttons/quiver-launcher.svg" height="48"></a>
 
 [![Latest version](https://img.shields.io/github/v/release/soyjxck/dod3-recomp?include_prereleases&sort=date&label=version&color=3875bf&labelColor=282C34)](https://github.com/soyjxck/dod3-recomp/releases)
 [![Total release asset downloads](https://img.shields.io/github/downloads/soyjxck/dod3-recomp/total?label=downloads&color=2278c4&labelColor=282C34)](https://github.com/soyjxck/dod3-recomp/releases)
