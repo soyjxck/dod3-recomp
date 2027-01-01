@@ -2011,29 +2011,52 @@ bool set_mod_enabled(const fs::path& base, const std::string& id, bool on, std::
      * with the same file were kept apart) stays where it is */
     const std::map<std::string, std::string> others = files_on(base, id);
     std::set<fs::path> dirs;
+    /* The card can undo completed parts by their markers. Until this
+     * part's marker changes, undo only moves made by this attempt, in
+     * reverse order so a restored update file goes back first. */
+    std::vector<std::pair<fs::path, fs::path>> moved;
+    auto transfer = [&](const fs::path& from, const fs::path& to) {
+        if (!move_file(from, to, err)) return false;
+        moved.emplace_back(from, to);
+        return true;
+    };
+    auto rollback = [&]() {
+        for (auto it = moved.rbegin(); it != moved.rend(); ++it) {
+            std::string why;
+            if (!move_file(it->second, it->first, &why)) {
+                *err += "\n" + why;
+                break;  /* a subsequent rename could overwrite the file we couldn't move */
+            }
+        }
+        return false;
+    };
     for (const ModFile& m : list) {
         if (m.toc || others.count(m.key())) continue;
         const fs::path root = mod_root(base, m.kind), live = root / m.rel, aside = off / m.kind / m.rel,
                        own = orig / m.rel;
         if (!on) {
-            if (fs::exists(live, ec) && !fs::exists(aside, ec) && !move_file(live, aside, err)) return false;
-            if (m.kept && !fs::exists(live, ec) && fs::exists(own, ec) && !move_file(own, live, err)) return false;
+            if (fs::exists(live, ec) && !fs::exists(aside, ec) && !transfer(live, aside)) return rollback();
+            if (m.kept && !fs::exists(live, ec) && fs::exists(own, ec) && !transfer(own, live)) return rollback();
             add_dirs(dirs, root, m.rel);
         } else if (fs::exists(aside, ec)) {
-            if (m.kept && fs::exists(live, ec) && !fs::exists(own, ec) && !move_file(live, own, err)) return false;
-            if (!fs::exists(live, ec) && !move_file(aside, live, err)) return false;
+            if (m.kept && fs::exists(live, ec) && !fs::exists(own, ec) && !transfer(live, own)) return rollback();
+            if (!fs::exists(live, ec) && !transfer(aside, live)) return rollback();
         }
     }
     if (!on) {
-        remove_empty_dirs(dirs);
-        if (!write_file(mark, std::string("switched off: the files are in off/\n"))) {
+        if (!write_index(mark, "switched off: the files are in off/\n")) {
             *err = dod3::trf("could not write {1}", utf8(mark));
-            return false;
+            return rollback();
         }
+        remove_empty_dirs(dirs);
     } else {
+        fs::remove(mark, ec);
+        if (ec) {
+            *err = dod3::trf("could not remove {1}: {2}", utf8(mark), dod3::error_text(ec));
+            return rollback();
+        }
         fs::remove_all(off, ec);
         fs::remove(modfiles_dir(base) / fs::u8path(id), ec);   /* when nothing was kept aside, the folder is empty */
-        fs::remove(mark, ec);
     }
     return compose_tocs(base, err);
 }
