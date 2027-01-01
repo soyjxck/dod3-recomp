@@ -24,15 +24,17 @@
 ![Vulkan](https://img.shields.io/badge/Vulkan-AC162C?logo=vulkan&logoColor=white)
 ![Metal](https://img.shields.io/badge/Metal-147EFB)
 
-### [Download](https://github.com/soyjxck/dod3-recomp/releases) · [Installing](#installing) · [Playing guide](docs/PLAYING.md)
-
-[Report an issue](https://github.com/soyjxck/dod3-recomp/issues) · [Build from source](#building) · [Technical notes](docs/TECHNICAL.md)
-
 <p align="center">
+  <a href="https://github.com/soyjxck/dod3-recomp/releases"><img src=".github/buttons/download.svg" height="42" alt="Download"></a>
+  &nbsp;
   <a href="https://ko-fi.com/soyjack"><img src=".github/buttons/kofi.svg" height="42" alt="Support on Ko-fi"></a>
   &nbsp;
   <a href="https://buymeacoffee.com/soyjack"><img src=".github/buttons/coffee.svg" height="42" alt="Buy Me a Coffee"></a>
 </p>
+
+[Installing](#installing) · [Playing guide](docs/PLAYING.md)
+
+[Report an issue](https://github.com/soyjxck/dod3-recomp/issues) · [Build from source](#building) · [Technical notes](docs/TECHNICAL.md)
 
 </div>
 
