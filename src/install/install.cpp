@@ -2044,7 +2044,7 @@ bool set_mod_enabled(const fs::path& base, const std::string& id, bool on, std::
         }
     }
     if (!on) {
-        if (!write_index(mark, "switched off: the files are in off/\n")) {
+        if (!fs::exists(mark, ec) && !write_index(mark, "switched off: the files are in off/\n")) {
             *err = dod3::trf("could not write {1}", utf8(mark));
             return rollback();
         }
@@ -2065,23 +2065,26 @@ bool set_mods_enabled(const fs::path& base, const std::vector<std::string>& ids,
 {
     if (ids.size() == 1) return set_mod_enabled(base, ids.front(), on, err);
     /* A conflict in the last part must be reported before moving the first. */
-    std::vector<std::string> change;
-    for (const std::string& id : ids) {
-        if (mod_enabled(base, id) == on) continue;
-        if (on) {
+    if (on) {
+        for (const std::string& id : ids) {
+            if (mod_enabled(base, id)) continue;
             *err = mod_conflict(base, id);
             if (!err->empty()) return false;
         }
-        change.push_back(id);
     }
-    for (size_t i = 0; i < change.size(); ++i) {
-        if (set_mod_enabled(base, change[i], on, err)) continue;
-        /* Undo only parts changed by this request, including the last if
-         * its marker changed before composing the file lists failed. */
-        if (mod_enabled(base, change[i]) == on) ++i;
-        while (i) {
+    /* Replay every part. An interrupted switch can leave some files on
+     * the wrong side even when the marker already matches the request.
+     * Only undo changes of state, never a repair to the original state. */
+    std::vector<std::string> changed;
+    for (const std::string& id : ids) {
+        const bool was_on = mod_enabled(base, id);
+        const bool ok = set_mod_enabled(base, id, on, err);
+        /* File list composition can fail after the marker changes. */
+        if (was_on != on && (ok || mod_enabled(base, id) == on)) changed.push_back(id);
+        if (ok) continue;
+        for (auto it = changed.rbegin(); it != changed.rend(); ++it) {
             std::string why;
-            if (!set_mod_enabled(base, change[--i], !on, &why)) *err += "\n" + why;
+            if (!set_mod_enabled(base, *it, !on, &why)) *err += "\n" + why;
         }
         return false;
     }

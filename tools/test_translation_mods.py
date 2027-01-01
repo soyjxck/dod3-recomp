@@ -127,8 +127,25 @@ def check_switches(exe):
         # Mixed installations created by older versions must still switch off.
         switch("UK-DLC:off")
         assert not off("UK-GAME") and off("UK-DLC")
+        # An interrupted activation left one file live despite UK-DLC.off.
+        contents = [path.read_bytes() for path in aside]
+        live[0].parent.mkdir(parents=True, exist_ok=True)
+        aside[0].rename(live[0])
         switch("ukrainian:off")
         assert off("UK-GAME") and off("UK-DLC") and base_file.read_bytes() == b"original"
+        assert not any(path.exists() for path in live), "disabled DLC still has a live file"
+        assert [path.read_bytes() for path in aside] == contents
+        # A failed switch must leave a previously disabled base off.
+        switch("UK-DLC:on")
+        fail_second_move("ukrainian:off", live, aside)
+        assert off("UK-GAME") and not off("UK-DLC") and base_file.read_bytes() == b"original"
+        # The reverse interruption left one file aside without UK-DLC.off.
+        aside[0].parent.mkdir(parents=True, exist_ok=True)
+        live[0].rename(aside[0])
+        switch("ukrainian:on")
+        assert not off("UK-GAME") and not off("UK-DLC") and base_file.read_bytes() == b"game"
+        assert [path.read_bytes() for path in live] == contents
+        switch("ukrainian:off")
         install("dlc.pkg")
         assert off("UK-GAME") and off("UK-DLC"), "replacing a disabled part turned it on"
         assert base_file.read_bytes() == b"original" and not dlc_file.exists()
