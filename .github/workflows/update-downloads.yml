@@ -1,0 +1,48 @@
+name: Update download buttons
+
+on:
+  release:
+    types: [published, edited, released, unpublished, deleted]
+  workflow_dispatch:
+  # Also pick up late uploads and releases created by other workflows.
+  schedule:
+    - cron: '23 6 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: readme-downloads
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Check out the default branch, not the released tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/${{ github.event.repository.default_branch }}
+          sparse-checkout: |
+            .github/scripts
+            .github/buttons
+
+      - name: Refresh README from published release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/update_downloads.py
+
+      - name: Commit only changed links
+        run: |
+          if git diff --quiet -- README.md; then
+            echo "Download buttons are current."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update platform downloads in README' -- README.md
+          git push origin "HEAD:refs/heads/$BRANCH"
+
