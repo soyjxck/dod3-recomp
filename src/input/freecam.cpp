@@ -211,6 +211,24 @@ std::atomic<int> s_pad_lx{ kStickCentre }, s_pad_ly{ kStickCentre }, s_pad_rx{ k
 std::atomic<bool> s_frozen{ false };           /* read by the tick hooks */
 std::atomic<uint32_t> s_pawn{ 0 };             /* the view's pawn */
 
+/* A level change or gap in views can end Photo Mode between the pad's
+ * read and the next camera tick. An exit must never become a new entry. */
+struct PhotoShortcut {
+    uint64_t at = 0;
+    bool exit = false;
+
+    constexpr uint64_t take(bool active)
+    {
+        const uint64_t pressed = at;
+        at = 0;
+        return exit == active ? pressed : 0;
+    }
+};
+static_assert(PhotoShortcut{ 1, false }.take(false));   /* enter */
+static_assert(PhotoShortcut{ 1, true }.take(true));     /* exit */
+static_assert(!PhotoShortcut{ 1, true }.take(false));   /* camera already stopped */
+static_assert(!PhotoShortcut{ 1, false }.take(true));   /* already started with F6 */
+
 /* The shortcut's state, at the pad's fresh reads (any thread: under the lock). */
 struct Chord {
     uint16_t last = 0;          /* the buttons at the last fresh read */
@@ -218,6 +236,7 @@ struct Chord {
     bool passed = false;        /* Select held past the wait: the game's */
     uint64_t replay_until = 0;  /* a held-back tap of Select, shown to the game until then */
     uint16_t swallow = 0;       /* kept from the game until let go */
+    PhotoShortcut photo;        /* pending Select + Triangle */
 };
 std::mutex s_chord_mu;
 Chord s_chord;
@@ -227,7 +246,6 @@ bool s_core = true;                            /* the camera runs: F5's, or the 
 std::atomic<bool> s_photo{ false };            /* flown in the photo mode's name */
 std::atomic<bool> s_player_control{ false };   /* the world runs and the input is the game's */
 std::atomic<bool> s_cursor_free{ false };      /* the panel has the mouse */
-std::atomic<uint64_t> s_pad_photo_toggle{ 0 }; /* when Select, then Triangle, was last pressed */
 std::atomic<int> s_ui_wheel{ 0 };              /* the wheel's notches while the panel has the mouse */
 bool s_cursor_applied = false;
 bool s_cutscene = false;                       /* the view taken was a cutscene's */
@@ -1013,12 +1031,13 @@ void dod3_freecam_pad_hle(ppu_context* ctx)
     const uint64_t now = dod3_now_us();
     const bool flying = s_flying.load();
     uint16_t hide = 0, show = 0;
-    const bool photo = s_photo.load();
+    bool photo;
     {
         std::lock_guard<std::mutex> lk(s_chord_mu);
+        photo = s_photo.load();
         const int hit = chord(physical, now, flying, photo, &hide, &show);
         if (hit == 1) s_pad_toggle.store(now);
-        if (hit == 2) s_pad_photo_toggle.store(now);
+        if (hit == 2) s_chord.photo = { now, photo };
     }
     if (photo) {
         hide |= kSelect | kTriangle;   /* exit and panel, even with Player Control */
@@ -1168,6 +1187,7 @@ uint16_t dod3_freecam_pad_buttons() { return s_pad_buttons.load(std::memory_orde
 
 bool dod3_freecam_take_pad_photo_toggle()
 {
-    const uint64_t at = s_pad_photo_toggle.exchange(0);
+    std::lock_guard<std::mutex> lk(s_chord_mu);
+    const uint64_t at = s_chord.photo.take(s_photo.load());
     return at && dod3_now_us() - at < kWantedFor;
 }
