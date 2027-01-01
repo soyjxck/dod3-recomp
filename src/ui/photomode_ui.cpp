@@ -235,7 +235,7 @@ void draw_photomode_controls(const Fonts& fonts, float s)
     if (pad_first) {
         ImGui::TextWrapped("Panel: D-Pad, Cross, Circle   Tabs: L1/R1");
         ImGui::TextWrapped("Move: Left Stick   Look: Right Stick   Up/Down: R2/L2");
-        ImGui::TextWrapped("Select+Triangle Exit  \xC2\xB7  Triangle Panel  \xC2\xB7  Square Freeze");
+        ImGui::TextWrapped("Triangle Panel  \xC2\xB7  Square Freeze");
     } else {
         ImGui::TextWrapped("Move: WASD, E/Q   Look: Mouse (RMB drag)");
         ImGui::TextWrapped("Speed: Shift/Ctrl/Wheel   Roll: Z/X   FOV: -/=");
@@ -263,7 +263,8 @@ void draw_photomode_controls(const Fonts& fonts, float s)
             { "Zoom FOV", "- / =" },
         };
         static constexpr BindingRow kPadRows[] = {
-            { "Toggle Photomode", "Select, then Triangle *" },
+            { "Exit Photomode", "Select + Triangle" },
+            { "Enter Photomode", "Select, then Triangle *" },
             { "Toggle Free Cam", "Select, then Start *" },
             { "Toggle Panel", "Triangle" },
             { "Panel: Move / Choose / Back", "D-Pad / Cross / Circle" },
@@ -403,6 +404,7 @@ void draw_photomode_panel(const Fonts& fonts, float W, float H, const Dod3Photom
         }
         ImGui::SameLine();
         if (ImGui::Button("X", ImVec2(btn_close_w, 0))) dod3_photomode_set_panel_open(false);
+        ImGui::TextDisabled("Hold Select and press Triangle to exit");
 
         const bool has_pfx =
             pfx.dof_mode != 0 || pfx.bloom_mode != 0 || pfx.color_override || pfx.motion_blur_mode != 0;

@@ -335,9 +335,11 @@ void dod3_photomode_tick(bool focused, uint16_t pad_pressed)
     /* the Select menu's entry (it only ever starts the photo mode), F6, the
      * pad's Select then Triangle */
     const bool from_menu = s_menu_start.exchange(false) && !s_active.load();
-    if (edge(kToggle) || dod3_freecam_take_pad_photo_toggle() || from_menu) {
+    const bool from_pad = dod3_freecam_take_pad_photo_toggle();
+    if (edge(kToggle) || from_pad || from_menu) {
         if (s_active.load()) {
             dod3_freecam_request_photomode(false);
+            return;   /* the exit chord's Triangle must not toggle the panel too */
         } else if (!dod3_overlay_live()) {
             if (!s_said_no_layer)
                 fprintf(stderr, "[photomode] no in-game layer to draw its panel on (it failed, or "

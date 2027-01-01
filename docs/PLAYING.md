@@ -858,10 +858,11 @@ F6 is the photo mode: the same camera with a panel for the look of the
 picture (depth of field, bloom, colour, presets), Zero's pose and face,
 framing guides and a logo of your own. Tab shows and hides the panel; F6
 again puts everything back. It can also be started from the Select menu
-(Photo Mode). On a controller, Select then Triangle starts
-and ends it (as for the free camera's Select then Start), Triangle shows
-and hides the panel, and while it shows the D-pad, Cross and Circle work
-it and L1 and R1 change its tab. It works on every platform.
+(Photo Mode). On a controller, hold **Select** and press **Triangle** to
+exit, even with the panel hidden. The same shortcut starts Photo Mode when
+the pad shortcuts described above are enabled. Triangle alone shows or
+hides the panel. Use the D-pad, Cross and Circle to work the panel and
+L1 and R1 to change tabs.
 More in docs/PHOTOMODE.md (in the project's repository).
 
 

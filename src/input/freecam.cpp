@@ -71,7 +71,7 @@
  * camera lets go for any reason the photo mode ends first. With the panel
  * open the mouse is the panel's (no mouse look); with Player Control on the
  * world runs and the keys and the pad are the game's again, all but the
- * photo mode's own (F6, its panel's key, Triangle, clicks on the panel).
+ * photo mode's own (F6, its panel's key, Select, Triangle, clicks on the panel).
  */
 #include <math.h>
 #include <stdint.h>
@@ -890,16 +890,22 @@ void tick(uint64_t now, uint64_t last_view, int gameplay, const Dod3FreeCamPov* 
 /* The shortcuts at a fresh read (under s_chord_mu): Select, then Start (the
  * free camera, 1) or Triangle (the photo mode, 2); 0 for neither. The
  * buttons to keep from the game and to show it come back in *hide, *show. */
-int chord(uint16_t b, uint64_t now, bool flying, uint16_t* hide, uint16_t* show)
+int chord(uint16_t b, uint64_t now, bool flying, bool photo, uint16_t* hide, uint16_t* show)
 {
     Chord& c = s_chord;
     const uint16_t pressed = b & ~c.last;
     c.last = b;
     c.swallow &= b;   /* let go: the game's again */
+    /* The Select menu can open Photo Mode with gameplay shortcuts off.
+     * Keep the exit chord available there and swallow it through release. */
+    if (!s_pad_shortcut && !photo) {
+        *hide |= c.swallow;
+        return 0;
+    }
     int hit = 0;
-    const uint16_t second = (b & kStart) ? kStart : (b & kTriangle) ? kTriangle : 0;
+    const uint16_t second = (s_pad_shortcut && (b & kStart)) ? kStart : (b & kTriangle) ? kTriangle : 0;
     const bool both = (b & kSelect) && second;
-    if (flying) {
+    if (flying || photo) {
         /* everything is kept from the game; both down, in either order */
         c.held_back = 0;
         c.passed = false;
@@ -1007,14 +1013,15 @@ void dod3_freecam_pad_hle(ppu_context* ctx)
     const uint64_t now = dod3_now_us();
     const bool flying = s_flying.load();
     uint16_t hide = 0, show = 0;
-    if (s_pad_shortcut) {
+    const bool photo = s_photo.load();
+    {
         std::lock_guard<std::mutex> lk(s_chord_mu);
-        const int hit = chord(physical, now, flying, &hide, &show);
+        const int hit = chord(physical, now, flying, photo, &hide, &show);
         if (hit == 1) s_pad_toggle.store(now);
         if (hit == 2) s_pad_photo_toggle.store(now);
     }
-    if (s_photo.load()) {
-        hide |= kTriangle;   /* the photo mode's panel button, never the game's */
+    if (photo) {
+        hide |= kSelect | kTriangle;   /* exit and panel, even with Player Control */
         if (dod3_photomode_panel_shown()) hide |= kPanelPad;   /* the panel's, with Player Control too */
     }
     if (flying && dod3_freecam_has_input()) {

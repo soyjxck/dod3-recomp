@@ -1,12 +1,13 @@
 # The photo mode
 
-Press F6 in play or in a cutscene, or choose Photo Mode on the Select menu
-(Select in play; on a controller, Select then Triangle also starts it). The
-camera comes loose as with the free
+Press F6 in play or in a cutscene, or choose Photo Mode on the Select menu.
+The camera comes loose as with the free
 camera (F5, [FREECAM.md](FREECAM.md)), the world holds still, and a panel
 opens on the right with everything for a picture: the look of the image,
-Zero's pose and face, guides for framing, your own logo. F6 again puts it
-all back the way the game had it.
+Zero's pose and face, guides for framing, your own logo.
+
+To return to the game, **hold Select and press Triangle** or press F6 again.
+This works even with the panel hidden.
 
 The panel is drawn by the in-game layer, so the photo mode works on every
 platform and renderer. It is worked with the mouse (Windows, macOS, Linux)
@@ -33,7 +34,7 @@ While the panel is open, the mouse is yours to click on it. Hide the panel
 
 | Button | What it does |
 |---|---|
-| Select, then Triangle | Photo mode on and off (see below) |
+| Hold Select and press Triangle | Exit Photo Mode on every platform. Entry depends on the setting below |
 | Triangle | Show or hide the panel |
 | D-pad | Move around the panel |
 | Cross | Press a button, tick a box, open a list. On a slider: Cross, then left and right to change it, then Cross or Circle |
@@ -48,10 +49,10 @@ and zooms, Circle puts the camera back where it started, R1 and L1 change
 the speed ([FREECAM.md](FREECAM.md)). The game gets none of the panel's
 buttons, even with Player Control on.
 
-Select, then Triangle, works on the Switch, the PlayStation 5 and Android
-as it is. On a computer it needs `DOD3_FREECAM_PAD = 1` in dod3.ini (every
-button already does something in play there, and F6 is at hand);
-`DOD3_FREECAM_PAD = 0` turns it off on the others.
+To **enter** Photo Mode with Select and Triangle on a computer, set
+`DOD3_FREECAM_PAD = 1` in dod3.ini. On Switch, PlayStation 5 and Android
+this shortcut is on by default. Setting `DOD3_FREECAM_PAD = 0` disables
+entry from gameplay. The shortcut to exit remains available.
 
 On Linux the window hides the system's pointer, so the panel draws its own.
 
@@ -64,7 +65,7 @@ On Linux the window hides the system's pointer, so the panel draws its own.
   1.85:1, 1:1, 4:5) and Hide Screen Blood. **Player Control** lets the world
   run and gives Zero back to you, keys and pad, while the camera stays where
   it is. The photo mode's own controls (F6, Tab, clicks on the panel,
-  Triangle, and the panel's buttons while it shows) still don't reach the
+  Select, Triangle, and the panel's buttons while it shows) still don't reach the
   game.
 - **Pose**: Zero's animations, from the ones the game has loaded for him.
   Pick one, play or pause it, step a frame, loop it, move through it,
