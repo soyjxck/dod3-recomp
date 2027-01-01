@@ -24,9 +24,31 @@
 ![Vulkan](https://img.shields.io/badge/Vulkan-AC162C?logo=vulkan&logoColor=white)
 ![Metal](https://img.shields.io/badge/Metal-147EFB)
 
+<!-- platform-downloads -->
 <p align="center">
-  <a href="https://github.com/soyjxck/dod3-recomp/releases"><img src=".github/buttons/download.svg" height="42" alt="Download"></a>
+  <strong>Downloads</strong> &nbsp; <a href="https://github.com/soyjxck/dod3-recomp/releases/tag/v0.8.12-alpha">v0.8.12-alpha</a> &nbsp; · &nbsp; <a href="https://github.com/soyjxck/dod3-recomp/releases">All releases</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/soyjxck/dod3-recomp/releases/download/v0.8.12-alpha/dod3-recomp-v0.8.12-alpha-win64.zip"><img src=".github/buttons/download.svg" height="42" alt="Download for Windows x64 (AVX2)"></a>
   &nbsp;
+  <a href="https://github.com/soyjxck/dod3-recomp/releases/download/v0.8.12-alpha/dod3-recomp-v0.8.12-alpha-linux-x86_64.tar.gz"><img src=".github/buttons/download-linux.svg" height="42" alt="Download for Linux x86-64 and Steam Deck (AVX2)"></a>
+  &nbsp;
+  <a href="https://github.com/soyjxck/dod3-recomp/releases/download/v0.8.12-alpha/dod3-recomp-v0.8.12-alpha-macos-arm64.zip"><img src=".github/buttons/download-macos.svg" height="42" alt="Download for macOS on Apple silicon"></a>
+  &nbsp;
+  <a href="https://github.com/soyjxck/dod3-recomp/releases/download/v0.8.12-alpha/dod3-recomp-v0.8.12-alpha-android-arm64.apk"><img src=".github/buttons/download-android.svg" height="42" alt="Download for Android ARM64 (experimental)"></a>
+  &nbsp;
+  <a href="https://github.com/soyjxck/dod3-recomp/releases/download/v0.8.12-alpha/dod3-recomp-v0.8.12-alpha-ps5.zip"><img src=".github/buttons/download-ps5.svg" height="42" alt="Download for PS5 homebrew (experimental)"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/soyjxck/dod3-recomp/releases/download/v0.8.12-alpha/dod3-recomp-v0.8.12-alpha-win64-NoAVX2.zip"><img src=".github/buttons/download-windows-noavx2.svg" height="38" alt="Download for Windows x64 without AVX2"></a>
+  &nbsp;
+  <a href="https://github.com/soyjxck/dod3-recomp/releases/download/v0.8.12-alpha/dod3-recomp-v0.8.12-alpha-linux-x86_64-NoAVX2.tar.gz"><img src=".github/buttons/download-linux-noavx2.svg" height="38" alt="Download for Linux x86-64 without AVX2"></a>
+</p>
+<!-- /platform-downloads -->
+
+<p align="center">
   <a href="https://ko-fi.com/soyjack"><img src=".github/buttons/kofi.svg" height="42" alt="Support on Ko-fi"></a>
   &nbsp;
   <a href="https://buymeacoffee.com/soyjack"><img src=".github/buttons/coffee.svg" height="42" alt="Buy Me a Coffee"></a>
