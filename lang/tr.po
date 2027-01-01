@@ -184,6 +184,14 @@ msgid "Turkish translation: the DLC"
 msgstr "Türkçe çeviri: DLC"
 
 #: src/install/install.cpp
+msgid "Ukrainian translation (game)"
+msgstr "Ukraynaca çeviri (oyun)"
+
+#: src/install/install.cpp
+msgid "Ukrainian translation (DLC)"
+msgstr "Ukraynaca çeviri (DLC)"
+
+#: src/install/install.cpp
 msgid "Russian translation: the game"
 msgstr "Rusça çeviri: ana oyun"
 
@@ -2583,6 +2591,14 @@ msgstr "Türkçe çeviri"
 msgid "Turkish translation (off)"
 msgstr "Türkçe çeviri (devre dışı)"
 
+#: src/ui/launcher.cpp
+msgid "Ukrainian translation"
+msgstr "Ukraynaca çeviri"
+
+#: src/ui/launcher.cpp
+msgid "Ukrainian translation (off)"
+msgstr "Ukraynaca çeviri (devre dışı)"
+
 #: src/ui/launcher.cpp src/ui/setup_shared.cpp
 msgid "DLC Undub"
 msgstr "DLC Undub"
@@ -3076,6 +3092,22 @@ msgid "Checking {1} file"
 msgid_plural "Checking {1} files"
 msgstr[0] "{1} dosya denetleniyor"
 msgstr[1] "{1} dosya denetleniyor"
+
+#: src/ui/overlay.cpp
+msgid "PLATINUM TROPHY"
+msgstr "PLATİN BAŞARIM"
+
+#: src/ui/overlay.cpp
+msgid "GOLD TROPHY"
+msgstr "ALTIN BAŞARIM"
+
+#: src/ui/overlay.cpp
+msgid "SILVER TROPHY"
+msgstr "GÜMÜŞ BAŞARIM"
+
+#: src/ui/overlay.cpp
+msgid "BRONZE TROPHY"
+msgstr "BRONZ BAŞARIM"
 
 #: src/ui/overlay.cpp
 msgid "Answered for you: {1}"
@@ -4488,6 +4520,14 @@ msgstr "Brezilya Portekizcesi çevirisi"
 #: src/ui/setup_shared.cpp
 msgid "Use Add Files to install the Brazilian Portuguese translation archive (.zip)."
 msgstr "Brezilya Portekizcesi çeviri arşivini (.zip) yüklemek için Dosya Ekle seçeneğini kullanın."
+
+#: src/ui/setup_shared.cpp
+msgid "Ukrainian Translation"
+msgstr "Ukraynaca Çeviri"
+
+#: src/ui/setup_shared.cpp
+msgid "Use Add Files to install the Ukrainian translation of the game, menus and title screen (.pkg). The DLC chapters have a separate package."
+msgstr "Oyunun, menülerin ve başlık ekranının Ukraynaca çevirisini (.pkg) yüklemek için Dosyaları Ekle’yi kullanın. DLC bölümleri ayrı bir pakette gelir."
 
 #: src/ui/setup_shared.cpp
 msgid "Canzah and Slow · prototype 0.707"

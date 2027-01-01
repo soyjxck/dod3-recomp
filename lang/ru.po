@@ -188,6 +188,14 @@ msgid "Turkish translation: the DLC"
 msgstr "Турецкий перевод: DLC"
 
 #: src/install/install.cpp
+msgid "Ukrainian translation (game)"
+msgstr "Украинский перевод (игра)"
+
+#: src/install/install.cpp
+msgid "Ukrainian translation (DLC)"
+msgstr "Украинский перевод (DLC)"
+
+#: src/install/install.cpp
 msgid "Russian translation: the game"
 msgstr "Русский перевод: игра"
 
@@ -2597,6 +2605,14 @@ msgstr "Турецкий перевод"
 msgid "Turkish translation (off)"
 msgstr "Турецкий перевод (откл.)"
 
+#: src/ui/launcher.cpp
+msgid "Ukrainian translation"
+msgstr "Украинский перевод"
+
+#: src/ui/launcher.cpp
+msgid "Ukrainian translation (off)"
+msgstr "Украинский перевод (откл.)"
+
 #: src/ui/launcher.cpp src/ui/setup_shared.cpp
 msgid "DLC Undub"
 msgstr "DLC Undub"
@@ -3092,6 +3108,22 @@ msgid_plural "Checking {1} files"
 msgstr[0] "Проверяется {1} файл"
 msgstr[1] "Проверяются {1} файла"
 msgstr[2] "Проверяются {1} файлов"
+
+#: src/ui/overlay.cpp
+msgid "PLATINUM TROPHY"
+msgstr "ПЛАТИНОВЫЙ ТРОФЕЙ"
+
+#: src/ui/overlay.cpp
+msgid "GOLD TROPHY"
+msgstr "ЗОЛОТОЙ ТРОФЕЙ"
+
+#: src/ui/overlay.cpp
+msgid "SILVER TROPHY"
+msgstr "СЕРЕБРЯНЫЙ ТРОФЕЙ"
+
+#: src/ui/overlay.cpp
+msgid "BRONZE TROPHY"
+msgstr "БРОНЗОВЫЙ ТРОФЕЙ"
 
 #: src/ui/overlay.cpp
 msgid "Answered for you: {1}"
@@ -4504,6 +4536,14 @@ msgstr "Перевод на бразильский португальский"
 #: src/ui/setup_shared.cpp
 msgid "Use Add Files to install the Brazilian Portuguese translation archive (.zip)."
 msgstr "Установите архив перевода на бразильский португальский (.zip) с помощью кнопки «Добавить файлы»."
+
+#: src/ui/setup_shared.cpp
+msgid "Ukrainian Translation"
+msgstr "Украинский перевод"
+
+#: src/ui/setup_shared.cpp
+msgid "Use Add Files to install the Ukrainian translation of the game, menus and title screen (.pkg). The DLC chapters have a separate package."
+msgstr "Нажмите «Добавить файлы», чтобы установить украинский перевод игры, меню и титульного экрана (.pkg). Главы DLC поставляются в отдельном пакете."
 
 #: src/ui/setup_shared.cpp
 msgid "Canzah and Slow · prototype 0.707"

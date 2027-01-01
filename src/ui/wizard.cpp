@@ -588,6 +588,7 @@ struct Wizard : Kit {
         mod_card(kRussian);
         mod_card(kTurkish);
         mod_card(kPortuguese);
+        mod_card(kUkrainian);
         mod_card(kUndub);
         /* others: added, or installed before */
         auto about_lines = [&](const ModInfo& about) {

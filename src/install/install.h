@@ -204,6 +204,10 @@ bool mod_enabled(const fs::path& base, const std::string& id);
  * of the same files (mod_conflict's sentence). */
 bool set_mod_enabled(const fs::path& base, const std::string& id, bool on, std::string* err);
 
+/* Switch a whole card, checking conflicts first and restoring previously
+ * switched parts if a later one fails. */
+bool set_mods_enabled(const fs::path& base, const std::vector<std::string>& ids, bool on, std::string* err);
+
 /* Two mods that replace the same file cannot be on together (the file lists
  * the title reads, PS3TOC.TXT, apart: those are made from every mod's). ""
  * if the mod to add, or the installed mod `id` to switch on, shares no file

@@ -144,6 +144,13 @@ What you need besides:
 - About 16 GB of free space for the game, 10 GB more for the Japanese voice
   pack and about 3 GB for the Spanish translation.
 
+**Adding DLC later on desktop**
+
+Open **DLC** in the launcher, choose **Add DLC Packages...**, select the
+`.pkg` files you own and press **Install**. You can leave the game and
+update in place. If the launcher is turned off, see
+[how to open it again](docs/PLAYING.md#the-launcher).
+
 ### Windows
 
 1. Unzip the download anywhere (not inside Program Files).
@@ -379,8 +386,8 @@ Windows, macOS and Linux updates the port from its releases. The setup checks th
 of the game is whole before it installs it, and it also has pages that work
 with a controller or a touch screen alone, which find your files in an
 `install` folder (on Android and the PlayStation 5 they are the setup). The
-launcher and the setup are in English, Russian, Spanish, French, Turkish
-and Brazilian Portuguese. Started
+launcher and the setup are in English, Russian, Spanish, French, Turkish,
+Brazilian Portuguese and Ukrainian. Started
 by RecompLauncher, the game's trophies count as its Recomp Achievements.
 
 Known issues: the game has been tested on few machines; the Android version

@@ -71,7 +71,7 @@
  * camera lets go for any reason the photo mode ends first. With the panel
  * open the mouse is the panel's (no mouse look); with Player Control on the
  * world runs and the keys and the pad are the game's again, all but the
- * photo mode's own (F6, its panel's key, Triangle, clicks on the panel).
+ * photo mode's own (F6, its panel's key, Select, Triangle, clicks on the panel).
  */
 #include <math.h>
 #include <stdint.h>
@@ -211,6 +211,24 @@ std::atomic<int> s_pad_lx{ kStickCentre }, s_pad_ly{ kStickCentre }, s_pad_rx{ k
 std::atomic<bool> s_frozen{ false };           /* read by the tick hooks */
 std::atomic<uint32_t> s_pawn{ 0 };             /* the view's pawn */
 
+/* A level change or gap in views can end Photo Mode between the pad's
+ * read and the next camera tick. An exit must never become a new entry. */
+struct PhotoShortcut {
+    uint64_t at = 0;
+    bool exit = false;
+
+    constexpr uint64_t take(bool active)
+    {
+        const uint64_t pressed = at;
+        at = 0;
+        return exit == active ? pressed : 0;
+    }
+};
+static_assert(PhotoShortcut{ 1, false }.take(false));   /* enter */
+static_assert(PhotoShortcut{ 1, true }.take(true));     /* exit */
+static_assert(!PhotoShortcut{ 1, true }.take(false));   /* camera already stopped */
+static_assert(!PhotoShortcut{ 1, false }.take(true));   /* already started with F6 */
+
 /* The shortcut's state, at the pad's fresh reads (any thread: under the lock). */
 struct Chord {
     uint16_t last = 0;          /* the buttons at the last fresh read */
@@ -218,6 +236,7 @@ struct Chord {
     bool passed = false;        /* Select held past the wait: the game's */
     uint64_t replay_until = 0;  /* a held-back tap of Select, shown to the game until then */
     uint16_t swallow = 0;       /* kept from the game until let go */
+    PhotoShortcut photo;        /* pending Select + Triangle */
 };
 std::mutex s_chord_mu;
 Chord s_chord;
@@ -227,7 +246,6 @@ bool s_core = true;                            /* the camera runs: F5's, or the 
 std::atomic<bool> s_photo{ false };            /* flown in the photo mode's name */
 std::atomic<bool> s_player_control{ false };   /* the world runs and the input is the game's */
 std::atomic<bool> s_cursor_free{ false };      /* the panel has the mouse */
-std::atomic<uint64_t> s_pad_photo_toggle{ 0 }; /* when Select, then Triangle, was last pressed */
 std::atomic<int> s_ui_wheel{ 0 };              /* the wheel's notches while the panel has the mouse */
 bool s_cursor_applied = false;
 bool s_cutscene = false;                       /* the view taken was a cutscene's */
@@ -890,16 +908,22 @@ void tick(uint64_t now, uint64_t last_view, int gameplay, const Dod3FreeCamPov* 
 /* The shortcuts at a fresh read (under s_chord_mu): Select, then Start (the
  * free camera, 1) or Triangle (the photo mode, 2); 0 for neither. The
  * buttons to keep from the game and to show it come back in *hide, *show. */
-int chord(uint16_t b, uint64_t now, bool flying, uint16_t* hide, uint16_t* show)
+int chord(uint16_t b, uint64_t now, bool flying, bool photo, uint16_t* hide, uint16_t* show)
 {
     Chord& c = s_chord;
     const uint16_t pressed = b & ~c.last;
     c.last = b;
     c.swallow &= b;   /* let go: the game's again */
+    /* The Select menu can open Photo Mode with gameplay shortcuts off.
+     * Keep the exit chord available there and swallow it through release. */
+    if (!s_pad_shortcut && !photo) {
+        *hide |= c.swallow;
+        return 0;
+    }
     int hit = 0;
-    const uint16_t second = (b & kStart) ? kStart : (b & kTriangle) ? kTriangle : 0;
+    const uint16_t second = (s_pad_shortcut && (b & kStart)) ? kStart : (b & kTriangle) ? kTriangle : 0;
     const bool both = (b & kSelect) && second;
-    if (flying) {
+    if (flying || photo) {
         /* everything is kept from the game; both down, in either order */
         c.held_back = 0;
         c.passed = false;
@@ -1007,14 +1031,16 @@ void dod3_freecam_pad_hle(ppu_context* ctx)
     const uint64_t now = dod3_now_us();
     const bool flying = s_flying.load();
     uint16_t hide = 0, show = 0;
-    if (s_pad_shortcut) {
+    bool photo;
+    {
         std::lock_guard<std::mutex> lk(s_chord_mu);
-        const int hit = chord(physical, now, flying, &hide, &show);
+        photo = s_photo.load();
+        const int hit = chord(physical, now, flying, photo, &hide, &show);
         if (hit == 1) s_pad_toggle.store(now);
-        if (hit == 2) s_pad_photo_toggle.store(now);
+        if (hit == 2) s_chord.photo = { now, photo };
     }
-    if (s_photo.load()) {
-        hide |= kTriangle;   /* the photo mode's panel button, never the game's */
+    if (photo) {
+        hide |= kSelect | kTriangle;   /* exit and panel, even with Player Control */
         if (dod3_photomode_panel_shown()) hide |= kPanelPad;   /* the panel's, with Player Control too */
     }
     if (flying && dod3_freecam_has_input()) {
@@ -1161,6 +1187,7 @@ uint16_t dod3_freecam_pad_buttons() { return s_pad_buttons.load(std::memory_orde
 
 bool dod3_freecam_take_pad_photo_toggle()
 {
-    const uint64_t at = s_pad_photo_toggle.exchange(0);
+    std::lock_guard<std::mutex> lk(s_chord_mu);
+    const uint64_t at = s_chord.photo.take(s_photo.load());
     return at && dod3_now_us() - at < kWantedFor;
 }

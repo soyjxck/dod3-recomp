@@ -5,8 +5,9 @@ the game can speak any language that is written with Latin, Cyrillic or Greek
 letters. A translation is one text file, and you can try it with a release
 you have downloaded: nothing has to be built.
 
-Russian, Spanish and French are in the repository (`lang/ru.po`, `lang/es.po`,
-`lang/fr.po`). The Russian has been proofread by a native speaker,
+The `lang` folder includes Russian, Spanish, French, Turkish, Brazilian
+Portuguese and [Marengen's Ukrainian translation](https://github.com/soyjxck/dod3-recomp/issues/119).
+The Russian has been proofread by a native speaker,
 [ASODEX-Project](https://github.com/ASODEX-Project). The Spanish and the
 French are first versions and have not been read by native speakers: a
 correction is as welcome as a new language, and is made the same way, by
@@ -138,19 +139,21 @@ msgstr "Gráficos"
    while the mod is switched off). Its entries come first, then those of the
    `lang/<code>.po` beside the executable or built in, so a mod can bring its
    own wording, or only the file's header to say the language;
-3. the Spanish translation's menus installed and on: Spanish;
+3. an enabled translation with menus (Ukrainian, Brazilian Portuguese,
+   Turkish, Spanish or Russian). For Ukrainian, only the base package
+   (`UK-GAME`) selects the menu language.
 4. the game in French (`DOD3_LANGUAGE = fr`): French;
 5. another mod that is on and replaces the game's text (its message
    packages) without saying its language: the launcher's language;
 6. English.
 
 **Letters.** The game's font has the Latin letters of its English and French
-text (Latin-1: é, ñ, ü, ç, ¿ ... and œ). In cases 3 to 5 the port checks a
-language's `in-game` entries against those letters and shows English if any
-is missing. A language with other letters (Cyrillic, Greek, Polish ł ...)
-needs a mod that adds them to the game's fonts, and is then chosen by the
-mod (case 2) or by `DOD3_MENU_LANGUAGE` (case 1): the port does not check
-those.
+text (Latin-1, including é, ñ, ü, ç, ¿, and œ). In cases 3 to 5 the port
+normally checks the letters in the `in-game` entries and falls back to
+English if any are missing. The Russian mod has its own Cyrillic mapping.
+The Ukrainian base package, a mod's own catalogue (case 2) and a manual
+selection (case 1) bypass the stock font check. For these, make sure your
+mod supplies any extra letters the menus need.
 
 **Trying it**, without building anything: put the catalogue in the `lang`
 folder beside `dod3.exe` (as for the launcher), install the mod with its

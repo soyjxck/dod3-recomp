@@ -1,0 +1,5126 @@
+# Drakengard 3 Recompiled: the launcher's and the setup's text in Ukrainian.
+# docs/TRANSLATING.md says how the file works; corrections are welcome as a pull request.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: dod3-recomp\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: uk\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#. This language's own name, as the launcher's Settings list shows it (a German translation has "Deutsch" here).
+msgctxt "language"
+msgid "English"
+msgstr "Українська"
+
+#: src/install/install.cpp
+msgid "could not move {1} into place: {2}"
+msgstr "не вдалося перемістити {1} на місце: {2}"
+
+#: src/install/install.cpp
+msgid "could not read {1}: {2}"
+msgstr "не вдалося прочитати {1}: {2}"
+
+#: src/install/install.cpp
+msgid "could not put the previous copy back from {1}: {2}"
+msgstr "не вдалося повернути попередню копію з {1}: {2}"
+
+#: src/install/install.cpp
+msgid "{1} is both in the new copy and in {2}"
+msgstr "{1} є і в новій копії, і в {2}"
+
+#: src/install/install.cpp
+msgid "could not move {1} back from {2}: {3}"
+msgstr "не вдалося перемістити {1} назад із {2}: {3}"
+
+#: src/install/install.cpp
+msgid "could not write the list of installed mods (game/mods/installed.txt)"
+msgstr "не вдалося записати список установлених модів (game/mods/installed.txt)"
+
+#: src/install/install.cpp
+msgid "the PSN package's file list (PS3TOC.TXT) is not the one expected"
+msgstr "список файлів пакета PSN (PS3TOC.TXT) не збігається з очікуваним"
+
+#: src/install/install.cpp src/install/iso.cpp src/install/source.cpp src/install/update.cpp
+msgid "could not write {1}"
+msgstr "не вдалося записати {1}"
+
+#: src/install/install.cpp
+msgid "the PSN package is incomplete: {1} file is missing ({2})"
+msgid_plural "the PSN package is incomplete: {1} files are missing (the first: {2})"
+msgstr[0] "PSN-пакет неповний: бракує {1} файла ({2})"
+msgstr[1] "PSN-пакет неповний: бракує {1} файлів (перший: {2})"
+msgstr[2] "PSN-пакет неповний: бракує {1} файлів (перший: {2})"
+
+#: src/install/install.cpp
+msgid "the PSN package is damaged: {1} file has the wrong size ({2})"
+msgid_plural "the PSN package is damaged: {1} files have the wrong size (the first: {2})"
+msgstr[0] "PSN-пакет пошкоджено: {1} файл має неправильний розмір ({2})"
+msgstr[1] "PSN-пакет пошкоджено: {1} файли мають неправильний розмір (перший: {2})"
+msgstr[2] "PSN-пакет пошкоджено: {1} файлів має неправильний розмір (перший: {2})"
+
+#: src/install/install.cpp
+msgid "the DLC chapters' Japanese voices need the Japanese Voice Pack: add its package too"
+msgstr "для японського озвучення розділів DLC потрібен «Набір японського озвучення» — додайте і його пакет"
+
+#: src/install/install.cpp
+msgid "no DLC chapter files in {1}"
+msgstr "у {1} немає файлів розділів DLC"
+
+#: src/install/install.cpp
+msgid "could not copy {1}: {2}"
+msgstr "не вдалося скопіювати {1}: {2}"
+
+#: src/install/install.cpp src/install/iso.cpp src/install/pkg.cpp src/install/zip.cpp
+msgid "cancelled"
+msgstr "скасовано"
+
+#: src/install/install.cpp
+msgid "could not move the DLC chapters' Japanese voices into place: {1}"
+msgstr "не вдалося перемістити японське озвучення розділів DLC на місце: {1}"
+
+#: src/install/install.cpp
+msgid "the DLC chapters' Japanese voices installed, but the voice pack's file lists could not be written"
+msgstr "японське озвучення розділів DLC установлено, але не вдалося записати списки файлів набору озвучення"
+
+#: src/install/install.cpp
+msgid "could not move {1} to {2}: {3}"
+msgstr "не вдалося перемістити {1} у {2}: {3}"
+
+#: src/install/install.cpp
+msgid "{1} and {2} both replace {3}, and two mods that replace the same file cannot be on together: switch {2} off first, on the launcher's Mods page"
+msgstr "{1} і {2} замінюють {3}, а два моди, що замінюють той самий файл, не можуть бути увімкнені одночасно: спершу вимкніть {2} на сторінці «Моди» лаунчера"
+
+#: src/install/install.cpp
+msgid "{1} and {2} both replace {3} and {4} other file, and two mods that replace the same file cannot be on together: switch {2} off first, on the launcher's Mods page"
+msgid_plural "{1} and {2} both replace {3} and {4} other files, and two mods that replace the same file cannot be on together: switch {2} off first, on the launcher's Mods page"
+msgstr[0] "{1} і {2} замінюють {3} та ще {4} файл, а два моди, що замінюють той самий файл, не можуть бути увімкнені одночасно: спершу вимкніть {2} на сторінці «Моди» лаунчера"
+msgstr[1] "{1} і {2} замінюють {3} та ще {4} файли, а два моди, що замінюють той самий файл, не можуть бути увімкнені одночасно: спершу вимкніть {2} на сторінці «Моди» лаунчера"
+msgstr[2] "{1} і {2} замінюють {3} та ще {4} файлів, а два моди, що замінюють той самий файл, не можуть бути увімкнені одночасно: спершу вимкніть {2} на сторінці «Моди» лаунчера"
+
+#: src/install/install.cpp src/install/iso.cpp
+msgid "could not read {1}"
+msgstr "не вдалося прочитати {1}"
+
+#: src/install/install.cpp
+msgid "could not remove {1}: {2}"
+msgstr "не вдалося видалити {1}: {2}"
+
+#: src/install/install.cpp
+msgid "could not write the voice pack's file lists again"
+msgstr "не вдалося заново записати списки файлів набору озвучення"
+
+#: src/install/install.cpp
+msgid "the files of {1} were not listed when it was installed: add the update package and remove all the mods"
+msgstr "файли {1} не були внесені до списку під час установлення: додайте пакет оновлення та видаліть усі моди"
+
+#: src/install/install.cpp
+msgid "could not put back {1}: {2}"
+msgstr "не вдалося повернути {1}: {2}"
+
+#: src/install/install.cpp
+msgid "nothing in it to install"
+msgstr "у ньому немає нічого для встановлення"
+
+#: src/install/install.cpp
+msgid "{1} goes into the 1.01 update's folder: add the update package too"
+msgstr "{1} встановлюється до теки оновлення 1.01: додайте також пакет оновлення"
+
+#: src/install/install.cpp
+msgid "Its EBOOT.BIN is not used: the port is its own executable, so a mod that needs a changed one may not work as its author meant."
+msgstr "Його EBOOT.BIN не використовується: порт має власний виконуваний файл, тому мод, якому потрібен змінений EBOOT.BIN, може працювати не так, як задумав автор."
+
+#: src/install/install.cpp
+msgid "{1} file in it has no use here and is left out (system files, or a folder the game does not read)."
+msgid_plural "{1} files in it have no use here and are left out (system files, or a folder the game does not read)."
+msgstr[0] "{1} файл у ньому тут не використовується й не встановлюється (системні файли або тека, яку гра не читає)."
+msgstr[1] "{1} файли в ньому тут не використовуються й не встановлюються (системні файли або тека, яку гра не читає)."
+msgstr[2] "{1} файлів у ньому тут не використовується й не встановлюється (системні файли або тека, яку гра не читає)."
+
+#: src/install/install.cpp
+msgid "It has a script package of its own (SQEX03GAME.XXX). The port adds its menu pages and entries to it (the Settings pages, Quit Game) and what works through them, but leaves out any that need a part the mod has changed itself; dod3.log says which."
+msgstr "У нього є власний пакет скриптів (SQEX03GAME.XXX). Порт додає туди свої сторінки й пункти меню (сторінки налаштувань, Вийти з гри) та функції, що працюють через них, але пропускає ті, яким потрібна частина, змінена самим модом; деталі записуються в dod3.log."
+
+#: src/install/install.cpp
+msgid "this mod was installed without a list of its files; install it again to switch it on and off"
+msgstr "цей мод установлено без списку його файлів; установіть його повторно, щоб перемикати його"
+
+#: src/install/install.cpp
+msgid "Japanese voices for the DLC chapters (DLC Undub)"
+msgstr "Японське озвучення розділів DLC (DLC Undub)"
+
+#: src/install/install.cpp
+msgid "Spanish translation: the game"
+msgstr "Іспанський переклад: гра"
+
+#: src/install/install.cpp
+msgid "Spanish translation: title screen and menus"
+msgstr "Іспанський переклад: титульний екран і меню"
+
+#: src/install/install.cpp
+msgid "Spanish translation: movies"
+msgstr "Іспанський переклад: відеоролики"
+
+#: src/install/install.cpp
+msgid "Spanish translation: the DLC"
+msgstr "Іспанський переклад: DLC"
+
+#: src/install/install.cpp
+msgid "Spanish translation: the Japanese voices' movies"
+msgstr "Іспанський переклад: відеоролики для японського озвучення"
+
+#: src/install/install.cpp
+msgid "Brazilian Portuguese translation: the game"
+msgstr "Переклад бразильською португальською: гра"
+
+#: src/install/install.cpp
+msgid "Brazilian Portuguese translation: the DLC"
+msgstr "Переклад бразильською португальською: DLC"
+
+#: src/install/install.cpp
+msgid "Turkish translation: the game"
+msgstr "Турецький переклад: гра"
+
+#: src/install/install.cpp
+msgid "Turkish translation: the DLC"
+msgstr "Турецький переклад: DLC"
+
+#: src/install/install.cpp
+msgid "Ukrainian translation (game)"
+msgstr "Український переклад (гра)"
+
+#: src/install/install.cpp
+msgid "Ukrainian translation (DLC)"
+msgstr "Український переклад (DLC)"
+
+#: src/install/install.cpp
+msgid "Russian translation: the game"
+msgstr "Російський переклад: гра"
+
+#: src/install/install.cpp
+msgid "Russian translation: title screen and menus"
+msgstr "Російський переклад: титульний екран і меню"
+
+#: src/install/install.cpp
+msgid "Russian translation: the DLC"
+msgstr "Російський переклад: DLC"
+
+#: src/install/install.cpp
+msgid "Japanese Voice Pack"
+msgstr "Набір японського озвучення"
+
+#: src/install/install.cpp
+msgid "Zero's Prologue"
+msgstr "Пролог Зеро"
+
+#: src/install/install.cpp
+msgid "One's Prologue"
+msgstr "Пролог Ван"
+
+#: src/install/install.cpp
+msgid "Two's Prologue"
+msgstr "Пролог Тоу"
+
+#: src/install/install.cpp
+msgid "Three's Prologue"
+msgstr "Пролог Трі"
+
+#: src/install/install.cpp
+msgid "Four's Prologue"
+msgstr "Пролог Фоу"
+
+#: src/install/install.cpp
+msgid "Five's Prologue"
+msgstr "Пролог Файв"
+
+#: src/install/install.cpp
+msgid "Drakengard BGM Remix Pack"
+msgstr "Музика Drakengard (ремікси)"
+
+#: src/install/install.cpp
+msgid "NieR BGM Remix Pack"
+msgstr "Музика NieR (ремікси)"
+
+#: src/install/install.cpp
+msgid "BGM Remix Pack"
+msgstr "Набір реміксів музики"
+
+#: src/install/install.cpp
+msgid "Zero's Garb (Variety Pack)"
+msgstr "Вбрання Зеро (набір різновидів)"
+
+#: src/install/install.cpp
+msgid "Caim's Garb"
+msgstr "Вбрання Каїма"
+
+#: src/install/install.cpp
+msgid "Furiae's Garb"
+msgstr "Вбрання Фуріе"
+
+#: src/install/install.cpp
+msgid "Manah's Garb"
+msgstr "Вбрання Мани"
+
+#: src/install/install.cpp
+msgid "Eris's Garb"
+msgstr "Вбрання Еріс"
+
+#: src/install/install.cpp
+msgid "Nier's Garb"
+msgstr "Вбрання Ніра"
+
+#: src/install/install.cpp
+msgid "Kainé's Garb"
+msgstr "Вбрання Каїне"
+
+#: src/install/install.cpp
+msgid "Beautiful Child"
+msgstr "Прекрасне дитя"
+
+#: src/install/install.cpp
+msgid "Tokyo Tower"
+msgstr "Токійська вежа"
+
+#: src/install/install.cpp
+msgid "Experimental Weapon 7"
+msgstr "Експериментальна зброя №7"
+
+#: src/install/install.cpp
+msgid "this is a licence fix package, not the DLC itself. It is not needed: add the DLC packages"
+msgstr "це пакет виправлення ліцензії, а не саме DLC. Він не потрібен: додайте самі пакети DLC"
+
+#: src/install/install.cpp
+msgid "a homebrew package for another game ({1})"
+msgstr "неофіційний пакет для іншої гри ({1})"
+
+#: src/install/install.cpp
+msgid "a package for another game ({1})"
+msgstr "пакет для іншої гри ({1})"
+
+#: src/install/install.cpp
+msgid "a package with no file the game reads here ({1})"
+msgstr "у цьому пакеті немає файлів, які гра тут читає ({1})"
+
+#: src/install/install.cpp
+msgid "a package that holds only an executable (EBOOT.BIN), which the port, being its own, cannot use"
+msgstr "у пакеті є лише виконуваний файл (EBOOT.BIN), яким порт не користується, бо має власний"
+
+#: src/install/install.cpp
+msgid "a package with nothing in it to install"
+msgstr "у пакеті немає чого встановлювати"
+
+#: src/install/install.cpp
+msgid "mods are for the 1.01 build"
+msgstr "моди призначені для збірки 1.01"
+
+#: src/install/install.cpp
+msgid "this is the PSN release's own update, which is not needed: both releases take the disc release's 1.01 update, UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg"
+msgstr "це власне оновлення видання з PSN, воно не потрібне: обидва видання використовують оновлення 1.01 від дискового видання — UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg"
+
+#: src/install/install.cpp
+msgid "this is not the US PSN release's game package (version 1.00), or it is damaged"
+msgstr "це не пакет гри американського видання з PSN (версія 1.00), або його пошкоджено"
+
+#: src/install/install.cpp
+msgid "this build plays version 1.00, made from the disc's executable; the PSN package is for the 1.01 build"
+msgstr "ця збірка запускає версію 1.00 з виконуваного файла диска; пакет PSN призначено для збірки 1.01"
+
+#: src/install/install.cpp
+msgid "Drakengard 3 PSN package (NPUB31251)"
+msgstr "Пакет Drakengard 3 з PSN (NPUB31251)"
+
+#: src/install/install.cpp
+msgid "this package is from the European PSN release (NPEB01407), a build of its own; only the US release is supported, as the disc (BLUS31197) or the PSN package (NPUB31251)"
+msgstr "цей пакет із європейського видання PSN (NPEB01407), що є окремою збіркою; підтримується лише американське видання — диск (BLUS31197) або пакет PSN (NPUB31251)"
+
+#: src/install/install.cpp
+msgid "this update package is not version 1.01, or it is damaged"
+msgstr "цей пакет оновлення не версії 1.01, або його пошкоджено"
+
+#: src/install/install.cpp
+msgid "this build plays version 1.00, which takes no update"
+msgstr "ця збірка запускає версію 1.00, для якої оновлення не потрібні"
+
+#: src/install/install.cpp src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Update 1.01"
+msgstr "Оновлення 1.01"
+
+#: src/install/install.cpp
+msgid "this is a licence fix package, not the DLC itself. It is not needed: add the {1} package"
+msgstr "це пакет виправлення ліцензії, а не саме DLC. Він не потрібен: додайте пакет «{1}»"
+
+#: src/install/install.cpp
+msgid "an unreadable PS3 package"
+msgstr "нечитабельний пакет PS3"
+
+#: src/install/install.cpp
+msgid "{1} is not a valid Unreal package"
+msgstr "{1} не є коректним пакетом Unreal"
+
+#: src/install/install.cpp
+msgid "a .zip that is not a mod: unpack it and add what is inside"
+msgstr ".zip не є модом: розпакуйте його та додайте вміст"
+
+#: src/install/install.cpp
+msgid "this is the disc's executable (1.00); this build plays 1.01, and makes its executable from the update"
+msgstr "це виконуваний файл із диска (1.00); ця збірка запускає 1.01 і створює виконуваний файл з оновлення"
+
+#: src/install/install.cpp
+msgid "this is the update's executable (1.01); this build plays 1.00"
+msgstr "це виконуваний файл з оновлення (1.01); ця збірка запускає 1.00"
+
+#: src/install/install.cpp
+msgid "this EBOOT.ELF is not Drakengard 3's (BLUS31197) {1}"
+msgstr "цей EBOOT.ELF не належить Drakengard 3 (BLUS31197) {1}"
+
+#: src/install/install.cpp
+msgid "not a file or a folder"
+msgstr "не файл і не тека"
+
+#: src/install/install.cpp
+msgid "the DLC chapters' Japanese voices are for the 1.01 build"
+msgstr "японське озвучення розділів DLC призначене для збірки 1.01"
+
+#: src/install/install.cpp
+msgid "Drakengard 3 disc (BLUS31197)"
+msgstr "Диск Drakengard 3 (BLUS31197)"
+
+#: src/install/install.cpp
+msgid "EBOOT.BIN is not needed: the setup takes the game's executable from the update package"
+msgstr "EBOOT.BIN не потрібен: інсталятор бере виконуваний файл гри з пакета оновлення"
+
+#: src/install/install.cpp
+msgid "EBOOT.BIN is not needed: the setup takes the game's executable from the disc"
+msgstr "EBOOT.BIN не потрібен: інсталятор бере виконуваний файл гри з диска"
+
+#: src/install/install.cpp
+msgid "not a file the setup takes: it takes the disc (a decrypted .iso, or the folder holding PS3_GAME), packages (.pkg), a mod's movies (.zip) and a mod's folder"
+msgstr "інсталятор не підтримує цей тип: потрібні диск (розшифрований .iso або тека з PS3_GAME), пакети (.pkg), відеоролики мода (.zip) або тека мода"
+
+#: src/install/install.cpp
+msgid "Drakengard 3 disc image (BLUS31197)"
+msgstr "Образ диска Drakengard 3 (BLUS31197)"
+
+#: src/install/install.cpp
+msgid "cannot read the disc's EBOOT.BIN"
+msgstr "не вдається прочитати EBOOT.BIN із диска"
+
+#: src/install/install.cpp
+msgid "the update is not installed"
+msgstr "оновлення не встановлено"
+
+#: src/install/install.cpp
+msgid "the disc is not installed"
+msgstr "диск не встановлено"
+
+#: src/install/install.cpp src/install/pkg.cpp src/install/update.cpp
+msgid "cannot read {1}"
+msgstr "не вдається прочитати {1}"
+
+#: src/install/install.cpp
+msgid "the keys for the game's executable are missing"
+msgstr "відсутні ключі для виконуваного файла гри"
+
+#: src/install/install.cpp
+msgid "the executable made from EBOOT.BIN is not the expected one (SHA-256 {1})"
+msgstr "виконуваний файл, створений з EBOOT.BIN, не збігається з очікуваним (SHA-256 {1})"
+
+#: src/install/install.cpp
+msgid "{1}. Also, {2}"
+msgstr "{1}. Крім того, {2}"
+
+#: src/install/install.cpp
+msgid "Removing the mods"
+msgstr "Видалення модів"
+
+#: src/install/install.cpp
+msgid "Removing a mod"
+msgstr "Видалення мода"
+
+#: src/install/install.cpp
+msgid "Making the game's executable"
+msgstr "Створення виконуваного файла гри"
+
+#: src/install/install.cpp
+msgid "Copying the game"
+msgstr "Копіювання гри"
+
+#: src/install/install.cpp
+msgid "could not replace the game's files: {1}"
+msgstr "не вдалося замінити файли гри: {1}"
+
+#: src/install/install.cpp
+msgid "could not move the game into place: {1}"
+msgstr "не вдалося перемістити гру на місце: {1}"
+
+#: src/install/install.cpp
+msgid "Copying EBOOT.ELF"
+msgstr "Копіювання EBOOT.ELF"
+
+#: src/install/install.cpp
+msgid "could not copy EBOOT.ELF: {1}"
+msgstr "не вдалося скопіювати EBOOT.ELF: {1}"
+
+#: src/install/install.cpp
+msgid "Installing update 1.01"
+msgstr "Установлення оновлення 1.01"
+
+#: src/install/install.cpp
+msgid "Writing the game's executable"
+msgstr "Запис виконуваного файла гри"
+
+#: src/install/install.cpp
+msgid "Installing {1}"
+msgstr "Установлення: {1}"
+
+#: src/install/install.cpp
+msgid "the Japanese Voice Pack installed, but its file lists could not be written"
+msgstr "«Набір японського озвучення» установлено, але не вдалося записати списки його файлів"
+
+#: src/install/install.cpp src/install/update.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Done"
+msgstr "Готово"
+
+#: src/install/install.cpp
+msgid "Checking your files"
+msgstr "Перевірка ваших файлів"
+
+#: src/install/install.cpp
+msgid "this is {1}, not the game: choose the disc (a decrypted .iso, or the folder holding PS3_GAME) or the US PSN game package"
+msgstr "це {1}, а не гра: оберіть образ диска (розшифрований .iso або теку з PS3_GAME) чи американський PSN-пакет гри"
+
+#: src/install/install.cpp
+msgid "this is {1}, not the update: choose UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg"
+msgstr "це {1}, а не оновлення: оберіть UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg"
+
+#: src/install/install.cpp
+msgid "this is {1}, not a DLC package"
+msgstr "це {1}, а не пакет DLC"
+
+#: src/install/install.cpp
+msgid "The game is not installed yet: choose the disc (a decrypted .iso, or the folder holding PS3_GAME) or the US PSN game package."
+msgstr "Гру ще не встановлено: оберіть образ диска (розшифрований .iso або теку з PS3_GAME) чи американський PSN-пакет гри."
+
+#: src/install/install.cpp
+msgid "The game is not installed yet: choose the disc (a decrypted .iso, or the folder holding PS3_GAME)."
+msgstr "Гру ще не встановлено: оберіть образ диска (розшифрований .iso або теку з PS3_GAME)."
+
+#: src/install/install.cpp
+msgid "The 1.01 update is not installed yet: choose UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg."
+msgstr "Оновлення 1.01 ще не встановлено: оберіть UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg."
+
+#: src/install/install.cpp
+msgid "Already installed"
+msgstr "Уже встановлено"
+
+#: src/install/install.cpp
+msgid "Not enough free space: the install needs {1} GB and the drive has {2} GB."
+msgstr "Недостатньо вільного місця: для встановлення потрібно {1} ГБ, а на диску є {2} ГБ."
+
+#: src/install/install.cpp
+msgid "The install failed: {1}"
+msgstr "Помилка встановлення: {1}"
+
+#: src/install/install.cpp
+msgid "The install finished, but the game is not ready to play."
+msgstr "Встановлення завершено, але гра ще не готова до запуску."
+
+#: src/install/install.cpp src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Installed"
+msgstr "Установлено"
+
+#: src/install/iso.cpp
+msgid "the disc image's folders nest too deep (not an ISO 9660 image?)"
+msgstr "теки в образі диска мають завелику вкладеність (це не образ ISO 9660?)"
+
+#: src/install/iso.cpp
+msgid "the disc image is truncated"
+msgstr "образ диска обірваний"
+
+#: src/install/iso.cpp
+msgid "the disc image has a file split over several extents, which is not supported"
+msgstr "образ диска містить файл, розбитий на кілька фрагментів — це не підтримується"
+
+#: src/install/iso.cpp src/install/targz.cpp src/install/zip.cpp
+msgid "the archive is cut short"
+msgstr "архів обірваний"
+
+#: src/install/iso.cpp
+msgid "this is not an ISO 9660 disc image"
+msgstr "це не образ диска ISO 9660"
+
+#: src/install/iso.cpp
+msgid "no PS3_GAME/PARAM.SFO in this disc image: it is not a PS3 game disc, or it is still disc-encrypted"
+msgstr "у цьому образі диска немає PS3_GAME/PARAM.SFO: це не диск гри PS3, або з нього не знято дискове шифрування"
+
+#: src/install/iso.cpp
+msgid "no PS3_GAME/PARAM.SFO in this folder: choose the folder that contains PS3_GAME"
+msgstr "у цій теці немає PS3_GAME/PARAM.SFO: виберіть теку, що містить PS3_GAME"
+
+#: src/install/iso.cpp
+msgid "this is {1}, not Drakengard 3 (US) {2}. Only the US disc is supported."
+msgstr "це {1}, а не американський диск Drakengard 3 ({2}). Підтримується лише американський диск."
+
+#: src/install/iso.cpp
+msgid "this disc is version {1}; only version {2} is supported."
+msgstr "версія цього диска — {1}; підтримується лише версія {2}."
+
+#: src/install/iso.cpp
+msgid "the disc has no PS3_GAME/USRDIR/EBOOT.BIN"
+msgstr "на диску немає PS3_GAME/USRDIR/EBOOT.BIN"
+
+#: src/install/iso.cpp
+msgid "this disc image's EBOOT.BIN does not match the supported release. If the image came straight from a disc drive it is still disc-encrypted: make a decrypted one (for example with PS3 Disc Dumper)."
+msgstr "EBOOT.BIN у цьому образі диска не відповідає підтримуваному виданню. Якщо образ знято прямо з приводу, він досі зашифрований: зробіть розшифрований образ (наприклад, через PS3 Disc Dumper)."
+
+#: src/install/iso.cpp
+msgid "this folder's EBOOT.BIN does not match the supported release (BLUS31197 v01.00, no update)."
+msgstr "EBOOT.BIN у цій теці не відповідає підтримуваному виданню (BLUS31197 v01.00, без оновлення)."
+
+#: src/install/iso.cpp
+msgid "the disc image is cut short: it holds {1} GB of the {2} GB its files take. Make or download the image again"
+msgstr "образ диска обірваний: містить {1} ГБ із {2} ГБ, які займають його файли. Створіть або завантажте образ заново"
+
+#: src/install/iso.cpp
+msgid "the disc image is incomplete: it has no file list ({1}). Make the image again"
+msgstr "образ диска неповний: у ньому немає списку файлів ({1}). Створіть образ заново"
+
+#: src/install/iso.cpp
+msgid "the disc is incomplete: it has no file list ({1}). Copy the whole disc again"
+msgstr "диск неповний: у ньому немає списку файлів ({1}). Скопіюйте весь диск заново"
+
+#: src/install/iso.cpp
+msgid "the disc image is incomplete: {1} file is missing ({2}). Make the image again"
+msgid_plural "the disc image is incomplete: {1} files are missing (the first: {2}). Make the image again"
+msgstr[0] "образ диска неповний: бракує {1} файла ({2}). Створіть образ заново"
+msgstr[1] "образ диска неповний: бракує {1} файлів (перший: {2}). Створіть образ заново"
+msgstr[2] "образ диска неповний: бракує {1} файлів (перший: {2}). Створіть образ заново"
+
+#: src/install/iso.cpp
+msgid "the disc is incomplete: {1} file is missing ({2}). Copy the whole disc again"
+msgid_plural "the disc is incomplete: {1} files are missing (the first: {2}). Copy the whole disc again"
+msgstr[0] "диск неповний: бракує {1} файла ({2}). Скопіюйте весь диск заново"
+msgstr[1] "диск неповний: бракує {1} файлів (перший: {2}). Скопіюйте весь диск заново"
+msgstr[2] "диск неповний: бракує {1} файлів (перший: {2}). Скопіюйте весь диск заново"
+
+#: src/install/iso.cpp
+msgid "the disc image is incomplete: {1} file has the wrong size ({2}). Make the image again"
+msgid_plural "the disc image is incomplete: {1} files have the wrong size (the first: {2}). Make the image again"
+msgstr[0] "образ диска неповний: {1} файл має неправильний розмір ({2}). Створіть образ заново"
+msgstr[1] "образ диска неповний: {1} файли мають неправильний розмір (перший: {2}). Створіть образ заново"
+msgstr[2] "образ диска неповний: {1} файлів має неправильний розмір (перший: {2}). Створіть образ заново"
+
+#: src/install/iso.cpp
+msgid "the disc is incomplete: {1} file has the wrong size ({2}). Copy the whole disc again"
+msgid_plural "the disc is incomplete: {1} files have the wrong size (the first: {2}). Copy the whole disc again"
+msgstr[0] "диск неповний: {1} файл має неправильний розмір ({2}). Скопіюйте весь диск заново"
+msgstr[1] "диск неповний: {1} файли мають неправильний розмір (перший: {2}). Скопіюйте весь диск заново"
+msgstr[2] "диск неповний: {1} файлів має неправильний розмір (перший: {2}). Скопіюйте весь диск заново"
+
+#: src/install/iso.cpp
+msgid "a read failed in {1} (the disc image is truncated?)"
+msgstr "помилка читання {1} (образ диска обірваний?)"
+
+#: src/install/iso.cpp src/install/source.cpp
+msgid "a write failed for {1} (disk full?)"
+msgstr "помилка запису {1} (немає місця на диску?)"
+
+#: src/install/keys.cpp
+msgid "NPDRM ERK (key revision 0x1C)"
+msgstr "NPDRM ERK (ревізія ключів 0x1C)"
+
+#: src/install/keys.cpp
+msgid "NPDRM RIV (key revision 0x1C)"
+msgstr "NPDRM RIV (ревізія ключів 0x1C)"
+
+#: src/install/keys.cpp
+msgid "NP klic free"
+msgstr "NP klic free"
+
+#: src/install/keys.cpp
+msgid "NP klic key"
+msgstr "NP klic key"
+
+#: src/install/keys.cpp
+msgid "APP ERK (key revision 0x1C)"
+msgstr "APP ERK (ревізія ключів 0x1C)"
+
+#: src/install/keys.cpp
+msgid "APP RIV (key revision 0x1C)"
+msgstr "APP RIV (ревізія ключів 0x1C)"
+
+#: src/install/keys.cpp
+msgid "not hex"
+msgstr "не шістнадцяткове значення"
+
+#: src/install/keys.cpp
+msgid "{1} byte; this key is {2} ({3} hex digits)"
+msgid_plural "{1} bytes; this key is {2} ({3} hex digits)"
+msgstr[0] "{1} байт; довжина цього ключа — {2} ({3} шістнадцяткових цифр)"
+msgstr[1] "{1} байти; довжина цього ключа — {2} ({3} шістнадцяткових цифр)"
+msgstr[2] "{1} байтів; довжина цього ключа — {2} ({3} шістнадцяткових цифр)"
+
+#: src/install/keys.cpp
+msgid "line {1} is not name=hex"
+msgstr "рядок {1} не у форматі ім’я=hex"
+
+#: src/install/keys.cpp
+msgid "cannot read the key file"
+msgstr "не вдається прочитати файл ключів"
+
+#: src/install/pkg.cpp src/install/self.cpp
+msgid "internal error: the cryptography self-test failed"
+msgstr "внутрішня помилка: не пройдено самоперевірку криптографії"
+
+#: src/install/pkg.cpp
+msgid "not a PS3 package"
+msgstr "не пакет PS3"
+
+#: src/install/pkg.cpp
+msgid "the package is cut short"
+msgstr "пакет обірваний"
+
+#: src/install/pkg.cpp
+msgid "cannot read the package"
+msgstr "не вдається прочитати пакет"
+
+#: src/install/pkg.cpp
+msgid "the package's file table is damaged"
+msgstr "таблицю файлів пакета пошкоджено"
+
+#: src/install/pkg.cpp
+msgid "the package names a file outside its folder"
+msgstr "у пакеті вказано файл поза межами його теки"
+
+#: src/install/pkg.cpp src/install/zip.cpp
+msgid "cannot write {1}"
+msgstr "не вдається записати {1}"
+
+#: src/install/pkg.cpp src/install/zip.cpp
+msgid "disk full or not writable"
+msgstr "диск переповнений або недоступний для запису"
+
+#: src/install/pkg.cpp
+msgid "the package is damaged (its checksum does not match): {1}"
+msgstr "пакет пошкоджено (контрольна сума не збігається): {1}"
+
+#: src/install/pkg.cpp
+msgid "the package has no {1}"
+msgstr "у пакеті немає {1}"
+
+#: src/install/pkg.cpp
+msgid "{1} is too large to read whole"
+msgstr "файл {1} завеликий, щоб прочитати його цілком"
+
+#: src/install/pkg.cpp
+msgid "cannot read {1} from {2}"
+msgstr "не вдається прочитати {1} із {2}"
+
+#: src/install/self.cpp
+msgid "not a SELF"
+msgstr "не файл SELF"
+
+#: src/install/self.cpp
+msgid "the SELF's header is damaged"
+msgstr "заголовок SELF пошкоджено"
+
+#: src/install/self.cpp
+msgid "not an application SELF (type {1})"
+msgstr "не SELF застосунку (тип {1})"
+
+#: src/install/self.cpp
+msgid "this NPDRM SELF has a per-console licence (type {1}), which the setup cannot open"
+msgstr "цей NPDRM SELF має ліцензію з прив’язкою до консолі (тип {1}), яку інсталятор не може відкрити"
+
+#: src/install/self.cpp
+msgid "the keys do not open this EBOOT.BIN"
+msgstr "ключі не підходять до цього EBOOT.BIN"
+
+#: src/install/self.cpp
+msgid "the SELF's metadata is damaged"
+msgstr "метадані SELF пошкоджено"
+
+#: src/install/self.cpp
+msgid "the SELF does not hold a 64-bit big-endian ELF"
+msgstr "у SELF немає 64-бітного ELF із порядком байтів big-endian"
+
+#: src/install/self.cpp
+msgid "the SELF's ELF headers are damaged"
+msgstr "заголовки ELF у SELF пошкоджено"
+
+#: src/install/self.cpp
+msgid "the SELF's segment table is damaged"
+msgstr "таблицю сегментів SELF пошкоджено"
+
+#: src/install/self.cpp
+msgid "a segment of the SELF does not decompress (damaged, or the wrong keys)"
+msgstr "сегмент SELF не розпаковується (пошкоджений або хибні ключі)"
+
+#: src/install/source.cpp
+msgid "the folder could not be read: {1}"
+msgstr "не вдалося прочитати теку: {1}"
+
+#: src/install/source.cpp
+msgid "the file could not be opened"
+msgstr "не вдалося відкрити файл"
+
+#: src/install/source.cpp
+msgid "a read failed in {1}"
+msgstr "помилка читання в {1}"
+
+#: src/install/targz.cpp src/install/zip.cpp
+msgid "cannot read the archive"
+msgstr "не вдається прочитати архів"
+
+#: src/install/targz.cpp src/install/update.cpp
+msgid "Could not write {1}."
+msgstr "Не вдалося записати {1}."
+
+#: src/install/targz.cpp src/install/update.cpp src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Cancelled"
+msgstr "Скасовано"
+
+#: src/install/update.cpp
+msgid "macOS runs this app from a temporary copy until it is moved: move Drakengard 3 Recompiled to Applications, open it from there and update again."
+msgstr "macOS запускає програму з тимчасової копії, доки її не перенесено: перемістіть Drakengard 3 Recompiled у Applications, запустіть звідти й оновіть знову."
+
+#: src/install/update.cpp
+msgid "The app's folder ({1}) cannot be written: move Drakengard 3 Recompiled to a folder of yours, such as Applications, and update again."
+msgstr "Немає прав запису в теку програми ({1}): перемістіть Drakengard 3 Recompiled у свою теку (наприклад Applications) і оновіть знову."
+
+#: src/install/update.cpp
+msgid "not an https address: {1}"
+msgstr "не HTTPS-адреса: {1}"
+
+#: src/install/update.cpp
+msgid "GitHub could not be reached (error {1})"
+msgstr "не вдалося з’єднатися з GitHub (помилка {1})"
+
+#: src/install/update.cpp
+msgid "GitHub answered {1}"
+msgstr "GitHub відповів кодом {1}"
+
+#: src/install/update.cpp
+msgid "the download stopped (error {1})"
+msgstr "завантаження перервалося (помилка {1})"
+
+#: src/install/update.cpp
+msgid "could not write the download"
+msgstr "не вдалося записати завантажений файл"
+
+#: src/install/update.cpp
+msgid "Downloading"
+msgstr "Завантаження"
+
+#: src/install/update.cpp
+msgid "Checking the download"
+msgstr "Перевірка завантаження"
+
+#: src/install/update.cpp
+msgid "Unpacking"
+msgstr "Розпакування"
+
+#: src/install/update.cpp src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Installing"
+msgstr "Установлення"
+
+#: src/install/update.cpp
+msgid "Android could not install the update. Try again."
+msgstr "Android не вдалося встановити оновлення. Спробуйте ще раз."
+
+#: src/install/update.cpp
+msgid "Updates are installed this way on Windows only."
+msgstr "Таким способом оновлення встановлюються лише у Windows."
+
+#: src/install/update.cpp
+msgid "Could not make the folder {1}."
+msgstr "Не вдалося створити теку {1}."
+
+#: src/install/update.cpp
+msgid "Not enough space on the drive: the update needs about {1} MB while it is installed."
+msgstr "Бракує місця на диску: під час установлення оновлення потрібно близько {1} МБ."
+
+#: src/install/update.cpp
+msgid "The download failed: {1}."
+msgstr "Не вдалося завантажити оновлення: {1}."
+
+#: src/install/update.cpp
+msgid "The download is not the size GitHub lists for it. Nothing was installed."
+msgstr "Розмір завантаженого файла не збігається з указаним на GitHub. Нічого не встановлено."
+
+#: src/install/update.cpp
+msgid "The download does not match the SHA-256 GitHub lists for it. Nothing was installed."
+msgstr "SHA-256 завантаженого файла не збігається з указаним на GitHub. Нічого не встановлено."
+
+#: src/install/update.cpp
+msgid "Allow installing updates for this app in Android Settings, then try again."
+msgstr "Дозвольте встановлення оновлень для цього застосунку в налаштуваннях Android і спробуйте ще раз."
+
+#: src/install/update.cpp
+msgid "Could not launch the Android package installer."
+msgstr "Не вдалося запустити інсталятор пакетів Android."
+
+#: src/install/update.cpp
+msgid "The download could not be unpacked: {1}."
+msgstr "Не вдалося розпакувати завантажений файл: {1}."
+
+#: src/install/update.cpp
+msgid "The download names a file outside its folder ({1}). Nothing was installed."
+msgstr "Завантажений архів містить файл поза межами теки ({1}). Нічого не встановлено."
+
+#: src/install/update.cpp
+msgid "The download has no Drakengard 3 Recompiled app. Nothing was installed."
+msgstr "У завантаженні немає програми Drakengard 3 Recompiled. Нічого не встановлено."
+
+#: src/install/update.cpp
+msgid "The download has no dod3. Nothing was installed."
+msgstr "У завантаженні немає dod3. Нічого не встановлено."
+
+#: src/install/update.cpp
+msgid "The download has no dod3.exe. Nothing was installed."
+msgstr "У завантаженому архіві немає dod3.exe. Нічого не встановлено."
+
+#: src/install/update.cpp
+msgid "The download could not be unpacked ({1}): {2}."
+msgstr "Не вдалося розпакувати завантажений файл ({1}): {2}."
+
+#: src/install/update.cpp
+msgid "{1} could not be replaced (is another program using it?). Every file was put back as it was."
+msgstr "Не вдалося замінити {1} (файл зайнято іншою програмою?). Усі файли повернуто до попереднього стану."
+
+#: src/install/update.cpp
+msgid "{1} could not be replaced (is another program using it?). Some files could not be put back: unzip the release over this folder to finish."
+msgstr "Не вдалося замінити {1} (файл зайнято іншою програмою?). Деякі файли повернути не вдалося: розпакуйте реліз поверх цієї теки, щоб завершити оновлення."
+
+#: src/install/update.cpp
+msgid "{1} could not be replaced (is another program using it?). Some files could not be put back: unpack the release over this folder to finish."
+msgstr "Не вдалося замінити {1} (можливо, файл зайнятий іншою програмою?). Частину файлів не повернуто: розпакуйте реліз поверх цієї теки, щоб завершити."
+
+#: src/install/zip.cpp
+msgid "not a .zip archive"
+msgstr "не архів .zip"
+
+#: src/install/zip.cpp
+msgid "a ZIP64 archive, which the setup does not read: unpack it and add what is inside"
+msgstr "архів ZIP64, який інсталятор не читає: розпакуйте його та додайте вміст"
+
+#: src/install/zip.cpp
+msgid "the archive's directory is damaged"
+msgstr "каталог архіву пошкоджено"
+
+#: src/install/zip.cpp
+msgid "an encrypted archive"
+msgstr "зашифрований архів"
+
+#: src/install/zip.cpp
+msgid "the archive uses a compression the setup does not read ({1})"
+msgstr "архів використовує стиснення, яке інсталятор не читає ({1})"
+
+#: src/install/zip.cpp
+msgid "the archive names a file outside its folder"
+msgstr "в архіві вказано файл поза межами його теки"
+
+#: src/install/zip.cpp
+msgid "cannot read {1} from the archive"
+msgstr "не вдається прочитати {1} з архіву"
+
+#: src/install/zip.cpp
+msgid "internal error: zlib"
+msgstr "внутрішня помилка: zlib"
+
+#: src/install/zip.cpp
+msgid "{1} in the archive is damaged"
+msgstr "файл {1} в архіві пошкоджено"
+
+#: src/install/zip.cpp
+msgid "{1} in the archive is damaged (its checksum does not match)"
+msgstr "файл {1} в архіві пошкоджено (контрольна сума не збігається)"
+
+#: src/os/android/device_android.cpp
+msgid "it could not be opened: the app may no longer have the right to read it (pick it again)"
+msgstr "не вдалося відкрити: програма могла втратити дозвіл на читання (оберіть файл знову)"
+
+#: src/os/android/device_android.cpp
+msgid "it can only be read from start to end, as a file on a cloud drive is: copy it onto the phone first, then pick that copy"
+msgstr "файл можна читати лише послідовно від початку до кінця, як у хмарному сховищі: спершу скопіюйте його на пристрій і оберіть копію"
+
+#: src/os/android/device_android.cpp
+msgid "the folder could not be read"
+msgstr "не вдалося прочитати теку"
+
+#: src/os/android/device_android.cpp
+msgid "The app's own folder"
+msgstr "Власна тека програми"
+
+#: src/os/android/device_android.cpp
+msgid "Android does not let an app look through the whole storage, the Download folder itself or Android/data: put the files in a folder of their own (in Download, say), and choose that folder."
+msgstr "Android не дозволяє програмі переглядати все сховище, корінь Download або Android/data: покладіть файли в окрему підтеку (наприклад, у Download) й оберіть її."
+
+#: src/os/android/device_android.cpp
+msgid "Keep this app on the screen until the install is done: Android may stop an app that is not."
+msgstr "Не згортайте програму до завершення встановлення: Android може зупинити її у фоні."
+
+#: src/os/android/device_android.cpp
+msgid "Uninstalling the app deletes the installed game, unless you choose to keep the app's data when Android asks."
+msgstr "Видалення програми зітре встановлену гру, якщо ви не оберете зберегти дані програми на запит Android."
+
+#: src/os/android/touchpad/touchpad.c src/ui/settings_menu.cpp
+msgid "HDR"
+msgstr "HDR"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "PORT MENU"
+msgstr "МЕНЮ ПОРТУ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "< BACK"
+msgstr "< НАЗАД"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HDR: ON"
+msgstr "HDR: УВІМК"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HDR: OFF"
+msgstr "HDR: ВИМК"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "PAPER WHITE"
+msgstr "БІЛИЙ ПАПЕРУ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "PEAK LEVEL"
+msgstr "ПІКОВА ЯСКРАВІСТЬ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "CONTRAST"
+msgstr "КОНТРАСТ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "SATURATION"
+msgstr "НАСИЧЕНІСТЬ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "GAMMA: sRGB"
+msgstr "ГАММА: sRGB"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "GAMMA: 2.2"
+msgstr "ГАММА: 2.2"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HIGHLIGHTS: ON"
+msgstr "ВІДБЛИСКИ: УВІМК"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HIGHLIGHTS: OFF"
+msgstr "ВІДБЛИСКИ: ВИМК"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RESUME"
+msgstr "ПРОДОВЖИТИ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "ON-SCREEN CONTROLS: ON"
+msgstr "ЕКРАННЕ КЕРУВ.: УВІМК"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "ON-SCREEN CONTROLS: OFF"
+msgstr "ЕКРАННЕ КЕРУВ.: ВИМК"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "EDIT LAYOUT"
+msgstr "РОЗКЛАДКА"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "TOUCH CAMERA: ON"
+msgstr "СЕНС. КАМЕРА: УВІМК"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "TOUCH CAMERA: OFF"
+msgstr "СЕНС. КАМЕРА: ВИМК"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "BUTTON SCALE"
+msgstr "МАСШТАБ КНОПОК"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "BUTTON OPACITY"
+msgstr "ПРОЗОРІСТЬ КНОПОК"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "TOUCH CAM SENS"
+msgstr "ЧУТЛ. СЕНС. КАМЕРИ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RESOLUTION"
+msgstr "РОЗДІЛЬНІСТЬ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "FPS"
+msgstr "FPS"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "UPSCALE"
+msgstr "МАСШТАБ."
+
+#: src/os/android/touchpad/touchpad.c
+msgid "SHARPNESS"
+msgstr "РІЗКІСТЬ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RIGHT STICK: ON"
+msgstr "ПРАВ. СТІК: УВІМК"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "RIGHT STICK: OFF"
+msgstr "ПРАВ. СТІК: ВИМК"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "VSYNC: ON"
+msgstr "VSYNC: УВІМК"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "VSYNC: OFF"
+msgstr "VSYNC: ВИМК"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HDR: ON >"
+msgstr "HDR: УВІМК >"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HDR: OFF >"
+msgstr "HDR: ВИМК >"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "DYN RES: ON"
+msgstr "ДИН. РОЗД.: УВІМК"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "DYN RES: OFF"
+msgstr "ДИН. РОЗД.: ВИМК"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "CONFIRM EXIT"
+msgstr "ПІДТВЕРДИТИ ВИХІД"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "EXIT TO MENU"
+msgstr "ВИЙТИ В МЕНЮ"
+
+#: src/os/android/touchpad/touchpad.c src/os/android/touchpad/touchpad_bridge.cpp
+msgid "HIDE/SHOW"
+msgstr "СХОВАТИ/ПОКАЗАТИ"
+
+#: src/os/android/touchpad/touchpad.c src/os/android/touchpad/touchpad_bridge.cpp
+msgid "HIDE"
+msgstr "СХОВАТИ"
+
+#: src/os/android/touchpad/touchpad.c src/os/android/touchpad/touchpad_bridge.cpp
+msgid "SHOW"
+msgstr "ПОКАЗАТИ"
+
+#: src/os/android/touchpad/touchpad.c src/os/android/touchpad/touchpad_bridge.cpp
+msgid "SIZE -"
+msgstr "РОЗМІР -"
+
+#: src/os/android/touchpad/touchpad.c src/os/android/touchpad/touchpad_bridge.cpp
+msgid "SIZE +"
+msgstr "РОЗМІР +"
+
+#: src/os/android/touchpad/touchpad.c src/os/android/touchpad/touchpad_bridge.cpp
+msgid "RESET"
+msgstr "СКИНУТИ"
+
+#: src/os/android/touchpad/touchpad.c src/os/android/touchpad/touchpad_bridge.cpp
+msgid "DONE"
+msgstr "ГОТОВО"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "TOUCH CONTROLS"
+msgstr "СЕНСОРНЕ КЕРУВАННЯ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "On-Screen Controls"
+msgstr "Екранне керування"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Show virtual gamepad overlay during gameplay."
+msgstr "Показувати віртуальний геймпад поверх гри."
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Touch Camera"
+msgstr "Сенсорна камера"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Swipe the right half of the screen to move the camera."
+msgstr "Проводьте по правій половині екрана, щоб обертати камеру."
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Right Analog Stick"
+msgstr "Правий стік"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Show a dedicated right stick on screen."
+msgstr "Показувати окремий правий стік на екрані."
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Button Scale"
+msgstr "Розмір кнопок"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Size of on-screen buttons and sticks."
+msgstr "Розмір екранних кнопок і стіків."
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Button Opacity"
+msgstr "Прозорість кнопок"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Transparency of the virtual gamepad."
+msgstr "Прозорість віртуального геймпада."
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Touch Camera Sensitivity"
+msgstr "Чутливість сенсорної камери"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Speed of rotating the camera by swiping on the right half."
+msgstr "Швидкість повороту камери свайпом по правій половині екрана."
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Edit Layout"
+msgstr "Редагувати розкладку"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "Reset Touch Layout"
+msgstr "Скинути сенсорну розкладку"
+
+#: src/os/android/touchpad/touchpad.c src/ui/settings_menu.cpp
+msgid "Adaptive"
+msgstr "Адаптивна"
+
+#: src/os/android/touchpad/touchpad.c src/ui/settings_menu.cpp
+msgid "30 (Original)"
+msgstr "30 (оригінал)"
+
+#: src/os/android/touchpad/touchpad.c src/ui/settings_menu.cpp
+msgid "Unlimited"
+msgstr "Без обмежень"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "UPSCALE: OFF"
+msgstr "МАСШТ.: ВИМК"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "UPSCALE: FSR 3"
+msgstr "МАСШТ.: FSR 3"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "UPSCALE: BUILT-IN"
+msgstr "МАСШТ.: ВБУДОВ."
+
+#: src/os/android/touchpad/touchpad.c
+msgid "UPSCALE: FSR1"
+msgstr "МАСШТ.: FSR1"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "UPSCALE: SGSR2"
+msgstr "МАСШТ.: SGSR2"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HUE: BALANCED"
+msgstr "ВІДТІНОК: БАЛАНС"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HUE: FULL"
+msgstr "ВІДТІНОК: ПОВНИЙ"
+
+#: src/os/android/touchpad/touchpad.c
+msgid "HUE: AS SDR"
+msgstr "ВІДТІНОК: ЯК SDR"
+
+#: src/os/android/touchpad/touchpad_bridge.cpp
+msgid "On-Screen Layout"
+msgstr "Екранна розкладка"
+
+#: src/os/android/touchpad/touchpad_bridge.cpp
+msgid "Drag a control to move it. Tap one to select it."
+msgstr "Перетягніть елемент, щоб перемістити. Торкніться, щоб вибрати."
+
+#: src/os/android/touchpad/touchpad_bridge.cpp
+msgid "Selected"
+msgstr "Вибрано"
+
+#: src/os/android/touchpad/touchpad_bridge.cpp
+msgid "No control selected"
+msgstr "Елемент не вибрано"
+
+#: src/os/console/setup_console.cpp
+msgid "USB drive {1}"
+msgstr "USB-накопичувач {1}"
+
+#: src/os/console/setup_console.cpp src/os/device_desktop.cpp src/ui/device_setup.cpp
+msgid "Install folder"
+msgstr "Тека встановлення"
+
+#: src/os/console/setup_console.cpp
+msgid "The game's folder"
+msgstr "Тека гри"
+
+#: src/os/console/setup_console.cpp src/os/device_desktop.cpp
+msgid "This device"
+msgstr "Цей пристрій"
+
+#: src/os/console/setup_console.cpp
+msgid "A console writes slowly after the first gigabyte: installing the whole game here can take hours. Keep the console on until it is done."
+msgstr "Після першого гігабайта консоль записує повільніше: встановлення всієї гри може тривати кілька годин. Не вимикайте консоль до завершення."
+
+#: src/os/device_desktop.cpp
+msgid "SD card ({1})"
+msgstr "SD-картка ({1})"
+
+#: src/os/device_desktop.cpp
+msgid "USB drive ({1})"
+msgstr "USB-накопичувач ({1})"
+
+#: src/os/device_desktop.cpp
+msgid "Storage ({1})"
+msgstr "Сховище ({1})"
+
+#: src/os/device_desktop.cpp
+msgid "The folder your Drakengard 3 files are in"
+msgstr "Тека з вашими файлами Drakengard 3"
+
+#: src/os/device_desktop.cpp src/ui/wizard.cpp
+msgid "Add Drakengard 3 files"
+msgstr "Додати файли Drakengard 3"
+
+#: src/os/device_desktop.cpp src/ui/wizard.cpp
+msgid "Drakengard 3 files (.iso, .pkg, .zip)"
+msgstr "Файли Drakengard 3 (.iso, .pkg, .zip)"
+
+#: src/os/device_desktop.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "All files"
+msgstr "Усі файли"
+
+#: src/os/device_desktop.cpp
+msgid "Downloads"
+msgstr "Завантаження"
+
+#: src/os/device_desktop.cpp
+msgid "Desktop"
+msgstr "Робочий стіл"
+
+#: src/os/device_desktop.cpp
+msgid "Home"
+msgstr "Домашня тека"
+
+#: src/os/device_desktop.cpp
+msgid "Drive {1}"
+msgstr "Диск {1}"
+
+#. the Quality Preset row's value when the detail rows below it match no preset. Word it to go with your name for the row (in some languages the word agrees with it).
+#: src/patches/sysset.cpp
+msgctxt "Quality Preset value"
+msgid "Custom"
+msgstr "Власне"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game: Quality Preset value"
+msgid "Custom"
+msgstr "Власне"
+
+#. the Resolution row's value when it is none of the row's choices, {1} the value (1600x900). Word it to go with your name for the row (in some languages the word agrees with it).
+#: src/patches/sysset.cpp
+msgctxt "Resolution value"
+msgid "Custom ({1})"
+msgstr "Власне ({1})"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game: Resolution value"
+msgid "Custom ({1})"
+msgstr "Власне ({1})"
+
+#. the Window Size row's value when it is none of the row's choices, {1} the size (1366x768). Word it to go with your name for the row (in some languages the word agrees with it).
+#: src/patches/sysset.cpp
+msgctxt "Window Size value"
+msgid "Custom ({1})"
+msgstr "Власне ({1})"
+
+#. the Frame Rate row's value when it is none of the row's choices, {1} the number (25). Word it to go with your name for the row (in some languages the word agrees with it).
+#: src/patches/sysset.cpp
+msgctxt "Frame Rate value"
+msgid "Custom ({1})"
+msgstr "Власне ({1})"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game: Frame Rate value"
+msgid "Custom ({1})"
+msgstr "Власне ({1})"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Custom"
+msgstr "Власне"
+
+#: src/patches/sysset.cpp
+msgid "Custom"
+msgstr "Власне"
+
+#: src/patches/sysset.cpp
+msgid "Custom ({1})"
+msgstr "Власне ({1})"
+
+#: src/patches/sysset.cpp
+msgid "Quality Preset"
+msgstr "Профіль якості"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Quality Preset"
+msgstr "Профіль якості"
+
+#: src/patches/sysset.cpp
+msgid "Sets the detail rows below at once. Changing one shows Custom."
+msgstr "Задає всі параметри деталізації нижче одразу. При ручній зміні показує «Власне»."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Sets the detail rows below at once. Changing one shows Custom."
+msgstr "Задає всі параметри деталізації нижче одразу. При ручній зміні показує «Власне»."
+
+#: src/patches/sysset.cpp
+msgid "Very Low"
+msgstr "Дуже низька"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Very Low"
+msgstr "Дуже низька"
+
+#: src/patches/sysset.cpp src/ui/launcher.cpp
+msgid "Low"
+msgstr "Низька"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Low"
+msgstr "Низька"
+
+#: src/patches/sysset.cpp src/ui/launcher.cpp
+msgid "Medium"
+msgstr "Середня"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Medium"
+msgstr "Середня"
+
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgid "Original"
+msgstr "Оригінал"
+
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Original"
+msgstr "Оригінал"
+
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgid "High"
+msgstr "Висока"
+
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "High"
+msgstr "Висока"
+
+#: src/patches/sysset.cpp
+msgid "Very High"
+msgstr "Дуже висока"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Very High"
+msgstr "Дуже висока"
+
+#: src/patches/sysset.cpp
+msgid "Max"
+msgstr "Макс."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Max"
+msgstr "Макс."
+
+#: src/patches/sysset.cpp
+msgid "Shadow Quality"
+msgstr "Якість тіней"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Shadow Quality"
+msgstr "Якість тіней"
+
+#: src/patches/sysset.cpp
+msgid "How sharp shadows are, and how many objects cast one."
+msgstr "Наскільки чіткі тіні й скільки об’єктів їх відкидають."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "How sharp shadows are, and how many objects cast one."
+msgstr "Наскільки чіткі тіні й скільки об’єктів їх відкидають."
+
+#: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "Off"
+msgstr "Вимк."
+
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Off"
+msgstr "Вимк."
+
+#: src/patches/sysset.cpp
+msgid "Texture Quality"
+msgstr "Якість текстур"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Texture Quality"
+msgstr "Якість текстур"
+
+#: src/patches/sysset.cpp
+msgid "Lower is softer and lighter on memory. From the next area."
+msgstr "Нижче значення — м’якші текстури й менше навантаження на пам’ять (із наступної локації)."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Lower is softer and lighter on memory. From the next area."
+msgstr "Нижче значення — м’якші текстури й менше навантаження на пам’ять (із наступної локації)."
+
+#: src/patches/sysset.cpp
+msgid "Character Detail"
+msgstr "Деталізація персонажів"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Character Detail"
+msgstr "Деталізація персонажів"
+
+#: src/patches/sysset.cpp
+msgid "Simpler character models, sooner, where the game has them."
+msgstr "Раніше перемикає моделі персонажів на спрощені, де це передбачено грою."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Simpler character models, sooner, where the game has them."
+msgstr "Раніше перемикає моделі персонажів на спрощені, де це передбачено грою."
+
+#: src/patches/sysset.cpp
+msgid "Effects Detail"
+msgstr "Деталізація ефектів"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Effects Detail"
+msgstr "Деталізація ефектів"
+
+#: src/patches/sysset.cpp
+msgid "Fewer particles and small details. From the next area."
+msgstr "Менше частинок і дрібних деталей (із наступної локації)."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Fewer particles and small details. From the next area."
+msgstr "Менше частинок і дрібних деталей (із наступної локації)."
+
+#: src/patches/sysset.cpp
+msgid "Decals"
+msgstr "Сліди та декалі"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Decals"
+msgstr "Сліди та декалі"
+
+#: src/patches/sysset.cpp
+msgid "Marks such as blood on the ground and walls. From the next area."
+msgstr "Сліди на кшталт крові на землі та стінах (із наступної локації)."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Marks such as blood on the ground and walls. From the next area."
+msgstr "Сліди на кшталт крові на землі та стінах (із наступної локації)."
+
+#: src/patches/sysset.cpp src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "On"
+msgstr "Увімк."
+
+#: src/patches/sysset.cpp src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "On"
+msgstr "Увімк."
+
+#: src/patches/sysset.cpp
+msgid "Motion Blur"
+msgstr "Розмиття в русі"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Motion Blur"
+msgstr "Розмиття в русі"
+
+#: src/patches/sysset.cpp
+msgid "Blur on fast movement of the camera and characters."
+msgstr "Розмиття при швидкому русі камери та персонажів."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Blur on fast movement of the camera and characters."
+msgstr "Розмиття при швидкому русі камери та персонажів."
+
+#: src/patches/sysset.cpp
+msgid "Post-Processing"
+msgstr "Постобробка"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Post-Processing"
+msgstr "Постобробка"
+
+#: src/patches/sysset.cpp
+msgid "Depth of field, bloom and the game's colour grading."
+msgstr "Глибина різкості, світіння та колірна корекція гри."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Depth of field, bloom and the game's colour grading."
+msgstr "Глибина різкості, світіння та кольорокорекція гри."
+
+#: src/patches/sysset.cpp
+msgid "Depth of Field"
+msgstr "Глибина різкості"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Depth of Field"
+msgstr "Глибина різкості"
+
+#: src/patches/sysset.cpp
+msgid "The blur of what is near and far. Off keeps the bloom."
+msgstr "Розмиття ближнього й дальнього планів. Якщо вимкнено, світіння зберігається."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "The blur of what is near and far. Off keeps the bloom."
+msgstr "Розмиття ближнього й дальнього плану. «Вимк.» зберігає світіння."
+
+#: src/patches/sysset.cpp
+msgid "Draw Distance"
+msgstr "Дальність промальовування"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Draw Distance"
+msgstr "Дальність промальовування"
+
+#: src/patches/sysset.cpp
+msgid "How far away props, plants and other scenery are drawn."
+msgstr "На якій відстані промальовуються об’єкти, рослини та деталі оточення."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "How far away props, plants and other scenery are drawn."
+msgstr "На якій відстані відображаються об’єкти, рослини й оточення."
+
+#: src/patches/sysset.cpp
+msgid "Tree Detail"
+msgstr "Деталізація дерев"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Tree Detail"
+msgstr "Деталізація дерев"
+
+#: src/patches/sysset.cpp
+msgid "How far trees show and stay detailed. From the next area."
+msgstr "На якій відстані дерева лишаються видимими й деталізованими. З наступної локації."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "How far trees show and stay detailed. From the next area."
+msgstr "Дальність деталізації дерев (із наступної локації)."
+
+#: src/patches/sysset.cpp
+msgid "Blood on Screen"
+msgstr "Кров на екрані"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Blood on Screen"
+msgstr "Кров на екрані"
+
+#: src/patches/sysset.cpp
+msgid "Blood splashes and the low-health border over the screen."
+msgstr "Бризки крові та рамка по краях екрана при низькому здоров’ї."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Blood splashes and the low-health border over the screen."
+msgstr "Бризки крові та червона рамка при низькому здоров’ї."
+
+#: src/patches/sysset.cpp
+msgid "Border Only"
+msgstr "Лише рамка"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Border Only"
+msgstr "Лише рамка"
+
+#: src/patches/sysset.cpp
+msgid "Combo Counter"
+msgstr "Лічильник комбо"
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "Combo Counter"
+msgstr "Лічильник комбо"
+
+#: src/patches/sysset.cpp
+msgid "The number of hits shown while you attack."
+msgstr "Кількість ударів, що відображається під час атаки."
+
+#: src/patches/sysset.cpp
+msgctxt "in-game"
+msgid "The number of hits shown while you attack."
+msgstr "Кількість ударів, що відображається під час атаки."
+
+#: src/ui/device_setup.cpp
+msgid "Picked by hand"
+msgstr "Обрано вручну"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Version {1}  ·  Setup"
+msgstr "Версія {1}  ·  Інсталятор"
+
+#: src/ui/device_setup.cpp
+msgid "Right: to the buttons"
+msgstr "Праворуч: до кнопок"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "PSN package"
+msgstr "Пакет PSN"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Disc folder"
+msgstr "Тека диска"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Disc image"
+msgstr "Образ диска"
+
+#: src/ui/device_setup.cpp
+msgid "Found"
+msgstr "Знайдено"
+
+#: src/ui/device_setup.cpp
+msgid "Several were found: press to choose which one to install."
+msgstr "Знайдено кілька варіантів: натисніть, щоб обрати, який встановити."
+
+#: src/ui/device_setup.cpp
+msgid "A copy was found too: press to install it over the one that is installed."
+msgstr "Також знайдено копію: натисніть, щоб встановити її поверх поточної."
+
+#: src/ui/device_setup.cpp
+msgid "Looking..."
+msgstr "Пошук..."
+
+#: src/ui/device_setup.cpp
+msgid "Wrong file"
+msgstr "Неправильний файл"
+
+#: src/ui/device_setup.cpp
+msgid "Missing"
+msgstr "Відсутній"
+
+#: src/ui/device_setup.cpp
+msgid "Rescan"
+msgstr "Шукати знову"
+
+#: src/ui/device_setup.cpp
+msgid "Look in Another Folder..."
+msgstr "Шукати в іншій теці..."
+
+#: src/ui/device_setup.cpp
+msgid "Pick Files..."
+msgstr "Обрати файли..."
+
+#: src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Back"
+msgstr "Назад"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Close"
+msgstr "Закрити"
+
+#: src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Quit"
+msgstr "Вийти"
+
+#: src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Play"
+msgstr "Грати"
+
+#: src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Install"
+msgstr "Установити"
+
+#: src/ui/device_setup.cpp
+msgid "This build cannot make the game's executable"
+msgstr "Ця збірка не може створити виконуваний файл гри"
+
+#: src/ui/device_setup.cpp
+msgid "It has no keys built in, and they cannot be typed in here. Install the game with the setup on a computer instead."
+msgstr "У ній не вбудовані ключі, і їх не можна ввести тут. Натомість встановіть гру через майстер налаштування на ПК."
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Game"
+msgstr "Гра"
+
+#: src/ui/device_setup.cpp
+msgid "Copy the disc (a decrypted .iso, or the folder holding PS3_GAME) or the US PSN package (.pkg) to the install folder:"
+msgstr "Скопіюйте диск (розшифрований .iso або теку з PS3_GAME) чи американський PSN-пакет (.pkg) у теку встановлення:"
+
+#: src/ui/device_setup.cpp
+msgid "Copy the disc (a decrypted .iso, or the folder holding PS3_GAME) to the install folder:"
+msgstr "Скопіюйте диск (розшифрований .iso або теку з PS3_GAME) у теку встановлення:"
+
+#: src/ui/device_setup.cpp
+msgid "Put the disc (a decrypted .iso, or the folder holding PS3_GAME) or the US PSN package (.pkg) on this device, then point at it with the buttons below."
+msgstr "Помістіть диск (розшифрований .iso або теку з PS3_GAME) чи американський PSN-пакет (.pkg) на цей пристрій і вкажіть на нього кнопками нижче."
+
+#: src/ui/device_setup.cpp
+msgid "Put the disc (a decrypted .iso, or the folder holding PS3_GAME) on this device, then point at it with the buttons below."
+msgstr "Помістіть диск (розшифрований .iso або теку з PS3_GAME) на цей пристрій і вкажіть на нього кнопками нижче."
+
+#: src/ui/device_setup.cpp
+msgid "Copy the update package, UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg, to the install folder:"
+msgstr "Скопіюйте пакет оновлення UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg у теку встановлення:"
+
+#: src/ui/device_setup.cpp
+msgid "Put the update package, UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg, on this device, then point at it with the buttons below."
+msgstr "Помістіть пакет оновлення UP0082-BLUS31197_00-DOD3PATCH0000000-A0101-V0101-PE.pkg на цей пристрій і вкажіть на нього кнопками нижче."
+
+#: src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "DLC"
+msgstr "DLC"
+
+#: src/ui/device_setup.cpp
+msgid "None found"
+msgstr "Нічого не знайдено"
+
+#: src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "{1} of {2} installed"
+msgstr "Установлено {1} із {2}"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Optional"
+msgstr "Необов’язково"
+
+#: src/ui/device_setup.cpp
+msgid "The DLC packages (.pkg) you own can be added in the same way. No licence files are needed."
+msgstr "Ваші пакети DLC (.pkg) можна додати так само. Файли ліцензій не потрібні."
+
+#: src/ui/device_setup.cpp
+msgid "The DLC packages (.pkg) you own can be copied to the install folder too. No licence files are needed."
+msgstr "Ваші пакети DLC (.pkg) також можна скопіювати в теку встановлення. Файли ліцензій не потрібні."
+
+#: src/ui/device_setup.cpp
+msgid "MODS"
+msgstr "МОДИ"
+
+#: src/ui/device_setup.cpp
+msgid "Needs the Japanese Voice Pack: copy its package to the install folder too."
+msgstr "Потрібен пакет японського озвучення: скопіюйте його пакет у теку встановлення також."
+
+#: src/ui/device_setup.cpp
+msgid "NOT USED"
+msgstr "НЕ ВИКОРИСТОВУЄТЬСЯ"
+
+#: src/ui/device_setup.cpp
+msgid "LOOKED IN"
+msgstr "ПЕРЕВІРЕНО В"
+
+#: src/ui/device_setup.cpp
+msgid "Not there"
+msgstr "Немає"
+
+#: src/ui/device_setup.cpp
+msgid "Cut short"
+msgstr "Перервано"
+
+#: src/ui/device_setup.cpp
+msgid "It took too long to look through all of it, so files there may have been missed. Copy them to the install folder, or point at their folder with Look in Another Folder."
+msgstr "Перегляд тривав надто довго, тож частину файлів могло бути пропущено. Скопіюйте їх у теку встановлення або вкажіть теку через «Шукати в іншій теці»."
+
+#: src/ui/device_setup.cpp
+msgid "Choose in the window that has opened."
+msgstr "Оберіть у вікні, що відкрилося."
+
+#: src/ui/device_setup.cpp
+msgid "Looking for your files..."
+msgstr "Пошук ваших файлів..."
+
+#: src/ui/device_setup.cpp
+msgid "{1} file looked at"
+msgid_plural "{1} files looked at"
+msgstr[0] "Перевірено {1} файл"
+msgstr[1] "Перевірено {1} файли"
+msgstr[2] "Перевірено {1} файлів"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Not enough space. Free {1}, or install fewer DLC packs."
+msgstr "Бракує місця. Звільніть {1} або встановіть менше пакетів DLC."
+
+#: src/ui/device_setup.cpp
+msgid "Point at the missing files with the buttons below."
+msgstr "Вкажіть відсутні файли кнопками нижче."
+
+#: src/ui/device_setup.cpp
+msgid "Copy the missing files, then press Rescan."
+msgstr "Скопіюйте відсутні файли та натисніть «Шукати знову»."
+
+#: src/ui/device_setup.cpp src/ui/launcher.cpp
+msgid "Needs {1}; {2} free."
+msgstr "Потрібно {1}; вільно {2}."
+
+#: src/ui/device_setup.cpp src/ui/launcher.cpp
+msgid "Needs {1}."
+msgstr "Потрібно {1}."
+
+#: src/ui/device_setup.cpp
+msgid "Everything found is installed already."
+msgstr "Усе знайдене вже встановлено."
+
+#: src/ui/device_setup.cpp
+msgid "Keep what is installed"
+msgstr "Залишити встановлене"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Package"
+msgstr "Пакет"
+
+#: src/ui/device_setup.cpp
+msgid "The file picker could not be opened"
+msgstr "Не вдалося відкрити вікно вибору файлів"
+
+#: src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Cancel"
+msgstr "Скасувати"
+
+#: src/ui/device_setup.cpp
+msgid "Look Here"
+msgstr "Шукати тут"
+
+#: src/ui/device_setup.cpp
+msgid "Up one level"
+msgstr "На рівень вище"
+
+#: src/ui/device_setup.cpp
+msgid "No folders in here."
+msgstr "Тут немає тек."
+
+#: src/ui/device_setup.cpp
+msgid "Only the first {1} folders are shown."
+msgstr "Показано лише перші {1} тек."
+
+#: src/ui/device_setup.cpp
+msgid "{1} file in this folder; the folders inside it are looked through too."
+msgid_plural "{1} files in this folder; the folders inside it are looked through too."
+msgstr[0] "{1} файл у цій теці; вкладені теки також перевіряються."
+msgstr[1] "{1} файли в цій теці; вкладені теки також перевіряються."
+msgstr[2] "{1} файлів у цій теці; вкладені теки також перевіряються."
+
+#: src/ui/device_setup.cpp
+msgid "Choose where your files are. The folders inside the one you choose are looked through too."
+msgstr "Оберіть теку з файлами. Вкладені теки також буде перевірено."
+
+#: src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Cancelling..."
+msgstr "Скасування..."
+
+#: src/ui/device_setup.cpp
+msgid "Leave the device on until it has finished. Cancel takes out the part that is being installed and keeps the parts before it."
+msgstr "Не вимикайте пристрій до завершення. «Скасувати» видаляє поточну частину, але зберігає вже встановлені раніше."
+
+#: src/ui/device_setup.cpp
+msgid "Delete the Files Switched On"
+msgstr "Видалити позначені файли"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Add More"
+msgstr "Додати ще"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Drakengard 3 is ready to play."
+msgstr "Drakengard 3 готова до гри."
+
+#: src/ui/device_setup.cpp
+msgid "The game and update 1.01"
+msgstr "Гра та оновлення 1.01"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "The game"
+msgstr "Гра"
+
+#: src/ui/device_setup.cpp
+msgid "{1} of {2} DLC"
+msgstr "{1} з {2} DLC"
+
+#: src/ui/device_setup.cpp
+msgid "{1} mod"
+msgid_plural "{1} mods"
+msgstr[0] "{1} мод"
+msgstr[1] "{1} моди"
+msgstr[2] "{1} модів"
+
+#: src/ui/device_setup.cpp
+msgid "FREE UP SPACE"
+msgstr "ЗВІЛЬНИТИ МІСЦЕ"
+
+#: src/ui/device_setup.cpp
+msgid "The game is installed, so the files it was installed from are not needed any more. Switch off any you want to keep."
+msgstr "Гру встановлено, тож початкові файли більше не потрібні. Вимкніть перемикачі для файлів, які хочете залишити."
+
+#: src/ui/device_setup.cpp
+msgid "The game is installed, so the files it was installed from are not needed any more. Switch on any you want deleted."
+msgstr "Гру встановлено, тож початкові файли більше не потрібні. Увімкніть перемикачі для файлів, які хочете видалити."
+
+#: src/ui/device_setup.cpp
+msgid "The game is installed, so the files it was installed from are not needed any more. Those in the install folder are switched on: switch off any you want to keep, and on any others you want deleted."
+msgstr "Гру встановлено, тож початкові файли більше не потрібні. Файли в теці встановлення вже позначені: вимкніть те, що хочете залишити, або позначте інші для видалення."
+
+#: src/ui/device_setup.cpp
+msgid "{1} file, {2}, would be deleted for good."
+msgid_plural "{1} files, {2}, would be deleted for good."
+msgstr[0] "{1} файл ({2}) буде видалено назавжди."
+msgstr[1] "{1} файли ({2}) буде видалено назавжди."
+msgstr[2] "{1} файлів ({2}) буде видалено назавжди."
+
+#: src/ui/device_setup.cpp
+msgid "{1} freed"
+msgstr "Звільнено {1}"
+
+#: src/ui/device_setup.cpp
+msgid "{1} file could not be deleted."
+msgid_plural "{1} files could not be deleted."
+msgstr[0] "Не вдалося видалити {1} файл."
+msgstr[1] "Не вдалося видалити {1} файли."
+msgstr[2] "Не вдалося видалити {1} файлів."
+
+#: src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "The part that was being installed has been taken out again; the parts before it stay."
+msgstr "Частину, що встановлювалася, видалено; попередні частини збережено."
+
+#: src/ui/device_setup.cpp src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Game Files"
+msgstr "Файли гри"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Drakengard 3 is installed. Add DLC here, or replace any of the game's files."
+msgstr "Drakengard 3 установлено. Тут можна додати DLC або замінити будь-які файли гри."
+
+#: src/ui/device_setup.cpp
+msgid "Put your own game files on this device, then point at them with the buttons below."
+msgstr "Помістіть свої файли гри на цей пристрій і вкажіть на них кнопками нижче."
+
+#: src/ui/device_setup.cpp
+msgid "Drakengard 3 is installed. To add DLC, copy the packages to the install folder:"
+msgstr "Drakengard 3 встановлено. Щоб додати DLC, скопіюйте пакети в теку встановлення:"
+
+#: src/ui/device_setup.cpp
+msgid "Copy your own game files to the install folder, then press Rescan:"
+msgstr "Скопіюйте свої файли гри в теку встановлення та натисніть «Шукати знову»:"
+
+#: src/ui/device_setup.cpp
+msgid "Choose the Game"
+msgstr "Оберіть гру"
+
+#: src/ui/device_setup.cpp
+msgid "Choose the Update"
+msgstr "Оберіть оновлення"
+
+#: src/ui/device_setup.cpp
+msgid "Several were found. Choose the one to install."
+msgstr "Знайдено кілька варіантів. Оберіть, який встановити."
+
+#: src/ui/device_setup.cpp
+msgid "Look in Another Folder"
+msgstr "Шукати в іншій теці"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "The game's files are copied beside the game; this takes a few minutes."
+msgstr "Файли гри копіюються до теки з грою; це триватиме кілька хвилин."
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "From now on the game opens on its launcher: Play, and the mods, the DLC and the settings."
+msgstr "Відтепер гра відкриватиметься в лаунчері: «Грати», моди, DLC та налаштування."
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Installation Failed"
+msgstr "Установлення не вдалося"
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Nothing more was installed."
+msgstr "Більше нічого не встановлено."
+
+#: src/ui/device_setup.cpp src/ui/wizard.cpp
+msgid "Something went wrong while installing."
+msgstr "Під час установлення сталася помилка."
+
+#: src/ui/launcher.cpp
+msgid "Display"
+msgstr "Екран"
+
+#: src/ui/launcher.cpp
+msgid "Graphics"
+msgstr "Графіка"
+
+#: src/ui/launcher.cpp
+msgid "Controls"
+msgstr "Керування"
+
+#: src/ui/launcher.cpp
+msgid "System"
+msgstr "Система"
+
+#: src/ui/launcher.cpp
+msgid "Cheats"
+msgstr "Чити"
+
+#: src/ui/launcher.cpp
+msgid "Experimental"
+msgstr "Експериментальні"
+
+#: src/ui/launcher.cpp
+msgid "Window Size"
+msgstr "Розмір вікна"
+
+#: src/ui/launcher.cpp
+msgid "The window's size when the display mode is Windowed."
+msgstr "Розмір вікна в режимі «У вікні»."
+
+#: src/ui/launcher.cpp src/ui/setup_shared.cpp
+msgid "Language"
+msgstr "Мова"
+
+#: src/ui/launcher.cpp
+msgid "The game's text and subtitles. The disc has English and French."
+msgstr "Текст і субтитри гри. На диску доступні англійська та французька."
+
+#: src/ui/launcher.cpp
+msgid "Launcher Language"
+msgstr "Мова лаунчера"
+
+#: src/ui/launcher.cpp
+msgid "This launcher's and the setup's own text. Auto follows the system's language."
+msgstr "Мова самого лаунчера та інсталятора. «Авто» бере мову системи."
+
+#: src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "Auto"
+msgstr "Авто"
+
+#: src/ui/launcher.cpp
+msgid "Trophy Pop-ups"
+msgstr "Сповіщення про трофеї"
+
+#: src/ui/launcher.cpp
+msgid "Show a trophy at the top right of the game as you earn it."
+msgstr "Показувати трофей у правому верхньому куті гри, щойно ви його здобудете."
+
+#: src/ui/launcher.cpp
+msgid "Launcher at Start"
+msgstr "Лаунчер при запуску"
+
+#: src/ui/launcher.cpp
+msgid "Open this at start. When it is off, hold R1 while the game starts to open it."
+msgstr "Відкривати лаунчер при запуску. Якщо вимкнено — затисніть R1 під час старту гри, щоб відкрити його."
+
+#: src/ui/launcher.cpp
+msgid "Open this at start. Off, DOD3_LAUNCHER=1 in the environment opens it anyway."
+msgstr "Відкривати лаунчер при запуску. Якщо вимкнено, його все одно відкриє змінна DOD3_LAUNCHER=1."
+
+#: src/ui/launcher.cpp
+msgid "Open this at start. Hold Shift (Option on a Mac) to open it anyway."
+msgstr "Відкривати лаунчер при запуску. Утримуйте Shift (Option на Mac), щоб відкрити його в будь-якому разі."
+
+#: src/ui/launcher.cpp
+msgid "Infinite Health"
+msgstr "Нескінченне здоров’я"
+
+#: src/ui/launcher.cpp
+msgid "Your health stays full, Zero's or the dragon's. Enemies are hurt as usual."
+msgstr "Здоров’я лишається повним і в Зеро, і в дракона. Вороги отримують шкоду як зазвичай."
+
+#: src/ui/launcher.cpp
+msgid "Full Intoner Gauge"
+msgstr "Повна шкала Співочої"
+
+#: src/ui/launcher.cpp
+msgid "The Intoner gauge fills at the first blood and stays full, in Intoner mode too."
+msgstr "Шкала Співочої заповнюється з першої крові й лишається повною навіть у Режимі Співочої."
+
+#: src/ui/launcher.cpp
+msgid "Infinite Items"
+msgstr "Нескінченні предмети"
+
+#: src/ui/launcher.cpp
+msgid "Items are not used up, and upgrading a weapon keeps its materials (the gold is still paid)."
+msgstr "Предмети не витрачаються, а покращення зброї зберігає матеріали (золото все одно списується)."
+
+#: src/ui/launcher.cpp
+msgid "Frozen Time Limits"
+msgstr "Зупинений таймер"
+
+#: src/ui/launcher.cpp
+msgid "A mission's time limit does not count down."
+msgstr "Відлік часу в місіях не йде."
+
+#: src/ui/launcher.cpp
+msgid "Final Song Prompts"
+msgstr "Підказки фінальної пісні"
+
+#: src/ui/launcher.cpp
+msgid "Branch D's final song draws each note down to a line, on the note's own time. Any of the song's buttons still counts."
+msgstr "Фінальна пісня Гілки D показує кожну ноту, що опускається до лінії в такт. Зараховується будь-яка з кнопок пісні."
+
+#: src/ui/launcher.cpp
+msgid "Final Song Auto-Play"
+msgstr "Автогра фінальної пісні"
+
+#: src/ui/launcher.cpp
+msgid "Branch D's final song presses every note for you, on its time."
+msgstr "У фінальній пісні Гілки D усі ноти натискаються за вас точно в такт."
+
+#: src/ui/launcher.cpp
+msgid "Check for Updates"
+msgstr "Перевірка оновлень"
+
+#: src/ui/launcher.cpp
+msgid "Ask GitHub for a newer release when this opens; Update, at the bottom, installs it."
+msgstr "Під час відкриття перевіряти на GitHub новіший реліз; установити його можна через «Оновлення» внизу."
+
+#: src/ui/launcher.cpp
+msgid "6 GB / Low RAM Mode"
+msgstr "Режим 6 ГБ / мало ОЗП"
+
+#: src/ui/launcher.cpp
+msgid "Applies memory-saving defaults (Low VRAM, 2 warmup/async threads, drop particle distortion) for 6 GB RAM devices."
+msgstr "Застосовує налаштування економії пам’яті (мало VRAM, 2 потоки прогріву/асинхр., без викривлення частинок) для пристроїв із 6 ГБ ОЗП."
+
+#: src/ui/launcher.cpp
+msgid "Low VRAM Mode"
+msgstr "Режим малої VRAM"
+
+#: src/ui/launcher.cpp
+msgid "Uses smaller GPU memory blocks, frees empty blocks, and trims staging and texture caches. Recommended for Mali and 6–8 GB RAM devices."
+msgstr "Використовує менші блоки пам’яті GPU, звільняє порожні блоки та скорочує кеші. Рекомендовано для Mali та пристроїв із 6–8 ГБ ОЗП."
+
+#: src/ui/launcher.cpp
+msgid "Incremental Scene Snapshots"
+msgstr "Інкрементальні знімки сцени"
+
+#: src/ui/launcher.cpp
+msgid "Forces incremental snapshot swap on Mali and PowerVR GPUs without conservative rasterization for higher FPS in boss fights."
+msgstr "Примусово вмикає інкрементальну заміну знімків на GPU Mali та PowerVR без консервативної растеризації для вищого FPS у боях із босами."
+
+#: src/ui/launcher.cpp src/ui/settings_menu.cpp
+msgid "Default"
+msgstr "Типово"
+
+#: src/ui/launcher.cpp
+msgid "Force (No Conservative Raster)"
+msgstr "Примусово (без консервативної растр.)"
+
+#: src/ui/launcher.cpp
+msgid "Allow SGSR2 on Non-Adreno GPUs"
+msgstr "Дозволити SGSR2 на GPU не-Adreno"
+
+#: src/ui/launcher.cpp
+msgid "Enables Qualcomm SGSR2 upscaling on Mali, Xclipse, and PowerVR GPUs."
+msgstr "Вмикає масштабування Qualcomm SGSR2 на GPU Mali, Xclipse і PowerVR."
+
+#: src/ui/launcher.cpp
+msgid "Skip Occlusion Queries"
+msgstr "Пропускати запити перекриття"
+
+#: src/ui/launcher.cpp
+msgid "Skips Vulkan occlusion queries on tile-based mobile GPUs (Mali/PowerVR/Adreno) to avoid render-pass splits and stalls."
+msgstr "Пропускає запити перекриття Vulkan на тайлових мобільних GPU (Mali/PowerVR/Adreno), щоб уникнути зайвих розбивань рендер-пасів і затримок."
+
+#: src/ui/launcher.cpp
+msgid "Big/Prime Core Affinity"
+msgstr "Прив’язка до потужних ядер"
+
+#: src/ui/launcher.cpp
+msgid "Pins the main, render, and encoder threads to big and prime CPU cores, keeping them off slow efficiency cores."
+msgstr "Прив’язує основний, рендер- і енкодер-потоки до потужних/prime-ядер CPU, не допускаючи їх на слабкі енергоефективні ядра."
+
+#: src/ui/launcher.cpp
+msgid "Half-Res Translucency (Weak GPUs)"
+msgstr "Напівроздільна напівпрозорість (слабкі GPU)"
+
+#: src/ui/launcher.cpp
+msgid "Renders translucent particle and alpha effects at half resolution to reduce fill-rate load on weak GPUs."
+msgstr "Рендерить напівпрозорі частинки й альфа-ефекти у половинній роздільності, щоб зменшити навантаження на слабкі GPU."
+
+#: src/ui/launcher.cpp
+msgid "Disable Particle Distortion"
+msgstr "Вимкнути викривлення частинок"
+
+#: src/ui/launcher.cpp
+msgid "Drops particle heat-haze and distortion passes to save GPU time and memory bandwidth."
+msgstr "Прибирає проходи теплового марева та викривлення від частинок, заощаджуючи час GPU і пропускну здатність пам’яті."
+
+#: src/ui/launcher.cpp
+msgid "Low Latency Mode"
+msgstr "Режим низької затримки"
+
+#: src/ui/launcher.cpp
+msgid "Disables UE3's one-frame render-thread lag for lower input latency at the cost of some CPU/GPU overlap."
+msgstr "Вимикає однокадрову затримку потоку рендерингу UE3 для меншої затримки введення ціною часткового перекриття роботи CPU/GPU."
+
+#: src/ui/launcher.cpp
+msgid "FSR 3 Wave / Subgroup Ops"
+msgstr "Операції wave / subgroup у FSR 3"
+
+#: src/ui/launcher.cpp
+msgid "Disable if FSR 3 shows artifacts on Mali Bifrost or Valhall subgroups."
+msgstr "Вимкніть, якщо FSR 3 видає артефакти на підгрупах Mali Bifrost або Valhall."
+
+#: src/ui/launcher.cpp
+msgid "Off (Mali Safe)"
+msgstr "Вимк. (безпечно для Mali)"
+
+#: src/ui/launcher.cpp
+msgid "FSR 3 FP16 Precision"
+msgstr "Точність FP16 у FSR 3"
+
+#: src/ui/launcher.cpp
+msgid "Forces full 32-bit float precision in FSR 3 passes if 16-bit floats glitch."
+msgstr "Примусово використовує 32-бітну точність у проходах FSR 3, якщо 16-бітні обчислення викликають артефакти."
+
+#: src/ui/launcher.cpp
+msgid "Off (FP32 Safe)"
+msgstr "Вимк. (безпечний FP32)"
+
+#: src/ui/launcher.cpp
+msgid "Shader Warmup Threads"
+msgstr "Потоки прогріву шейдерів"
+
+#: src/ui/launcher.cpp
+msgid "Limits parallel shader compilation threads to reduce RAM spikes and stalls on Mali."
+msgstr "Обмежує кількість паралельних потоків компіляції шейдерів, щоб зменшити піки ОЗП і підвисання на Mali."
+
+#: src/ui/launcher.cpp
+msgid "2 (Low RAM)"
+msgstr "2 (мало ОЗП)"
+
+#: src/ui/launcher.cpp
+msgid "Async Shader Compile Threads"
+msgstr "Потоки асинхронної компіляції шейдерів"
+
+#: src/ui/launcher.cpp
+msgid "Limits background shader compilation worker threads to reduce CPU contention and RAM usage on weak SoCs."
+msgstr "Обмежує кількість фонових потоків компіляції шейдерів для зменшення навантаження на CPU і ОЗП на слабких SoC."
+
+#: src/ui/launcher.cpp
+msgid "1 (Weak CPU)"
+msgstr "1 (слабкий CPU)"
+
+#: src/ui/launcher.cpp
+msgid "Async Vulkan Encoder Thread"
+msgstr "Асинхронний потік енкодера Vulkan"
+
+#: src/ui/launcher.cpp
+msgid "Disables the background command encoder thread for troubleshooting driver stalls or glitches."
+msgstr "Вимикає фоновий потік кодування команд для діагностики підвисань або збоїв драйвера."
+
+#: src/ui/launcher.cpp
+msgid "Off (Safe)"
+msgstr "Вимк. (безпечно)"
+
+#: src/ui/launcher.cpp
+msgid "Software DXT Texture Decoding"
+msgstr "Програмне декодування текстур DXT"
+
+#: src/ui/launcher.cpp
+msgid "Forces CPU decoding of BC1–BC3 textures (useful for testing Mali behavior or broken driver DXT)."
+msgstr "Примусово декодує текстури BC1–BC3 на CPU (корисно для перевірки Mali або проблем із DXT у драйвері)."
+
+#: src/ui/launcher.cpp
+msgid "Force CPU"
+msgstr "Примусово CPU"
+
+#: src/ui/launcher.cpp
+msgid "Vulkan Extended Dynamic State (EDS)"
+msgstr "Vulkan Extended Dynamic State (EDS)"
+
+#: src/ui/launcher.cpp
+msgid "Uses Vulkan Extended Dynamic State to reduce pipeline variants and hitching. Disable if a mobile driver glitches."
+msgstr "Використовує Vulkan Extended Dynamic State для зменшення кількості варіантів конвеєрів і фризів. Вимкніть у разі збоїв мобільного драйвера."
+
+#: src/ui/launcher.cpp
+msgid "Shader Compile Wait Budget"
+msgstr "Ліміт очікування компіляції шейдерів"
+
+#: src/ui/launcher.cpp
+msgid "Maximum time in milliseconds to wait for an uncached pipeline compile before falling back to async."
+msgstr "Максимальний час у мілісекундах на очікування компіляції некешованого конвеєра перед переходом у фоновий режим."
+
+#: src/ui/launcher.cpp
+msgid "40 ms"
+msgstr "40 мс"
+
+#: src/ui/launcher.cpp
+msgid "80 ms"
+msgstr "80 мс"
+
+#: src/ui/launcher.cpp
+msgid "160 ms"
+msgstr "160 мс"
+
+#: src/ui/launcher.cpp
+msgid "0 ms (Async)"
+msgstr "0 мс (асинхр.)"
+
+#: src/ui/launcher.cpp
+msgid "Vulkan Dynamic Rendering"
+msgstr "Динамічний рендеринг Vulkan"
+
+#: src/ui/launcher.cpp
+msgid "Uses VK_KHR_dynamic_rendering instead of VkRenderPass where supported. Disable if a mobile driver glitches."
+msgstr "Використовує VK_KHR_dynamic_rendering замість VkRenderPass, де це підтримується. Вимкніть у разі збоїв мобільного драйвера."
+
+#: src/ui/launcher.cpp
+msgid "Off (VkRenderPass)"
+msgstr "Вимк. (VkRenderPass)"
+
+#: src/ui/launcher.cpp
+msgid "Max Physics Substeps"
+msgstr "Макс. підкроків фізики"
+
+#: src/ui/launcher.cpp
+msgid "Caps UE3 physics substeps per frame to reduce CPU load on weak SoCs during frame drops."
+msgstr "Обмежує кількість підкроків фізики UE3 на кадр, щоб зменшити навантаження на CPU на слабких SoC при просіданні FPS."
+
+#: src/ui/launcher.cpp
+msgid "2 (Weak SoCs)"
+msgstr "2 (слабкі SoC)"
+
+#: src/ui/launcher.cpp
+msgid "1 (Minimum)"
+msgstr "1 (мінімум)"
+
+#: src/ui/launcher.cpp
+msgid "NPC Distance LOD"
+msgstr "Дистанція LOD для NPC"
+
+#: src/ui/launcher.cpp
+msgid "Tightens dynamic NPC LOD switch distances to lower CPU skinning and draw cost in large fights."
+msgstr "Скорочує дистанцію перемикання LOD для NPC, щоб зменшити витрати CPU на скінінг і малювання у великих боях."
+
+#: src/ui/launcher.cpp
+msgid "Low (Weak SoCs)"
+msgstr "Низька (слабкі SoC)"
+
+#: src/ui/launcher.cpp
+msgid "Particle Budget (Weak SoCs)"
+msgstr "Бюджет частинок (слабкі SoC)"
+
+#: src/ui/launcher.cpp
+msgid "Reduces particle LOD, drops distortion, and downsamples translucency to ease fill-rate pressure on weak GPUs."
+msgstr "Знижує LOD частинок, прибирає викривлення та зменшує роздільність напівпрозорості для слабких GPU."
+
+#: src/ui/launcher.cpp
+msgid "Disable Post-Processing (Weak GPUs)"
+msgstr "Вимкнути постобробку (слабкі GPU)"
+
+#: src/ui/launcher.cpp
+msgid "Disables bloom, depth of field, motion blur, radial blur, lens flares, fog volumes, and light shafts."
+msgstr "Вимикає bloom, глибину різкості, розмиття руху, радіальне розмиття, відблиски, об’ємний туман і промені світла."
+
+#: src/ui/launcher.cpp
+msgid "Move Forward"
+msgstr "Рух уперед"
+
+#: src/ui/launcher.cpp
+msgid "Move Back"
+msgstr "Рух назад"
+
+#: src/ui/launcher.cpp
+msgid "Move Left"
+msgstr "Рух ліворуч"
+
+#: src/ui/launcher.cpp
+msgid "Move Right"
+msgstr "Рух праворуч"
+
+#: src/ui/launcher.cpp
+msgid "Cross"
+msgstr "Хрест"
+
+#: src/ui/launcher.cpp
+msgid "Circle"
+msgstr "Коло"
+
+#: src/ui/launcher.cpp
+msgid "Square"
+msgstr "Квадрат"
+
+#: src/ui/launcher.cpp
+msgid "Triangle"
+msgstr "Трикутник"
+
+#: src/ui/launcher.cpp
+msgid "Intoner Mode (L3 + R3)"
+msgstr "Режим Співочої (L3 + R3)"
+
+#: src/ui/launcher.cpp
+msgid "Start"
+msgstr "Start"
+
+#: src/ui/launcher.cpp
+msgid "Select"
+msgstr "Select"
+
+#: src/ui/launcher.cpp
+msgid "D-Pad Up"
+msgstr "Хрестовина вгору"
+
+#: src/ui/launcher.cpp
+msgid "D-Pad Down"
+msgstr "Хрестовина вниз"
+
+#: src/ui/launcher.cpp
+msgid "D-Pad Left"
+msgstr "Хрестовина ліворуч"
+
+#: src/ui/launcher.cpp
+msgid "D-Pad Right"
+msgstr "Хрестовина праворуч"
+
+#: src/ui/launcher.cpp
+msgid "Camera Up"
+msgstr "Камера вгору"
+
+#: src/ui/launcher.cpp
+msgid "Camera Down"
+msgstr "Камера вниз"
+
+#: src/ui/launcher.cpp
+msgid "Camera Left"
+msgstr "Камера ліворуч"
+
+#: src/ui/launcher.cpp
+msgid "Camera Right"
+msgstr "Камера праворуч"
+
+#: src/ui/launcher.cpp
+msgid "Menus: Choose"
+msgstr "Меню: обрати"
+
+#: src/ui/launcher.cpp
+msgid "Menus: Back"
+msgstr "Меню: назад"
+
+#: src/ui/launcher.cpp
+msgid "Switched off: the game starts without it. Its files are kept, to switch it on again."
+msgstr "Вимкнено: гра запускається без нього. Його файли збережено, щоб можна було знову ввімкнути."
+
+#: src/ui/launcher.cpp
+msgid "Drakengard 3 packages and archives (.pkg, .zip)"
+msgstr "Пакети й архіви Drakengard 3 (.pkg, .zip)"
+
+#: src/ui/launcher.cpp
+msgid "{1}: this is the game itself. To install it again, use Game Files."
+msgstr "{1}: це сама гра. Щоб установити її знову, скористайтеся «Файли гри»."
+
+#: src/ui/launcher.cpp
+msgid "{1} on"
+msgstr "{1}: увімкнено"
+
+#: src/ui/launcher.cpp
+msgid "{1} off"
+msgstr "{1}: вимкнено"
+
+#: src/ui/launcher.cpp
+msgid "{1} was not switched on"
+msgstr "{1}: не вдалося ввімкнути"
+
+#: src/ui/launcher.cpp
+msgid "{1} was not switched off"
+msgstr "{1}: не вдалося вимкнути"
+
+#: src/ui/launcher.cpp
+msgid "Could not save dod3.ini"
+msgstr "Не вдалося зберегти dod3.ini"
+
+#: src/ui/launcher.cpp
+msgid "Saved"
+msgstr "Збережено"
+
+#: src/ui/launcher.cpp
+msgid "Spanish translation"
+msgstr "Іспанський переклад"
+
+#: src/ui/launcher.cpp
+msgid "Spanish translation (off)"
+msgstr "Іспанський переклад (вимк.)"
+
+#: src/ui/launcher.cpp
+msgid "Russian translation"
+msgstr "Російський переклад"
+
+#: src/ui/launcher.cpp
+msgid "Russian translation (off)"
+msgstr "Російський переклад (вимк.)"
+
+#: src/ui/launcher.cpp
+msgid "Brazilian Portuguese translation"
+msgstr "Переклад бразильською португальською"
+
+#: src/ui/launcher.cpp
+msgid "Brazilian Portuguese translation (off)"
+msgstr "Переклад бразильською португальською (вимк.)"
+
+#: src/ui/launcher.cpp
+msgid "Turkish translation"
+msgstr "Турецький переклад"
+
+#: src/ui/launcher.cpp
+msgid "Turkish translation (off)"
+msgstr "Турецький переклад (вимк.)"
+
+#: src/ui/launcher.cpp
+msgid "Ukrainian translation"
+msgstr "Український переклад"
+
+#: src/ui/launcher.cpp
+msgid "Ukrainian translation (off)"
+msgstr "Український переклад (вимк.)"
+
+#: src/ui/launcher.cpp src/ui/setup_shared.cpp
+msgid "DLC Undub"
+msgstr "DLC Undub"
+
+#: src/ui/launcher.cpp
+msgid "{1} other"
+msgid_plural "{1} others"
+msgstr[0] "ще {1} мод"
+msgstr[1] "ще {1} моди"
+msgstr[2] "ще {1} модів"
+
+#: src/ui/launcher.cpp
+msgid "None installed"
+msgstr "Не встановлено"
+
+#: src/ui/launcher.cpp
+msgid "The system's driver at the next start"
+msgstr "Системний драйвер після наступного запуску"
+
+#: src/ui/launcher.cpp
+msgid "{1} at the next start"
+msgstr "{1} після наступного запуску"
+
+#: src/ui/launcher.cpp
+msgid "{1} fps"
+msgstr "{1} FPS"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Mods"
+msgstr "Моди"
+
+#: src/ui/launcher.cpp
+msgid "GPU Drivers"
+msgstr "Драйвери GPU"
+
+#: src/ui/launcher.cpp
+msgid "Settings"
+msgstr "Налаштування"
+
+#: src/ui/launcher.cpp
+msgid "Trophies"
+msgstr "Трофеї"
+
+#: src/ui/launcher.cpp
+msgid "Version {1}"
+msgstr "Версія {1}"
+
+#: src/ui/launcher.cpp
+msgid "Update to {1}"
+msgstr "Оновлення до {1}"
+
+#: src/ui/launcher.cpp
+msgid "Credits"
+msgstr "Титри та подяки"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "The game is needed"
+msgstr "Потрібно додати гру"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "The update is needed"
+msgstr "Потрібно додати оновлення"
+
+#: src/ui/launcher.cpp
+msgid "Installed{1}{2} of {3} DLC"
+msgstr "Встановлено{1}{2} з {3} DLC"
+
+#: src/ui/launcher.cpp
+msgid "This port of the game."
+msgstr "Цей порт гри."
+
+#: src/ui/launcher.cpp
+msgid "The recompiler, the runtime and the PS3 libraries."
+msgstr "Рекомпілятор, середовище виконання та бібліотеки PS3."
+
+#: src/ui/launcher.cpp
+msgid "The DLSS upscaler, on NVIDIA RTX graphics cards."
+msgstr "Масштабування DLSS на відеокартах NVIDIA RTX."
+
+#: src/ui/launcher.cpp
+msgid "The FSR upscalers and frame generation."
+msgstr "Масштабування FSR та генерація кадрів."
+
+#: src/ui/launcher.cpp
+msgid "The XeSS upscaler."
+msgstr "Масштабування XeSS."
+
+#: src/ui/launcher.cpp
+msgid "The interface of this launcher and of the setup."
+msgstr "Інтерфейс цього лаунчера та майстра встановлення."
+
+#: src/ui/launcher.cpp
+msgid "The typeface of this launcher and of the setup."
+msgstr "Шрифт цього лаунчера та майстра встановлення."
+
+#: src/ui/launcher.cpp
+msgid "Controllers."
+msgstr "Контролери."
+
+#: src/ui/launcher.cpp
+msgid "Decompression."
+msgstr "Розпакування файлів."
+
+#: src/ui/launcher.cpp
+msgid "RecompLauncher's achievements."
+msgstr "Досягнення RecompLauncher."
+
+#: src/ui/launcher.cpp
+msgid "The letters of the button prompts."
+msgstr "Літери на іконках кнопок."
+
+#: src/ui/launcher.cpp
+msgid "Images, sound tables, shader translation and the link icons."
+msgstr "Зображення, звукові таблиці, трансляція шейдерів та іконки посилань."
+
+#: src/ui/launcher.cpp
+msgid "The full notices and each licence's text are in the files beside the game. This project is not affiliated with or endorsed by Square Enix, Access Games or Sony Interactive Entertainment."
+msgstr "Повні примітки та тексти кожної ліцензії містяться у файлах поруч із грою. Цей проєкт не пов’язаний зі Square Enix, Access Games або Sony Interactive Entertainment і не схвалений ними."
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Partly installed"
+msgstr "Установлено частково"
+
+#: src/ui/launcher.cpp
+msgid "Not installed"
+msgstr "Не встановлено"
+
+#: src/ui/launcher.cpp
+msgid "Needs the Japanese Voice Pack: add its package on the DLC page first."
+msgstr "Потрібен «Набір японського озвучення»: спершу додайте його пакет на сторінці DLC."
+
+#: src/ui/launcher.cpp
+msgid "Remove"
+msgstr "Видалити"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Add Files..."
+msgstr "Додати файли..."
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Add DLC Packages..."
+msgstr "Додати пакети DLC..."
+
+#: src/ui/launcher.cpp
+msgid "Add mods"
+msgstr "Додати моди"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Add DLC packages"
+msgstr "Додати пакети DLC"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Add Folder..."
+msgstr "Додати теку..."
+
+#: src/ui/launcher.cpp
+msgid "A mod's folder (the DLC Undub's holds GAME and ISO)"
+msgstr "Тека мода (тека DLC Undub містить GAME та ISO)"
+
+#: src/ui/launcher.cpp
+msgid "Any mod package for the game (.pkg), a movie archive (.zip) or a mod's folder, as downloaded. Your own game files are never changed."
+msgstr "Будь-який пакет мода для гри (.pkg), архів відеороликів (.zip) чи тека мода в тому вигляді, як ви їх завантажили. Ваші власні файли гри лишаються без змін."
+
+#: src/ui/launcher.cpp
+msgid "The PSN packages you own (UP0082-NPUB31251_00-...). No licence files are needed."
+msgstr "Пакети з PSN, які ви маєте (UP0082-NPUB31251_00-...). Файли ліцензій не потрібні."
+
+#: src/ui/launcher.cpp
+msgid "Story"
+msgstr "Сюжет"
+
+#: src/ui/launcher.cpp
+msgid "Voices"
+msgstr "Озвучення"
+
+#: src/ui/launcher.cpp
+msgid "Music"
+msgstr "Музика"
+
+#: src/ui/launcher.cpp
+msgid "Outfits and Weapons"
+msgstr "Вбрання та зброя"
+
+#: src/ui/launcher.cpp
+msgid "The Japanese Voice Pack brings Japanese voices to the main story (Change Outfits/Music > Voice), and with the DLC Undub to the DLC chapters too."
+msgstr "«Набір японського озвучення» додає японські голоси до основного сюжету («Вбрання та музика» > «Голос»), а разом із DLC Undub — і до розділів DLC."
+
+#: src/ui/launcher.cpp
+msgctxt "heading"
+msgid "Remove"
+msgstr "Видалення"
+
+#: src/ui/launcher.cpp
+msgid "Ready to Install"
+msgstr "Готово до встановлення"
+
+#: src/ui/launcher.cpp
+msgid "The DLC Undub needs the Japanese Voice Pack: add its package too (or install it first)."
+msgstr "Для DLC Undub потрібен «Набір японського озвучення»: додайте також і його пакет (або встановіть його спершу)."
+
+#: src/ui/launcher.cpp
+msgid "An older version of the setup installed this mod, without a list of its files. Add the 1.01 update package (Add Files) to remove it: the update puts back the files the mod replaced, and all the mods are removed."
+msgstr "Цей мод установила старіша версія інсталятора, без списку його файлів. Щоб видалити його, додайте пакет оновлення 1.01 («Додати файли...»): оновлення поверне замінені файли, а всі моди буде видалено."
+
+#: src/ui/launcher.cpp
+msgid "All the installed mods are removed, and the update installed again."
+msgstr "Усі встановлені моди буде видалено, а оновлення — установлено заново."
+
+#: src/ui/launcher.cpp
+msgid "Not enough space on the drive."
+msgstr "Бракує місця на диску."
+
+#: src/ui/launcher.cpp
+msgid "Add files"
+msgstr "Додати файли"
+
+#: src/ui/launcher.cpp
+msgid "Removed"
+msgstr "Видалено"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Failed"
+msgstr "Помилка"
+
+#: src/ui/launcher.cpp
+msgid "{1} is out: Update, at the bottom"
+msgstr "Вийшла версія {1}: пункт «Оновлення» внизу"
+
+#: src/ui/launcher.cpp
+msgid "Close the launcher and open Drakengard 3 Recompiled again to play {1}."
+msgstr "Закрийте лаунчер і знову відкрийте Drakengard 3 Recompiled, щоб грати в {1}."
+
+#: src/ui/launcher.cpp
+msgid "Close the launcher and start dod3 again to play {1}."
+msgstr "Закрийте лаунчер і знову запустіть dod3, щоб грати в {1}."
+
+#: src/ui/launcher.cpp
+msgid "Close the launcher and start dod3.exe again to play {1}."
+msgstr "Закрийте лаунчер і запустіть dod3.exe знову, щоб грати у {1}."
+
+#: src/ui/launcher.cpp
+msgid "{1} of {2} files"
+msgstr "Файлів: {1} із {2}"
+
+#: src/ui/launcher.cpp
+msgid "Its SHA-256 against the one GitHub lists"
+msgstr "Звірка SHA-256 зі значенням, зазначеним на GitHub"
+
+#: src/ui/launcher.cpp src/ui/look.cpp src/ui/wizard.cpp
+msgid "{1} of {2}"
+msgstr "{1} із {2}"
+
+#: src/ui/launcher.cpp
+msgid "The launcher starts again when it is done."
+msgstr "Після завершення лаунчер запуститься знову."
+
+#: src/ui/launcher.cpp
+msgid "Retry"
+msgstr "Повторити"
+
+#: src/ui/launcher.cpp
+msgid "Install Update"
+msgstr "Установити оновлення"
+
+#: src/ui/launcher.cpp
+msgid "Release Page"
+msgstr "Сторінка релізу"
+
+#: src/ui/launcher.cpp
+msgid "The Android installer has been opened. Confirm the update to finish installing."
+msgstr "Інсталятор Android відкрито. Підтвердьте оновлення, щоб завершити встановлення."
+
+#: src/ui/launcher.cpp
+msgid "Your game, saves and settings stay as they are. The launcher starts again when it is done."
+msgstr "Гра, збереження й налаштування залишаться на місці. Після завершення лаунчер запуститься знову."
+
+#: src/ui/launcher.cpp
+msgid "Released {1}"
+msgstr "Випущено {1}"
+
+#: src/ui/launcher.cpp
+msgid "{1} download"
+msgstr "завантаження {1}"
+
+#: src/ui/launcher.cpp
+msgid "you have {1}"
+msgstr "у вас {1}"
+
+#: src/ui/launcher.cpp
+msgid "Open the Release Page to download and install the APK."
+msgstr "Відкрийте сторінку релізу, щоб завантажити та встановити APK."
+
+#: src/ui/launcher.cpp
+msgid "Download the release from its page and put its app where this one was to finish."
+msgstr "Завантажте реліз зі сторінки та помістіть його програму на місце цієї, щоб завершити."
+
+#: src/ui/launcher.cpp
+msgid "Unpack the release from its page into this folder to finish."
+msgstr "Розпакуйте реліз зі сторінки в цю теку, щоб завершити."
+
+#: src/ui/launcher.cpp
+msgid "Unzip the release from its page into this folder to finish."
+msgstr "Щоб завершити оновлення, розпакуйте реліз зі сторінки випуску до цієї теки."
+
+#: src/ui/launcher.cpp
+msgid "Press a key or a mouse button  ·  Esc cancels"
+msgstr "Натисніть клавішу або кнопку миші  ·  Esc — скасувати"
+
+#: src/ui/launcher.cpp
+msgid "Not set"
+msgstr "Не призначено"
+
+#: src/ui/launcher.cpp
+msgid "Reset"
+msgstr "Скинути"
+
+#: src/ui/launcher.cpp
+msgid "CONTROLLER"
+msgstr "ГЕЙМПАД"
+
+#: src/ui/launcher.cpp
+msgid "Press a controller button. Esc or right-click cancels."
+msgstr "Натисніть кнопку геймпада. Щоб скасувати, натисніть Esc або клацніть правою кнопкою миші."
+
+#: src/ui/launcher.cpp
+msgid "Select a game button, then press its replacement. The two bindings swap."
+msgstr "Оберіть кнопку гри, а потім натисніть її заміну. Прив’язки поміняються місцями."
+
+#: src/ui/launcher.cpp
+msgid "Reset Controller"
+msgstr "Скинути налаштування геймпада"
+
+#: src/ui/launcher.cpp
+msgid "System driver"
+msgstr "Системний драйвер"
+
+#: src/ui/launcher.cpp
+msgid "In use"
+msgstr "Використовується"
+
+#: src/ui/launcher.cpp
+msgid "Android's own Vulkan driver. Every phone has one."
+msgstr "Власний драйвер Vulkan в Android. Є на кожному телефоні."
+
+#: src/ui/launcher.cpp
+msgid "Use"
+msgstr "Обрати"
+
+#: src/ui/launcher.cpp
+msgid "Unusable"
+msgstr "Несумісний"
+
+#: src/ui/launcher.cpp
+msgid "Remove?"
+msgstr "Видалити?"
+
+#: src/ui/launcher.cpp
+msgid "{1} removed"
+msgstr "{1} видалено"
+
+#: src/ui/launcher.cpp
+msgid "Keep"
+msgstr "Залишити"
+
+#: src/ui/launcher.cpp
+msgid "Working..."
+msgstr "Виконується..."
+
+#: src/ui/launcher.cpp
+msgid "Dismiss"
+msgstr "Закрити"
+
+#: src/ui/launcher.cpp
+msgid "Install from File..."
+msgstr "Встановити з файлу..."
+
+#: src/ui/launcher.cpp
+msgid "A GPU driver's .zip package"
+msgstr "Пакет драйвера GPU (.zip)"
+
+#: src/ui/launcher.cpp
+msgid "Driver packages (.zip)"
+msgstr "Пакети драйверів (.zip)"
+
+#: src/ui/launcher.cpp
+msgid "Browse Drivers..."
+msgstr "Огляд драйверів..."
+
+#: src/ui/launcher.cpp
+msgid "A package is used at the next start. Keep the system driver if the custom one does not run."
+msgstr "Пакет почне діяти після наступного запуску. Залиште системний драйвер, якщо сторонній не запускається."
+
+#: src/ui/launcher.cpp
+msgid "Adreno Turbo Mode"
+msgstr "Режим Adreno Turbo"
+
+#: src/ui/launcher.cpp
+msgid "Holds the GPU at its highest clocks while the game runs. Used at the next start."
+msgstr "Тримає GPU на максимальних частотах під час гри. Діє з наступного запуску."
+
+#: src/ui/launcher.cpp
+msgid "Adreno Turbo Mode on at the next start"
+msgstr "Режим Adreno Turbo увімкнеться після наступного запуску"
+
+#: src/ui/launcher.cpp
+msgid "Adreno Turbo Mode off"
+msgstr "Режим Adreno Turbo вимкнено"
+
+#: src/ui/launcher.cpp
+msgid "No custom drivers yet."
+msgstr "Сторонніх драйверів ще немає."
+
+#: src/ui/launcher.cpp
+msgid "Repositories"
+msgstr "Репозиторії"
+
+#: src/ui/launcher.cpp
+msgid "Show Packages"
+msgstr "Показати пакети"
+
+#: src/ui/launcher.cpp
+msgid "No .zip packages in the latest releases."
+msgstr "В останніх релізах немає .zip-пакетів."
+
+#: src/ui/launcher.cpp
+msgid "KEYBOARD"
+msgstr "КЛАВІАТУРА"
+
+#: src/ui/launcher.cpp
+msgid "Click a row, then press the key or mouse button for it. The game's Controller Settings page says what each button does."
+msgstr "Натисніть на рядок, а потім — потрібну клавішу чи кнопку миші. Призначення кнопок описано в грі на сторінці «Налаштування керування»."
+
+#: src/ui/launcher.cpp
+msgid "Restore Defaults"
+msgstr "Скинути до типових"
+
+#: src/ui/launcher.cpp
+msgid "Defaults restored"
+msgstr "Стандартні налаштування відновлено"
+
+#: src/ui/launcher.cpp
+msgctxt "heading"
+msgid "Update"
+msgstr "Оновлення"
+
+#: src/ui/launcher.cpp src/ui/wizard.cpp
+msgid "Fan-made additions, installed beside your own game files."
+msgstr "Фанатські доповнення, які встановлюються поруч із файлами гри."
+
+#: src/ui/launcher.cpp
+msgid "The downloadable content you own."
+msgstr "Доповнення (DLC), які ви маєте."
+
+#: src/ui/launcher.cpp
+msgid "Earned as you play; kept with your saves."
+msgstr "Здобуваються під час гри та зберігаються разом із сейвами."
+
+#: src/ui/launcher.cpp
+msgid "A newer release of the port, from its GitHub page."
+msgstr "Новіший випуск порту з його сторінки на GitHub."
+
+#: src/ui/launcher.cpp
+msgid "The Vulkan driver the game starts with. A custom package is used at the next start."
+msgstr "Драйвер Vulkan, з яким запускається гра. Сторонній пакет застосовується з наступного запуску."
+
+#: src/ui/launcher.cpp
+msgid "The work this port is built on."
+msgstr "Напрацювання, на яких побудовано цей порт."
+
+#: src/ui/launcher.cpp
+msgid "Saved to dod3.ini as you change them; used at the next start."
+msgstr "Зберігаються в dod3.ini одразу після зміни; діють із наступного запуску."
+
+#: src/ui/launcher.cpp
+msgid "Updated from {1} to {2}"
+msgstr "Оновлено з {1} до {2}"
+
+#: src/ui/look.cpp
+msgid "{1} GB"
+msgstr "{1} ГБ"
+
+#: src/ui/look.cpp
+msgid "{1} MB"
+msgstr "{1} МБ"
+
+#: src/ui/look.cpp
+msgid "Starting..."
+msgstr "Запуск..."
+
+#: src/ui/look.cpp
+msgid "Checking {1} file"
+msgid_plural "Checking {1} files"
+msgstr[0] "Перевіряється {1} файл"
+msgstr[1] "Перевіряються {1} файли"
+msgstr[2] "Перевіряється {1} файлів"
+
+#: src/ui/overlay.cpp
+msgid "PLATINUM TROPHY"
+msgstr "ПЛАТИНОВИЙ ТРОФЕЙ"
+
+#: src/ui/overlay.cpp
+msgid "GOLD TROPHY"
+msgstr "ЗОЛОТИЙ ТРОФЕЙ"
+
+#: src/ui/overlay.cpp
+msgid "SILVER TROPHY"
+msgstr "СРІБНИЙ ТРОФЕЙ"
+
+#: src/ui/overlay.cpp
+msgid "BRONZE TROPHY"
+msgstr "БРОНЗОВИЙ ТРОФЕЙ"
+
+#: src/ui/overlay.cpp
+msgid "Answered for you: {1}"
+msgstr "Відповідь обрано автоматично: {1}"
+
+#: src/ui/overlay.cpp
+msgid "No"
+msgstr "Ні"
+
+#: src/ui/overlay.cpp
+msgid "Yes"
+msgstr "Так"
+
+#: src/ui/overlay.cpp
+msgid "OK"
+msgstr "OK"
+
+#: src/ui/overlay.cpp
+msgid "NOW"
+msgstr "ЗАРАЗ"
+
+#: src/ui/overlay.cpp
+msgid "HIT"
+msgstr "ТИСНИ"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Do not close the game."
+msgstr "Не закривайте гру."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adaptive"
+msgstr "Адаптивна"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "30 (Original)"
+msgstr "30 (Оригінал)"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Unlimited"
+msgstr "Без обмежень"
+
+#: src/ui/settings_menu.cpp
+msgid "Upscaling"
+msgstr "Масштабування (Upscaling)"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Upscaling"
+msgstr "Масштабування"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Render at a lower resolution."
+msgstr "Рендерити в нижчій роздільності."
+
+#: src/ui/settings_menu.cpp
+msgid "Draws the scene smaller and rebuilds it at the Resolution. The interface stays sharp."
+msgstr "Малює сцену в меншій роздільності та відновлює її до вибраної роздільності. Інтерфейс лишається чітким."
+
+#: src/ui/settings_menu.cpp
+msgid "Built-in"
+msgstr "Вбудоване"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Built-in"
+msgstr "Вбудоване"
+
+#: src/ui/settings_menu.cpp
+msgid "Upscaling Quality"
+msgstr "Якість масштабування"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Upscaling Quality"
+msgstr "Якість масштабування"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Set the internal render scale."
+msgstr "Встановити внутрішній масштаб."
+
+#: src/ui/settings_menu.cpp
+msgid "How much smaller the scene is drawn. Native keeps its size and only smooths edges."
+msgstr "Наскільки меншою малюється сцена. «Нативна» зберігає повний розмір і лише згладжує краї."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Auto"
+msgstr "Авто"
+
+#: src/ui/settings_menu.cpp
+msgid "Native"
+msgstr "Нативна"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Native"
+msgstr "Нативна"
+
+#: src/ui/settings_menu.cpp
+msgid "Quality"
+msgstr "Якість"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Quality"
+msgstr "Якість"
+
+#: src/ui/settings_menu.cpp
+msgid "Balanced"
+msgstr "Збалансований"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Balanced"
+msgstr "Збалансований"
+
+#: src/ui/settings_menu.cpp
+msgid "Performance"
+msgstr "Продуктивність"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Performance"
+msgstr "Продуктивність"
+
+#: src/ui/settings_menu.cpp
+msgid "Ultra Performance"
+msgstr "Ультрапродуктивність"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Ultra Performance"
+msgstr "Ультрапродукт."
+
+#: src/ui/settings_menu.cpp
+msgid "Upscaling Sharpness"
+msgstr "Різкість масштабування"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Upscaling Sharpness"
+msgstr "Різкість масштабування"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Sharpen the upscaled image."
+msgstr "Підвищити чіткість зображення."
+
+#: src/ui/settings_menu.cpp
+msgid "How much an upscaled picture is sharpened."
+msgstr "Наскільки підсилюється різкість масштабованого зображення."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Default"
+msgstr "Типово"
+
+#: src/ui/settings_menu.cpp
+msgid "Frame Generation"
+msgstr "Генерація кадрів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Frame Generation"
+msgstr "Генерація кадрів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Generate intermediate frames."
+msgstr "Генерувати проміжні кадри."
+
+#: src/ui/settings_menu.cpp
+msgid "Shows generated frames between those the game draws. DLSS: RTX 40 and 50."
+msgstr "Показує згенеровані кадри між тими, що малює гра. DLSS: RTX 40 та 50."
+
+#: src/ui/settings_menu.cpp
+msgid "Frame Generation Multiplier"
+msgstr "Множник генерації кадрів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Frame Generation Multiplier"
+msgstr "Множник генерації кадрів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "DLSS frames per rendered frame."
+msgstr "Кадрів DLSS на один кадр гри."
+
+#: src/ui/settings_menu.cpp
+msgid "DLSS: frames shown for each drawn. Auto follows the display's refresh rate."
+msgstr "DLSS: скільки кадрів показується на кожен відмальований. «Авто» стежить за частотою екрана."
+
+#: src/ui/settings_menu.cpp
+msgid "NVIDIA Reflex"
+msgstr "NVIDIA Reflex"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "NVIDIA Reflex"
+msgstr "NVIDIA Reflex"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Reduce input latency."
+msgstr "Зменшити затримку введення."
+
+#: src/ui/settings_menu.cpp
+msgid "Lower input latency. Always on while DLSS generates frames."
+msgstr "Зменшує затримку введення. Завжди ввімкнено під час генерації кадрів DLSS."
+
+#: src/ui/settings_menu.cpp
+msgid "On + Boost"
+msgstr "Увімк. + Boost"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "On + Boost"
+msgstr "Увімк. + Boost"
+
+#: src/ui/settings_menu.cpp
+msgid "DLSS Model"
+msgstr "Модель DLSS"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "DLSS Model"
+msgstr "Модель DLSS"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Choose a DLSS upscaling model."
+msgstr "Обрати модель масштабування DLSS."
+
+#: src/ui/settings_menu.cpp
+msgid "Transformer looks best; CNN is lighter on an RTX 20 or 30."
+msgstr "Transformer дає найкращу якість; CNN легший для RTX 20 і 30."
+
+#: src/ui/settings_menu.cpp
+msgid "NVIDIA Default"
+msgstr "Типово NVIDIA"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "NVIDIA Default"
+msgstr "Типово (NVIDIA)"
+
+#: src/ui/settings_menu.cpp
+msgid "Transformer (K)"
+msgstr "Transformer (K)"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Transformer (K)"
+msgstr "Transformer (K)"
+
+#: src/ui/settings_menu.cpp
+msgid "Transformer 2 (M)"
+msgstr "Transformer 2 (M)"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Transformer 2 (M)"
+msgstr "Transformer 2 (M)"
+
+#: src/ui/settings_menu.cpp
+msgid "Transformer 2 (L)"
+msgstr "Transformer 2 (L)"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Transformer 2 (L)"
+msgstr "Transformer 2 (L)"
+
+#: src/ui/settings_menu.cpp
+msgid "CNN (E)"
+msgstr "CNN (E)"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "CNN (E)"
+msgstr "CNN (E)"
+
+#: src/ui/settings_menu.cpp
+msgid "Performance Overlay"
+msgstr "Оверлей продуктивності"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Performance Overlay"
+msgstr "Оверлей продуктивності"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Show FPS or a frame time graph."
+msgstr "Показати FPS або графік кадрів."
+
+#: src/ui/settings_menu.cpp
+msgid "The frame rate at the top left of the game. Detailed adds the frame times."
+msgstr "Показує FPS у верхньому лівому куті гри. «Детальний» додає час кадру."
+
+#: src/ui/settings_menu.cpp
+msgid "Frame Rate"
+msgstr "Частота кадрів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Frame Rate"
+msgstr "Частота кадрів"
+
+#: src/ui/settings_menu.cpp
+msgid "Detailed"
+msgstr "Детальний"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Detailed"
+msgstr "Детальний"
+
+#: src/ui/settings_menu.cpp
+msgid "Resolution"
+msgstr "Роздільність"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Resolution"
+msgstr "Роздільність"
+
+#: src/ui/settings_menu.cpp
+msgid "The resolution the game is drawn at."
+msgstr "Роздільність, у якій рендериться гра."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "The resolution the game is drawn at."
+msgstr "Роздільність, у якій рендериться гра."
+
+#: src/ui/settings_menu.cpp
+msgid "1280x720 (Original)"
+msgstr "1280x720 (Оригінал)"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "1280x720 (Original)"
+msgstr "1280x720 (Оригінал)"
+
+#: src/ui/settings_menu.cpp
+msgid "Draws the scene smaller and enlarges it at the Resolution."
+msgstr "Малює сцену в меншій роздільності та збільшує її до вибраної Роздільності."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Draws the scene smaller and enlarges it at the Resolution."
+msgstr "Малює сцену меншою та збільшує до вибраної роздільності."
+
+#: src/ui/settings_menu.cpp
+msgid "Upscale Amount"
+msgstr "Ступінь масштабування"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Upscale Amount"
+msgstr "Ступінь масштабування"
+
+#: src/ui/settings_menu.cpp
+msgid "How much of the Resolution the scene is drawn at, with an upscaler on."
+msgstr "Яка частка від Роздільності використовується для рендерингу сцени з увімкненим масштабуванням."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "How much of the Resolution the scene is drawn at, with an upscaler on."
+msgstr "Яку частку від роздільності малювати при увімкненому масштабуванні."
+
+#: src/ui/settings_menu.cpp
+msgid "Sharpness"
+msgstr "Різкість"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Sharpness"
+msgstr "Різкість"
+
+#: src/ui/settings_menu.cpp
+msgid "Sharpens an upscaled picture. 0% is off, 100% the most."
+msgstr "Підвищує чіткість масштабованого зображення. 0% — вимкнено, 100% — максимум."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Sharpens an upscaled picture. 0% is off, 100% the most."
+msgstr "Підвищує різкість масштабованого зображення (0% — вимк., 100% — макс.)."
+
+#: src/ui/settings_menu.cpp
+msgid "Dynamic Resolution"
+msgstr "Динамічна роздільність"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Dynamic Resolution"
+msgstr "Динамічна роздільність"
+
+#: src/ui/settings_menu.cpp
+msgid "Lowers the scene's size to hold the Frame Rate. No upscaler runs with it."
+msgstr "Знижує роздільність сцени, щоб утримувати Частоту кадрів. З нею масштабування не працює."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Lowers the scene's size to hold the Frame Rate. No upscaler runs with it."
+msgstr "Знижує масштаб сцени для утримання частоти кадрів (без масштабування)."
+
+#: src/ui/settings_menu.cpp
+msgid "Display Mode"
+msgstr "Режим екрана"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Display Mode"
+msgstr "Режим екрана"
+
+#: src/ui/settings_menu.cpp
+msgid "Window, borderless window or fullscreen."
+msgstr "У вікні, без рамки чи на весь екран."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Window, borderless window or fullscreen."
+msgstr "Вікно, вікно без меж або повний екран."
+
+#: src/ui/settings_menu.cpp
+msgid "Windowed"
+msgstr "У вікні"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Windowed"
+msgstr "У вікні"
+
+#: src/ui/settings_menu.cpp
+msgid "Borderless"
+msgstr "Без рамки"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Borderless"
+msgstr "Без рамки"
+
+#: src/ui/settings_menu.cpp
+msgid "Fullscreen"
+msgstr "На весь екран"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Fullscreen"
+msgstr "На весь екран"
+
+#: src/ui/settings_menu.cpp
+msgid "The frame rate limit. 60 is recommended."
+msgstr "Обмеження частоти кадрів. Рекомендовано 60."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "The frame rate limit. 60 is recommended."
+msgstr "Обмеження FPS. Рекомендовано 60."
+
+#: src/ui/settings_menu.cpp
+msgid "V-Sync"
+msgstr "Верт. синхронізація"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "V-Sync"
+msgstr "Вертикальна синхр."
+
+#: src/ui/settings_menu.cpp
+msgid "Wait for the display's refresh."
+msgstr "Чекати оновлення екрана."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Wait for the display's refresh."
+msgstr "Очікування оновлення екрана."
+
+#: src/ui/settings_menu.cpp
+msgid "Anti-Aliasing"
+msgstr "Згладжування"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Anti-Aliasing"
+msgstr "Згладжування"
+
+#: src/ui/settings_menu.cpp
+msgid "Smooths jagged edges. FXAA softens the picture slightly."
+msgstr "Згладжує зубчасті краї. FXAA злегка пом’якшує зображення."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Smooths jagged edges. FXAA softens the picture slightly."
+msgstr "Згладжує краї. FXAA трохи пом’якшує зображення."
+
+#: src/ui/settings_menu.cpp
+msgid "Texture Filtering"
+msgstr "Фільтрація текстур"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Texture Filtering"
+msgstr "Фільтрація текстур"
+
+#: src/ui/settings_menu.cpp
+msgid "Sharper ground and walls when seen at an angle."
+msgstr "Чіткіші земля й стіни під гострим кутом."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Sharper ground and walls when seen at an angle."
+msgstr "Чіткіші поверхні під гострим кутом."
+
+#: src/ui/settings_menu.cpp
+msgid "Original (Trilinear)"
+msgstr "Оригінал (трилінійна)"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Original (Trilinear)"
+msgstr "Оригінал (трилінійна)"
+
+#: src/ui/settings_menu.cpp
+msgid "2x Anisotropic"
+msgstr "Анізотропна 2x"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "2x Anisotropic"
+msgstr "Анізотропна 2x"
+
+#: src/ui/settings_menu.cpp
+msgid "4x Anisotropic"
+msgstr "Анізотропна 4x"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "4x Anisotropic"
+msgstr "Анізотропна 4x"
+
+#: src/ui/settings_menu.cpp
+msgid "8x Anisotropic"
+msgstr "Анізотропна 8x"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "8x Anisotropic"
+msgstr "Анізотропна 8x"
+
+#: src/ui/settings_menu.cpp
+msgid "16x Anisotropic"
+msgstr "Анізотропна 16x"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "16x Anisotropic"
+msgstr "Анізотропна 16x"
+
+#: src/ui/settings_menu.cpp
+msgid "Field of View"
+msgstr "Поле зору"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Field of View"
+msgstr "Поле зору"
+
+#: src/ui/settings_menu.cpp
+msgid "Widens the gameplay camera. Cutscenes keep their framing."
+msgstr "Розширює огляд ігрової камери. Катсцени зберігають своє кадрування."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Widens the gameplay camera. Cutscenes keep their framing."
+msgstr "Розширює камеру в бою. Катсцени не змінюються."
+
+#: src/ui/settings_menu.cpp
+msgid "Aspect Ratio"
+msgstr "Співвідношення сторін"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Aspect Ratio"
+msgstr "Співвідношення сторін"
+
+#: src/ui/settings_menu.cpp
+msgid "Your screen's shape. Auto follows the window."
+msgstr "Пропорції вашого екрана. «Авто» підлаштовується під вікно."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Your screen's shape. Auto follows the window."
+msgstr "Пропорції екрана. «Авто» підлаштовується під вікно."
+
+#: src/ui/settings_menu.cpp
+msgid "Skip Intro"
+msgstr "Пропуск заставки"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Skip Intro"
+msgstr "Пропуск заставки"
+
+#: src/ui/settings_menu.cpp
+msgid "Skip the logos and the opening movie."
+msgstr "Пропускати логотипи та вступний ролик."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Skip the logos and the opening movie."
+msgstr "Пропускати логотипи та вступний ролик."
+
+#: src/ui/settings_menu.cpp
+msgid "When Unfocused"
+msgstr "У фоновому режимі"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "When Unfocused"
+msgstr "У фоні"
+
+#: src/ui/settings_menu.cpp
+msgid "What the game does while its window is in the background."
+msgstr "Що робить гра, коли її вікно не на передньому плані."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "What the game does while its window is in the background."
+msgstr "Що робить гра, коли вікно неактивне."
+
+#: src/ui/settings_menu.cpp
+msgid "Keep Running"
+msgstr "Працювати далі"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Keep Running"
+msgstr "Працювати далі"
+
+#: src/ui/settings_menu.cpp
+msgid "Mute"
+msgstr "Вимкнути звук"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Mute"
+msgstr "Вимкнути звук"
+
+#: src/ui/settings_menu.cpp
+msgid "Pause"
+msgstr "Пауза"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Pause"
+msgstr "Пауза"
+
+#: src/ui/settings_menu.cpp
+msgid "Button Prompts"
+msgstr "Підказки кнопок"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Button Prompts"
+msgstr "Підказки кнопок"
+
+#: src/ui/settings_menu.cpp
+msgid "The buttons the game shows. Auto follows the pad you hold."
+msgstr "Які кнопки показує гра. «Авто» визначається за вашим контролером."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "The buttons the game shows. Auto follows the pad you hold."
+msgstr "Іконки кнопок. «Авто» визначає активний геймпад."
+
+#: src/ui/settings_menu.cpp
+msgid "Keyboard"
+msgstr "Клавіатура"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Keyboard"
+msgstr "Клавіатура"
+
+#: src/ui/settings_menu.cpp
+msgid "Mouse Sensitivity"
+msgstr "Чутливість миші"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Mouse Sensitivity"
+msgstr "Чутливість миші"
+
+#: src/ui/settings_menu.cpp
+msgid "How far the mouse turns the camera."
+msgstr "Наскільки сильно миша повертає камеру."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "How far the mouse turns the camera."
+msgstr "Швидкість повороту камери мишею."
+
+#: src/ui/settings_menu.cpp
+msgid "Renderer"
+msgstr "Рендерер"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Renderer"
+msgstr "Рендерер"
+
+#: src/ui/settings_menu.cpp
+msgid "The graphics API the game is drawn with."
+msgstr "Графічний API, яким відмальовується гра."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "The graphics API the game is drawn with."
+msgstr "Графічний API для відтворення гри."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "HDR"
+msgstr "HDR"
+
+#: src/ui/settings_menu.cpp
+msgid "On a display with HDR (EDR) headroom, such as a MacBook Pro's."
+msgstr "На екрані з запасом яскравості HDR (EDR), наприклад на MacBook Pro."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "On a display with HDR (EDR) headroom, such as a MacBook Pro's."
+msgstr "На екрані з запасом яскравості HDR (EDR), напр. MacBook Pro."
+
+#: src/ui/settings_menu.cpp
+msgid "On a display with HDR on in Windows. Direct3D 12."
+msgstr "На екрані з увімкненим у Windows HDR. Direct3D 12."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "On a display with HDR on in Windows. Direct3D 12."
+msgstr "На екрані з увімкненим HDR у Windows. Direct3D 12."
+
+#: src/ui/settings_menu.cpp
+msgid "On a display with HDR on, where the system gives the game HDR output."
+msgstr "На дисплеї з увімкненим HDR, якщо система передає грі HDR-вивід."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "On a display with HDR on, where the system gives the game HDR output."
+msgstr "На екрані з увімкненим HDR, коли система передає грі HDR-сигнал."
+
+#: src/ui/settings_menu.cpp
+msgid "HDR Brightness"
+msgstr "Яскравість HDR"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "HDR Brightness"
+msgstr "Яскравість HDR"
+
+#: src/ui/settings_menu.cpp
+msgid "How bright white is in HDR. Auto: as the system's SDR white."
+msgstr "Яскравість білого в HDR. «Авто»: як системний білий SDR."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "How bright white is in HDR. Auto: as the system's SDR white."
+msgstr "Яскравість білого в HDR. «Авто»: як SDR у системі."
+
+#: src/ui/settings_menu.cpp
+msgid "How bright white is in HDR. Default: 203 nits, as in HDR games."
+msgstr "Яскравість білого в HDR. Типово: 203 ніти, як в HDR-іграх."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "How bright white is in HDR. Default: 203 nits, as in HDR games."
+msgstr "Яскравість білого в HDR. Типово: 203 ніти, як в HDR-іграх."
+
+#: src/ui/settings_menu.cpp
+msgid "As Windows"
+msgstr "Як у Windows"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "As Windows"
+msgstr "Як у Windows"
+
+#: src/ui/settings_menu.cpp
+msgid "100 nits"
+msgstr "100 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "100 nits"
+msgstr "100 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "150 nits"
+msgstr "150 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "150 nits"
+msgstr "150 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "200 nits"
+msgstr "200 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "200 nits"
+msgstr "200 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "250 nits"
+msgstr "250 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "250 nits"
+msgstr "250 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "300 nits"
+msgstr "300 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "300 nits"
+msgstr "300 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "350 nits"
+msgstr "350 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "350 nits"
+msgstr "350 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "400 nits"
+msgstr "400 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "400 nits"
+msgstr "400 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "450 nits"
+msgstr "450 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "450 nits"
+msgstr "450 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "500 nits"
+msgstr "500 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "500 nits"
+msgstr "500 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "550 nits"
+msgstr "550 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "550 nits"
+msgstr "550 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "600 nits"
+msgstr "600 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "600 nits"
+msgstr "600 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "650 nits"
+msgstr "650 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "650 nits"
+msgstr "650 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "700 nits"
+msgstr "700 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "700 nits"
+msgstr "700 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "750 nits"
+msgstr "750 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "750 nits"
+msgstr "750 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "800 nits"
+msgstr "800 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "800 nits"
+msgstr "800 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "850 nits"
+msgstr "850 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "850 nits"
+msgstr "850 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "900 nits"
+msgstr "900 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "900 nits"
+msgstr "900 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "950 nits"
+msgstr "950 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "950 nits"
+msgstr "950 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "1000 nits"
+msgstr "1000 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "1000 nits"
+msgstr "1000 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "HDR Peak Brightness"
+msgstr "Пікова яскравість HDR"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "HDR Peak Brightness"
+msgstr "Пікова яскравість HDR"
+
+#: src/ui/settings_menu.cpp
+msgid "The brightest the display shows. Auto: what the display reports."
+msgstr "Найвища яскравість екрана. «Авто»: значення, про яке повідомляє сам екран."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "The brightest the display shows. Auto: what the display reports."
+msgstr "Максимум яскравості екрана. «Авто»: за даними монітора."
+
+#: src/ui/settings_menu.cpp
+msgid "1200 nits"
+msgstr "1200 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "1200 nits"
+msgstr "1200 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "1500 nits"
+msgstr "1500 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "1500 nits"
+msgstr "1500 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "2000 nits"
+msgstr "2000 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "2000 nits"
+msgstr "2000 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "2500 nits"
+msgstr "2500 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "2500 nits"
+msgstr "2500 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "3000 nits"
+msgstr "3000 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "3000 nits"
+msgstr "3000 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "3500 nits"
+msgstr "3500 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "3500 nits"
+msgstr "3500 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "4000 nits"
+msgstr "4000 нітів"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "4000 nits"
+msgstr "4000 нітів"
+
+#: src/ui/settings_menu.cpp
+msgid "HDR Contrast"
+msgstr "Контраст HDR"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "HDR Contrast"
+msgstr "Контраст HDR"
+
+#: src/ui/settings_menu.cpp
+msgid "Adjusts mid-tone contrast in HDR. Default: 1.00."
+msgstr "Регулює контраст півтонів у HDR. Типово: 1.00."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adjusts mid-tone contrast in HDR. Default: 1.00."
+msgstr "Контраст півтонів HDR (типово 1.00)."
+
+#: src/ui/settings_menu.cpp
+msgid "HDR Saturation"
+msgstr "Насиченість HDR"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "HDR Saturation"
+msgstr "Насиченість HDR"
+
+#: src/ui/settings_menu.cpp
+msgid "Adjusts colour richness in HDR. Default: 1.00."
+msgstr "Регулює насиченість кольорів у HDR. Типово: 1.00."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adjusts colour richness in HDR. Default: 1.00."
+msgstr "Насиченість кольорів HDR (типово 1.00)."
+
+#: src/ui/settings_menu.cpp
+msgid "HDR Gamma"
+msgstr "Гамма HDR"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "HDR Gamma"
+msgstr "Гамма HDR"
+
+#: src/ui/settings_menu.cpp
+msgid "Tone curve used to decode the frame: 2.2 power or sRGB."
+msgstr "Крива тонів для декодування кадру: степенева 2.2 або sRGB."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Tone curve used to decode the frame: 2.2 power or sRGB."
+msgstr "Крива тонів: 2.2 або sRGB."
+
+#: src/ui/settings_menu.cpp
+msgid "HDR Highlight Colour"
+msgstr "Колір відблисків HDR"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "HDR Highlight Colour"
+msgstr "Колір відблисків HDR"
+
+#: src/ui/settings_menu.cpp
+msgid "How much colour the brightest light, such as fire, keeps."
+msgstr "Скільки кольору зберігає найяскравіше світло, наприклад вогонь."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "How much colour the brightest light, such as fire, keeps."
+msgstr "Скільки кольору зберігають найяскравіші ділянки (напр. вогонь)."
+
+#: src/ui/settings_menu.cpp
+msgid "Full"
+msgstr "Повний"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Full"
+msgstr "Повний"
+
+#: src/ui/settings_menu.cpp
+msgid "As SDR"
+msgstr "Як у SDR"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "As SDR"
+msgstr "Як у SDR"
+
+#: src/ui/settings_menu.cpp
+msgid "HDR Highlights"
+msgstr "Відблиски HDR"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "HDR Highlights"
+msgstr "Відблиски HDR"
+
+#: src/ui/settings_menu.cpp
+msgid "Expands bright highlights above paper white in HDR."
+msgstr "Підсилює яскраві відблиски вище рівня білого паперу в HDR."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Expands bright highlights above paper white in HDR."
+msgstr "Яскраві відблиски вище білого в HDR."
+
+#: src/ui/settings_menu.cpp
+msgid "Post-Processing Quality"
+msgstr "Якість постобробки"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Post-Processing Quality"
+msgstr "Якість постобробки"
+
+#: src/ui/settings_menu.cpp
+msgid "High: depth of field and bloom drawn smoothly above 720p."
+msgstr "«Висока»: глибина різкості й світіння плавно малюються вище за 720p."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "High: depth of field and bloom drawn smoothly above 720p."
+msgstr "Висока: плавна глибина різкості й світіння вище 720p."
+
+#: src/ui/settings_menu.cpp
+msgid "Mouse Camera"
+msgstr "Огляд мишею"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Mouse Camera"
+msgstr "Камера мишею"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Turn the camera with the mouse."
+msgstr "Обертати камеру мишею."
+
+#: src/ui/settings_menu.cpp
+msgid "The mouse turns the camera while the game is in front."
+msgstr "Миша обертає камеру, доки вікно гри активне."
+
+#: src/ui/settings_menu.cpp
+msgid "Camera Speed"
+msgstr "Швидкість камери"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Camera Speed"
+msgstr "Швидкість камери"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Console keeps stick speed constant as FPS changes."
+msgstr "«Консоль» тримає сталу швидкість стіка при різному FPS."
+
+#: src/ui/settings_menu.cpp
+msgid "Console keeps the stick's speed at any frame rate."
+msgstr "«Консольна»: швидкість стіка не змінюється за будь-якої частоти кадрів."
+
+#: src/ui/settings_menu.cpp
+msgid "Console"
+msgstr "Консольна"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Console"
+msgstr "Консоль"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Quit Game"
+msgstr "Вийти з гри"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Unsaved progress is lost. Choose Yes, then confirm."
+msgstr "Незбережений прогрес буде втрачено. Оберіть «Так» і підтвердьте."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "No"
+msgstr "Ні"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Yes"
+msgstr "Так"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid " (next start)"
+msgstr " (після перезапуску)"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid " Applies after a restart."
+msgstr " Застосується після перезапуску."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Graphics"
+msgstr "Графіка"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adjust the resolution, frame rate, picture quality and effects."
+msgstr "Налаштування роздільності, FPS, якості зображення та ефектів."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "System Settings"
+msgstr "Системні налаштування"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adjust the start-up, focus, prompt and mouse options."
+msgstr "Параметри запуску, фокусу, кнопок і миші."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Graphics Settings"
+msgstr "Налаштування графіки"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adjust settings related to graphics and the display."
+msgstr "Налаштування графіки та екрана."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adjust the start-up, focus, prompt, mouse and renderer options."
+msgstr "Параметри запуску, фокусу, кнопок, миші та рендерера."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Advanced Graphics"
+msgstr "Додаткова графіка"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adjust the engine's shadows, motion blur and post-processing."
+msgstr "Тіні, розмиття в русі та постобробка рушія."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Picture Settings"
+msgstr "Налаштування зображення"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Adjust the post-processing quality and HDR."
+msgstr "Якість постобробки та HDR."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Close the game."
+msgstr "Закрити гру."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Quit the game?"
+msgstr "Вийти з гри?"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Quit the game? Unsaved progress is lost."
+msgstr "Вийти з гри? Незбережений прогрес буде втрачено."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Photo Mode"
+msgstr "Фоторежим"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Free the camera and set up a picture. The game is held still meanwhile."
+msgstr "Звільніть камеру й налаштуйте кадр. Гра при цьому стає на паузу."
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "Back"
+msgstr "Назад"
+
+#: src/ui/settings_menu.cpp
+msgctxt "in-game"
+msgid "No outfits, music or voices are available to change."
+msgstr "Немає доступних костюмів, музики чи озвучення для зміни."
+
+#: src/ui/setup_shared.cpp
+msgid "  ·  {1} MB/s  ·  about {2} s left"
+msgstr "  ·  {1} МБ/с  ·  лишилось ~{2} с"
+
+#: src/ui/setup_shared.cpp
+msgid "  ·  {1} MB/s  ·  about {2} min {3} s left"
+msgstr "  ·  {1} МБ/с  ·  лишилося бл. {2} хв {3} с"
+
+#: src/ui/setup_shared.cpp
+msgid "Spanish Translation"
+msgstr "Іспанський переклад"
+
+#: src/ui/setup_shared.cpp
+msgid "The whole game in Spanish: text, menus, the title screen and subtitled movies. Add the US release's downloads as they are: the two .pkg files and MOVIES.zip, and the DLC and voice packages if you have those."
+msgstr "Уся гра іспанською: текст, меню, титульний екран і ролики з субтитрами. Додайте файли для американського видання як є: два .pkg і MOVIES.zip, а також пакети DLC й озвучення, якщо маєте їх."
+
+#: src/ui/setup_shared.cpp
+msgid "Story and mission text"
+msgstr "Текст сюжету та місій"
+
+#: src/ui/setup_shared.cpp
+msgid "Title screen and menus"
+msgstr "Титульний екран і меню"
+
+#: src/ui/setup_shared.cpp
+msgid "Movies"
+msgstr "Відеоролики"
+
+#: src/ui/setup_shared.cpp
+msgid "DLC chapters"
+msgstr "Розділи DLC"
+
+#: src/ui/setup_shared.cpp
+msgid "with the DLC"
+msgstr "разом із DLC"
+
+#: src/ui/setup_shared.cpp
+msgid "Japanese voices' movies"
+msgstr "Відеоролики для японського озвучення"
+
+#: src/ui/setup_shared.cpp
+msgid "with the Japanese Voice Pack"
+msgstr "із набором японського озвучення"
+
+#: src/ui/setup_shared.cpp
+msgid "Russian Translation"
+msgstr "Російський переклад"
+
+#: src/ui/setup_shared.cpp
+msgid "The whole game in Russian: text, menus, title screen and DLC chapters. Add the translation's game, menu and DLC packages (.pkg) or archives (.zip) with Add Files."
+msgstr "Уся гра російською: текст, меню, титульний екран і розділи DLC. Додайте пакети (.pkg) або архіви (.zip) гри, меню й DLC через «Додати файли...»."
+
+#: src/ui/setup_shared.cpp
+msgid "Turkish Translation"
+msgstr "Турецький переклад"
+
+#: src/ui/setup_shared.cpp
+msgid "Add the Turkish game and DLC packages (.pkg) or archives (.zip) with Add Files. Unpack the outer archive first."
+msgstr "Додайте турецькі пакети (.pkg) або архіви (.zip) гри та DLC через «Додати файли...». Спершу розпакуйте зовнішній архів."
+
+#: src/ui/setup_shared.cpp
+msgid "Story, mission text and menus"
+msgstr "Сюжет, текст місій і меню"
+
+#: src/ui/setup_shared.cpp
+msgid "Brazilian Portuguese Translation"
+msgstr "Переклад бразильською португальською"
+
+#: src/ui/setup_shared.cpp
+msgid "Use Add Files to install the Brazilian Portuguese translation archive (.zip)."
+msgstr "Використайте «Додати файли...», щоб встановити архів перекладу бразильською португальською (.zip)."
+
+#: src/ui/setup_shared.cpp
+msgid "Ukrainian Translation"
+msgstr "Український переклад"
+
+#: src/ui/setup_shared.cpp
+msgid "Use Add Files to install the Ukrainian translation of the game, menus and title screen (.pkg). The DLC chapters have a separate package."
+msgstr "Натисніть «Додати файли», щоб установити український переклад гри, меню й титульного екрана (.pkg). Розділи DLC постачаються в окремому пакеті."
+
+#: src/ui/setup_shared.cpp
+msgid "Canzah and Slow · prototype 0.707"
+msgstr "Canzah і Slow · прототип 0.707"
+
+#: src/ui/setup_shared.cpp
+msgid "Japanese voices for the six DLC chapters, retimed to match. Follows the game's own Voice setting (Change Outfits/Music > Voice). Add its folder, the one holding GAME and ISO, with Add Folder."
+msgstr "Японське озвучення шести розділів DLC із підігнаним таймінгом. Обирається в налаштуваннях голосу («Вбрання та музика» > «Голос»). Додайте теку мода, де лежать GAME та ISO, кнопкою «Додати теку...»."
+
+#: src/ui/setup_shared.cpp
+msgid "Japanese voices for the DLC chapters"
+msgstr "Японське озвучення розділів DLC"
+
+#: src/ui/setup_shared.cpp
+msgid "Choose the launcher's language. You can change it later in Settings."
+msgstr "Оберіть мову лаунчера. Пізніше її можна змінити в «Налаштуваннях»."
+
+#: src/ui/setup_shared.cpp
+msgid "Continue"
+msgstr "Продовжити"
+
+#: src/ui/trophies.cpp
+msgid "Earned"
+msgstr "Здобуто"
+
+#: src/ui/trophies.cpp
+msgid "Jan"
+msgstr "січ."
+
+#: src/ui/trophies.cpp
+msgid "Feb"
+msgstr "лют."
+
+#: src/ui/trophies.cpp
+msgid "Mar"
+msgstr "бер."
+
+#: src/ui/trophies.cpp
+msgid "Apr"
+msgstr "квіт."
+
+#: src/ui/trophies.cpp
+msgid "May"
+msgstr "трав."
+
+#: src/ui/trophies.cpp
+msgid "Jun"
+msgstr "черв."
+
+#: src/ui/trophies.cpp
+msgid "Jul"
+msgstr "лип."
+
+#: src/ui/trophies.cpp
+msgid "Aug"
+msgstr "серп."
+
+#: src/ui/trophies.cpp
+msgid "Sep"
+msgstr "вер."
+
+#: src/ui/trophies.cpp
+msgid "Oct"
+msgstr "жовт."
+
+#: src/ui/trophies.cpp
+msgid "Nov"
+msgstr "лист."
+
+#: src/ui/trophies.cpp
+msgid "Dec"
+msgstr "груд."
+
+#. a date: {1} the day, {2} the month's short name, {3} the year ("4 Oct 2026")
+#: src/ui/trophies.cpp
+msgid "{1} {2} {3}"
+msgstr "{1} {2} {3}"
+
+#: src/ui/trophies.cpp
+msgid "Platinum"
+msgstr "Платина"
+
+#: src/ui/trophies.cpp
+msgid "Gold"
+msgstr "Золото"
+
+#: src/ui/trophies.cpp
+msgid "Silver"
+msgstr "Срібло"
+
+#: src/ui/trophies.cpp
+msgid "Bronze"
+msgstr "Бронза"
+
+#: src/ui/trophies.cpp
+msgid "Trophy"
+msgstr "Трофей"
+
+#: src/ui/trophies.cpp
+msgid "No trophy list in this install"
+msgstr "У цьому установленні немає списку трофеїв"
+
+#: src/ui/trophies.cpp
+msgid "{1} of {2} earned"
+msgstr "Здобуто {1} із {2}"
+
+#: src/ui/trophies.cpp
+msgid "Not earned"
+msgstr "Не здобуто"
+
+#: src/ui/trophies.cpp
+msgid "Hidden Trophy"
+msgstr "Прихований трофей"
+
+#: src/ui/trophies.cpp
+msgid "Earn it to see what it is."
+msgstr "Здобудьте його, щоб дізнатися подробиці."
+
+#: src/ui/trophies.cpp
+msgid "Reading the trophy list..."
+msgstr "Зчитування списку трофеїв..."
+
+#: src/ui/trophies.cpp
+msgid "No trophy list"
+msgstr "Немає списку трофеїв"
+
+#: src/ui/trophies.cpp
+msgid "This install has no PS3_GAME/TROPDIR. Game Files, at the bottom, installs the disc again with it."
+msgstr "У цьому установленні немає PS3_GAME/TROPDIR. Пункт «Файли гри» внизу перевстановить диск разом із нею."
+
+#: src/ui/trophies.cpp
+msgid "{1} of {2} trophies earned"
+msgstr "Здобуто трофеїв: {1} із {2}"
+
+#: src/ui/trophies.cpp
+msgctxt "filter"
+msgid "All"
+msgstr "Усі"
+
+#: src/ui/trophies.cpp
+msgctxt "filter"
+msgid "Earned"
+msgstr "Здобуті"
+
+#: src/ui/trophies.cpp
+msgctxt "filter"
+msgid "Not Earned"
+msgstr "Нездобуті"
+
+#: src/ui/trophies.cpp
+msgid "Show Hidden"
+msgstr "Показувати приховані"
+
+#. the mark between groups of three digits in a count ("2,031"): a comma in English, a full stop or a space in many languages.
+#: src/ui/warmup_bar.cpp
+msgctxt "digit grouping"
+msgid ","
+msgstr " "
+
+#: src/ui/warmup_bar.cpp
+msgid "Preparing shaders"
+msgstr "Підготовка шейдерів"
+
+#: src/ui/warmup_bar.cpp
+msgid "The game starts when they are ready."
+msgstr "Гра запуститься, щойно вони будуть готові."
+
+#: src/ui/warmup_bar.cpp
+msgid "Esc to skip"
+msgstr "Esc — пропустити"
+
+#: src/ui/warmup_bar.cpp
+msgid "Preparing shaders: {1} / {2}"
+msgstr "Підготовка шейдерів: {1} / {2}"
+
+#: src/ui/wizard.cpp
+msgid "The folder that holds PS3_GAME, or a mod's folder"
+msgstr "Тека, що містить PS3_GAME, або тека мода"
+
+#: src/ui/wizard.cpp
+msgid "Adding {1}"
+msgstr "Додавання: {1}"
+
+#: src/ui/wizard.cpp
+msgid "Added"
+msgstr "Додано"
+
+#: src/ui/wizard.cpp
+msgid "Required"
+msgstr "Обов’язково"
+
+#: src/ui/wizard.cpp
+msgid "The disc, as a decrypted .iso or the folder holding PS3_GAME; or the US PSN package (.pkg)."
+msgstr "Диск у вигляді розшифрованого .iso чи теки з PS3_GAME, або пакет американського видання з PSN (.pkg)."
+
+#: src/ui/wizard.cpp
+msgid "The disc, as a decrypted .iso or the folder holding PS3_GAME."
+msgstr "Диск у вигляді розшифрованого .iso або теки з PS3_GAME."
+
+#: src/ui/wizard.cpp
+msgid "The update package, UP0082-BLUS31197_00-DOD3PATCH0000000 (.pkg)."
+msgstr "Пакет оновлення UP0082-BLUS31197_00-DOD3PATCH0000000 (.pkg)."
+
+#: src/ui/wizard.cpp
+msgid "The DLC packages (.pkg) you own. No licence files are needed."
+msgstr "Пакети DLC (.pkg), які ви маєте. Файли ліцензій не потрібні."
+
+#: src/ui/wizard.cpp
+msgid "Keys"
+msgstr "Ключі"
+
+#: src/ui/wizard.cpp
+msgid "The keys that open the update's EBOOT.BIN, the game's executable."
+msgstr "Ключі, що відкривають EBOOT.BIN з оновлення — виконуваний файл гри."
+
+#: src/ui/wizard.cpp
+msgid "The keys that open the disc's EBOOT.BIN, the game's executable."
+msgstr "Ключі, що відкривають EBOOT.BIN із диска — виконуваний файл гри."
+
+#: src/ui/wizard.cpp
+msgid "Add files on the next pages to replace any of the game's, or to add DLC."
+msgstr "На наступних сторінках можна додати файли, щоб замінити файли гри чи додати DLC."
+
+#: src/ui/wizard.cpp
+msgid "Files can be added on any page; each one is recognised by itself. Nothing is changed in the files you add."
+msgstr "Файли можна додавати на будь-якій сторінці — кожен розпізнається автоматично. Ваші вихідні файли не змінюються."
+
+#: src/ui/wizard.cpp
+msgid "Installed in "
+msgstr "Установлено в "
+
+#: src/ui/wizard.cpp
+msgid "Installing to "
+msgstr "Установлення в "
+
+#: src/ui/wizard.cpp
+msgid "Find My Files Automatically"
+msgstr "Знайти файли автоматично"
+
+#: src/ui/wizard.cpp
+msgid "Looks for them in the install folder beside the game, and shows where that is. Works with a controller or a touch screen alone."
+msgstr "Шукає файли в теці встановлення поруч із грою й показує шлях до неї. Працює з геймпада або сенсорного екрана."
+
+#: src/ui/wizard.cpp
+msgid "Needed"
+msgstr "Потрібно"
+
+#: src/ui/wizard.cpp
+msgid "Installed. Add it again to replace it."
+msgstr "Уже встановлено. Додайте ще раз, щоб замінити."
+
+#: src/ui/wizard.cpp
+msgid "The disc (BLUS31197) or the US PSN package (NPUB31251)"
+msgstr "Диск (BLUS31197) або пакет американського видання з PSN (NPUB31251)"
+
+#: src/ui/wizard.cpp
+msgid "The disc (BLUS31197)"
+msgstr "Диск (BLUS31197)"
+
+#: src/ui/wizard.cpp
+msgid "Add a decrypted .iso or the PSN package (UP0082-NPUB31251_00-DOD3MAINGAME0000) with Add Files, or the folder holding PS3_GAME with Add Folder."
+msgstr "Додайте розшифрований .iso чи пакет PSN (UP0082-NPUB31251_00-DOD3MAINGAME0000) через «Додати файли...» або теку з PS3_GAME через «Додати теку...»."
+
+#: src/ui/wizard.cpp
+msgid "Add a decrypted .iso with Add Files, or the folder holding PS3_GAME with Add Folder."
+msgstr "Додайте розшифрований .iso через «Додати файли...» або теку з PS3_GAME через «Додати теку...»."
+
+#: src/ui/wizard.cpp
+msgid "Add the update package (.pkg) with Add Files: the disc release's, which the PSN release takes too."
+msgstr "Додайте пакет оновлення (.pkg) через «Додати файли...»: він від дискового видання, але підходить і для видання з PSN."
+
+#: src/ui/wizard.cpp
+msgid "STORY"
+msgstr "СЮЖЕТ"
+
+#: src/ui/wizard.cpp
+msgid "VOICES"
+msgstr "ОЗВУЧЕННЯ"
+
+#: src/ui/wizard.cpp
+msgid "MUSIC"
+msgstr "МУЗИКА"
+
+#: src/ui/wizard.cpp
+msgid "OUTFITS AND WEAPONS"
+msgstr "ВБРАННЯ ТА ЗБРОЯ"
+
+#: src/ui/wizard.cpp
+msgid "Switched off"
+msgstr "Вимкнено"
+
+#: src/ui/wizard.cpp
+msgid "Not added"
+msgstr "Не додано"
+
+#: src/ui/wizard.cpp
+msgid "added"
+msgstr "додано"
+
+#: src/ui/wizard.cpp
+msgid "installed"
+msgstr "установлено"
+
+#: src/ui/wizard.cpp
+msgid "Needs the Japanese Voice Pack: add its package on the DLC page too."
+msgstr "Потрібен «Набір японського озвучення»: додайте цей пакет на сторінці DLC."
+
+#: src/ui/wizard.cpp
+msgid "Any other mod package for the game (.pkg) can be added too."
+msgstr "Можна також додати будь-який інший пакет мода для гри (.pkg)."
+
+#: src/ui/wizard.cpp
+msgid "Installed mods are taken out with Remove, in the launcher's Mods page."
+msgstr "Установлені моди видаляються кнопкою «Видалити» на сторінці «Моди» лаунчера."
+
+#: src/ui/wizard.cpp
+msgid "The game's executable is made from the update's EBOOT.BIN, which is encrypted. Enter the keys that open it, as hex. They are checked by decrypting it, and kept in this install for next time."
+msgstr "Виконуваний файл гри створюється з EBOOT.BIN оновлення, який зашифровано. Уведіть ключі для нього в шістнадцятковому вигляді. Вони перевіряються розшифруванням файла й зберігаються в цьому установленні на майбутнє."
+
+#: src/ui/wizard.cpp
+msgid "The game's executable is made from the disc's EBOOT.BIN, which is encrypted. Enter the keys that open it, as hex. They are checked by decrypting it, and kept in this install for next time."
+msgstr "Виконуваний файл гри створюється з EBOOT.BIN диска, який зашифровано. Уведіть ключі для нього в шістнадцятковому вигляді. Вони перевіряються розшифруванням файла й зберігаються в цьому установленні на майбутнє."
+
+#: src/ui/wizard.cpp
+msgid "{1} byte"
+msgid_plural "{1} bytes"
+msgstr[0] "{1} байт"
+msgstr[1] "{1} байти"
+msgstr[2] "{1} байтів"
+
+#: src/ui/wizard.cpp
+msgid "Load Key File..."
+msgstr "Завантажити файл ключів..."
+
+#: src/ui/wizard.cpp
+msgid "A key file (name=hex lines)"
+msgstr "Файл ключів (рядки виду ім’я=hex)"
+
+#: src/ui/wizard.cpp
+msgid "Key files (.txt)"
+msgstr "Файли ключів (.txt)"
+
+#: src/ui/wizard.cpp
+msgid "{1} of {2} keys found in {3}"
+msgstr "У {3} знайдено ключів: {1} із {2}"
+
+#: src/ui/wizard.cpp
+msgid "Add the update package on the Game Files page: the executable is made from it."
+msgstr "Додайте пакет оновлення на сторінці «Файли гри»: з нього створюється виконуваний файл."
+
+#: src/ui/wizard.cpp
+msgid "Add the disc on the Game Files page: the executable is made from it."
+msgstr "Додайте диск на сторінці «Файли гри»: з нього створюється виконуваний файл."
+
+#: src/ui/wizard.cpp
+msgid "Checking the keys..."
+msgstr "Перевірка ключів..."
+
+#: src/ui/wizard.cpp
+msgid "These keys open the game's executable."
+msgstr "Ці ключі відкривають виконуваний файл гри."
+
+#: src/ui/wizard.cpp
+msgid "These keys do not open EBOOT.BIN. Check each one against your key set (key revision 0x1C)."
+msgstr "Ці ключі не відкривають EBOOT.BIN. Звірте кожен зі своїм набором ключів (ревізія ключів 0x1C)."
+
+#: src/ui/wizard.cpp
+msgid "Everything added is installed already."
+msgstr "Усе додане вже встановлено."
+
+#: src/ui/wizard.cpp
+msgid "Add the game's files first."
+msgstr "Спершу додайте файли гри."
+
+#: src/ui/wizard.cpp
+msgid "Game (PSN package)"
+msgstr "Гра (пакет PSN)"
+
+#: src/ui/wizard.cpp
+msgid "Game disc"
+msgstr "Диск із грою"
+
+#: src/ui/wizard.cpp
+msgid "The game's executable, made with your keys"
+msgstr "Виконуваний файл гри, створений із вашими ключами"
+
+#: src/ui/wizard.cpp
+msgid "The game's executable, made from the update"
+msgstr "Виконуваний файл гри, створений з оновлення"
+
+#: src/ui/wizard.cpp
+msgid "The game's executable, made from the disc"
+msgstr "Виконуваний файл гри, створений із диска"
+
+#: src/ui/wizard.cpp
+msgid "Needs {1}; {2} free on the drive."
+msgstr "Потрібно {1}; на диску вільно {2}."
+
+#: src/ui/wizard.cpp
+msgid "To "
+msgstr "У теку: "
+
+#: src/ui/wizard.cpp
+msgid "none"
+msgstr "немає"
+
+#: src/ui/wizard.cpp
+msgid "Choose the port's PS5 folder (PPSA93100, from the PS5 release) with Choose Port."
+msgstr "Оберіть теку порту для PS5 (PPSA93100 з релізу для PS5) кнопкою «Обрати порт»."
+
+#: src/ui/wizard.cpp
+msgid "{1} is not the port's PS5 folder: it has no sce_sys/param.json."
+msgstr "{1} не є текою порту PS5: у ній немає sce_sys/param.json."
+
+#: src/ui/wizard.cpp
+msgid "This makes the folder PPSA93100 for a PlayStation 5 that runs homebrew: the port's PS5 folder with your installed game added."
+msgstr "Створює теку PPSA93100 для PlayStation 5 із підтримкою homebrew: тека порту PS5 разом із вашою встановленою грою."
+
+#: src/ui/wizard.cpp
+msgid "Copy the PPSA93100 folder to /data/homebrew/ on the console: with an FTP program, or to a USB drive first and then with a file manager on the console."
+msgstr "Скопіюйте теку PPSA93100 у /data/homebrew/ на консолі через FTP або спочатку на USB-накопичувач, а потім через файловий менеджер на консолі."
+
+#: src/ui/wizard.cpp
+msgid "Your settings and saves are kept in that folder too. To update the port later, copy its new PPSA93100 folder over the old one."
+msgstr "Ваші налаштування та збереження також зберігаються в цій теці. Щоб оновити порт пізніше, скопіюйте нову теку PPSA93100 поверх старої."
+
+#: src/ui/wizard.cpp
+msgid "Port: "
+msgstr "Порт: "
+
+#: src/ui/wizard.cpp
+msgid "Looking at the installed game..."
+msgstr "Перевірка встановленої гри..."
+
+#: src/ui/wizard.cpp
+msgid "{1} in all. On this drive the game's files are hard links: they take no extra space, and deleting the folder does not touch your install."
+msgstr "Усього {1}. На цьому диску файли гри є жорсткими посиланнями: вони не займають додаткового місця, а видалення теки не зачепить гру."
+
+#: src/ui/wizard.cpp
+msgid "{1} in all. This drive cannot link to the game's files, so they are copied: {2} free here."
+msgstr "Усього {1}. Цей диск не підтримує посилання, тому файли копіюються: вільно {2}."
+
+#: src/ui/wizard.cpp
+msgid "Include the DLC"
+msgstr "Додати DLC"
+
+#: src/ui/wizard.cpp
+msgid "Listing the game's files"
+msgstr "Складання списку файлів гри"
+
+#: src/ui/wizard.cpp
+msgid "Linking the files"
+msgstr "Створення посилань на файли"
+
+#: src/ui/wizard.cpp
+msgid "Copying the files"
+msgstr "Копіювання файлів"
+
+#: src/ui/wizard.cpp
+msgid "Reading the folder back"
+msgstr "Перевірка створеної теки"
+
+#: src/ui/wizard.cpp
+msgid "The PPSA93100 folder is ready."
+msgstr "Тека PPSA93100 готова."
+
+#: src/ui/wizard.cpp
+msgid "All {1} files were read back: {2} are links to their sources, {3} are copies with the same bytes."
+msgstr "Усі {1} файлів перевірено: {2} — посилання на оригінали, {3} — ідентичні копії."
+
+#: src/ui/wizard.cpp
+msgid "Now copy the PPSA93100 folder to /data/homebrew/ on the console."
+msgstr "Тепер скопіюйте теку PPSA93100 у /data/homebrew/ на консолі."
+
+#: src/ui/wizard.cpp
+msgid "Stopped. What was written stays; Prepare carries on from there."
+msgstr "Зупинено. Записане збережено; «Підготувати» продовжить із цього місця."
+
+#: src/ui/wizard.cpp
+msgid "{1} added"
+msgid_plural "{1} added"
+msgstr[0] "Додано: {1}"
+msgstr[1] "Додано: {1}"
+msgstr[2] "Додано: {1}"
+
+#: src/ui/wizard.cpp
+msgid "{1} installed"
+msgid_plural "{1} installed"
+msgstr[0] "Установлено: {1}"
+msgstr[1] "Установлено: {1}"
+msgstr[2] "Установлено: {1}"
+
+#: src/ui/wizard.cpp
+msgid "Checked"
+msgstr "Перевірено"
+
+#: src/ui/wizard.cpp
+msgid "Needed for the executable"
+msgstr "Потрібно для виконуваного файла"
+
+#: src/ui/wizard.cpp
+msgid "Welcome"
+msgstr "Ласкаво просимо"
+
+#: src/ui/wizard.cpp
+msgctxt "heading"
+msgid "Install"
+msgstr "Установлення"
+
+#: src/ui/wizard.cpp
+msgid "Prepare for PS5..."
+msgstr "Підготовка для PS5..."
+
+#: src/ui/wizard.cpp
+msgid "Choose Port..."
+msgstr "Обрати порт..."
+
+#: src/ui/wizard.cpp
+msgid "The port's PS5 folder (PPSA93100, from the PS5 release)"
+msgstr "Тека порту PS5 (PPSA93100 з релізу для PS5)"
+
+#: src/ui/wizard.cpp
+msgid "Choose Folder..."
+msgstr "Обрати теку..."
+
+#: src/ui/wizard.cpp
+msgid "Where to make the PPSA93100 folder (a USB drive, for example)"
+msgstr "Куди створити теку PPSA93100 (наприклад, на USB-флешку)"
+
+#: src/ui/wizard.cpp
+msgid "Next"
+msgstr "Далі"
+
+#: src/ui/wizard.cpp
+msgid "Skip"
+msgstr "Пропустити"
+
+#: src/ui/wizard.cpp
+msgid "Prepare"
+msgstr "Підготувати"
+
+#: src/ui/wizard.cpp
+msgid "Drakengard 3 Recompiled installs the game from your own copy of it."
+msgstr "Drakengard 3 Recompiled установлює гру з вашої власної копії."
+
+#: src/ui/wizard.cpp
+msgid "The game and its 1.01 update."
+msgstr "Гра та її оновлення 1.01."
+
+#: src/ui/wizard.cpp
+msgid "The game disc."
+msgstr "Ігровий диск."
+
+#: src/ui/wizard.cpp
+msgid "Optional: the packs you own. More can be added later, from the launcher."
+msgstr "Необов’язково: пакети, які ви маєте. Інші можна додати згодом із лаунчера."
+
+#: src/ui/wizard.cpp
+msgid "Optional: fan-made additions, installed beside your own game files."
+msgstr "Необов’язково: фанатські доповнення, що встановлюються поруч із файлами гри."
+
+#: src/ui/wizard.cpp
+msgid "The keys that open the game's executable, EBOOT.BIN."
+msgstr "Ключі, що відкривають виконуваний файл гри — EBOOT.BIN."
+
+#: src/ui/wizard.cpp
+msgid "Ready to install."
+msgstr "Усе готово до встановлення."
+
+#: src/ui/wizard.cpp
+msgid "Nothing new to install."
+msgstr "Немає нічого нового для встановлення."
+
+#: src/ui/wizard.cpp
+msgid "Prepare for PS5"
+msgstr "Підготовка для PS5"
+
+#: src/ui/wizard.cpp
+msgid "The port and your installed game, as one folder for a PlayStation 5."
+msgstr "Порт і ваша встановлена гра в одній теці для PlayStation 5."

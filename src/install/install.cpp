@@ -40,6 +40,7 @@ namespace {
 const char kUpdateId[] = "UP0082-BLUS31197_00-DOD3PATCH0000000";
 const char kUpdateSha1[] = "d71bc929d53703bf6899cb18d6041bcc7ecb5419";
 const char kDlcPrefix[] = "UP0082-NPUB31251_00-";
+const char kUkrDlcPrefix[] = "UP0082-NPUB31251_00-UKRPROTO";
 /* The US PSN release (NPUB31251): its game package (1.00) and its own 1.01
  * update, by the SHA-1 their last 32 bytes carry. The game's files are the
  * disc's but for an executable of its own and COALESCED_INT.BIN, both under
@@ -753,6 +754,20 @@ bool is_pt_marker(const std::string& raw)
     return has_token(u, "PT-BR") || has_token(u, "PT_BR") || has_token(u, "PTBR") ||
            has_token(u, "PORTUGUESE") || has_token(u, "PORTUGUES") || has_token(u, "PORTUGUÊS") ||
            has_token(u, "PORTUGUêS") || has_token(u, "YOKOVERSO");
+}
+
+/* Marengen's packages share Cyrillic text with the Russian translations.
+ * Prefer their content IDs even when a download has been renamed. */
+const char* ukrainian_pkg(const std::string& cid, const std::string& file)
+{
+    if (cid.starts_with("UP0082-BLUS31197_00-UKRPROTO")) return "UK-GAME";
+    if (cid.starts_with(kUkrDlcPrefix)) return "UK-DLC";
+    const std::string name = upper(file);
+    if (name.starts_with("DRAKENGARD3_UKR_")) {
+        if (name.ends_with("_BASE.PKG")) return "UK-GAME";
+        if (name.ends_with("_DLC.PKG")) return "UK-DLC";
+    }
+    return nullptr;
 }
 
 bool is_ru_marker(const std::string& raw)
@@ -1673,6 +1688,25 @@ bool planned_files(const fs::path& base, const Source& s, std::vector<ModFile>* 
     return true;
 }
 
+/* Named translation parts share a language prefix (UK-GAME, UK-DLC,
+ * ES-MOVIES, ...). Unrelated PKG- and ZIP- IDs must stay independent. */
+bool translation_off(const fs::path& base, const std::string& id)
+{
+    const size_t sep = id.find('-');
+    const auto& known = known_mods();
+    if (sep == std::string::npos ||
+        std::none_of(known.begin(), known.end(), [&](const DlcInfo& m) { return id == m.id; }))
+        return false;
+    const std::string prefix = id.substr(0, sep + 1);
+    bool found = false;
+    for (const ModRow& r : mods_read(base)) {
+        if (!r.id.starts_with(prefix)) continue;
+        if (mod_enabled(base, r.id)) return false;
+        found = true;
+    }
+    return found;
+}
+
 /* A mod: a package's files where mod_layout puts them, a movie or cooked-asset
  * archive where zip_layout puts them, the DLC Undub (above). */
 bool install_mod(const fs::path& base, const Source& s, const fs::path& stage,
@@ -1759,6 +1793,8 @@ bool install_mod(const fs::path& base, const Source& s, const fs::path& stage,
      * put back), so what it replaces now is the game's. One installed before
      * the lists were kept, with files in the update's folder, is installed
      * over without a list: removing it still takes the update. */
+    /* Remember the card's setting before replacing its last installed part. */
+    const bool keep_off = translation_off(base, s.id);
     const bool had_list = has_list(base, s.id);
     bool listed = true;   /* this install keeps a list of its files */
     if (!had_list)
@@ -1812,6 +1848,7 @@ bool install_mod(const fs::path& base, const Source& s, const fs::path& stage,
         (!about.content_id.empty() || !about.file.empty() || about.cp1251 || about.script || about.eboot ||
          about.skipped))
         info_write(base, s.id, about);
+    if (keep_off) return set_mod_enabled(base, s.id, false, err) || rollback();
     return compose_tocs(base, err) || rollback();
 }
 
@@ -1974,31 +2011,84 @@ bool set_mod_enabled(const fs::path& base, const std::string& id, bool on, std::
      * with the same file were kept apart) stays where it is */
     const std::map<std::string, std::string> others = files_on(base, id);
     std::set<fs::path> dirs;
+    /* The card can undo completed parts by their markers. Until this
+     * part's marker changes, undo only moves made by this attempt, in
+     * reverse order so a restored update file goes back first. */
+    std::vector<std::pair<fs::path, fs::path>> moved;
+    auto transfer = [&](const fs::path& from, const fs::path& to) {
+        if (!move_file(from, to, err)) return false;
+        moved.emplace_back(from, to);
+        return true;
+    };
+    auto rollback = [&]() {
+        for (auto it = moved.rbegin(); it != moved.rend(); ++it) {
+            std::string why;
+            if (!move_file(it->second, it->first, &why)) {
+                *err += "\n" + why;
+                break;  /* a subsequent rename could overwrite the file we couldn't move */
+            }
+        }
+        return false;
+    };
     for (const ModFile& m : list) {
         if (m.toc || others.count(m.key())) continue;
         const fs::path root = mod_root(base, m.kind), live = root / m.rel, aside = off / m.kind / m.rel,
                        own = orig / m.rel;
         if (!on) {
-            if (fs::exists(live, ec) && !fs::exists(aside, ec) && !move_file(live, aside, err)) return false;
-            if (m.kept && !fs::exists(live, ec) && fs::exists(own, ec) && !move_file(own, live, err)) return false;
+            if (fs::exists(live, ec) && !fs::exists(aside, ec) && !transfer(live, aside)) return rollback();
+            if (m.kept && !fs::exists(live, ec) && fs::exists(own, ec) && !transfer(own, live)) return rollback();
             add_dirs(dirs, root, m.rel);
         } else if (fs::exists(aside, ec)) {
-            if (m.kept && fs::exists(live, ec) && !fs::exists(own, ec) && !move_file(live, own, err)) return false;
-            if (!fs::exists(live, ec) && !move_file(aside, live, err)) return false;
+            if (m.kept && fs::exists(live, ec) && !fs::exists(own, ec) && !transfer(live, own)) return rollback();
+            if (!fs::exists(live, ec) && !transfer(aside, live)) return rollback();
         }
     }
     if (!on) {
-        remove_empty_dirs(dirs);
-        if (!write_file(mark, std::string("switched off: the files are in off/\n"))) {
+        if (!fs::exists(mark, ec) && !write_index(mark, "switched off: the files are in off/\n")) {
             *err = dod3::trf("could not write {1}", utf8(mark));
-            return false;
+            return rollback();
         }
+        remove_empty_dirs(dirs);
     } else {
+        fs::remove(mark, ec);
+        if (ec) {
+            *err = dod3::trf("could not remove {1}: {2}", utf8(mark), dod3::error_text(ec));
+            return rollback();
+        }
         fs::remove_all(off, ec);
         fs::remove(modfiles_dir(base) / fs::u8path(id), ec);   /* when nothing was kept aside, the folder is empty */
-        fs::remove(mark, ec);
     }
     return compose_tocs(base, err);
+}
+
+bool set_mods_enabled(const fs::path& base, const std::vector<std::string>& ids, bool on, std::string* err)
+{
+    if (ids.size() == 1) return set_mod_enabled(base, ids.front(), on, err);
+    /* A conflict in the last part must be reported before moving the first. */
+    if (on) {
+        for (const std::string& id : ids) {
+            if (mod_enabled(base, id)) continue;
+            *err = mod_conflict(base, id);
+            if (!err->empty()) return false;
+        }
+    }
+    /* Replay every part. An interrupted switch can leave some files on
+     * the wrong side even when the marker already matches the request.
+     * Only undo changes of state, never a repair to the original state. */
+    std::vector<std::string> changed;
+    for (const std::string& id : ids) {
+        const bool was_on = mod_enabled(base, id);
+        const bool ok = set_mod_enabled(base, id, on, err);
+        /* File list composition can fail after the marker changes. */
+        if (was_on != on && (ok || mod_enabled(base, id) == on)) changed.push_back(id);
+        if (ok) continue;
+        for (auto it = changed.rbegin(); it != changed.rend(); ++it) {
+            std::string why;
+            if (!set_mod_enabled(base, *it, !on, &why)) *err += "\n" + why;
+        }
+        return false;
+    }
+    return true;
 }
 
 const std::vector<DlcInfo>& known_mods()
@@ -2015,6 +2105,8 @@ const std::vector<DlcInfo>& known_mods()
         { "PT-DLC", TR_NOOP("Brazilian Portuguese translation: the DLC") },
         { "TR-GAME", TR_NOOP("Turkish translation: the game") },
         { "TR-DLC", TR_NOOP("Turkish translation: the DLC") },
+        { "UK-GAME", TR_NOOP("Ukrainian translation (game)") },
+        { "UK-DLC", TR_NOOP("Ukrainian translation (DLC)") },
         { "RU-GAME", TR_NOOP("Russian translation: the game") },
         { "RU-DATA", TR_NOOP("Russian translation: title screen and menus") },
         { "RU-DLC", TR_NOOP("Russian translation: the DLC") },
@@ -2254,6 +2346,10 @@ bool identify_mod_pkg(const fs::path& p, const std::string& cid, Source* s, std:
         s->about = about;
         s->id = k->id;
         s->name = mod_name(k->id);
+    } else if (const char* uk = ukrainian_pkg(cid, about.file)) {
+        s->about = about;
+        s->id = uk;
+        s->name = mod_name(uk);
     } else {
         const std::string named = pkg_title(pkg);
         const char* id = translation_id(translation, { cid, named, about.file }, msg_entries, dlc_xxx_entries,
@@ -2559,6 +2655,7 @@ SourceKind meant_as(const fs::path& p)
                 if (e.name.starts_with("USRDIR/PATCH/")) return SourceKind::Update;
             return SourceKind::Disc;
         }
+        if (cid.starts_with(kUkrDlcPrefix)) return SourceKind::Mod;
         if (cid.starts_with(kDlcPrefix)) return SourceKind::Dlc;
         const std::string title = cid_title(cid);
         return title == "BLUS31197" || title == "NPUB31251" ? SourceKind::Mod : SourceKind::Unknown;

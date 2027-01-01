@@ -720,12 +720,11 @@ struct Launcher : Kit {
             if (!known_mod(m.first)) mod_abouts[m.first] = mod_info(base, m.first);
         }
     }
-    /* are all of these on; can all of them be switched */
-    bool all_on(const std::vector<std::string>& ids) const
+    /* Older installs may have a mix of enabled and disabled parts. The
+     * switch must let the player turn off anything that's still active. */
+    size_t on_count(const std::vector<std::string>& ids) const
     {
-        for (const std::string& id : ids)
-            if (const auto it = mod_states.find(id); it != mod_states.end() && !it->second.on) return false;
-        return true;
+        return std::count_if(ids.begin(), ids.end(), [&](const std::string& id) { return mod_states.at(id).on; });
     }
     bool all_switchable(const std::vector<std::string>& ids) const
     {
@@ -738,9 +737,10 @@ struct Launcher : Kit {
     void switch_mod(const std::vector<std::string>& ids, const std::string& name, bool on)
     {
         std::string err;
-        bool moved = true;
-        for (const std::string& id : ids) moved = moved && set_mod_enabled(base, id, on, &err);
-        refresh();
+        const bool moved = set_mods_enabled(base, ids, on, &err);
+        /* Switching changes only the enabled flags. Keep the installed
+         * rows and metadata alive while their cards are being drawn. */
+        for (const auto& id : ids) mod_states.at(id).on = mod_enabled(base, id);
         /* why not stays on the card: it is a sentence, and may name another mod to switch off */
         card_notes.erase(name);
         if (!moved) card_notes[name] = err + ".";
@@ -785,15 +785,18 @@ struct Launcher : Kit {
     {
         std::vector<std::string> parts;
         const std::vector<std::string> es = installed_parts(kSpanish, have);
-        if (!es.empty()) parts.push_back(all_on(es) ? tr("Spanish translation") : tr("Spanish translation (off)"));
+        if (!es.empty()) parts.push_back(on_count(es) ? tr("Spanish translation") : tr("Spanish translation (off)"));
         const std::vector<std::string> ru = installed_parts(kRussian, have);
-        if (!ru.empty()) parts.push_back(all_on(ru) ? tr("Russian translation") : tr("Russian translation (off)"));
+        if (!ru.empty()) parts.push_back(on_count(ru) ? tr("Russian translation") : tr("Russian translation (off)"));
         const auto portuguese = installed_parts(kPortuguese, have);
         if (!portuguese.empty())
-            parts.push_back(all_on(portuguese) ? tr("Brazilian Portuguese translation") : tr("Brazilian Portuguese translation (off)"));
+            parts.push_back(on_count(portuguese) ? tr("Brazilian Portuguese translation") : tr("Brazilian Portuguese translation (off)"));
         const auto turkish = installed_parts(kTurkish, have);
         if (!turkish.empty())
-            parts.push_back(all_on(turkish) ? tr("Turkish translation") : tr("Turkish translation (off)"));
+            parts.push_back(on_count(turkish) ? tr("Turkish translation") : tr("Turkish translation (off)"));
+        const auto ukrainian = installed_parts(kUkrainian, have);
+        if (!ukrainian.empty())
+            parts.push_back(on_count(ukrainian) ? tr("Ukrainian translation") : tr("Ukrainian translation (off)"));
         if (has_mod(have, "UNDUB")) parts.push_back(tr("DLC Undub"));
         size_t other = 0;
         for (const auto& m : have.mods) other += !known_mod(m.first);
@@ -1172,16 +1175,18 @@ struct Launcher : Kit {
     bool card_switch(const std::vector<std::string>& ids, const std::string& name, float right, float y)
     {
         if (!all_switchable(ids)) return false;
-        const bool on = all_on(ids);
+        const size_t active = on_count(ids);
+        const bool on = active != 0;
         const ImVec2 back = ImGui::GetCursorScreenPos(), ts = toggle_size();
         ImGui::SetCursorScreenPos(ImVec2(right - ts.x, y));
         ImGui::PushID(name.c_str());
         if (toggle("##on", on)) switch_mod(ids, name, !on);
         ImGui::PopID();
-        const char* t = on ? tr("On") : tr("Off");
-        const ImVec2 ls = text_size(F.semibold, 13, t);
+        std::string t = on ? tr("On") : tr("Off");
+        if (on && active < ids.size()) t += " (" + std::to_string(active) + "/" + std::to_string(ids.size()) + ")";
+        const ImVec2 ls = text_size(F.semibold, 13, t.c_str());
         ImGui::GetWindowDrawList()->AddText(F.semibold, px(13), ImVec2(right - ts.x - px(10) - ls.x, y + (ts.y - ls.y) / 2),
-                                            on ? kText : kDim, t);
+                                            on ? kText : kDim, t.c_str());
         ImGui::SetCursorScreenPos(back);
         return true;
     }
@@ -1190,7 +1195,6 @@ struct Launcher : Kit {
     {
         const std::vector<std::string> ids = installed_parts(g, have);
         const int in = (int)ids.size();
-        const bool on = all_on(ids);
         card_begin();
         ImDrawList* dl = ImGui::GetWindowDrawList();
         const float right = card_x1 - px(18);
@@ -1207,7 +1211,7 @@ struct Launcher : Kit {
         para(F.medium, 13, kDim, tr(g.by));
         ImGui::Dummy(ImVec2(0, px(4)));
         para(F.regular, 14, alpha(kText, 0.82f), tr(g.about));
-        if (in > 0 && !on) {
+        if (in > 0 && !on_count(ids)) {
             ImGui::Dummy(ImVec2(0, px(4)));
             para(F.medium, 13, kWarn, tr(kOffNote));
         }
@@ -1219,8 +1223,9 @@ struct Launcher : Kit {
             ImGui::Dummy(ImVec2(0, px(4)));
             for (const ModPart& p : g.parts) {
                 const bool part_in = has_mod(have, p.id);
-                list_row(part_in ? kTickMark : kRingMark, part_in && on ? kOk : kFaint, tr(p.name),
-                         part_in && on ? kText : kDim, p.needs ? tr(p.needs) : nullptr);
+                const bool on = part_in && mod_states.at(p.id).on;
+                list_row(part_in ? kTickMark : kRingMark, on ? kOk : kFaint, tr(p.name),
+                         on ? kText : kDim, part_in && !on ? tr("Off") : p.needs ? tr(p.needs) : nullptr);
             }
         }
         if (&g == &kUndub && !have.dlc.count("ADDJAPANESEVOICE")) {
@@ -1248,7 +1253,7 @@ struct Launcher : Kit {
             const std::string from = mod_source_line(about->second);
             if (!from.empty()) para(F.medium, 13, kDim, from.c_str());
         }
-        if (!all_on({ id })) {
+        if (!mod_states.at(id).on) {
             ImGui::Dummy(ImVec2(0, px(2)));
             para(F.medium, 13, kWarn, tr(kOffNote));
         }
@@ -1318,6 +1323,7 @@ struct Launcher : Kit {
         mod_card(kRussian);
         mod_card(kTurkish);
         mod_card(kPortuguese);
+        mod_card(kUkrainian);
         mod_card(kUndub);
         for (const auto& m : have.mods)
             if (!known_mod(m.first)) other_mod_card(m.first, m.second);
@@ -2438,31 +2444,31 @@ struct Launcher : Kit {
                 if (m.first == id) return m.second;
             return std::string();
         };
-        if (const char* sw = getenv("DOD3_LAUNCHER_SWITCH")) {   /* spanish:on | russian:on | turkish:on | <id>:on | ... */
+        auto translation_group = [](std::string_view name) -> const ModGroup* {
+            if (name == "spanish") return &kSpanish;
+            if (name == "russian") return &kRussian;
+            if (name == "portuguese") return &kPortuguese;
+            if (name == "turkish") return &kTurkish;
+            if (name == "ukrainian") return &kUkrainian;
+            return nullptr;
+        };
+        if (const char* sw = getenv("DOD3_LAUNCHER_SWITCH")) {   /* <translation or id>:on | ...:off */
             const std::string s = sw;
             const size_t colon = s.rfind(':');
             const std::string what = s.substr(0, colon), name = name_of(what);
             const bool on = colon != std::string::npos && s.substr(colon + 1) == "on";
-            if (what == "spanish")
-                switch_mod(installed_parts(kSpanish, have), kSpanish.title, on);
-            else if (what == "russian")
-                switch_mod(installed_parts(kRussian, have), kRussian.title, on);
-            else if (what == "portuguese")
-                switch_mod(installed_parts(kPortuguese, have), kPortuguese.title, on);
-            else if (what == "turkish")
-                switch_mod(installed_parts(kTurkish, have), kTurkish.title, on);
+            if (const ModGroup* g = translation_group(what))
+                switch_mod(installed_parts(*g, have), g->title, on);
             else if (!name.empty())
                 switch_mod({ what }, name, on);
             fprintf(stderr, "[launcher] %s\n", toast.c_str());
             for (const auto& n : card_notes) fprintf(stderr, "[launcher] %s: %s\n", n.first.c_str(), n.second.c_str());
         }
-        if (const char* r = getenv("DOD3_LAUNCHER_REMOVE")) {   /* spanish | russian | turkish | portuguese | undub | <id> */
+        if (const char* r = getenv("DOD3_LAUNCHER_REMOVE")) {   /* <translation> | undub | <id> */
             panel = Panel::Mods;
             const std::string name = name_of(r);
-            if (!strcmp(r, "undub") || !strcmp(r, "spanish") || !strcmp(r, "russian") || !strcmp(r, "turkish") || !strcmp(r, "portuguese")) {
-                const ModGroup& g = !strcmp(r, "undub") ? kUndub : !strcmp(r, "russian") ? kRussian
-                                    : !strcmp(r, "turkish") ? kTurkish : !strcmp(r, "portuguese") ? kPortuguese : kSpanish;
-                start_remove(installed_parts(g, have), g.title);
+            if (const ModGroup* g = !strcmp(r, "undub") ? &kUndub : translation_group(r)) {
+                start_remove(installed_parts(*g, have), g->title);
             } else if (!name.empty()) {
                 start_remove({ r }, name);
             }

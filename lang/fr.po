@@ -184,6 +184,14 @@ msgid "Turkish translation: the DLC"
 msgstr "Traduction turque : les DLC"
 
 #: src/install/install.cpp
+msgid "Ukrainian translation (game)"
+msgstr "Traduction ukrainienne (jeu)"
+
+#: src/install/install.cpp
+msgid "Ukrainian translation (DLC)"
+msgstr "Traduction ukrainienne (DLC)"
+
+#: src/install/install.cpp
 msgid "Russian translation: the game"
 msgstr "Traduction russe : le jeu"
 
@@ -2583,6 +2591,14 @@ msgstr "Traduction turque"
 msgid "Turkish translation (off)"
 msgstr "Traduction turque (désactivée)"
 
+#: src/ui/launcher.cpp
+msgid "Ukrainian translation"
+msgstr "Traduction ukrainienne"
+
+#: src/ui/launcher.cpp
+msgid "Ukrainian translation (off)"
+msgstr "Traduction ukrainienne (désactivée)"
+
 #: src/ui/launcher.cpp src/ui/setup_shared.cpp
 msgid "DLC Undub"
 msgstr "DLC Undub"
@@ -3076,6 +3092,22 @@ msgid "Checking {1} file"
 msgid_plural "Checking {1} files"
 msgstr[0] "Vérification de {1} fichier"
 msgstr[1] "Vérification de {1} fichiers"
+
+#: src/ui/overlay.cpp
+msgid "PLATINUM TROPHY"
+msgstr "TROPHÉE DE PLATINE"
+
+#: src/ui/overlay.cpp
+msgid "GOLD TROPHY"
+msgstr "TROPHÉE EN OR"
+
+#: src/ui/overlay.cpp
+msgid "SILVER TROPHY"
+msgstr "TROPHÉE EN ARGENT"
+
+#: src/ui/overlay.cpp
+msgid "BRONZE TROPHY"
+msgstr "TROPHÉE DE BRONZE"
 
 #: src/ui/overlay.cpp
 msgid "Answered for you: {1}"
@@ -4488,6 +4520,14 @@ msgstr "Traduction en portugais du Brésil"
 #: src/ui/setup_shared.cpp
 msgid "Use Add Files to install the Brazilian Portuguese translation archive (.zip)."
 msgstr "Utilisez Ajouter des fichiers pour installer la traduction en portugais du Brésil (.zip)."
+
+#: src/ui/setup_shared.cpp
+msgid "Ukrainian Translation"
+msgstr "Traduction ukrainienne"
+
+#: src/ui/setup_shared.cpp
+msgid "Use Add Files to install the Ukrainian translation of the game, menus and title screen (.pkg). The DLC chapters have a separate package."
+msgstr "Utilisez Ajouter des fichiers pour installer la traduction ukrainienne du jeu, des menus et de l’écran titre (.pkg). Les chapitres du DLC ont leur propre paquet."
 
 #: src/ui/setup_shared.cpp
 msgid "Canzah and Slow · prototype 0.707"
