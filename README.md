@@ -1,26 +1,24 @@
 <div align="center">
 
-<img src="docs/images/icon.png" alt="Drakengard 3 Recompiled icon" width="112">
-
-# Drakengard 3 Recompiled
+<img src=".github/project-header.svg" width="100%" alt="Drakengard 3 — Recompiled">
 
 **A native port of the PlayStation 3 game Drakengard 3.**
 
 <a href="https://recomplauncher.com/game/dod3-recomp"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></a>
 <a href="https://quiverlauncher.com/apps/drakengard-3-drakengard-3-recompiled"><img alt="Get it on Quiver Launcher" src="https://img.shields.io/badge/Get%20it%20on-Quiver%20Launcher-24292F?style=for-the-badge" height="40"></a>
 
-[![Latest release](https://img.shields.io/github/v/release/soyjxck/dod3-recomp?include_prereleases&label=release)](https://github.com/soyjxck/dod3-recomp/releases)
-[![Downloads](https://img.shields.io/github/downloads/soyjxck/dod3-recomp/total?label=downloads)](https://github.com/soyjxck/dod3-recomp/releases)
-[![Stars](https://img.shields.io/github/stars/soyjxck/dod3-recomp?style=flat)](https://github.com/soyjxck/dod3-recomp/stargazers)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Last commit](https://img.shields.io/github/last-commit/soyjxck/dod3-recomp?label=last%20commit)](https://github.com/soyjxck/dod3-recomp/commits/main)
-[![Open issues](https://img.shields.io/github/issues/soyjxck/dod3-recomp?label=issues)](https://github.com/soyjxck/dod3-recomp/issues)
+[![Latest version](https://img.shields.io/github/v/release/soyjxck/dod3-recomp?include_prereleases&sort=date&label=version&color=3875bf&labelColor=282C34)](https://github.com/soyjxck/dod3-recomp/releases)
+[![Total release asset downloads](https://img.shields.io/github/downloads/soyjxck/dod3-recomp/total?label=downloads&color=2278c4&labelColor=282C34)](https://github.com/soyjxck/dod3-recomp/releases)
+[![GitHub stars](https://img.shields.io/github/stars/soyjxck/dod3-recomp?style=flat&label=stars&color=e7ac3b&labelColor=282C34)](https://github.com/soyjxck/dod3-recomp/stargazers)
+[![Open issues](https://img.shields.io/github/issues/soyjxck/dod3-recomp?label=issues&color=8658bb&labelColor=282C34)](https://github.com/soyjxck/dod3-recomp/issues)
+[![source license MIT](https://img.shields.io/badge/source%20license-MIT-298168?labelColor=282C34)](LICENSE)
+[![Last commit](https://img.shields.io/github/last-commit/soyjxck/dod3-recomp?label=last%20commit&labelColor=282C34)](https://github.com/soyjxck/dod3-recomp/commits/main)
 
 ![Windows x64](https://img.shields.io/badge/Windows-x64-0078D6)
 ![Linux x64](https://img.shields.io/badge/Linux-x64-FCC624?logo=linux&logoColor=black)
 ![macOS arm64](https://img.shields.io/badge/macOS-arm64-000000?logo=apple&logoColor=white)
-![Android arm64](https://img.shields.io/badge/Android-arm64%20(experimental)-3DDC84?logo=android&logoColor=white)
-![PS5](https://img.shields.io/badge/PS5-homebrew%20(experimental)-00439C)
+![Android arm64](https://img.shields.io/badge/Android-arm64%20%28experimental%29-3DDC84?logo=android&logoColor=white)
+![PS5](https://img.shields.io/badge/PS5-homebrew%20%28experimental%29-00439C)
 
 ![Direct3D 12](https://img.shields.io/badge/Direct3D-12-5E5E5E)
 ![Vulkan](https://img.shields.io/badge/Vulkan-AC162C?logo=vulkan&logoColor=white)
