@@ -81,6 +81,7 @@ bool s_jpvoice = false;
 bool s_spanish_menus = false;   /* the Spanish translation's menus (ES-DATA) installed and on */
 bool s_turkish_menus = false;
 bool s_portuguese_menus = false;
+bool s_ukrainian_menus = false;
 bool s_russian_menus = false;   /* the Russian translation (RU-GAME / RU-DATA / RU-DLC / cp1251=1) installed and on */
 bool s_russian_cp1251 = false;  /* active mod uses CP1251-in-Latin1 encoding */
 bool s_text_mod = false;        /* another mod that is on brings the game's text (its message packages) */
@@ -285,7 +286,8 @@ bool brings_text(const fs::path& list)
  * join), bridge 18 keeps the chapters in Japanese. */
 bool dod3_dlc_jpvoice() { return s_jpvoice; }
 
-bool dod3_russian_cp1251() { return s_russian_cp1251; }
+/* A separately installed Russian DLC must not remap the Ukrainian base menus. */
+bool dod3_russian_cp1251() { return s_russian_cp1251 && !s_ukrainian_menus; }
 
 /* The language of the port's pages in the game's own menus
  * (src/ui/settings_menu.cpp): the language of the game's text, as far as it
@@ -295,7 +297,9 @@ bool dod3_russian_cp1251() { return s_russian_cp1251; }
  *      USRDIR/PATCH/DOD3RECOMP/<code>.po in its package (installed into the
  *      update's folder, set aside when the mod is off) says its text is in that
  *      language, and its font has the letters; the file's strings come first;
- *   3. the Turkish translation (TR-GAME): "tr", or
+ *   3. the Ukrainian translation (UK-GAME): "uk", or
+ *      the Brazilian Portuguese translation (PT-GAME): "pt-BR", or
+ *      the Turkish translation (TR-GAME): "tr", or
  *      the Spanish translation's menus (ES-DATA) installed and on: "es", or
  *      the Russian translation (RU-GAME / RU-DATA / RU-DLC / cp1251=1) installed and on: "ru";
  *   4. the game in French (DOD3_LANGUAGE; the console's language): "fr";
@@ -304,7 +308,7 @@ bool dod3_russian_cp1251() { return s_russian_cp1251; }
  *      launcher's language, the player's likely one;
  *   6. English.
  * Returns the code; *file is a mod's catalogue (or empty), *chosen true for
- * the first two -- the port checks the others' letters against its font's
+ * the first two and UK-GAME -- the port checks the others' letters against its font's
  * (settings_menu.cpp) -- and *why says which it was, for the log. The strings
  * are the catalogues' "in-game" entries (src/lang.h). */
 std::string dod3_menu_language(fs::path* file, bool* chosen, const char** why)
@@ -329,6 +333,13 @@ std::string dod3_menu_language(fs::path* file, bool* chosen, const char** why)
         *chosen = true;
         *why = "a mod's catalogue";
         return mod_code;
+    }
+    if (s_ukrainian_menus) {
+        /* The base package replaces the menus. The stock font check would
+         * reject Ukrainian, and the Russian mod's byte mapping doesn't apply. */
+        *chosen = true;
+        *why = "the Ukrainian translation";
+        return "uk";
     }
     if (s_portuguese_menus) {
         *why = "the Brazilian Portuguese translation";
@@ -382,6 +393,7 @@ void dod3_mods_prepare()
             if (!tab) continue;
             const std::string id(line, (size_t)(tab - line));
             if (fs::exists(modfiles / fs::u8path(id + ".off"), ec)) continue;
+            if (id == "UK-GAME") s_ukrainian_menus = true;
             if (id == "PT-GAME") s_portuguese_menus = true;
             if (id == "TR-GAME") s_turkish_menus = true;
             if (id == "ES-DATA") s_spanish_menus = true;

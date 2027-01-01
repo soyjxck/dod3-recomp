@@ -484,8 +484,10 @@ void draw_toast(ImDrawList* dl, float W, float H, float in)
     const ImU32 gc = grade_colour(g_cur.grade);
     const float w = px(392), pad = px(14), icon = px(64);
     const float tx_w = w - pad * 3 - icon;
-    const char* kinds[] = { "PLATINUM TROPHY", "GOLD TROPHY", "SILVER TROPHY", "BRONZE TROPHY" };
-    const char* kind = kinds[g_cur.grade == 'P' ? 0 : g_cur.grade == 'G' ? 1 : g_cur.grade == 'S' ? 2 : 3];
+    const char* kind = g_cur.grade == 'P' ? dod3::tr("PLATINUM TROPHY")
+                       : g_cur.grade == 'G' ? dod3::tr("GOLD TROPHY")
+                       : g_cur.grade == 'S' ? dod3::tr("SILVER TROPHY")
+                                            : dod3::tr("BRONZE TROPHY");
     const std::string name = fit(g_fonts.semibold, px(17), g_cur.name, tx_w, 2);
     const std::string detail = fit(g_fonts.regular, px(13), g_cur.detail, tx_w, 2);
     const ImVec2 ns = g_fonts.semibold->CalcTextSizeA(px(17), FLT_MAX, tx_w, name.c_str());
@@ -521,10 +523,12 @@ void draw_toast(ImDrawList* dl, float W, float H, float in)
     float tx = i1.x + pad, ty = y0 + (h - text_h) / 2;
     trophy_cup(dl, ImVec2(tx + px(6), ty + px(7.5f)), px(13), alpha(gc, a));
     float kx = tx + px(17);
-    for (const char* c = kind; *c; c++) {   /* letter-spaced */
-        const char ch[2] = { *c, 0 };
-        dl->AddText(g_fonts.semibold, px(11.5f), ImVec2(kx, ty + px(1.5f)), alpha(gc, a), ch);
-        kx += g_fonts.semibold->CalcTextSizeA(px(11.5f), FLT_MAX, 0, ch).x + px(1.1f);
+    for (const char* c = kind; *c;) {   /* space UTF-8 characters, not bytes */
+        const char* end = c + 1;
+        while (((unsigned char)*end & 0xc0) == 0x80) ++end;
+        dl->AddText(g_fonts.semibold, px(11.5f), ImVec2(kx, ty + px(1.5f)), alpha(gc, a), c, end);
+        kx += g_fonts.semibold->CalcTextSizeA(px(11.5f), FLT_MAX, 0, c, end).x + px(1.1f);
+        c = end;
     }
     ty += px(15) + px(4);
     dl->AddText(g_fonts.semibold, px(17), ImVec2(tx, ty), alpha(kText, a), name.c_str(), nullptr, tx_w);

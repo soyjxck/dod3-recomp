@@ -336,7 +336,8 @@ Once the game is installed, it opens on a launcher, over the game's own key
 art (from your copy of the game):
 
 - Play (Enter, or the pad's confirm button, starts it straight away)
-- Mods: the Spanish, Russian, Turkish and Brazilian Portuguese translations, the DLC Undub and other mod packages
+- Mods: the Spanish, Russian, Turkish, Brazilian Portuguese and Ukrainian
+  translations, the DLC Undub and other mod packages
   you add, what of them is installed, a switch to turn one off and on
   again, Remove, and Add Files / Add Folder for more (see Mods below)
 - DLC: which of the 20 packs are installed, and Add DLC Packages
@@ -886,6 +887,12 @@ packages (.pkg) and .zip archives of game assets directly. Unpack archives
 that contain packages first. The launcher keeps backups of update files
 that a mod replaces.
 
+- For Marengen's Ukrainian translation, use **Add Files** to select
+  `Drakengard3_UKR_*_Base.pkg` and, if you have the DLC, `Drakengard3_UKR_*_DLC.pkg`.
+  The base package includes the title screen and menus. If an older version
+  listed these packages under Russian Translation, remove the misidentified
+  parts before adding them again. You can select **Українська** for the
+  launcher independently of the game translation.
 - Brazilian Portuguese translation by Arekushi and Yokoverso PT-BR: use **Add Files**
   to select the base game translation ZIP. Keep PT-BR or Yokoverso in the filename
   so the installer can identify it. The launcher includes Brazilian Portuguese

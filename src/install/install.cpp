@@ -40,6 +40,7 @@ namespace {
 const char kUpdateId[] = "UP0082-BLUS31197_00-DOD3PATCH0000000";
 const char kUpdateSha1[] = "d71bc929d53703bf6899cb18d6041bcc7ecb5419";
 const char kDlcPrefix[] = "UP0082-NPUB31251_00-";
+const char kUkrDlcPrefix[] = "UP0082-NPUB31251_00-UKRPROTO";
 /* The US PSN release (NPUB31251): its game package (1.00) and its own 1.01
  * update, by the SHA-1 their last 32 bytes carry. The game's files are the
  * disc's but for an executable of its own and COALESCED_INT.BIN, both under
@@ -753,6 +754,20 @@ bool is_pt_marker(const std::string& raw)
     return has_token(u, "PT-BR") || has_token(u, "PT_BR") || has_token(u, "PTBR") ||
            has_token(u, "PORTUGUESE") || has_token(u, "PORTUGUES") || has_token(u, "PORTUGUÊS") ||
            has_token(u, "PORTUGUêS") || has_token(u, "YOKOVERSO");
+}
+
+/* Marengen's packages share Cyrillic text with the Russian translations.
+ * Prefer their content IDs even when a download has been renamed. */
+const char* ukrainian_pkg(const std::string& cid, const std::string& file)
+{
+    if (cid.starts_with("UP0082-BLUS31197_00-UKRPROTO")) return "UK-GAME";
+    if (cid.starts_with(kUkrDlcPrefix)) return "UK-DLC";
+    const std::string name = upper(file);
+    if (name.starts_with("DRAKENGARD3_UKR_")) {
+        if (name.ends_with("_BASE.PKG")) return "UK-GAME";
+        if (name.ends_with("_DLC.PKG")) return "UK-DLC";
+    }
+    return nullptr;
 }
 
 bool is_ru_marker(const std::string& raw)
@@ -2015,6 +2030,8 @@ const std::vector<DlcInfo>& known_mods()
         { "PT-DLC", TR_NOOP("Brazilian Portuguese translation: the DLC") },
         { "TR-GAME", TR_NOOP("Turkish translation: the game") },
         { "TR-DLC", TR_NOOP("Turkish translation: the DLC") },
+        { "UK-GAME", TR_NOOP("Ukrainian translation (game)") },
+        { "UK-DLC", TR_NOOP("Ukrainian translation (DLC)") },
         { "RU-GAME", TR_NOOP("Russian translation: the game") },
         { "RU-DATA", TR_NOOP("Russian translation: title screen and menus") },
         { "RU-DLC", TR_NOOP("Russian translation: the DLC") },
@@ -2254,6 +2271,10 @@ bool identify_mod_pkg(const fs::path& p, const std::string& cid, Source* s, std:
         s->about = about;
         s->id = k->id;
         s->name = mod_name(k->id);
+    } else if (const char* uk = ukrainian_pkg(cid, about.file)) {
+        s->about = about;
+        s->id = uk;
+        s->name = mod_name(uk);
     } else {
         const std::string named = pkg_title(pkg);
         const char* id = translation_id(translation, { cid, named, about.file }, msg_entries, dlc_xxx_entries,
@@ -2559,6 +2580,7 @@ SourceKind meant_as(const fs::path& p)
                 if (e.name.starts_with("USRDIR/PATCH/")) return SourceKind::Update;
             return SourceKind::Disc;
         }
+        if (cid.starts_with(kUkrDlcPrefix)) return SourceKind::Mod;
         if (cid.starts_with(kDlcPrefix)) return SourceKind::Dlc;
         const std::string title = cid_title(cid);
         return title == "BLUS31197" || title == "NPUB31251" ? SourceKind::Mod : SourceKind::Unknown;

@@ -12,18 +12,18 @@ import tempfile
 import zipfile
 
 
-def debug_pkg(path, name, data):
+def debug_pkg(path, name, data, cid=b"UP0082-BLUS31197_00-TEST000000000000"):
     # A one-entry homebrew package with a zero QA digest (install/pkg.cpp).
     name = name.encode()
     plain = struct.pack(">IIQQII", 32, len(name), 32 + len(name), len(data), 1, 0) + name + data
     header = bytearray(128)
     struct.pack_into(">IHH", header, 0, 0x7F504B47, 0, 1)
-    struct.pack_into(">IQQQ", header, 20, 1, 128 + len(plain), 128, len(plain))
-    cid = b"UP0082-BLUS31197_00-TEST000000000000"
+    struct.pack_into(">IQQQ", header, 20, 1, 128 + len(plain) + 32, 128, len(plain))
     header[48:48 + len(cid)] = cid
     mask = b"".join(hashlib.sha1(bytes(56) + struct.pack(">Q", i)).digest()[:16]
                     for i in range((len(plain) + 15) // 16))
-    path.write_bytes(header + bytes(a ^ b for a, b in zip(plain, mask)))
+    package = header + bytes(a ^ b for a, b in zip(plain, mask))
+    path.write_bytes(package + hashlib.sha1(package).digest() + bytes(12))
 
 
 def strings(text, wide=False):
@@ -66,6 +66,24 @@ def main(exe):
             with zipfile.ZipFile(Path(folder) / filename, "w") as archive:
                 archive.writestr(f"USRDIR/PATCH/SQEX03GAME/COOKEDPS3/{leaf}.XXX", bytes.fromhex("9e2a83c1") + bytes(96) + tr + bytes(65536))
                 archive.writestr(f"USRDIR/PATCH/DOD3RECOMP/{catalog}.po", b"# test")
+            expected[filename] = part
+        # Marengen's packages can look Russian to the text heuristic. Content
+        # IDs survive renaming and take precedence over a misleading filename.
+        uk_base = b"UP0082-BLUS31197_00-UKRPROTO00000001"
+        uk_dlc = b"UP0082-NPUB31251_00-UKRPROTO00000001"
+        other = b"UP0082-BLUS31197_00-TEST000000000000"
+        for filename, cid, part in [
+                ("renamed.pkg", uk_base, "UK-GAME"),
+                ("renamed-dlc.pkg", uk_dlc, "UK-DLC"),
+                ("Drakengard3_UKR_test_Base.pkg", uk_dlc, "UK-DLC"),
+                ("Drakengard3_UKR_v1_Base.pkg", other, "UK-GAME"),
+                ("drakengard3_ukr_v1_dlc.pkg", b"UP0082-NPUB31251_00-TEST000000000000", "UK-DLC"),
+                ("Drakengard3_UK_v1_Base.pkg", other, "RU-GAME"),
+                ("other_UKR_v1_Base.pkg", other, "RU-GAME")]:
+            name = ("USRDIR/DLC/ADDSCENARIO01/RESULT_DLC.XXX" if part == "UK-DLC" else
+                    "USRDIR/PATCH/SQEX03GAME/COOKEDPS3/ALLMESSAGE_SF.XXX")
+            data = bytes.fromhex("9e2a83c1") + bytes(96) + strings(ru) + bytes(65536)
+            debug_pkg(Path(folder) / filename, name, data, cid)
             expected[filename] = part
         result = subprocess.run([exe, "--scan", folder], capture_output=True, text=True, errors="replace", timeout=60)
         for filename, part in expected.items():

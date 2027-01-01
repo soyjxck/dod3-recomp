@@ -794,6 +794,9 @@ struct Launcher : Kit {
         const auto turkish = installed_parts(kTurkish, have);
         if (!turkish.empty())
             parts.push_back(all_on(turkish) ? tr("Turkish translation") : tr("Turkish translation (off)"));
+        const auto ukrainian = installed_parts(kUkrainian, have);
+        if (!ukrainian.empty())
+            parts.push_back(all_on(ukrainian) ? tr("Ukrainian translation") : tr("Ukrainian translation (off)"));
         if (has_mod(have, "UNDUB")) parts.push_back(tr("DLC Undub"));
         size_t other = 0;
         for (const auto& m : have.mods) other += !known_mod(m.first);
@@ -1318,6 +1321,7 @@ struct Launcher : Kit {
         mod_card(kRussian);
         mod_card(kTurkish);
         mod_card(kPortuguese);
+        mod_card(kUkrainian);
         mod_card(kUndub);
         for (const auto& m : have.mods)
             if (!known_mod(m.first)) other_mod_card(m.first, m.second);
@@ -2438,31 +2442,31 @@ struct Launcher : Kit {
                 if (m.first == id) return m.second;
             return std::string();
         };
-        if (const char* sw = getenv("DOD3_LAUNCHER_SWITCH")) {   /* spanish:on | russian:on | turkish:on | <id>:on | ... */
+        auto translation_group = [](std::string_view name) -> const ModGroup* {
+            if (name == "spanish") return &kSpanish;
+            if (name == "russian") return &kRussian;
+            if (name == "portuguese") return &kPortuguese;
+            if (name == "turkish") return &kTurkish;
+            if (name == "ukrainian") return &kUkrainian;
+            return nullptr;
+        };
+        if (const char* sw = getenv("DOD3_LAUNCHER_SWITCH")) {   /* <translation or id>:on | ...:off */
             const std::string s = sw;
             const size_t colon = s.rfind(':');
             const std::string what = s.substr(0, colon), name = name_of(what);
             const bool on = colon != std::string::npos && s.substr(colon + 1) == "on";
-            if (what == "spanish")
-                switch_mod(installed_parts(kSpanish, have), kSpanish.title, on);
-            else if (what == "russian")
-                switch_mod(installed_parts(kRussian, have), kRussian.title, on);
-            else if (what == "portuguese")
-                switch_mod(installed_parts(kPortuguese, have), kPortuguese.title, on);
-            else if (what == "turkish")
-                switch_mod(installed_parts(kTurkish, have), kTurkish.title, on);
+            if (const ModGroup* g = translation_group(what))
+                switch_mod(installed_parts(*g, have), g->title, on);
             else if (!name.empty())
                 switch_mod({ what }, name, on);
             fprintf(stderr, "[launcher] %s\n", toast.c_str());
             for (const auto& n : card_notes) fprintf(stderr, "[launcher] %s: %s\n", n.first.c_str(), n.second.c_str());
         }
-        if (const char* r = getenv("DOD3_LAUNCHER_REMOVE")) {   /* spanish | russian | turkish | portuguese | undub | <id> */
+        if (const char* r = getenv("DOD3_LAUNCHER_REMOVE")) {   /* <translation> | undub | <id> */
             panel = Panel::Mods;
             const std::string name = name_of(r);
-            if (!strcmp(r, "undub") || !strcmp(r, "spanish") || !strcmp(r, "russian") || !strcmp(r, "turkish") || !strcmp(r, "portuguese")) {
-                const ModGroup& g = !strcmp(r, "undub") ? kUndub : !strcmp(r, "russian") ? kRussian
-                                    : !strcmp(r, "turkish") ? kTurkish : !strcmp(r, "portuguese") ? kPortuguese : kSpanish;
-                start_remove(installed_parts(g, have), g.title);
+            if (const ModGroup* g = !strcmp(r, "undub") ? &kUndub : translation_group(r)) {
+                start_remove(installed_parts(*g, have), g->title);
             } else if (!name.empty()) {
                 start_remove({ r }, name);
             }

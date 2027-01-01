@@ -386,8 +386,8 @@ Windows, macOS and Linux updates the port from its releases. The setup checks th
 of the game is whole before it installs it, and it also has pages that work
 with a controller or a touch screen alone, which find your files in an
 `install` folder (on Android and the PlayStation 5 they are the setup). The
-launcher and the setup are in English, Russian, Spanish, French, Turkish
-and Brazilian Portuguese. Started
+launcher and the setup are in English, Russian, Spanish, French, Turkish,
+Brazilian Portuguese and Ukrainian. Started
 by RecompLauncher, the game's trophies count as its Recomp Achievements.
 
 Known issues: the game has been tested on few machines; the Android version
