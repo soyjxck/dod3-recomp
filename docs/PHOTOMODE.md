@@ -52,9 +52,10 @@ buttons, even with Player Control on.
 To **enter** Photo Mode with Select and Triangle on a computer, set
 `DOD3_FREECAM_PAD = 1` in dod3.ini. On Switch, PlayStation 5 and Android
 this shortcut is on by default. Setting `DOD3_FREECAM_PAD = 0` disables
-entry from gameplay. To use the entry shortcut, press Triangle within
-200 ms of pressing Select. If the Select menu opens, choose **Photo Mode**
-there. The exit shortcut always works and has no timing limit.
+entry from gameplay. To use the entry shortcut, press **Select** and keep
+it held while you press **Triangle** within 200 ms. If the Select menu
+opens, choose **Photo Mode** there. The exit shortcut always works and
+has no timing limit.
 
 On Linux the window hides the system's pointer, so the panel draws its own.
 

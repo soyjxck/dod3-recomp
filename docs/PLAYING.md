@@ -861,7 +861,8 @@ framing guides and a logo of your own. Tab shows and hides the panel; F6
 again puts everything back. It can also be started from the Select menu
 (Photo Mode). On a controller, hold **Select** and press **Triangle** to
 exit, even with the panel hidden. With pad shortcuts enabled, you can also
-enter Photo Mode by pressing Triangle within 200 ms of pressing Select.
+enter Photo Mode. Press **Select** and keep it held while you press
+**Triangle** within 200 ms.
 If the Select menu opens, choose **Photo Mode** there. Triangle alone shows or
 hides the panel. Use the D-pad, Cross and Circle to work the panel and
 L1 and R1 to change tabs.
