@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src=".github/project-header.svg" width="100%" alt="Drakengard 3 — Recompiled">
+<img src=".github/project-header.svg" width="100%" alt="Drakengard 3 — Static Recompilation">
 
 **A native port of the PlayStation 3 game Drakengard 3.**
 
